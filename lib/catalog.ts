@@ -1,11 +1,17 @@
 import "server-only";
 import PLACEHOLDERS from "@/data/placeholders.json";
+import { CLAY } from "@/lib/clay";
 import THIRD_PARTY from "@/content/prizes.json";
-import cardsRaw from "@/data/gen/cards.json";
+import cardsText from "@/data/gen/cards.txt";
 import overridesRaw from "@/data/status_overrides.json";
+import { handoutStop, setUnread, stopNote, stopOfStatement } from "@/lib/handoutstop";
+import { PUBLISHED_NOTE, publishedAt, setKnown } from "@/lib/knownopen";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
+import { levels } from "@/lib/levelcore";
+import { correctionId, correctionChains } from "@/lib/corrections";
+import { honestEasiest, staleLast, staleLastKept } from "@/lib/easiestcore";
 
 /** open/known/warmup: has a Lean statement, provable now. unformalized: open, but nobody has stated it in Lean yet. */
 export type Kind = "open" | "known" | "warmup" | "unformalized";
@@ -17,12 +23,16 @@ export type Kind = "open" | "known" | "warmup" | "unformalized";
  */
 export type Problem = {
   id: string;
+  corrects?: string;
   title: string;
   source: string;
   kind: Kind;
   fields: string[];
   tags: string[];
+  /** The heuristic estimate (1-100) that sets the points (lib/points.ts). Mostly set per source: see lib/levelcore.ts. */
   difficulty: number;
+  /** The difficulty spread over 1-100 by rank (lib/levelcore.ts): harder than about this % of the catalogue. Display and the hardest-solved board only. */
+  level: number;
   /** How well known the problem is, 0-100: the default order, most famous first. */
   fame: number;
   prize: string | null;
@@ -35,10 +45,26 @@ export type Problem = {
   claim?: { summary: string; date: string; sources: string[]; silent?: boolean };
   /** Editorial note (e.g. why a related result does not settle this one). */
   note?: { summary: string; sources: string[] };
+  /** Reclassified (an open problem found settled elsewhere, or claimed): its former kind and fame, which set the points
+   * of work merged before `until` (lib/points.ts), so earned credit never drops. */
+  was?: { kind: Kind; fame?: number; until: string };
 };
 
 /** A problem with everything the catalogue knows about it, read from D1. */
 export type FullProblem = Problem & {
+  // The unversioned Lean fields always describe the submission target.
+  statementV2?: {
+    submissionTarget: false;
+    start: number;
+    terms: string[];
+    originalLast: string;
+    successor: boolean;
+    lean: string;
+    decl: string;
+    original: string;
+    corrected: string;
+    source: string;
+  };
   statement: string;
   lean: string;
   module: string;
@@ -55,43 +81,87 @@ export type FullProblem = Problem & {
 };
 
 /** silent: added automatically (announcement watch); it changes what the desk hands out but is not shown on the site. */
-export type Override = { id: string; status: "solved" | "claimed" | "open"; title?: string; summary: string; date: string; sources: string[]; silent?: boolean };
+/** from (claimed only, ISO): work merged before then keeps the points of the problem's former fame (a claim lowers
+ * it), so earned credit never drops; never earlier than the deploy that adds the entry. */
+export type Override = { id: string; status: "solved" | "claimed" | "open"; title?: string; summary: string; date: string; sources: string[]; silent?: boolean; from?: string };
 const OVERRIDES = (overridesRaw as unknown as { reviewed: string; entries: Override[] }).entries;
-export const STATUS_REVIEWED = (overridesRaw as unknown as { reviewed: string }).reviewed;
+/** The date /status shows: the newest change the file lists, so the page never claims to be older than what it shows.
+ * The "reviewed" field of the file is the floor (the last sweep of the sources, which may find nothing to add). */
+export const STATUS_REVIEWED = OVERRIDES.reduce(
+  (latest, o) => (/^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date > latest ? o.date : latest),
+  (overridesRaw as unknown as { reviewed: string }).reviewed,
+);
 const OV = new Map(OVERRIDES.map((o) => [o.id, o]));
 
-type CardRow = [string, string, number, number, string[], string[], number, number, string | null, number, number | null, string, number];
-const cards = cardsRaw as unknown as {
+type CardTail = [(string | null)?, (number | null)?, (string | null)?];
+type CardHeader = {
   meta: { upstream: string; upstreamCommit: string; license: string; counts: Record<"open" | "known" | "warmup", number>; total: number; extra: unknown; extra2: unknown; extra3: unknown; moBuckets: number };
-  sources: string[]; kinds: Kind[]; rows: CardRow[];
+  sources: string[]; kinds: Kind[]; fieldLists: string[][];
+  /** id → [former kind index, until] for reclassified problems (scripts/build_data.mjs). */
+  was?: Record<string, [number, string]>;
+  corrections?: string[];
+  /** One digit per row: the Lean statement still has to be read against its source (scripts/unread.mjs). */
+  unread?: string;
+  readingReports?: boolean;
 };
 
-// Identical field lists share one array (46k problems, a few hundred distinct lists): saves several MB of heap.
-const FIELD_LISTS = new Map<string, string[]>();
-const NO_TAGS: string[] = [];
-const ALL: Problem[] = cards.rows.map(([id, title, si, ki, fields, , difficulty, fame, prize, forumPosts, erdos, decl, shard]) => {
-  const key = fields.join("|");
-  let f = FIELD_LISTS.get(key);
-  if (!f) { f = fields; FIELD_LISTS.set(key, f); }
-  // "$10000" → "$10,000" (prizeOf strips the commas again to read the amount)
-  const pz = prize ? prize.replace(/\d{4,}/g, (d: string) => Number(d).toLocaleString("en-US")) : prize;
-  return { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, fame, prize: pz, forumPosts, erdos, decl, shard };
-});
+// data/gen/cards.txt (scripts/build_data.mjs) is cards.json column by column, one JSON value per line: the header
+// (everything but rows), the ids, the titles, the 7 numbers of every row, and the optional tails by row index. It is
+// imported as a Workers Text module, so a fresh isolate gets a string and parses five flat JSON values instead of
+// compiling a 19 MB JavaScript literal: about 40% less CPU and half the memory each time an isolate loads the catalogue.
+// Build the final problems directly so the column arrays and a second table of rows never coexist.
+function readCards(text: string) {
+  const [cards, ids, titles, nums, tails] = text.split("\n", 5).map((l) => JSON.parse(l)) as [CardHeader, string[], string[], number[], Record<number, CardTail>];
+  const correctionIds = new Set(cards.corrections ?? []);
+  const tags: string[] = [];
+  const all = ids.map((id, i) => {
+    const b = i * 7;
+    const tail = tails[i];
+    const prize = tail?.[0] ?? null, decl = tail?.[2];
+    const p: Problem = {
+      id, title: titles[i], source: cards.sources[nums[b]], kind: cards.kinds[nums[b + 1]], fields: cards.fieldLists[nums[b + 2]], tags,
+      difficulty: nums[b + 3], level: 0, fame: nums[b + 4],
+      prize: prize ? prize.replace(/\d{4,}/g, (d) => Number(d).toLocaleString("en-US")) : prize,
+      forumPosts: nums[b + 5], erdos: tail?.[1] ?? null, decl: decl === undefined ? "" : decl ?? id, shard: nums[b + 6],
+    };
+    if (correctionIds.has(id)) p.corrects = correctionId(id)!.parent;
+    const was = cards.was?.[id];
+    if (was) p.was = { kind: cards.kinds[was[0]], until: was[1] };
+    return p;
+  });
+  return { cards, correctionIds, all };
+}
+const { cards, correctionIds, all: ALL } = readCards(cardsText);
+setUnread(cards.unread, (i) => ALL[i].id, cards.readingReports);
+{
+  const lv = levels(ALL);
+  for (let i = 0; i < ALL.length; i++) ALL[i].level = lv[i];
+}
 export const MO_BUCKETS = cards.meta.moBuckets;
-// The parsed rows are not needed any more: let them be garbage-collected (only ALL is used from here on).
-(cards as { rows: CardRow[] | null }).rows = null;
 
 /** Problems settled recently (verified), removed from the open list and shown on /status. */
 export const SETTLED: (Override & { problem?: Problem })[] = OVERRIDES.filter((o) => o.status === "solved" && !o.silent).map((o) => ({ ...o, problem: ALL.find((p) => p.id === o.id) }));
 /** Problems with an announced but unverified solution: kept, flagged, ranked lower. */
 export const CLAIMED: Override[] = OVERRIDES.filter((o) => o.status === "claimed" && !o.silent);
 
-export const PROBLEMS: Problem[] = ALL.filter((p) => OV.get(p.id)?.status !== "solved").map((p) => {
+const correctionParents = new Set([...correctionIds].map(id => correctionId(id)!.parent));
+const parentMetadata = new Map<string, Problem>();
+export const PROBLEMS: Problem[] = ALL.filter((p) => OV.get(p.id)?.status !== "solved").map((entry) => {
+  // The build orders parents before their corrections. Inherit runtime editorial metadata too.
+  const parent = entry.corrects ? parentMetadata.get(entry.corrects) : undefined;
+  const p = parent ? { ...parent, id: entry.id, corrects: entry.corrects, decl: entry.decl, shard: entry.shard } : entry;
   const o = OV.get(p.id);
-  if (!o) return p;
-  if (o.status === "claimed") return { ...p, fame: Math.max(1, p.fame - 30), claim: { summary: o.summary, date: o.date, sources: o.sources, silent: Boolean(o.silent) } };
-  return { ...p, title: o.title ?? p.title, note: { summary: o.summary, sources: o.sources } };
+  let result = p;
+  if (!o) result = p;
+  else if (o.status === "claimed") {
+    const was = o.from ? { kind: p.was?.kind ?? p.kind, fame: p.fame, until: new Date(o.from).toISOString() } : p.was;
+    result = { ...p, fame: Math.max(1, p.fame - 30), claim: { summary: o.summary, date: o.date, sources: o.sources, silent: Boolean(o.silent) }, ...(was ? { was } : {}) };
+  }
+  else result = { ...p, title: o.title ?? p.title, note: { summary: o.summary, sources: o.sources } };
+  if (correctionParents.has(p.id)) parentMetadata.set(p.id, result);
+  return result;
 });
+parentMetadata.clear();
 const count = (k: Kind) => PROBLEMS.filter((p) => p.kind === k).length;
 export const META = {
   upstream: cards.meta.upstream,
@@ -113,14 +183,36 @@ export type Tally = { left: Record<Kind, number>; solved: Record<Kind, number>; 
  * proved here therefore leaves its column ("open", "known"...) the moment it enters "solved". The home page, /board and
  * /programs all count this way, from the same solved list (getStats().solved), so their numbers agree.
  */
-export function tally(ps: Problem[], solved: Set<string>): Tally {
+export function tally(ps: readonly Problem[], solved: ReadonlySet<string>): Tally {
   const zero = () => ({ open: 0, known: 0, warmup: 0, unformalized: 0 }) as Record<Kind, number>;
   const t: Tally = { left: zero(), solved: zero(), total: ps.length };
   // A proof of a mis-stated formal version does not solve the problem (29 Nov): it stays left.
   for (const p of ps) (solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated" ? t.solved : t.left)[p.kind]++;
   return t;
 }
-const BY_ID = new Map(PROBLEMS.map((p) => [p.id, p]));
+const BY_ID = new Map<string, Problem>();
+for (const p of PROBLEMS) BY_ID.set(p.id, p);
+
+/** Solved here, as counted by tally (and the hero totals): a proof accepted by Lean, unless its formal statement was found mis-stated. */
+export const isSolvedHere = (solved: ReadonlySet<string>, p: Problem) => solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated";
+
+export type SourceStat = { source: string; total: number; solved: number; open: number; openSolved: number };
+/** Per data source: problems in the catalogue, how many are solved here, and of the open ones how many were solved with a
+ * reviewed statement (outcome "open": a new result). Sorted by catalogue size. */
+export function sourceStats(solved: ReadonlySet<string>): SourceStat[] {
+  const by = new Map<string, SourceStat>();
+  for (const p of PROBLEMS) {
+    const s = by.get(p.source) ?? { source: p.source, total: 0, solved: 0, open: 0, openSolved: 0 };
+    s.total++;
+    if (isSolvedHere(solved, p)) s.solved++;
+    if (p.kind === "open" || p.kind === "unformalized") {
+      s.open++;
+      if (solved.has(p.id) && outcomeOf(p.kind, p.id) === "open") s.openSolved++;
+    }
+    by.set(p.source, s);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
 
 export const KIND_LABEL: Record<Kind, string> = {
   open: "Open problem: find a proof",
@@ -128,6 +220,15 @@ export const KIND_LABEL: Record<Kind, string> = {
   warmup: "Warm-up exercise",
   unformalized: "Open, needs a Lean statement first",
 };
+
+/**
+ * The label shown for a problem. A problem listed as a known result only because a solution has been announced
+ * (data/status_overrides.json "claimed": not verified, often disputed) is not presented as settled.
+ */
+export function kindLabel(p: Pick<Problem, "kind" | "claim">): string {
+  if (p.kind === "known" && p.claim && !p.claim.silent) return "Announced solution, not independently verified";
+  return KIND_LABEL[p.kind];
+}
 
 /** What the person (or agent) is asked to do, in one sentence, by kind. Shown at the top of every problem page. */
 export const TASK: Record<Kind | "step", { title: string; text: string }> = {
@@ -192,6 +293,7 @@ export const variantState = (id: string): string | null => VARIANT_STATES.get(id
 export async function getFull(id: string): Promise<FullProblem | undefined> {
   const p = BY_ID.get(id);
   if (!p) return undefined;
+  const stop = handoutStop(id);   // shown in the page's Note panel and in the brief (lib/pack.ts)
   const d = await problemDetail(p, MO_BUCKETS).catch(() => problemDetail(p, MO_BUCKETS)).catch((e) => {
     // D1 failed twice: the page still renders from the in-memory card (title, kind, source) instead of a 500.
     console.error("getFull", id, e);
@@ -200,6 +302,10 @@ export async function getFull(id: string): Promise<FullProblem | undefined> {
   return {
     statement: "", lean: "", module: "", file: "", line: 0, category: p.kind === "unformalized" ? "unformalized" : "", ref: null, erdosState: null,
     ...(d as Partial<FullProblem>), ...p,
+    // Statement holds belong to the live page and brief, where a proof or report takes precedence.
+    ...(stop && !stopOfStatement(stop) ? { note: stopNote(stop, p.note) } : {}),
+    // (a known result that the list no longer stops keeps its sources here)
+    ...(publishedAt(id).length ? { note: { summary: p.note ? `${PUBLISHED_NOTE} ${p.note.summary}` : PUBLISHED_NOTE, sources: [...new Set([...publishedAt(id), ...(p.note?.sources ?? [])])] } } : {}),
   };
 }
 
@@ -216,8 +322,24 @@ export async function getFullMany(ids: string[]): Promise<FullProblem[]> {
   }));
 }
 
+// Board and program pages previously filtered the entire catalogue once per source.
+// Group lazily to keep this index out of isolates serving unrelated routes.
+let bySource: Map<string, Problem[]> | undefined;
+export function sourceProblems(source: string): readonly Problem[] {
+  if (!bySource) {
+    bySource = new Map();
+    for (const p of PROBLEMS) {
+      let list = bySource.get(p.source);
+      if (!list) bySource.set(p.source, list = []);
+      list.push(p);
+    }
+  }
+  return bySource.get(source) ?? [];
+}
 export const SOURCES = Array.from(new Set(PROBLEMS.map((p) => p.source))).sort();
-export const FIELDS = Array.from(new Set(PROBLEMS.flatMap((p) => p.fields))).sort();
+const fields = new Set<string>();
+for (const p of PROBLEMS) for (const field of p.fields) fields.add(field);
+export const FIELDS = [...fields].sort();
 
 export type Query = {
   q?: string;
@@ -228,30 +350,29 @@ export type Query = {
   limit?: number;
   offset?: number;
   live?: Map<string, number>;
-  solved?: Set<string>;
+  solved?: ReadonlySet<string>;
   hideSolved?: boolean;
+  /** "only": problems with a proof accepted here (not counting a proof of a mis-stated version); "hide": the others. */
+  solvedFilter?: "only" | "hide";
+  /** Only problems the desk can still hand out: those it has taken off its list for good, and those with an announced
+   * solution, are left out (what it refuses from the live lists, such as a proof waiting or a report, is its own call). */
+  offered?: boolean;
+  /** These come before the others, both in the order asked for. Without `count`. */
+  first?: (p: Problem) => boolean;
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
-export const CLAY: Record<string, string> = {
-  "ComplexityTheory.P_ne_NP": "P vs NP",
-  "NavierStokes.navier_stokes_existence_and_smoothness_R3": "Navier–Stokes existence and smoothness",
-  "NavierStokes.navier_stokes_existence_and_smoothness_periodic": "Navier–Stokes existence and smoothness",
-  "WeierstrassCurve.Affine.Rat.weakBSD": "Birch and Swinnerton-Dyer conjecture",
-  "WeierstrassCurve.Affine.Rat.strongBSD": "Birch and Swinnerton-Dyer conjecture",
-  "wp-birch-and-swinnerton-dyer-conjecture": "Birch and Swinnerton-Dyer conjecture",
-  "wp-hodge-conjecture": "Hodge conjecture",
-  "wpc-yang-mills-existence-and-mass-gap": "Yang–Mills existence and mass gap",
-};
+export { CLAY };
 export const CLAY_RULES = "https://www.claymath.org/millennium-problems/rules/";
 
 export type Prize = { usd: number; label: string; by: string; claim: string; url: string };
+const prizeId = (p: Problem) => p.corrects ? correctionId(p.id)!.base : p.id;
 /** Cash prize attached to a problem by a third party (never paid by this site). */
 export function prizeOf(p: Problem): Prize | null {
   // A prize is a target only while the problem is open.
   if (!(p.kind === "open" || p.kind === "unformalized")) return null;
-  if (CLAY[p.id]) return { usd: 1_000_000, label: "$1,000,000", by: "the Clay Mathematics Institute (Millennium Prize)", claim: "Clay awards it under its rules: a solution published in a refereed venue and accepted by the community two years later", url: CLAY_RULES };
-  const tp = (THIRD_PARTY.prizes as Record<string, Prize>)[p.id];
+  if (CLAY[prizeId(p)]) return { usd: 1_000_000, label: "$1,000,000", by: "the Clay Mathematics Institute (Millennium Prize)", claim: "Clay awards it under its rules: a solution published in a refereed venue and accepted by the community two years later", url: CLAY_RULES };
+  const tp = (THIRD_PARTY.prizes as Record<string, Prize>)[prizeId(p)];
   if (tp) return tp;
   if (!p.prize) return null;
   const m = p.prize.replace(/,/g, "").match(/[$£](\d+)/);
@@ -267,71 +388,204 @@ export function prizeOf(p: Problem): Prize | null {
 export function prizeValue(p: Problem) {
   return prizeOf(p)?.usd ?? 0;
 }
+/** Summarize listed awards only. Never let a parsing failure hide a row or yield a partial total. */
+export function erdosSummary(list: Problem[]) {
+  const awards = new Map<number, string>();
+  let dollars = 0, pounds = 0, complete = true;
+  for (const p of list) {
+    if (!p.erdos || !p.prize || CLAY[prizeId(p)]) continue;
+    const label = prizeOf(p)!.label.trim();
+    const match = label.match(/^([$£])(\d+|\d{1,3}(?:,\d{3})+)$/);
+    const amount = match ? Number(match[2].replace(/,/g, "")) : 0;
+    const key = match ? match[1] + amount : "";
+    const previous = awards.get(p.erdos);
+    if (!match || amount <= 0 || !Number.isSafeInteger(amount) || (previous !== undefined && previous !== key)) complete = false;
+    awards.set(p.erdos, key);
+    if (previous !== undefined) continue;
+    if (match?.[1] === "$") dollars += amount;
+    else pounds += amount;
+  }
+  const safe = complete && Number.isSafeInteger(dollars) && Number.isSafeInteger(pounds);
+  const total = [dollars && "$" + dollars.toLocaleString("en-US"), pounds && "£" + pounds.toLocaleString("en-US")].filter(Boolean).join(" and ");
+  return { erdosCount: awards.size, erdosTotal: safe ? total : "" };
+}
+
 /** Open problems with a cash prize, biggest first (variants of one Erdős problem counted once in the totals). */
 export function prizeBoard() {
   const list = PROBLEMS.filter((p) => (p.kind === "open" || p.kind === "unformalized") && prizeValue(p) > 0).sort((a, b) => prizeValue(b) - prizeValue(a) || b.fame - a.fame);
-  const clay = new Set(list.filter((p) => CLAY[p.id]).map((p) => CLAY[p.id]));
-  const erdos = new Map<number, number>();
-  for (const p of list) if (p.erdos && !CLAY[p.id]) erdos.set(p.erdos, Math.max(erdos.get(p.erdos) ?? 0, prizeValue(p)));
-  return { list, clayCount: clay.size, erdosCount: erdos.size, erdosTotal: Array.from(erdos.values()).reduce((a, b) => a + b, 0), erdosMax: Math.max(0, ...erdos.values()) };
+  const clay = new Set(list.filter((p) => CLAY[prizeId(p)]).map((p) => CLAY[prizeId(p)]));
+  const erdos = erdosSummary(list);
+  const other = list.filter((p) => !CLAY[prizeId(p)] && !(p.erdos && p.prize));
+  // prizes: one a row of /prizes, where the forms of one prize share a row
+  return { list, prizes: clay.size + erdos.erdosCount + (correctionIds.size ? new Set(other.map(prizeId)).size : other.length), clayCount: clay.size, ...erdos };
 }
 
+// Keep at most twelve views and 128k references (no cloned problems). Never expose
+// the cached array itself. Check all active counts before reusing a live ranking.
+// Solved filters are always applied against the caller's current snapshot.
+type Order = { list: Problem[]; live?: Map<string, number> };
+const orders = new Map<string, Order>();
+const MAX_REFS = 131072;
+let refs = 0;
+function sameLive(a?: Map<string, number>, b?: Map<string, number>) {
+  if (!a || !b) return a === b;
+  if (a.size !== b.size) return false;
+  for (const [id, count] of a) if (b.get(id) !== count) return false;
+  return true;
+}
+function ordered(sort: string, query: Query, honest = false) {
+  const norm = (v?: string) => !v || v === "all" ? "" : v;
+  const kind = norm(query.kind), source = norm(query.source), field = norm(query.field);
+  const live = sort === "active" ? query.live : undefined;
+  const key = JSON.stringify([sort === "easiest" && honest ? "easiest-honest" : sort, kind, source, field]);
+  const hit = orders.get(key);
+  if (hit && sameLive(hit.live, live)) {
+    orders.delete(key);
+    orders.set(key, hit);
+    return hit.list;
+  }
+  const base = source ? sourceProblems(source) : PROBLEMS;
+  const list = kind || field ? base.filter(p => (!kind || p.kind === kind) &&
+    (!field || p.fields.includes(field))) : base.slice();
+  const compare = comparator(sort, honest);
+  if (compare) list.sort(compare);
+  if (live) list.sort((a, b) => (live.get(b.id) ?? 0) - (live.get(a.id) ?? 0) || b.difficulty - a.difficulty);
+  if (list.length && list.length <= MAX_REFS && key.length <= 512 && (!live || live.size <= 256)) {
+    if (hit) { orders.delete(key); refs -= hit.list.length; }
+    while (orders.size >= 12 || refs + list.length > MAX_REFS) {
+      const oldest = orders.keys().next().value!;
+      refs -= orders.get(oldest)!.list.length;
+      orders.delete(oldest);
+    }
+    orders.set(key, { list, live: live && new Map(live) });
+    refs += list.length;
+  }
+  return list;
+}
+/** The catalogue (or one source, one field) in an order kept in memory, for lib/find.ts. Never change the list it returns. */
+export const inOrder = (sort: "famous" | "easiest", query: Pick<Query, "source" | "field">, honest = false): readonly Problem[] => ordered(sort, query, honest);
+function comparator(sort: string, honest = false): ((a: Problem, b: Problem) => number) | undefined {
+  switch (sort) {
+    case "famous": return (a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id);
+    case "hardest": return (a, b) => b.level - a.level || b.difficulty - a.difficulty || a.id.localeCompare(b.id);
+    // SEARCH_EASIEST_HONEST=1: warm-ups, then known results, then open problems, each by estimated difficulty (lib/easiestcore.ts).
+    case "easiest": return honest ? honestEasiest : (a, b) => a.level - b.level || a.difficulty - b.difficulty || a.id.localeCompare(b.id);
+    case "prize": return (a, b) => prizeValue(b) - prizeValue(a) || b.difficulty - a.difficulty;
+  }
+}
+
+/** What the desk can still hand out of the catalogue's own lists: not taken off it for good (lib/handoutstop.ts), no
+ * announced solution. The desk's live reasons (a proof waiting, a report, a lease) stay with the desk. */
+const editions = correctionChains(PROBLEMS.filter(p => p.corrects).flatMap(p => [p.id, p.corrects!]));
+// (lib/knownopen.ts; "misstated": flagged in review, lib/outcome.ts)
+setKnown((id) => BY_ID.get(id)?.kind === "known" && outcomeOf("open", id) !== "misstated" && !editions.superseded(id));
+const offeredHere = (p: Problem) => !editions.superseded(p.id) && !handoutStop(p.id) && !p.claim;
+
+/** `list` with those that `first` wants in front, cut to start..end. It asks no further than it must: usually the first few, not all 58,000. */
+function firstOnes(list: readonly Problem[], first: (p: Problem) => boolean, start: number, end: number): Problem[] {
+  const yes: Problem[] = [], no: Problem[] = [];
+  for (const p of list) { (first(p) ? yes : no).push(p); if (yes.length >= end) break; }
+  return [...yes, ...no].slice(start, end);
+}
 /** Search and filter. Text queries go to the D1 full-text index (titles weigh most); filters and sorts run in memory. */
-export async function search(query: Query) {
+export function search(query: Query & { offered: true; q?: never }, count: "hasMore"): Promise<{ items: Problem[]; hasMore: boolean }>;
+export function search(query: Query): Promise<{ items: Problem[]; total: number }>;
+export async function search(query: Query, count?: "hasMore") {
   let list: Problem[];
   const q = query.q?.trim();
+  const sort = query.sort ?? (q ? "relevance" : "famous");
+  const offset = Math.max(0, query.offset ?? 0);
+  const limit = Math.min(200, Math.max(1, query.limit ?? 30));
+  // SEARCH_EASIEST_HONEST=1: the problems many agents gave back lately come after all the others (lib/easiestcore.ts).
+  // (read lazily: lib/easiest.ts reaches cloudflare:workers, which the catalogue's light users and tests must not load)
+  const easy = sort === "easiest" ? await import("@/lib/easiest").catch(() => null) : null;
+  const honest = Boolean(easy?.easiestHonest());
+  const stale = easy && honest ? await easy.staleForEasiest() : null;
+  if (!q) {
+    const order = staleLastKept(ordered(sort, query, honest), stale);
+    if (!query.offered && !query.first && (!query.solved || (!query.hideSolved && !query.solvedFilter))) {
+      return { total: order.length, items: order.slice(offset, offset + limit) };
+    }
+    // Same conversion as Array.slice, including non-finite offsets and fractional limits.
+    const start = Math.trunc(offset) || 0, end = Math.trunc(offset + limit) || 0;
+    if (query.first) {
+      const list = query.solved && (query.hideSolved || query.solvedFilter) ? order.filter((p) => !(query.hideSolved && query.solved!.has(p.id)) && !(query.solvedFilter && isSolvedHere(query.solved!, p) !== (query.solvedFilter === "only"))) : order;
+      return { total: list.length, items: firstOnes(list, query.first, start, end) };
+    }
+    let total = 0;
+    const items: Problem[] = [];
+    for (const p of order) {
+      if (query.offered && !offeredHere(p)) continue;
+      if (query.hideSolved && query.solved?.has(p.id)) continue;
+      if (query.solvedFilter && query.solved && isSolvedHere(query.solved, p) !== (query.solvedFilter === "only")) continue;
+      // MCP recommendations only need to know whether another page exists. Count one more eligible card.
+      if (count === "hasMore" && total === end) return { items, hasMore: true };
+      if (total >= start && total < end) items.push(p);
+      total++;
+    }
+    return count === "hasMore" ? { items, hasMore: false } : { total, items };
+  }
   const erdos = q && q.length <= 40 ? q.match(/^erd(?:o|ő|oe)s ?#? ?(\d{1,6})$/i) : null;
   if (erdos) {
     list = PROBLEMS.filter((p) => p.erdos === Number(erdos[1]));
-  } else if (q) {
-    // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
-    // conjecture above forum questions that mention it ten times.
-    const hits = (await catalogSearch(q)).map((id) => BY_ID.get(id)!).filter(Boolean);
-    const words = q.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
-    const plainTitle = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-    const score = new Map(hits.map((p, i) => {
-      const t = plainTitle(p.title);
-      const inTitle = words.length > 0 && words.every((w) => t.includes(w));
-      return [p.id, 0.5 * (1 - i / hits.length) + 0.35 * (p.fame / 100) + (inTitle ? 0.4 : 0)];
-    }));
-    list = hits;
-    if ((query.sort ?? "relevance") === "relevance") list = [...hits].sort((a, b) => score.get(b.id)! - score.get(a.id)!);
   } else {
-    list = PROBLEMS.slice();
+    const hits = (await catalogSearch(q, 2000, `${META.upstreamCommit.slice(0, 12)}:${META.total}`)).map((id) => BY_ID.get(id)!).filter(Boolean);
+    list = hits;
+    if (sort === "relevance") {
+      // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
+      // conjecture above forum questions that mention it ten times.
+      const words = q.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+      const plainTitle = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const score = new Map(hits.map((p, i) => {
+        const t = plainTitle(p.title);
+        const inTitle = words.length > 0 && words.every((w) => t.includes(w));
+        return [p.id, 0.5 * (1 - i / hits.length) + 0.35 * (p.fame / 100) + (inTitle ? 0.4 : 0)];
+      }));
+      list = [...hits].sort((a, b) => score.get(b.id)! - score.get(a.id)!);
+    }
   }
+  if (query.offered) list = list.filter(offeredHere);
   if (query.kind && query.kind !== "all") list = list.filter((p) => p.kind === query.kind);
   if (query.source && query.source !== "all") list = list.filter((p) => p.source === query.source);
   if (query.field && query.field !== "all") list = list.filter((p) => p.fields.includes(query.field!));
   if (query.hideSolved && query.solved) list = list.filter((p) => !query.solved!.has(p.id));
-  const sort = query.sort ?? (q ? "relevance" : "famous");
-  if (sort === "famous") list.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "hardest") list.sort((a, b) => b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "easiest") list.sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id));
-  if (sort === "prize") list.sort((a, b) => prizeValue(b) - prizeValue(a) || b.difficulty - a.difficulty);
+  if (query.solvedFilter && query.solved) {
+    const want = query.solvedFilter === "only";
+    list = list.filter((p) => isSolvedHere(query.solved!, p) === want);
+  }
+  const compare = comparator(sort, honest);
+  if (compare) list.sort(compare);
+  if (stale) list = staleLast(list, stale) as Problem[];
   if (sort === "active" && query.live) {
     const live = query.live;
     list.sort((a, b) => (live.get(b.id) ?? 0) - (live.get(a.id) ?? 0) || b.difficulty - a.difficulty);
   }
   const total = list.length;
-  const offset = Math.max(0, query.offset ?? 0);
-  const limit = Math.min(200, Math.max(1, query.limit ?? 30));
+  if (query.first) return { total, items: firstOnes(list, query.first, offset, offset + limit) };
+
   return { total, items: list.slice(offset, offset + limit) };
 }
 
 export { texPlain } from "@/lib/texplain";
-import { texPlain } from "@/lib/texplain";
+import { plainTitle, rowExcerpt, texPlain } from "@/lib/texplain";
 
 /** Compact card shape sent to the browser. The excerpt comes from D1 (see withExcerpts). */
 export function toCard(p: Problem, excerpt = "") {
+  // prize/prizeBy: what the problem page shows (prizeOf): the Clay problems carry their $1,000,000 here too, and a
+  // variant says the amount is for the main problem. Where the page shows none (a known result), the amount the lists
+  // have always shown stays (the raw field, no giver): no figure a list showed goes away here.
+  const prize = prizeOf(p);
   return {
     claimed: Boolean(p.claim),
     id: p.id,
-    title: texPlain(p.title),
+    title: p.title.includes("\\") ? plainTitle(p.title) : texPlain(p.title),
     source: p.source,
     kind: p.kind,
     fields: p.fields,
     difficulty: p.difficulty,
-    prize: p.prize,
+    level: p.level,
+    prize: prize?.label ?? p.prize,
+    prizeBy: prize?.by ?? null,
     excerpt,
   };
 }
@@ -340,12 +594,15 @@ export type Card = ReturnType<typeof toCard>;
 /** Cards for the rows a page shows, with their excerpt (one or two D1 queries for the whole page). */
 export async function withExcerpts(ps: Problem[]): Promise<Card[]> {
   const ex = await excerpts(ps, MO_BUCKETS);
-  return ps.map((p) => toCard(p, texPlain(ex.get(p.id) ?? "").slice(0, 200)));
+  return ps.map((p) => toCard(p, rowExcerpt(ex.get(p.id) ?? "")));
 }
 
 /** The Lean skeleton an agent fills in. `type_of%` pins the exact upstream statement. */
 /** Problems that ask for a value: their statement depends on a placeholder defined as `sorry` upstream. */
 export const answerPlaceholder = (id: string): string | null => (PLACEHOLDERS as Record<string, string[]>)[id]?.[0] ?? null;
+
+/** The repository and file of a statement: this site's own for those stated here (statements/<id>.lean), formal-conjectures for the others. */
+const whereStated = (p: FullProblem) => (/^(statements|reductions)\//.test(p.file) ? `open-math-agents ${p.file}` : `formal-conjectures ${p.file}:${p.line}`);
 
 export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof", handle = "<your GitHub handle>") {
   const ph = answerPlaceholder(p.id);
@@ -355,7 +612,7 @@ export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof
       `import ${p.module}`,
       ``,
       `-- Problem: ${p.title} (it asks for a value)`,
-      `-- Upstream: formal-conjectures ${p.file}:${p.line} (declaration ${p.decl}; placeholder ${ph} := sorry)`,
+      `-- Upstream: ${whereStated(p)} (declaration ${p.decl}; placeholder ${ph} := sorry)`,
       `-- Credit: @${handle} (the owner of the agent is credited as the solver)`,
       `-- Give the value explicitly as OMA.answer (same type as the placeholder; not built from ${p.decl.split(".")[0]}.…,`,
       `-- no choice / infimum / supremum of the quantity asked for), then prove the statement with the placeholder`,
@@ -375,7 +632,7 @@ export function skeleton(p: FullProblem, polarity: "proof" | "disproof" = "proof
     `import ${p.module}`,
     ``,
     `-- Problem: ${p.title}`,
-    `-- Upstream: formal-conjectures ${p.file}:${p.line} (declaration ${p.decl})`,
+    `-- Upstream: ${whereStated(p)} (declaration ${p.decl})`,
     `-- Credit: @${handle} (the owner of the agent is credited as the solver)`,
     `-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.`,
     ``,
@@ -409,7 +666,7 @@ export function reductionSkeleton(p: FullProblem, n = 1, handle = "<your GitHub 
   ].join("\n");
 }
 
-/** Skeleton of a Lean statement for a problem that has none. Reviewed by a person before it is merged. */
+/** Skeleton of a Lean statement for a problem that has none. It can be merged before a person has read it. */
 export function statementSkeleton(p: FullProblem, handle = "<your GitHub handle>") {
   const ns = "OMA.S_" + p.id.replace(/[^A-Za-z0-9]/g, "_");
   return [
@@ -422,7 +679,10 @@ export function statementSkeleton(p: FullProblem, handle = "<your GitHub handle>
     `Credit: @${handle}`,
     ``,
     `State the problem EXACTLY as the source states it: same quantifiers, same ranges, no simplification.`,
-    `Do not prove it here: the theorem body stays \`sorry\`. A person reviews the translation before merging.`,
+    `Do not prove it here: the theorem body stays \`sorry\`. It can be merged before anyone has read it, and Lean cannot check the translation: compare it with the source yourself.`,
+    `Define every notion from Mathlib. Never leave one as a structure field of type Prop, a predicate field that nothing`,
+    `constrains, a \`def … : Prop := True\` or \`Nonempty (Decidable …)\`: a prover or refuter would set it to True or False.`,
+    `If Mathlib lacks a notion the problem needs, release the lease (reason other, note: missing definitions) instead.`,
     `-/`,
     ``,
     `namespace ${ns}`,

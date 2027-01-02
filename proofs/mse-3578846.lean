@@ -21,9 +21,7 @@ open OMA.S_mse_3578846
 
 theorem OMA.solution : type_of% @OMA.S_mse_3578846.main := by
   constructor
-  · rintro ⟨μ, hprob, hinvariant⟩
-    letI : IsProbabilityMeasure μ := hprob
-    letI : μ.IsAddLeftInvariant := hinvariant
+  · rintro ⟨μ, _, _⟩
     letI : MeasurableAdd Paths :=
       { measurable_const_add := fun f => (continuous_const.add continuous_id).measurable
         measurable_add_const := fun f => (continuous_id.add continuous_const).measurable }
@@ -32,12 +30,9 @@ theorem OMA.solution : type_of% @OMA.S_mse_3578846.main := by
       { toFun := fun f => f zeroPoint
         map_add' := fun _ _ => rfl }
     have hevaluate : Measurable evaluate := (continuous_eval_const zeroPoint).measurable
-    have hsurjective : Function.Surjective evaluate := by
-      intro x
-      exact ⟨ContinuousMap.const Interval x, rfl⟩
     let ν : Measure ℝ := μ.map evaluate
     letI : IsProbabilityMeasure ν := Measure.isProbabilityMeasure_map hevaluate.aemeasurable
-    letI : ν.IsAddLeftInvariant := isAddLeftInvariant_map evaluate hevaluate hsurjective
+    letI : ν.IsAddLeftInvariant := isAddLeftInvariant_map evaluate hevaluate (fun x => ⟨ContinuousMap.const Interval x, rfl⟩)
     exact noInvariantProbabilityReal ν
   · letI : IsProbabilityMeasure uniform01 := by
       constructor
@@ -46,7 +41,6 @@ theorem OMA.solution : type_of% @OMA.S_mse_3578846.main := by
     have hcontinuous : Continuous affine := by
       apply ContinuousMap.continuous_of_continuous_uncurry
       change Continuous (fun p : (ℝ × ℝ) × Interval => p.1.1 + p.1.2 * (p.2 : ℝ))
-      exact (continuous_fst.comp continuous_fst).add
-        ((continuous_snd.comp continuous_fst).mul (continuous_subtype_val.comp continuous_snd))
+      fun_prop
     change IsProbabilityMeasure ((uniform01.prod uniform01).map affine)
     exact Measure.isProbabilityMeasure_map hcontinuous.measurable.aemeasurable

@@ -43,18 +43,10 @@ private theorem ticks (k : ℕ) :
     exact ⟨by simpa using off, by simpa using on'⟩
 
 private theorem geometric (n : ℕ) : (∑ k ∈ Finset.range (n+1), 2^(n-k)) + 1 = 2^(n+1) := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    rw [Finset.sum_range_succ]
-    have h : (∑ k ∈ Finset.range (n+1), 2^(n+1-k)) = 2 * ∑ k ∈ Finset.range (n+1), 2^(n-k) := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro k hk
-      have := Finset.mem_range.mp hk
-      rw [show n+1-k = (n-k)+1 by omega, pow_succ, Nat.mul_comm]
-    rw [h, Nat.sub_self, pow_zero, pow_succ _ (n+1)]
-    omega
+  -- Reverse the digit order and sum the resulting powers of two.
+  have h := geom_sum_mul_add (1 : ℕ) (n + 1)
+  rw [← Finset.sum_range_reflect (fun i => (1 + 1 : ℕ) ^ i) (n + 1)] at h
+  simpa only [Nat.add_sub_cancel, mul_one, show (1 : ℕ) + 1 = 2 by decide] using h
 
 private theorem even_value (n : ℕ) (hn : 1 < n) (he : Even n) : a n = 0 := by
   obtain ⟨k, h⟩ := he
@@ -79,47 +71,29 @@ private theorem rec' (n : ℕ) (hn : 5 < n) :
   obtain ⟨k, rfl⟩ : ∃ k, n = k+4 := ⟨n-4, by omega⟩
   rw [show k+4-2 = k+2 by omega, show k+4-4 = k by omega]
   rcases Nat.even_or_odd k with ⟨d, hd⟩ | ⟨d, hd⟩
-  · rw [even_value k (by omega) ⟨d, hd⟩,
-      even_value (k+2) (by omega) ⟨d+1, by omega⟩,
-      even_value (k+4) (by omega) ⟨d+2, by omega⟩]
-    norm_num
-  · have h0 : (a k : ℤ) + 1 = 2^(k+1) := by exact_mod_cast odd_value k (by omega) ⟨d, hd⟩
-    have h2 : (a (k+2) : ℤ) + 1 = 2^(k+2+1) := by exact_mod_cast odd_value (k+2) (by omega) ⟨d+1, by omega⟩
-    have h4 : (a (k+4) : ℤ) + 1 = 2^(k+4+1) := by exact_mod_cast odd_value (k+4) (by omega) ⟨d+2, by omega⟩
-    norm_num [pow_succ] at h0 h2 h4
-    linarith
-
-private theorem gen : A = (1 + 2 * X - 5 * X ^ 2 + 5 * X ^ 3 + 4 * X ^ 4 - 4 * X ^ 5) *
-      ((1 - X) * (1 + X) * (1 - 2 * X) * (1 + 2 * X))⁻¹ := by
-  let D : PowerSeries ℚ := (1-X)*(1+X)*(1-2*X)*(1+2*X)
-  have hd : constantCoeff D ≠ 0 := by simp [D]
-  have h : A * D = 1 + 2*X - 5*X^2 + 5*X^3 + 4*X^4 - 4*X^5 := by
-    rw [show A * D = A - C 5 * (A * X^2) + C 4 * (A * X^4) by simp only [D, map_ofNat]; ring]
-    have reshape : 1 + 2*X - 5*X^2 + 5*X^3 + 4*X^4 - 4*X^5 =
-        (1 : PowerSeries ℚ) + C 2 * X^1 - C 5 * X^2 + C 5 * X^3 + C 4 * X^4 - C 4 * X^5 := by
-      simp only [map_ofNat]; ring
-    rw [reshape]
-    ext n
-    simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_one, coeff_X_pow, A, coeff_mk]
-    rcases Nat.lt_or_ge n 6 with small | large
-    · have h0 : a 0 = 1 := by decide
-      have h1 : a 1 = 2 := by decide
-      have h2 : a 2 = 0 := even_value _ (by decide) (by decide)
-      have h3 : a 3 = 15 := by have := odd_value 3 (by decide) (by decide); omega
-      have h4 : a 4 = 0 := even_value _ (by decide) (by decide)
-      have h5 : a 5 = 63 := by have := odd_value 5 (by decide) (by decide); omega
-      interval_cases n <;> norm_num [h0,h1,h2,h3,h4,h5]
-    · simp only [if_pos (show 2 ≤ n by omega), if_pos (show 4 ≤ n by omega),
-        show n ≠ 0 by omega, show n ≠ 1 by omega, show n ≠ 2 by omega, show n ≠ 3 by omega,
-        show n ≠ 4 by omega, show n ≠ 5 by omega, if_false]
-      have hr : (a n : ℚ) = 5 * a (n-2) - 4 * a (n-4) := by exact_mod_cast rec' n (by omega)
-      simp (disch := omega) [coeff_C]
-      split_ifs <;> first | omega | linarith
-  change A = _ * D⁻¹
-  rw [← h, mul_assoc, PowerSeries.mul_inv_cancel _ hd, mul_one]
+  · simp (disch := first | omega | apply Nat.even_iff.mpr; omega) [even_value]
+  · qify
+    simp (disch := first | omega | apply Nat.odd_iff.mpr; omega) only [odd_formula, pow_add]
+    ring
 
 end RuleFive
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a277928.main :=
-  ⟨fun n hn he => by simp [RuleFive.even_value n hn he],
-    RuleFive.odd_formula, RuleFive.rec', RuleFive.gen⟩
+open RuleFive in
+theorem OMA.solution : type_of% @OMA.S_oeis_a277928.main := by
+  refine ⟨fun n hn he => by simp [even_value n hn he], odd_formula, rec', ?_⟩
+  rw [eq_mul_inv_iff_mul_eq (by simp), show ((1 - X) * (1 + X) * (1 - 2 * X) * (1 + 2 * X) : ℚ⟦X⟧) = 1 - 5 * X ^ 2 + 4 * X ^ 4 by ring,
+    show (1 + 2 * X - 5 * X ^ 2 + 5 * X ^ 3 + 4 * X ^ 4 - 4 * X ^ 5 : ℚ⟦X⟧) = 1 + 2 * X ^ 1 - 5 * X ^ 2 + 5 * X ^ 3 + 4 * X ^ 4 - 4 * X ^ 5 by ring]
+  ext n
+  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
+    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_C, coeff_one, A, coeff_mk]
+  rcases Nat.lt_or_ge n 6 with hn | hn
+  · have h2 : a 2 = 0 := even_value _ (by decide) (by decide)
+    have h3 : a 3 = 15 := by have := odd_value 3 (by decide) (by decide); omega
+    have h4 : a 4 = 0 := even_value _ (by decide) (by decide)
+    have h5 : a 5 = 63 := by have := odd_value 5 (by decide) (by decide); omega
+    interval_cases n <;> norm_num [h2, h3, h4, h5, show a 0 = 1 by decide, show a 1 = 2 by decide]
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
+    have h := rec' (m + 6) (by omega)
+    simp (disch := omega) only [Nat.reduceSubDiff, if_pos, if_neg] at h ⊢
+    qify at h
+    linear_combination h

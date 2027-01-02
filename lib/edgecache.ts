@@ -98,13 +98,20 @@ function recall<T>(key: string): Entry<T> | undefined {
   return undefined;
 }
 
-function remember(key: string, e: Entry<unknown>) {
+function drop(key: string) {
   for (const pool of [LARGE, SMALL]) {
     const old = pool.map.get(key);
     if (!old) continue;
     pool.map.delete(key);
     pool.chars -= old.chars ?? 0;
   }
+}
+
+function remember(key: string, e: Entry<unknown>) {
+  if (PARTS_OF.size) dropPartsOf(key); // (LIST_PARTS: one form of a list per isolate, its one copy or its parts)
+  drop(oldKey(key));
+  drop(textKey(key)); // (one form of a key per isolate: the parsed value replaces the text of sharedCopy)
+  drop(key);
   const pool = (e.chars ?? 0) >= LARGE_CHARS ? LARGE : SMALL;
   pool.map.set(key, e);
   pool.chars += e.chars ?? 0;
@@ -115,14 +122,20 @@ function remember(key: string, e: Entry<unknown>) {
   }
 }
 
+// Strict reads can discard an expired list before allocating its rows, even when both tiers kept it.
+// Other formats still take the normal JSON path. Recheck freshness after reading as usual.
+function expired(text: string, cutoff: number | undefined): boolean {
+  return cutoff !== undefined && text.length >= LARGE_CHARS && (sharedText(text)?.at ?? Infinity) <= cutoff;
+}
+
 /** The data centre's copy of a key (stored by any isolate there), or null. */
-async function fromColo<T>(req: Request): Promise<Entry<T> | null> {
+async function fromColo<T>(req: Request, cutoff?: number): Promise<Entry<T> | null> {
   const cache = edgeCache();
   if (!cache) return null;
   const hit = await cache.match(req).catch(() => undefined);
   if (!hit) return null;
   const text = await hit.text().catch(() => null);
-  if (text === null) return null;
+  if (text === null || expired(text, cutoff)) return null;
   try {
     const e = JSON.parse(text) as Entry<T> | null;
     if (e && typeof e === "object") e.chars = charsOf(text);
@@ -132,11 +145,89 @@ async function fromColo<T>(req: Request): Promise<Entry<T> | null> {
   }
 }
 
+/**
+ * The global tier (opts.global): Workers KV, one copy for the whole network, between the data centre's cache and the
+ * computation. The data centre's cache is per data centre, so every data centre recomputed each value itself once per
+ * ttl: for the reads merged with the ledger (lib/db.ts ledgerCached) that is a rebuild of the whole ledger, 2-6 s of
+ * CPU inside the request of whoever came first (9 Dec: the "24 hours" / "10 min" tabs of /contributors took 8-13 s in
+ * quiet data centres while busy ones had the same board ready). A copy any data centre computed within ttl is now used
+ * as is; its `at` (when it was computed) decides freshness exactly as in the data centre's cache, so no value is used
+ * older than it would be otherwise. KV is eventually consistent (about a minute): at worst a data centre does not see a
+ * newer copy yet and computes the value itself, as before. Writes go after the response (waitUntil), one per key per
+ * computation; values over KV_MAX_CHARS are never written.
+ */
+type KVText = { get(k: string, o: { type: "text"; cacheTtl?: number }): Promise<string | null>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> };
+export const KV_MAX_CHARS = 20_000_000;
+export const kvJsonKey = (key: string) => `json1:${key}`;
+
+function globalKV(): KVText | null {
+  try {
+    const env = (cfWorkers as unknown as { env?: { DESK_KV?: KVText } }).env;
+    return env?.DESK_KV ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The network's copy of a key (stored by any data centre), or null (also on any error). */
+async function fromKV<T>(key: string, cutoff?: number): Promise<{ e: Entry<T>; text: string } | null> {
+  const store = globalKV();
+  if (!store) return null;
+  try {
+    const text = await store.get(kvJsonKey(key), { type: "text", cacheTtl: 30 });
+    if (typeof text !== "string" || expired(text, cutoff)) return null;
+    const e = JSON.parse(text) as Entry<T> | null;
+    if (!e || typeof e !== "object" || typeof e.at !== "number") return null;
+    e.chars = charsOf(text);
+    return { e, text };
+  } catch {
+    return null;
+  }
+}
+
+/** Stores a copy read from KV in the data centre's cache too (after the response), so the data centre's other
+ * isolates find it there. Kept ttl + keep seconds, as computeAndStore does. */
+function shareWithColo(req: Request, body: string, ttl: number, keep: number) {
+  const cache = edgeCache();
+  if (!cache) return;
+  inBackground(cache.put(req, new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl + keep}` } })), "cachedJSON colo put");
+}
+
+/** The newest of the data centre's copy and (global keys) the network's: the network's is read only when the data
+ * centre has none within ttl. A copy from KV within ttl is also stored in the data centre's cache. */
+async function fromShared<T>(key: string, req: Request, ttl: number, keep: number, global: boolean, staleFor = 0): Promise<Entry<T> | null> {
+  const cutoff = global && staleFor === 0 ? Date.now() - ttl * 1000 : undefined;
+  const got = await fromColo<T>(req, cutoff);
+  if (!global || (got && ageOf(got) < ttl * 1000)) return got;
+  const kv = await fromKV<T>(key, cutoff);
+  if (!kv || (got && got.at >= kv.e.at)) return got;
+  if (ageOf(kv.e) < ttl * 1000 && !newerShown(key, kv.e.at)) shareWithColo(req, kv.text, ttl, keep);
+  return kv.e;
+}
+
+// A timestamp alone cannot tell us whether the reader could use this copy. A slow
+// response must not replace a newer list already shown, even if it is held as text.
+const shown = new WeakSet<object>();
+export function shownCopy(copy: object) { shown.add(copy); }
+function newerShown(key: string, at: number) {
+  for (const k of [key, textKey(key), oldKey(key)]) {
+    const e = peek<object>(k);
+    if (e && e.at > at && shown.has(e.value)) return true;
+  }
+  return false;
+}
+
+// A late shared hit can answer its own request without replacing a newer local copy.
+function rememberShared(key: string, entry: Entry<unknown>, global: boolean) {
+  if (!global || !newerShown(key, entry.at)) remember(key, entry);
+}
+
 /** Computes the value and stores it in this isolate and in the data centre's cache (kept ttl + keep seconds there, so
- * that readers with staleFor can still use it once it is past ttl; its `at` decides freshness, not the cache's age). */
-async function computeAndStore<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>): Promise<T> {
+ * that readers with staleFor can still use it once it is past ttl; its `at` decides freshness, not the cache's age);
+ * a global key also in KV (after the response). */
+async function computeAndStore<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false, writes?: Promise<boolean>[], madeAt?: number): Promise<T> {
   const value = await compute();
-  const at = Date.now();
+  const at = madeAt ?? Date.now();
   const cache = edgeCache();
   let body: string | null = null;
   let failed: unknown = null;
@@ -146,6 +237,14 @@ async function computeAndStore<T>(key: string, req: Request, ttl: number, keep: 
     failed = e;
   }
   remember(key, { at, value, chars: body === null ? 0 : charsOf(body) });
+  const store = global && body !== null && body.length <= KV_MAX_CHARS ? globalKV() : null;
+  if (store && body !== null) {
+    const text = body;
+    // KV's shortest expiration is 60 s; `at` still decides freshness.
+    const put = (async () => store.put(kvJsonKey(key), text, { expirationTtl: Math.max(60, ttl + keep) }))();
+    writes?.push(put.then(() => true, () => false));
+    inBackground(put, "cachedJSON kv put");
+  }
   if (cache) {
     if (body === null) throw failed;
     await cache
@@ -155,14 +254,79 @@ async function computeAndStore<T>(key: string, req: Request, ttl: number, keep: 
   return value;
 }
 
+/** When the network's copy of a global key was made (ms), or 0 without one (or on any error). Only the start of the copy is
+ * read, never the whole text: the largest is about 10 MB. */
+export async function globalCopyAt(key: string): Promise<number> {
+  try {
+    const env = (cfWorkers as unknown as { env?: { DESK_KV?: { get(k: string, o: { type: "stream"; cacheTtl?: number }): Promise<ReadableStream<Uint8Array> | null> } } }).env;
+    const body = await env?.DESK_KV?.get(kvJsonKey(key), { type: "stream", cacheTtl: 30 });
+    return body ? await copyMadeAt(body) : 0;
+  } catch {
+    return 0;
+  }
+}
+/** When a copy was made, from its first bytes; the rest is not read. 0 when it is not one, or on any error. like: how a copy of another
+ * form begins (lib/profileslicekv.ts). */
+export async function copyMadeAt(body: ReadableStream<Uint8Array>, like = HEAD): Promise<number> {
+  try {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let head = "";
+    while (head.length < 40) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head += decoder.decode(value.subarray(0, 64), { stream: true });
+    }
+    await reader.cancel().catch(() => undefined);
+    return Number(like.exec(head)?.[1] ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Computes a global key again before its copy is past ttl and shares it like any computation, whatever copies there are
+ * (lib/db.ts renewLedgerMerges, from the cron). ok false (a fallback) is not shared, as in cachedIfOk: the copies stay as
+ * they are. keep: the key's keepFor or staleFor. Answers whether the value was shared. writes, when given, receives the KV
+ * write (true once it is stored, false when it failed), for a caller that must not go on before it. madeAt: the copy's date, when what it
+ * is made from is older than this moment.
+ */
+export async function renewGlobal<T>(key: string, ttl: number, keep: number, compute: () => Promise<{ value: T; ok: boolean }>, writes?: Promise<boolean>[], madeAt?: number): Promise<boolean> {
+  const { value, ok } = await compute();
+  if (!ok) return false;
+  await computeAndStore(key, jsonCacheRequest(key), ttl, keep, async () => value, true, writes, madeAt);
+  drop(key);   // the copy is in the shared caches; this isolate does not keep it in memory
+  return true;
+}
+
+/**
+ * renewGlobal for a copy whose text is already made, as UTF-8 (lib/leansolved.ts: the merged solved list, 15 MB, which is then never
+ * held as a value with its text beside it). body: exactly the bytes of JSON.stringify({ at, value }); chars: that text's length.
+ * Stored where computeAndStore stores it, with the same times: the network's copy (its write goes to `writes`: true once stored) and
+ * the data centre's. This isolate keeps no form of the key. False, and nothing written: the text is over KV_MAX_CHARS, or there is
+ * no KV (the caller's copy is the network's, or none).
+ */
+export async function renewGlobalBytes(key: string, ttl: number, keep: number, body: Uint8Array, chars: number, writes: Promise<boolean>[]): Promise<boolean> {
+  const store = chars <= KV_MAX_CHARS ? globalKV() as unknown as { put(k: string, v: Uint8Array, o?: { expirationTtl?: number }): Promise<void> } | null : null;
+  if (!store) return false;
+  for (const k of [oldKey(key), textKey(key), key]) drop(k);
+  const put = (async () => store.put(kvJsonKey(key), body, { expirationTtl: Math.max(60, ttl + keep) }))();
+  writes.push(put.then(() => true, () => false));
+  inBackground(put, "cachedJSON kv put");
+  await edgeCache()
+    ?.put(jsonCacheRequest(key), new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl + keep}` } }))
+    .catch(() => undefined);
+  return true;
+}
+
 /** A copy another isolate of the data centre stored within ttl is used as is; only without one is the value computed. */
-async function fromColoOrCompute<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>): Promise<T> {
-  const got = await fromColo<T>(req);
+async function fromColoOrCompute<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false): Promise<T> {
+  const got = await fromShared<T>(key, req, ttl, keep, global);
   if (got && ageOf(got) < ttl * 1000) {
-    remember(key, got);
+    rememberShared(key, got, global);
     return got.value;
   }
-  return computeAndStore(key, req, ttl, keep, compute);
+  return computeAndStore(key, req, ttl, keep, compute, global);
 }
 
 /**
@@ -198,11 +362,11 @@ function track<T>(key: string, run: () => Promise<T>): Flight | null {
 /** Starts a background recomputation (after the response, through waitUntil) unless one of this key is running. False
  * when it cannot (no waitUntil in this runtime or request, or too many keys tracked): the caller then waits for the
  * value (joining the computation if one was started). */
-function refreshLater<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>): boolean {
+function refreshLater<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false): boolean {
   const later = waitUntilFn();
   if (!later) return false;
   if (liveRefresh(key)) return true;
-  const f = track(key, () => fromColoOrCompute(key, req, ttl, keep, compute));
+  const f = track(key, () => fromColoOrCompute(key, req, ttl, keep, compute, global));
   if (!f) return false;
   try {
     later(f.p.catch((e) => console.error("cachedJSON refresh", key, e)));
@@ -215,17 +379,17 @@ function refreshLater<T>(key: string, req: Request, ttl: number, keep: number, c
 /** Waits for the computation of key running in this isolate, or runs one (tracked, so a refresh does not repeat it).
  * Only keys kept past ttl (keepFor/staleFor) are tracked: no other key is ever refreshed in the background, and those
  * behave exactly as before. */
-function computeOrJoin<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>): Promise<T> {
-  if (keep <= 0) return computeAndStore(key, req, ttl, keep, compute);
+function computeOrJoin<T>(key: string, req: Request, ttl: number, keep: number, compute: () => Promise<T>, global = false): Promise<T> {
+  if (keep <= 0) return computeAndStore(key, req, ttl, keep, compute, global);
   const r = liveRefresh(key);
   if (r) {
     return (r.p as Promise<T>).catch((e) => {
       if (crossRequest(e) && REFRESHING.get(key) === r) REFRESHING.delete(key);
-      return computeAndStore(key, req, ttl, keep, compute);
+      return computeAndStore(key, req, ttl, keep, compute, global);
     });
   }
-  const f = track(key, () => computeAndStore(key, req, ttl, keep, compute));
-  return f ? (f.p as Promise<T>) : computeAndStore(key, req, ttl, keep, compute);
+  const f = track(key, () => computeAndStore(key, req, ttl, keep, compute, global));
+  return f ? (f.p as Promise<T>) : computeAndStore(key, req, ttl, keep, compute, global);
 }
 
 /**
@@ -237,9 +401,14 @@ function computeOrJoin<T>(key: string, req: Request, ttl: number, keep: number, 
  * keepFor (seconds, default staleFor): how long past ttl the data centre keeps its copy, for readers of the same key
  * that pass staleFor. A reader without staleFor whose key is being refreshed in the background waits for that refresh
  * instead of computing the value a second time.
+ * global (default false): the value is the same in every data centre (no per-request or per-place input), and is also
+ * kept in Workers KV for the whole network (see globalKV): a data centre without a copy within ttl uses the network's
+ * before computing one. For values computed at a real cost only (one KV write per computation).
  */
-export async function cachedJSON<T>(key: string, ttl: number, compute: () => Promise<T>, opts: { staleFor?: number; keepFor?: number } = {}): Promise<T> {
+export async function cachedJSON<T>(key: string, ttl: number, compute: () => Promise<T>,
+  opts: { staleFor?: number; keepFor?: number; global?: boolean } = {}): Promise<T> {
   const staleFor = Math.max(0, opts.staleFor ?? 0);
+  const global = opts.global === true;
   const keep = Math.max(staleFor, opts.keepFor ?? 0);
   const m = recall<T>(key);
   if (m && ageOf(m) < ttl * 1000) return m.value;
@@ -249,23 +418,159 @@ export async function cachedJSON<T>(key: string, ttl: number, compute: () => Pro
   if (running) return running;
   const req = jsonCacheRequest(key);
   const p = (async () => {
-    const got = await fromColo<T>(req);
+    const got = await fromShared<T>(key, req, ttl, keep, global, staleFor);
     if (got && ageOf(got) < ttl * 1000) {
-      remember(key, got);
+      rememberShared(key, got, global);
       return got.value;
     }
     if (staleFor > 0) {
       const mine = recall<T>(key);
       const best = mine && (!got || mine.at >= got.at) ? mine : got;
-      if (best && ageOf(best) < (ttl + staleFor) * 1000 && refreshLater(key, req, ttl, keep, compute)) {
-        if (best !== mine) remember(key, best);
+      if (best && ageOf(best) < (ttl + staleFor) * 1000 && refreshLater(key, req, ttl, keep, compute, global)) {
+        if (best !== mine) rememberShared(key, best, global);
         return best.value;
       }
     }
-    return computeOrJoin(key, req, ttl, keep, compute);
+    return computeOrJoin(key, req, ttl, keep, compute, global);
   })().finally(() => { if (INFLIGHT.get(flight)?.p === p) INFLIGHT.delete(flight); });
   INFLIGHT.set(flight, { p, at: Date.now() });
   return p as Promise<T>;
+}
+
+/** A shared copy as JSON text: JSON.stringify({ at, value }), and when it was made. The offsets and index belong to this text only. */
+export type SharedText = {
+  at: number; readonly text: string;
+  objects?: { start: number; end: number };
+  uses?: number; index?: { heads: Int32Array; rows: Int32Array } | null;
+};
+const HEAD = /^\{"at":(\d+),"value":/;
+
+/** The text of a shared copy with the time it was made, or null when it is not one. */
+export function sharedText(text: unknown): SharedText | null {
+  if (typeof text !== "string" || !text.endsWith("}")) return null;
+  const m = HEAD.exec(text.slice(0, 40));
+  return m ? { at: Number(m[1]), text } : null;
+}
+
+/** The key of a text in the pools above, next to the parsed values and within the same bounds. */
+const textKey = (key: string) => `${key}#text`;
+const TEXT_FLIGHTS = new Map<string, Flight & { ttl?: number }>();
+
+// A 5-minute reader cannot use a 35-minute answer, or vice versa if the first found nothing.
+// Wait for the first lookup, then check the stored copy under the second reader's limit.
+function joinTextFlight<T>(key: string, ttl: number | undefined, again: () => Promise<T>): Promise<T> | null {
+  const same = TEXT_FLIGHTS.get(key)?.ttl === ttl;
+  const running = joinFlight(TEXT_FLIGHTS, key, again);
+  return running && !same ? running.then(again) : running;
+}
+
+/**
+ * The shared copy of a cachedJSON key as it is stored, for a reader that needs a few rows of a large list
+ * (lib/nearrows.ts): this isolate's parsed value when it has one ({ value }), else the text of the data centre's copy or
+ * (global keys) the network's, not parsed. Only a copy within ttl, exactly as cachedJSON without staleFor; null when there
+ * is none, and the reader then calls cachedJSON, which computes and shares it as before. keep: the key's keepFor, for the
+ * copy handed from KV to the data centre. The text is kept in this isolate until it is past ttl, in the pool of its size
+ * like a parsed value.
+ */
+export async function sharedCopy<T>(key: string, ttl: number, keep = 0): Promise<{ value: T } | SharedText | null> {
+  const fresh = (e: { at: number } | null | undefined) => !!e && ageOf(e) < ttl * 1000;
+  const parsed = recall<T>(key);
+  if (parsed && fresh(parsed)) return { value: parsed.value };
+  const mine = recall<SharedText>(textKey(key));
+  if (mine && fresh(mine)) return mine.value;
+  drop(textKey(key));
+  const running = joinTextFlight(key, ttl, () => sharedCopy<T>(key, ttl, keep));
+  if (running) return running;
+  const p = (async (): Promise<{ value: T } | SharedText | null> => {
+    const req = jsonCacheRequest(key);
+    const hit = await edgeCache()?.match(req).catch(() => undefined);
+    let t = hit ? sharedText(await hit.text().catch(() => null)) : null;
+    if (!fresh(t)) {
+      t = sharedText(await globalKV()?.get(kvJsonKey(key), { type: "text", cacheTtl: 30 }).catch(() => null));
+      if (!t || !fresh(t)) return null;
+      if (!newerShown(key, t.at)) shareWithColo(req, t.text, ttl, keep);
+    }
+    const now = recall<T>(key); // (parsed by another reader while this one waited)
+    if (now && fresh(now)) return { value: now.value };
+    if (newerShown(key, t!.at)) return t;
+    drop(key); // (a parsed copy past its ttl: the fresh text replaces it)
+    drop(oldKey(key));
+    remember(textKey(key), { at: t!.at, value: t, chars: charsOf(t!.text) });
+    return t;
+  })().finally(() => { if (TEXT_FLIGHTS.get(key)?.p === p) TEXT_FLIGHTS.delete(key); });
+  TEXT_FLIGHTS.set(key, { p, at: Date.now(), ttl });
+  return p;
+}
+
+/** The key of an old copy's text (keptCopy) in the pools above. */
+const oldKey = (key: string) => `${key}#old`;
+const LOOKED = new Map<string, number>();
+/** Under 5 minutes old a copy is taken as it is, as everywhere (no read more than before); past that, the shared ones are looked at. */
+const FRESH_MS = 300_000, LOOK_MS = 30_000;
+
+/**
+ * The newest shared copy of a global key under maxMs old, for a page that says how old its figures are: never computes anything (24 Dec
+ * 2026: with copies over 5 minutes old, one page built the whole ledger, 256 MB, and took every other request of its isolate down with it,
+ * Error 1102). The data centre's and the network's copies are compared by their first bytes, so only one of them is ever read whole, and
+ * at most every 30 seconds. as "text": not parsed ({ value } when this isolate has it parsed).
+ */
+export function keptCopy<T>(key: string, maxMs: number, as: "text"): Promise<{ at: number; value: T } | SharedText | null>;
+export function keptCopy<T>(key: string, maxMs: number, as: "value"): Promise<{ at: number; value: T } | null>;
+export async function keptCopy<T>(key: string, maxMs: number, as: "text" | "value"): Promise<{ at: number; value: T } | SharedText | null> {
+  const mine = (): { at: number; value: T } | SharedText | null => {
+    const v = recall<T>(key), parsed = v ? { at: v.at, value: v.value } : null;
+    if (as === "value") return parsed;
+    // (the newest form: never one older than what this isolate already showed)
+    return [parsed, recall<SharedText>(textKey(key))?.value, recall<SharedText>(oldKey(key))?.value].reduce<{ at: number; value: T } | SharedText | null>(
+      (a, b) => (b && b.at > (a?.at ?? 0) ? b : a), null);
+  };
+  const good = (c: { at: number } | null): c is { at: number } => !!c && ageOf(c) < maxMs;
+  const have = mine();
+  if (good(have) && (ageOf(have) < FRESH_MS || Date.now() - (LOOKED.get(`${as} ${key}`) ?? 0) < LOOK_MS)) return have;
+  const flight = `${key}\u0000kept ${as}`;
+  // Only the parts index has different solved-list age limits in this reader.
+  const ttl = key.endsWith(":parts") ? maxMs / 1000 : undefined;
+  const running = joinTextFlight(flight, ttl, () => (as === "text" ? keptCopy<T>(key, maxMs, "text") : keptCopy<T>(key, maxMs, "value")));
+  if (running) return running;
+  const p = (async (): Promise<{ at: number; value: T } | SharedText | null> => {
+    const req = jsonCacheRequest(key), cache = edgeCache(), look = Date.now();
+    const colo = async () => cache?.match(req).catch(() => undefined);
+    const near = await colo().then((r) => (r?.body ? copyMadeAt(r.body) : 0));
+    // (the network's is billed: asked for only when the data centre's is over 5 minutes old, as cachedJSON does)
+    const far = good({ at: near }) && Date.now() - near < FRESH_MS ? 0 : await globalCopyAt(key);
+    const best = Math.max(near, far), held = mine();
+    if (held && held.at >= best) { LOOKED.set(`${as} ${key}`, look); return good(held) ? held : null; }
+    if (!good({ at: best })) return null;
+    const text = far > near ? await globalKV()?.get(kvJsonKey(key), { type: "text", cacheTtl: 30 }).catch(() => null) : await (await colo())?.text().catch(() => null);
+    const t = sharedText(text);
+    if (!good(t)) return good(held) ? held : null;
+    // (the data centre's other isolates then find it there; kept as long as it may be shown)
+    if (far > near && !newerShown(key, t.at)) shareWithColo(req, t.text, Math.ceil((maxMs - ageOf(t)) / 1000), 0);
+    LOOKED.set(`${as} ${key}`, look);
+    const now = mine();
+    if (good(now) && now.at >= t.at) return now; // (another reader stored a newer one while this one waited)
+    if (as === "text") {
+      drop(key); // (the older forms: they would be shown again after this one)
+      drop(textKey(key));
+      remember(oldKey(key), { at: t.at, value: t, chars: charsOf(t.text) });
+      return t;
+    }
+    const { value } = JSON.parse(t.text) as { value: T };
+    remember(key, { at: t.at, value, chars: charsOf(t.text) });
+    return { at: t.at, value };
+  })().finally(() => { if (TEXT_FLIGHTS.get(flight)?.p === p) TEXT_FLIGHTS.delete(flight); });
+  TEXT_FLIGHTS.set(flight, { p, at: Date.now(), ttl });
+  return p;
+}
+
+/** When the copy that keptCopy would give was made, from its first bytes: nothing is read whole or parsed. 0 without one. */
+export async function keptCopyAt(key: string, maxMs: number): Promise<number> {
+  const mine = Math.max(0, ...[key, textKey(key), oldKey(key)].map((k) => recall<unknown>(k)?.at ?? 0));
+  const fresh = (at: number) => Date.now() - at < FRESH_MS;
+  if (fresh(mine)) return mine;
+  const near = await edgeCache()?.match(jsonCacheRequest(key)).then((r) => (r?.body ? copyMadeAt(r.body) : 0)).catch(() => 0) ?? 0;
+  const at = Math.max(mine, near, fresh(near) ? 0 : await globalCopyAt(key));
+  return Date.now() - at < maxMs ? at : 0;
 }
 
 /** A computed value cachedIfOk may not share: carried through cachedJSON as a rejection, so nothing stores it. */
@@ -287,7 +592,7 @@ const UNSHARED_MS = 30_000;
  * failure is neither recomputed on every request nor served for the whole ttl.
  */
 export async function cachedIfOk<T>(key: string, ttl: number, compute: () => Promise<{ value: T; ok: boolean }>,
-  opts: { staleFor?: number; keepFor?: number } = {}): Promise<{ value: T; ok: boolean }> {
+  opts: { staleFor?: number; keepFor?: number; global?: boolean } = {}): Promise<{ value: T; ok: boolean }> {
   const f = UNSHARED.get(key) as Entry<T> | undefined;
   if (f && ageOf(f) < UNSHARED_MS) return { value: f.value, ok: false };
   try {
@@ -304,4 +609,169 @@ export async function cachedIfOk<T>(key: string, ttl: number, compute: () => Pro
     UNSHARED.set(key, { at: Date.now(), value: e.value });
     return { value: e.value as T, ok: false };
   }
+}
+
+// ---- (LIST_PARTS) a list kept in parts (lib/listparts.ts): the stores' side ----
+
+/** The parts outlive their index by this (seconds): an index that can still be read never names a part that has run out. */
+const PART_GRACE_S = 600;
+/** A part handed from KV to the data centre stays there this long: its key carries its list's date, nothing is ever written over it. */
+const PART_SHARE_S = 6 * 3600;
+type KVBytes = { put(k: string, v: Uint8Array | string, o?: { expirationTtl?: number }): Promise<void> };
+// The names and the form of a list's parts are lib/listparts.ts's (partsKey, partKey, PartInfo, PartsIndex). They are written again
+// here, not imported: this file imports nothing of the site, and tests load it alone. tests/list-parts.test.mjs reads through
+// lib/listparts.ts what is stored here, and fails if the two ever differ.
+const partsKey = (key: string) => `${key}:parts`, partKey = (key: string, k: string) => `${key}:part:${k}`;
+type PartInfo = { k: string; rows: number; chars: number; bytes: number; near: string };
+type PartsIndex = { v: 1; rows: number; gen: string; parts: PartInfo[] };
+/** No part over this is stored (KV takes 25 MiB a value; a part is about 3.7 MB). */
+const PART_MAX_BYTES = 20_000_000;
+/** A word for one attempt to store a list, that no other attempt has: the moment, and 64 bits drawn at random. */
+function attemptWord(): string {
+  const r = crypto.getRandomValues(new Uint32Array(2));
+  return `${Date.now().toString(36)}${r[0].toString(16).padStart(8, "0")}${r[1].toString(16).padStart(8, "0")}`;
+}
+
+/**
+ * Stores a list in parts, then the index that names them (the only key written over): the network's copies, each one waited for, and
+ * the data centre's. sizes: each part's rows and bytes, first part first; make(i): that part's text as UTF-8,
+ * `{"at":at,"value":[…]}`, its length in characters and its `near`, made when it is its turn (one part is held at a time). The caller has checked the date
+ * (never over a newer list). False: the index was not stored, so no reader sees any of it (a part over PART_MAX_BYTES, no KV, a
+ * write that failed); the parts written before that run out by themselves. This isolate keeps no form of the list.
+ * Every attempt writes under keys of its own (`<at>.<a word of this attempt>.<i>`, the index's `gen`): the list's date is its
+ * inputs', and a later attempt can make another list of the same date after this one failed; a part left in a data centre's
+ * cache by one attempt is then never read for the other.
+ * still: asked once, after the last part and just before the index is written, whether no list as new or newer has been stored
+ * since the caller's own look (the parts take many writes; an attempt that stalled there must not put its index over a newer
+ * one's). Not true: the index is not written, and this attempt's parts run out by themselves.
+ */
+export async function renewListParts(key: string, ttl: number, keep: number, at: number, rows: number,
+  sizes: { rows: number; bytes: number }[], make: (i: number) => { body: Uint8Array; chars: number; near: string },
+  still?: () => Promise<boolean>): Promise<boolean> {
+  const store = globalKV() as unknown as KVBytes | null, cache = edgeCache(), life = Math.max(60, ttl + keep);
+  if (!store || !sizes.length || sizes.some((s) => !(s.bytes > 0) || s.bytes > PART_MAX_BYTES)) return false;
+  const kept = (seconds: number) => ({ headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${seconds}` } });
+  const parts: PartInfo[] = [], gen = `${at}.${attemptWord()}`;
+  for (let i = 0; i < sizes.length; i++) {
+    const k = `${gen}.${i}`, { body, chars, near } = make(i);
+    if (body.length !== sizes[i].bytes) return false;
+    try { await store.put(kvJsonKey(partKey(key, k)), body, { expirationTtl: life + PART_GRACE_S }); } catch { return false; }
+    await cache?.put(jsonCacheRequest(partKey(key, k)), new Response(body, kept(life + PART_GRACE_S))).catch(() => undefined);
+    parts.push({ k, rows: sizes[i].rows, chars, bytes: sizes[i].bytes, near });
+  }
+  const index: PartsIndex = { v: 1, rows, gen, parts }, text = JSON.stringify({ at, value: index });
+  if (still && !(await still().catch(() => false))) return false;
+  try { await store.put(kvJsonKey(partsKey(key)), text, { expirationTtl: life }); } catch { return false; }
+  for (const k of [partsKey(key), oldKey(key), textKey(key), key]) drop(k);
+  dropParts(key);
+  await cache?.put(jsonCacheRequest(partsKey(key)), new Response(text, kept(life))).catch(() => undefined);
+  return true;
+}
+
+/** This isolate's part texts, least recently used first, bounded by size as the pools above are (a text with a character outside
+ * Latin-1 counts double): never more than the one copy's text took (17.8M characters on 1 Jan 2027), however long the list. */
+const PARTS = new Map<string, { of: string; at: number; value: SharedText; chars: number }>();
+const PARTS_MAX_CHARS = 20_000_000;
+let PARTS_CHARS = 0;
+function dropParts(key: string, but = -1) {
+  for (const [name, e] of PARTS) if (e.of === key && e.at !== but) { PARTS.delete(name); PARTS_CHARS -= e.chars; }
+}
+/** The names under which this isolate keeps a one copy (parsed, as text, the last one) of a list whose parts it holds -> that list's key. */
+const PARTS_OF = new Map<string, string>();
+/** A one copy of a list is about to be kept under `name`: the parts this isolate holds of that list go (lib/db.ts reads the one
+ * copy when the parts cannot be read or are older; both together would be the list twice in memory). */
+function dropPartsOf(name: string) {
+  const key = PARTS_OF.get(name);
+  if (key === undefined) return;
+  dropParts(key);
+  for (const n of [key, textKey(key), oldKey(key)]) PARTS_OF.delete(n);
+}
+/** How many characters of a list's parts this isolate holds (tests). */
+export const listPartsHeld = (key: string): number => { let n = 0; for (const e of PARTS.values()) if (e.of === key) n += e.chars; return n; };
+/** Without moving it in its pool. */
+const peek = <T>(key: string): Entry<T> | undefined => (LARGE.map.get(key) ?? SMALL.map.get(key)) as Entry<T> | undefined;
+/** When the newest form of a key that this isolate holds was made (0: none). Nothing is read. */
+export const heldAt = (key: string): number => Math.max(0, ...[key, textKey(key), oldKey(key)].map((k) => peek<unknown>(k)?.at ?? 0));
+/** This isolate's parsed value of a key, if it is the one made at `at`. */
+export const heldValue = <T>(key: string, at: number): T | null => { const e = peek<T>(key); return e && e.at === at ? e.value : null; };
+/** This isolate's text of a key's one copy (sharedCopy's, or the last one keptCopy took), if it is the one made at `at`. */
+export const heldText = (key: string, at: number): SharedText | null => {
+  for (const k of [textKey(key), oldKey(key)]) { const e = peek<SharedText>(k); if (e && e.at === at && e.value && typeof e.value.text === "string") return e.value; }
+  return null;
+};
+
+/**
+ * One part of the list made at `at`, as text, not parsed: this isolate's, else the data centre's, else the network's (then handed to
+ * the data centre). Null: it is not there, it is not a part of that list (its own first bytes say its date), or it is not whole (its
+ * length is not the one its index gives). hold false: not kept in this isolate (a reader that parses every part).
+ */
+export async function listPart(key: string, at: number, part: { k: string; chars: number }, hold = true): Promise<SharedText | null> {
+  const { k } = part, name = partKey(key, k), mine = PARTS.get(name);
+  const good = (t: SharedText | null): t is SharedText => !!t && t.at === at && t.text.length === part.chars;
+  if (mine) {
+    PARTS.delete(name);
+    PARTS.set(name, mine);
+    return mine.value;
+  }
+  const flight = `${name}\u0000${hold}`;
+  const running = joinFlight(TEXT_FLIGHTS, flight, () => listPart(key, at, part, hold));
+  if (running) return running;
+  const p = (async (): Promise<SharedText | null> => {
+    const req = jsonCacheRequest(name);
+    const hit = await edgeCache()?.match(req).catch(() => undefined);
+    let t = hit ? sharedText(await hit.text().catch(() => null)) : null;
+    if (!good(t)) {
+      t = sharedText(await globalKV()?.get(kvJsonKey(name), { type: "text", cacheTtl: 30 }).catch(() => null));
+      if (!good(t)) return null;
+      shareWithColo(req, t.text, PART_SHARE_S, 0);
+    }
+    if (!hold) return t;
+    // (one form of a list per isolate: what it holds of an older list goes)
+    for (const old of [key, textKey(key), oldKey(key)]) if ((peek<unknown>(old)?.at ?? at) < at) drop(old);
+    dropParts(key, at);
+    const chars = charsOf(t.text);
+    PARTS.set(name, { of: key, at, value: t, chars });
+    PARTS_CHARS += chars;
+    for (const n of [key, textKey(key), oldKey(key)]) PARTS_OF.set(n, key);
+    while (PARTS.size > 1 && PARTS_CHARS > PARTS_MAX_CHARS) {
+      const [first, e] = PARTS.entries().next().value as [string, { chars: number }];
+      PARTS.delete(first);
+      PARTS_CHARS -= e.chars;
+    }
+    return t;
+  })().finally(() => { if (TEXT_FLIGHTS.get(flight)?.p === p) TEXT_FLIGHTS.delete(flight); });
+  TEXT_FLIGHTS.set(flight, { p, at: Date.now() });
+  return p;
+}
+
+/**
+ * The whole list made at `at` as one value, put together from its parts read one after the other (no text of the whole list is ever
+ * held), and kept in this isolate where the one copy's parsed value is kept: same pool, same key, same bounds, so that every reader
+ * of that value finds it. Null: a part is missing, is of another list, or has not the rows its index says.
+ */
+export async function listPartsValue<T>(key: string, at: number, index: PartsIndex): Promise<T[] | null> {
+  const mine = heldValue<T[]>(key, at);
+  if (Array.isArray(mine)) return mine;
+  const flight = `${partsKey(key)}\u0000value ${at}`;
+  const running = joinFlight(TEXT_FLIGHTS, flight, () => listPartsValue<T>(key, at, index));
+  if (running) return running;
+  const p = (async (): Promise<T[] | null> => {
+    const all: T[] = [];
+    let chars = 0;
+    for (const part of index.parts) {
+      const t = await listPart(key, at, part, false);
+      if (!t) return null;
+      let rows: unknown;
+      try { rows = (JSON.parse(t.text) as { value: unknown }).value; } catch { return null; }
+      if (!Array.isArray(rows) || rows.length !== part.rows) return null;
+      for (const r of rows as T[]) all.push(r);
+      chars += charsOf(t.text);
+    }
+    if (heldAt(key) > at) return all; // (a newer list came to this isolate meanwhile: it stays)
+    dropParts(key);
+    remember(key, { at, value: all, chars });
+    return all;
+  })().finally(() => { if (TEXT_FLIGHTS.get(flight)?.p === p) TEXT_FLIGHTS.delete(flight); });
+  TEXT_FLIGHTS.set(flight, { p, at: Date.now() });
+  return p;
 }

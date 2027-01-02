@@ -1,17 +1,15 @@
 import OMAStatements.S_oeis_a107793
 
+/-!
+By @LRC07. Based on @jleguina's proof #24358 (Apache-2.0).
+The construction of N and the block decoding lemmas below are from that proof.
+We replace the periodicity argument by descent on both starting positions.
+The new conclusion excludes even an arbitrary pair of equal tails.
+-/
+
 namespace OMA.S_oeis_a107793
 
 /-! ### Definitions (as in the statement) -/
-
-
-
-
-
-
-
-
-
 
 /-! ### Generic facts about sums of block lengths -/
 
@@ -30,10 +28,6 @@ lemma bs_shift (h : ℕ → List ℕ) (Y : ℕ → ℕ) (j k : ℕ) :
 
 lemma bs_mono (h : ℕ → List ℕ) (Y : ℕ → ℕ) {k k' : ℕ} (hk : k ≤ k') : bs h Y k ≤ bs h Y k' :=
   Finset.sum_le_sum_of_subset (Finset.range_subset_range.mpr hk)
-
-lemma bs_congr (h : ℕ → List ℕ) {Y Y' : ℕ → ℕ} {k : ℕ} (hY : ∀ j < k, Y j = Y' j) :
-    bs h Y k = bs h Y' k :=
-  Finset.sum_congr rfl fun j hj => by rw [hY j (Finset.mem_range.mp hj)]
 
 /-- Every position lies in a block, when every block has at least one letter. -/
 lemma block_exists (h : ℕ → List ℕ) (Y : ℕ → ℕ) (hne : ∀ k, 1 ≤ (h (Y k)).length) (x : ℕ) :
@@ -85,20 +79,6 @@ lemma flatMap_length_ge (h : ℕ → List ℕ) (hne : ∀ x, 1 ≤ (h x).length)
     have := hne x
     omega
 
-lemma flatMap_length_eq (h : ℕ → List ℕ) (L : List ℕ) (Y : ℕ → ℕ)
-    (hY : ∀ j < L.length, L.getD j 0 = Y j) : (L.flatMap h).length = bs h Y L.length := by
-  induction L generalizing Y with
-  | nil => simp [bs]
-  | cons x L ih =>
-    have hx : x = Y 0 := by simpa using hY 0 (by simp)
-    have hY' : ∀ j < L.length, L.getD j 0 = Y (1 + j) := by
-      intro j hj
-      have := hY (j + 1) (by simp; omega)
-      simpa [add_comm] using this
-    rw [List.flatMap_cons, List.length_append, ih _ hY', List.length_cons, add_comm L.length 1,
-      bs_shift, hx]
-    simp [bs]
-
 lemma prefix_getD {A B : List ℕ} (h : A <+: B) {i : ℕ} (hi : i < A.length) :
     A.getD i 0 = B.getD i 0 := by
   obtain ⟨C, rfl⟩ := h
@@ -141,13 +121,6 @@ lemma bs_ge {Y : ℕ → ℕ} (hY : ∀ k, Letter (Y k)) (k : ℕ) : 4 * k ≤ b
   | zero => simp [bs]
   | succ k ih => rw [bs_succ]; have := sigma_len (hY k); omega
 
-lemma bs_strict {Y : ℕ → ℕ} (hY : ∀ k, Letter (Y k)) {k k' : ℕ} (h : k < k') :
-    bs sigma Y k < bs sigma Y k' := by
-  have h1 := bs_mono sigma Y (show k + 1 ≤ k' by omega)
-  rw [bs_succ] at h1
-  have := sigma_len (hY k)
-  omega
-
 lemma three_iff {X Y : ℕ → ℕ} (h : Img X Y) (x : ℕ) : X x = 3 ↔ ∃ k, x = bs sigma Y k := by
   obtain ⟨k, hk1, hk2⟩ := block_exists sigma Y (fun k => by have := sigma_len (h.1 k); omega) x
   rw [bs_succ] at hk2
@@ -173,80 +146,25 @@ lemma img_shift {X Y : ℕ → ℕ} (h : Img X Y) (j : ℕ) :
 
 lemma img_inj {X X' Y Y' : ℕ → ℕ} (hX : ∀ i, X i = X' i) (h : Img X Y) (h' : Img X' Y') :
     ∀ k, Y k = Y' k := by
-  have key : ∀ k, bs sigma Y k = bs sigma Y' k ∧ Y k = Y' k := by
+  -- The common positions of the 3s recover both strictly increasing
+  -- sequences of block boundaries. Their gaps determine the input letters.
+  have increasing {U V : ℕ → ℕ} (e : Img U V) : StrictMono (bs sigma V) := by
+    apply strictMono_nat_of_lt_succ
     intro k
-    induction k using Nat.strong_induction_on with
-    | _ k ih =>
-      have hbs : bs sigma Y k = bs sigma Y' k := by
-        rcases k with _ | k
-        · simp [bs]
-        · rw [bs_succ, bs_succ, (ih k (by omega)).1, (ih k (by omega)).2]
-      refine ⟨hbs, ?_⟩
-      apply sigma_len_inj (h.1 k) (h'.1 k)
-      -- the block length is the distance to the next 3
-      have next : ∀ {Z W : ℕ → ℕ}, Img Z W → Z (bs sigma W k + (sigma (W k)).length) = 3 := by
-        intro Z W hZ
-        have := hZ.2 (k + 1) 0 (by have := sigma_len (hZ.1 (k + 1)); omega)
-        rw [add_zero, bs_succ] at this
-        rw [this, sigma_zero (hZ.1 (k + 1))]
-      have inside : ∀ {Z W : ℕ → ℕ}, Img Z W → ∀ r, 0 < r → r < (sigma (W k)).length →
-          Z (bs sigma W k + r) ≠ 3 := by
-        intro Z W hZ r hr0 hr
-        rw [hZ.2 k r hr]
-        exact sigma_ne_three (hZ.1 k) hr0 hr
-      rcases lt_trichotomy (sigma (Y k)).length (sigma (Y' k)).length with hlt | heq | hgt
-      · exfalso
-        have a1 := next h
-        have a2 := inside h' (sigma (Y k)).length (by have := sigma_len (h.1 k); omega) hlt
-        rw [← hbs, ← hX] at a2
-        exact a2 a1
-      · exact heq
-      · exfalso
-        have a1 := next h'
-        have a2 := inside h (sigma (Y' k)).length (by have := sigma_len (h'.1 k); omega) hgt
-        rw [hbs, hX] at a2
-        exact a2 a1
-  exact fun k => (key k).2
-
-/-- A sigma-image of itself is not eventually periodic. -/
-lemma aperiodic {X : ℕ → ℕ} (h : Img X X) :
-    ∀ p, 1 ≤ p → ¬ ∃ a, ∀ i, X (a + i) = X (a + p + i) := by
-  intro p
-  induction p using Nat.strong_induction_on with
-  | _ p ih =>
-    rintro hp ⟨a, ha⟩
-    set s := bs sigma X a with hs
-    have hsa : a ≤ s := by have := bs_ge h.1 a; omega
-    have h3 : X s = 3 := (three_iff h s).mpr ⟨a, rfl⟩
-    have h3' : X (s + p) = 3 := by
-      have := ha (s - a)
-      rw [show a + (s - a) = s by omega, show a + p + (s - a) = s + p by omega] at this
-      rw [← this, h3]
-    obtain ⟨j', hj'⟩ := (three_iff h (s + p)).mp h3'
-    have hj : a < j' := by
-      by_contra hle
-      push_neg at hle
-      have := bs_mono sigma X hle
-      omega
-    have i1 := img_shift h a
-    have i2 := img_shift h j'
-    have heq : ∀ i, X (bs sigma X a + i) = X (bs sigma X j' + i) := by
-      intro i
-      rw [← hs, ← hj']
-      have := ha (s - a + i)
-      rw [show a + (s - a + i) = s + i by omega, show a + p + (s - a + i) = s + p + i by omega]
-        at this
-      exact this
-    have hper := img_inj heq i1 i2
-    have hb := bs_ge h.1
-    have hdiff : 4 * (j' - a) ≤ p := by
-      have e := bs_shift sigma X a (j' - a)
-      rw [show a + (j' - a) = j' by omega] at e
-      have := bs_ge (fun k => h.1 (a + k)) (j' - a)
-      omega
-    exact ih (j' - a) (by omega) (by omega) ⟨a, fun i => by
-      have := hper i
-      rw [this, show a + (j' - a) + i = j' + i by omega]⟩
+    rw [bs_succ]
+    have := sigma_len (e.1 k)
+    omega
+  have b : bs sigma Y = bs sigma Y' := by
+    apply (StrictMono.range_inj (increasing h) (increasing h')).mp
+    ext i
+    have e := three_iff h i
+    rw [hX, three_iff h' i] at e
+    simpa only [Set.mem_range,eq_comm] using e.symm
+  intro k
+  apply sigma_len_inj (h.1 k) (h'.1 k)
+  have := congrFun b (k+1)
+  rw [bs_succ,bs_succ,b] at this
+  omega
 
 /-! ### A275925 is a sigma-image of itself -/
 
@@ -318,13 +236,7 @@ lemma img_t : Img t t := by
   set K := bs sigma t k + r + k + 1 with hK
   have hTK : ∀ j < (T K).length, (T K).getD j 0 = t j := fun j hj => T_getD hj
   have hk : k < (T K).length := by have := T_len K; omega
-  have hlen : (T (K + 1)).length = bs sigma t (T K).length := by
-    rw [T_succ, flatMap_length_eq sigma (T K) t hTK]
-  have hpos : bs sigma t k + r < (T (K + 1)).length := by
-    rw [hlen]
-    have h1 := bs_mono sigma t (show k + 1 ≤ (T K).length by omega)
-    rw [bs_succ] at h1
-    omega
+  have hpos : bs sigma t k + r < (T (K + 1)).length := by have := T_len (K+1); omega
   rw [← T_getD hpos, T_succ]
   exact flatMap_getD_block sigma (T K) t hTK k r hk hr
 
@@ -476,22 +388,15 @@ lemma N_letter (j : ℕ) : Letter (N j) := by
 
 lemma N_zero : N 0 = 5 := rfl
 
-lemma N_one : N 1 = 6 := by
-  rw [← E_getD (K := 0) (by simp [E])]
-  rfl
-
 /-- N = 5 6 sigma(N). -/
 lemma img_N : Img (fun i => N (i + 2)) N := by
   refine ⟨N_letter, fun k r hr => ?_⟩
   set K := bs sigma N k + r + k + 1 with hK
   have hEK : ∀ j < (E K).length, (E K).getD j 0 = N j := fun j hj => E_getD hj
   have hk : k < (E K).length := by have := E_len K; omega
-  have hlen : ((E K).flatMap sigma).length = bs sigma N (E K).length :=
-    flatMap_length_eq sigma (E K) N hEK
   have hpos : bs sigma N k + r < ((E K).flatMap sigma).length := by
-    rw [hlen]
-    have h1 := bs_mono sigma N (show k + 1 ≤ (E K).length by omega)
-    rw [bs_succ] at h1
+    have := flatMap_length_ge sigma (fun x => by unfold sigma; split <;> simp) (E K)
+    have := E_len K
     omega
   have hpos' : bs sigma N k + r + 2 < (E (K + 1)).length := by
     simp only [E, List.length_append]
@@ -569,11 +474,6 @@ lemma Q_strict {n n' : ℕ} (h : n < n') : Q n < Q n' := by
   rw [bs_succ] at h1
   omega
 
-lemma Q_ge (n : ℕ) : n ≤ Q n := by
-  induction n with
-  | zero => simp [Q, bs]
-  | succ n ih => rw [Q_succ]; have := R_len (N_letter n); omega
-
 /-- u read on the explicit prefix [2, 3] ++ R-blocks of E K. -/
 lemma u_eq_E {x K : ℕ} (hx : x < 2 + ((E K).flatMap R).length) :
     u x = ([2, 3] ++ (E K).flatMap R ++ [1, 2, 3]).getD x 0 := by
@@ -583,115 +483,46 @@ lemma u_eq_E {x K : ℕ} (hx : x < 2 + ((E K).flatMap R).length) :
   simp only [List.length_append, List.length_cons, List.length_nil]
   omega
 
+lemma u_block (n r : ℕ) (hr : r < (R (N n)).length) :
+    u (2 + (Q n + r)) = (R (N n)).getD r 0 := by
+  let K := n + Q n + r
+  have he := E_len K
+  have h : Q n + r < ((E K).flatMap R).length := by
+    have := flatMap_length_ge R (fun x => by unfold R; split <;> simp) (E K)
+    omega
+  rw [u_eq_E (K := K) (by omega), List.append_assoc, List.getD_append_right _ _ _ _ (by simp)]
+  simp only [List.length_cons, List.length_nil, Nat.reduceAdd, Nat.add_sub_cancel_left]
+  rw [List.getD_append _ _ _ _ h]
+  exact flatMap_getD_block R (E K) N (fun _ hj => E_getD hj) n r (by omega) hr
+
 lemma u_one_iff (x : ℕ) : u x = 1 ↔ ∃ n, x = 2 + Q n := by
-  set K := x + 1 with hK
-  have hEK : ∀ j < (E K).length, (E K).getD j 0 = N j := fun j hj => E_getD hj
-  have hlenR : ((E K).flatMap R).length = Q (E K).length := flatMap_length_eq R (E K) N hEK
-  have hEl := E_len K
-  have hQbig : x < Q (E K).length := by have := Q_ge (E K).length; omega
-  have hux := u_eq_E (K := K) (x := x) (by rw [hlenR]; omega)
-  rcases Nat.lt_or_ge x 2 with hx2 | hx2
-  · constructor
-    · intro h
-      rw [hux] at h
-      interval_cases x <;> simp at h
-    · rintro ⟨n, hn⟩
-      omega
-  · obtain ⟨n, hn1, hn2⟩ := block_exists R N (fun k => by have := R_len (N_letter k); omega)
-      (x - 2)
-    have hnK : n < (E K).length := by
-      by_contra hge
-      push_neg at hge
-      have := bs_mono R N hge
-      unfold Q at hQbig
-      omega
-    have hn2' : x - 2 < bs R N n + (R (N n)).length := by rw [← bs_succ]; exact hn2
-    have hxlt : x - 2 < ((E K).flatMap R).length := by
-      rw [hlenR]
-      have := bs_mono R N (show n + 1 ≤ (E K).length by omega)
-      unfold Q
-      omega
-    have hletter : u x = (R (N n)).getD (x - 2 - bs R N n) 0 := by
-      have e1 : ([2, 3] ++ (E K).flatMap R ++ [1, 2, 3]).getD x 0 =
-          ((E K).flatMap R).getD (x - 2) 0 := by
-        rw [List.append_assoc, List.getD_append_right _ _ _ _ (by simp; omega)]
-        have : x - [2, 3].length = x - 2 := by simp
-        rw [this, List.getD_append _ _ _ _ hxlt]
-      have key := flatMap_getD_block R (E K) N hEK n (x - 2 - bs R N n) hnK (by omega)
-      rw [show bs R N n + (x - 2 - bs R N n) = x - 2 by omega] at key
-      rw [hux, e1]
-      exact key
-    rw [hletter]
-    constructor
-    · intro h
-      refine ⟨n, ?_⟩
-      by_contra hne
-      have hr0 : 0 < x - 2 - bs R N n := by unfold Q at hne; omega
-      exact R_ne_one (N_letter n) hr0 (by omega) h
-    · rintro ⟨n', hn'⟩
-      have : n' = n := by
-        rcases Nat.lt_trichotomy n' n with h | h | h
-        · have := Q_strict h
-          unfold Q at *
-          omega
-        · exact h
-        · have := bs_mono R N (show n + 1 ≤ n' by omega)
-          unfold Q at *
-          omega
-      subst this
-      rw [show x - 2 - bs R N n' = 0 by unfold Q at hn'; omega]
-      exact R_zero (N_letter n')
-
-lemma count_zero_of {P : ℕ → Prop} [DecidablePred P] {v : ℕ} (h : ∀ k < v, ¬ P k) :
-    Nat.count P v = 0 := by
-  rw [Nat.count_eq_card_filter_range, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-  intro k hk
-  exact h k (Finset.mem_range.mp hk)
-
-lemma count_one_of {P : ℕ → Prop} [DecidablePred P] {v w : ℕ} (hw : P w) (hwv : w < v)
-    (h : ∀ k < v, P k → k = w) : Nat.count P v = 1 := by
-  rw [Nat.count_eq_card_filter_range, Finset.card_eq_one]
-  refine ⟨w, ?_⟩
-  ext k
-  simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]
   constructor
-  · rintro ⟨hk1, hk2⟩
-    exact h k hk1 hk2
-  · rintro rfl
-    exact ⟨hwv, hw⟩
+  · intro hx
+    have hx2 : 2 ≤ x := by
+      by_contra! h
+      interval_cases x <;> revert hx <;> decide
+    obtain ⟨n, hl, hu⟩ := block_exists R N (fun k => by have := R_len (N_letter k); omega) (x-2)
+    rw [bs_succ] at hu
+    change Q n ≤ _ at hl
+    change _ < Q n + _ at hu
+    refine ⟨n, ?_⟩
+    by_contra hn
+    have hr : x - 2 - Q n < (R (N n)).length := by omega
+    apply R_ne_one (N_letter n) (by omega) hr
+    rw [← u_block _ _ hr, show 2 + (Q n + (x-2-Q n)) = x by omega, hx]
+  · rintro ⟨n, rfl⟩
+    exact (u_block n 0 (by have := R_len (N_letter n); omega)).trans (R_zero (N_letter n))
 
+-- The markers are already enumerated in order by the block boundaries.
 lemma nth_one (n : ℕ) : Nat.nth (fun x => u x = 1) n = 2 + Q n := by
-  classical
-  have hc : ∀ n, Nat.count (fun x => u x = 1) (2 + Q n) = n := by
-    intro n
-    induction n with
-    | zero =>
-      apply count_zero_of
-      intro k hk h1
-      obtain ⟨m, hm⟩ := (u_one_iff k).mp h1
-      have := Q_ge m
-      simp [Q, bs] at hk
-      omega
-    | succ n ih =>
-      rw [Q_succ, show 2 + (Q n + (R (N n)).length) = (2 + Q n) + (R (N n)).length by ring,
-        Nat.count_add, ih]
-      congr 1
-      apply count_one_of (w := 0) (by rw [add_zero]; exact (u_one_iff _).mpr ⟨n, rfl⟩)
-        (by have := R_len (N_letter n); omega)
-      intro k hk h1
-      obtain ⟨m, hm⟩ := (u_one_iff _).mp h1
-      by_contra hne
-      rcases Nat.lt_trichotomy m n with hlt | heq | hgt
-      · have := Q_strict hlt
-        omega
-      · subst heq
-        omega
-      · have h2 := bs_mono R N (show n + 1 ≤ m by omega)
-        have h3 := Q_succ n
-        unfold Q at *
-        omega
-  have := Nat.nth_count (p := fun x => u x = 1) (n := 2 + Q n) ((u_one_iff _).mpr ⟨n, rfl⟩)
-  rwa [hc] at this
+  let f (i : ℕ) := 2 + Q i
+  have mono : StrictMono f := fun _ _ h => Nat.add_lt_add_left (Q_strict h) 2
+  have ran : Set.ofPred (fun x => u x = 1) = Set.range f := by
+    ext x
+    exact (u_one_iff x).trans (exists_congr fun i => eq_comm)
+  have inf := ran.symm ▸ Set.infinite_range_of_injective mono.injective
+  exact congrFun ((StrictMono.range_inj (Nat.nth_strictMono inf) mono).mp
+    ((Nat.range_nth_of_infinite inf).trans ran)) n
 
 lemma M_eq (i : ℕ) : M i = N (i + 2) := by
   unfold M d
@@ -700,87 +531,55 @@ lemma M_eq (i : ℕ) : M i = N (i + 2) := by
     by omega]
   exact g_R (N_letter _)
 
-/-! ### The disproof -/
+-- Every tail meets a block boundary after at most six letters.
+lemma nextMarker (i : ℕ) :
+    ∃ a d : ℕ, i+d = bs sigma N a + 2 ∧ d ≤ 6 ∧ (i ≤ 2 → a = 0) := by
+  by_cases h : i ≤ 2
+  · exact ⟨0,2-i,by rw [bs_zero]; omega,by omega,fun _ => rfl⟩
+  obtain ⟨k,lo,hi⟩ := block_exists sigma N
+    (fun k => by have := sigma_len (N_letter k); omega) (i-3)
+  have cap : (sigma (N k)).length ≤ 7 := by
+    rcases N_letter k with e|e|e <;> rw [e] <;> decide
+  refine ⟨k+1,bs sigma N (k+1)+2-i,by omega,?_,by omega⟩
+  rw [bs_succ]; omega
 
-lemma N_two : N 2 = 3 := by
-  have := img_N.2 0 0 (by have := sigma_len (N_letter 0); omega)
-  simp only [bs_zero, add_zero, zero_add] at this
-  rw [this, sigma_zero (N_letter 0)]
-
-/-- Sloane's conjecture is false: no shift of A275925 (in either direction) is M. -/
-theorem disproof : ¬ ∃ s : ℤ, ∀ i j : ℕ, (j : ℤ) = (i : ℤ) + s → M i = t j := by
-  rintro ⟨s, hs⟩
-  have hX := img_N
-  have ht := img_t
-  rcases le_or_gt 0 s with hs0 | hs0
-  · obtain ⟨s0, rfl⟩ := Int.eq_ofNat_of_zero_le hs0
-    have hM : ∀ i, N (i + 2) = t (s0 + i) := by
-      intro i
-      rw [← M_eq]
-      exact hs i (s0 + i) (by push_cast; ring)
-    have h3 : t s0 = 3 := by
-      have := hM 0
-      rw [add_zero, zero_add, N_two] at this
-      exact this.symm
-    obtain ⟨j, hj⟩ := (three_iff ht s0).mp h3
-    have heq : ∀ i, N (i + 2) = t (bs sigma t j + i) := fun i => by rw [hM i, hj]
-    have hNt := img_inj heq hX (img_shift ht j)
-    have hper : ∀ i, t (j + 2 + i) = t (s0 + i) := by
-      intro i
-      rw [← hM i, hNt (i + 2)]
-      ring_nf
-    have hge := bs_ge ht.1 j
-    rcases lt_trichotomy s0 (j + 2) with hlt | heq2 | hgt
-    · exact aperiodic ht (j + 2 - s0) (by omega) ⟨s0, fun i => by
-        rw [← hper i, show s0 + (j + 2 - s0) + i = j + 2 + i by omega]⟩
-    · have hj0 : j = 0 := by omega
-      subst hj0
-      rw [bs_zero] at hj
+theorem separate (i j : ℕ) : ¬ ∀ k, N (i+k) = t (j+k) := by
+  generalize hn : i + j = n
+  induction n using Nat.strong_induction_on generalizing i j with
+  | _ n ih =>
+  intro h
+  obtain ⟨a,d,ea,hd,ha⟩ := nextMarker i
+  have marked : t (j+d) = 3 := by
+    rw [← h,ea]
+    exact (three_iff img_N _).mpr ⟨a,rfl⟩
+  obtain ⟨b,eb⟩ := (three_iff img_t _).mp marked
+  have eq : ∀ k, N (bs sigma N a+k+2) = t (bs sigma t b+k) := by
+    intro k
+    rw [show bs sigma N a+k+2 = i+(d+k) by omega,h,← eb,Nat.add_assoc]
+  have next := img_inj eq (img_shift img_N a) (img_shift img_t b)
+  have ge := bs_ge N_letter a
+  have ge' := bs_ge t_letter b
+  by_cases base : i+j = 0
+  · have e := h 0
+    rw [show i = 0 by omega,show j = 0 by omega,add_zero,N_zero] at e
+    exact (by decide : (5:ℕ) ≠ t 0) e
+  have small : a+b < i+j := by
+    by_cases hi : i ≤ 2
+    · have aa := ha hi
+      rw [aa,bs_zero] at ea
       omega
-    · exact aperiodic ht (s0 - (j + 2)) (by omega) ⟨j + 2, fun i => by
-        rw [hper i, show j + 2 + (s0 - (j + 2)) + i = s0 + i by omega]⟩
-  · obtain ⟨s1, hs1⟩ : ∃ s1 : ℕ, s = -((s1 : ℤ) + 1) := ⟨(-s - 1).toNat, by omega⟩
-    subst hs1
-    have hM : ∀ k, N (s1 + 1 + k + 2) = t k := by
-      intro k
-      rw [← M_eq]
-      exact hs (s1 + 1 + k) k (by push_cast; ring)
-    have h3 : N (s1 + 1 + 2) = 3 := by
-      have := hM 0
-      rw [add_zero] at this
-      rw [this]
-      have := ht.2 0 0 (by have := sigma_len (t_letter 0); omega)
-      simp only [bs_zero, add_zero] at this
-      rw [this, sigma_zero (t_letter 0)]
-    obtain ⟨j, hj⟩ := (three_iff hX (s1 + 1)).mp h3
-    have heq : ∀ k, N (bs sigma N j + k + 2) = t k := fun k => by rw [← hj]; exact hM k
-    have hNt := img_inj heq (img_shift hX j) ht
-    have hge := bs_ge hX.1 j
-    -- hNt : N (j + k) = t k
-    rcases Nat.lt_or_ge j 2 with hj2 | hj2
-    · interval_cases j
-      · have := hNt 0
-        rw [add_zero, N_zero] at this
-        have h0 := ht.2 0 0 (by have := sigma_len (t_letter 0); omega)
-        simp only [bs_zero, add_zero] at h0
-        rw [h0, sigma_zero (t_letter 0)] at this
-        omega
-      · have := hNt 0
-        rw [add_zero, N_one] at this
-        have h0 := ht.2 0 0 (by have := sigma_len (t_letter 0); omega)
-        simp only [bs_zero, add_zero] at h0
-        rw [h0, sigma_zero (t_letter 0)] at this
-        omega
-    · -- t k = N (j + k) = N (s1 + 3 + k), so t has period s1 + 3 - j
-      have hNN : ∀ k, N (j + k) = N (s1 + 3 + k) := by
-        intro k
-        rw [hNt k, ← hM k]
-        ring_nf
-      exact aperiodic ht (s1 + 3 - j) (by omega) ⟨0, fun i => by
-        rw [zero_add, zero_add, ← hNt i, ← hNt (s1 + 3 - j + i), hNN i,
-          show j + (s1 + 3 - j + i) = s1 + 3 + i by omega]⟩
+    · omega
+  exact ih (a+b) (by omega) a b rfl next
+
+theorem disproof : ¬ ∃ s : ℤ, ∀ i j : ℕ, (j : ℤ) = (i : ℤ) + s → M i = t j := by
+  rintro ⟨s,h⟩
+  apply separate ((-s).toNat+2) s.toNat
+  intro k
+  rw [show (-s).toNat+2+k = (-s).toNat+k+2 by omega,← M_eq]
+  exact h _ _ (by omega)
 
 end OMA.S_oeis_a107793
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a107793.main) :=
   OMA.S_oeis_a107793.disproof
+

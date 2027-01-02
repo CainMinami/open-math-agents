@@ -92,21 +92,7 @@ theorem coeff_P (m : ℕ) : coeff m P = ∑ y ∈ prodSet m, (9 + 3 * ((y.2 / 3 
     simp only [map_add, coeff_C_mul, coeff_triple, Finset.mul_sum, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl (fun s _ => Finset.sum_congr rfl (fun u _ => ?_))
     unfold d0 d1
-    by_cases h1 : u % 3 = 0
-    · by_cases h2 : (s - u) % 4 = 0
-      · by_cases h3 : (m - s) % 2 = 0
-        · simp only [if_pos h1, if_pos h2, if_pos h3, if_pos (show u % 3 = 0 ∧ (s - u) % 4 = 0 ∧
-            (m - s) % 2 = 0 from ⟨h1, h2, h3⟩)]
-          ring
-        · simp only [if_pos h1, if_pos h2, if_neg h3, if_neg (show ¬(u % 3 = 0 ∧ (s - u) % 4 = 0 ∧
-            (m - s) % 2 = 0) from fun h => h3 h.2.2)]
-          ring
-      · simp only [if_pos h1, if_neg h2, if_neg (show ¬(u % 3 = 0 ∧ (s - u) % 4 = 0 ∧
-          (m - s) % 2 = 0) from fun h => h2 h.2.1)]
-        ring
-    · simp only [if_neg h1, if_neg (show ¬(u % 3 = 0 ∧ (s - u) % 4 = 0 ∧
-        (m - s) % 2 = 0) from fun h => h1 h.1)]
-      ring
+    split_ifs <;> simp_all <;> ring
   rw [hT, prodSet, Finset.sum_filter, Finset.sum_product]
   refine Finset.sum_congr rfl (fun s hs => ?_)
   dsimp only
@@ -191,51 +177,19 @@ theorem gf : mk a * ((1 - X) ^ 4 * (1 + X) ^ 3 * (1 + X ^ 2) ^ 2 * (1 + X + X ^ 
     simp at this
   apply mul_right_cancel₀ hE
   rw [hA]
-  calc X ^ 9 * P * ((1 - X) ^ 4 * (1 + X) ^ 3 * (1 + X ^ 2) ^ 2 * (1 + X + X ^ 2) ^ 2) *
-        ((1 - X) ^ 2 * (1 + X)) =
-      X ^ 9 * (P * ((1 - X ^ 3) ^ 2 * (1 - X ^ 4) ^ 2 * (1 - X ^ 2) ^ 2)) := by ring
-    _ = X ^ 9 * (3 + 2 * X + X ^ 2) * (3 + X + 2 * X ^ 2) * ((1 - X) ^ 2 * (1 + X)) := by
-      rw [hP]; ring
-
-/-- Barker's recurrence, the coefficient of x^n of the g.f. identity for n > 15. -/
-theorem recurrence (n : ℕ) (hn : 15 < n) :
-    a n = -a (n - 1) + 2 * a (n - 3) + 4 * a (n - 4) + 2 * a (n - 5) -
-      a (n - 6) - 5 * a (n - 7) - 5 * a (n - 8) - a (n - 9) + 2 * a (n - 10) + 4 * a (n - 11) +
-      2 * a (n - 12) - a (n - 14) - a (n - 15) := by
-  set A : PowerSeries ℤ := mk a with hAdef
-  have h2 : (C (2 : ℤ) : PowerSeries ℤ) = 2 := map_ofNat C 2
-  have h5 : (C (5 : ℤ) : PowerSeries ℤ) = 5 := map_ofNat C 5
-  have h9 : (C (9 : ℤ) : PowerSeries ℤ) = 9 := map_ofNat C 9
-  have h11 : (C (11 : ℤ) : PowerSeries ℤ) = 11 := map_ofNat C 11
-  have c2 : (C (2 : ℤ) : PowerSeries ℤ) = 2 := map_ofNat C 2
-  have c4 : (C (4 : ℤ) : PowerSeries ℤ) = 4 := map_ofNat C 4
-  have c5 : (C (5 : ℤ) : PowerSeries ℤ) = 5 := map_ofNat C 5
-  have hD : A * ((1 - X) ^ 4 * (1 + X) ^ 3 * (1 + X ^ 2) ^ 2 * (1 + X + X ^ 2) ^ 2) =
-      A + A * X ^ 1 - C 2 * (A * X ^ 3) - C 4 * (A * X ^ 4) - C 2 * (A * X ^ 5) + A * X ^ 6 +
-        C 5 * (A * X ^ 7) + C 5 * (A * X ^ 8) + A * X ^ 9 - C 2 * (A * X ^ 10) -
-        C 4 * (A * X ^ 11) - C 2 * (A * X ^ 12) + A * X ^ 14 + A * X ^ 15 := by
-    rw [c2, c4, c5]; ring
-  have hN : (X ^ 9 * (3 + 2 * X + X ^ 2) * (3 + X + 2 * X ^ 2) : PowerSeries ℤ) = X ^ 9 * C 9 + X ^ 10 * C 9 + X ^ 11 * C 11 + X ^ 12 * C 5 + X ^ 13 * C 2 := by
-    rw [h2, h5, h9, h11]; ring
-  have h := congrArg (coeff n) ((hD.symm.trans gf).trans hN)
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_C, coeff_mul_X_pow', hAdef, coeff_mk,
-    coeff_X_pow] at h
-  simp only [show 1 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega,
-    show 6 ≤ n by omega, show 7 ≤ n by omega, show 8 ≤ n by omega, show 9 ≤ n by omega,
-    show 10 ≤ n by omega, show 11 ≤ n by omega, show 12 ≤ n by omega, show 14 ≤ n by omega,
-    show 15 ≤ n by omega, if_true, show n ≠ 9 by omega, show n ≠ 10 by omega, show n ≠ 11 by omega, show n ≠ 12 by omega, show n ≠ 13 by omega, if_false] at h
-  linear_combination h
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    mk a * ((1 - X) ^ 4 * (1 + X) ^ 3 * (1 + X ^ 2) ^ 2 * (1 + X + X ^ 2) ^ 2) =
-      X ^ 9 * (3 + 2 * X + X ^ 2) * (3 + X + 2 * X ^ 2) ∧
-    (∀ n : ℕ, 15 < n → a n = -a (n - 1) + 2 * a (n - 3) + 4 * a (n - 4) + 2 * a (n - 5) -
-      a (n - 6) - 5 * a (n - 7) - 5 * a (n - 8) - a (n - 9) + 2 * a (n - 10) + 4 * a (n - 11) +
-      2 * a (n - 12) - a (n - 14) - a (n - 15)) :=
-  ⟨gf, recurrence⟩
+  linear_combination X^9*hP
 
 end OMA.S_oeis_a308102
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a308102.main :=
-  OMA.S_oeis_a308102.conjecture
+open PowerSeries OMA.S_oeis_a308102 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a308102.main := by
+  refine ⟨gf,?_⟩
+  intro n hn
+  have h := gf
+  ring_nf at h
+  have e := congrArg (coeff n) h
+  rw [show mk a * X = mk a * X^1 by simp] at e
+  simp only [map_add,map_sub,map_neg,←map_ofNat C,coeff_C_mul,coeff_mul_C,
+    coeff_mul_X_pow',coeff_X_pow,coeff_mk] at e
+  simp (disch := omega) only [if_pos,if_neg,mul_zero,zero_mul,add_zero,sub_zero,neg_zero] at e
+  linear_combination e

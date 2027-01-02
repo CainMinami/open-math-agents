@@ -27,21 +27,17 @@ private def nfaStep (q : Fin 40) (a b : Fin 4) : Option (Fin 40) :=
   else none
 
 private def nfaPre (a : Fin 4) (q : Fin 40) : ℕ :=
-  match a.1 with
-  | 0 => (if q.1 < 20 then (if q.1 < 10 then (if q.1 < 5 then (if q.1 < 2 then (if q.1 < 1 then 68719476737 else 137438953474) else (if q.1 < 3 then 274877906948 else (if q.1 < 4 then 549755813896 else 0))) else (if q.1 < 7 then (if q.1 < 6 then 0 else 0) else (if q.1 < 8 then 206158430259 else (if q.1 < 9 then 0 else 0)))) else (if q.1 < 15 then (if q.1 < 12 then (if q.1 < 11 then 0 else 0) else (if q.1 < 13 then 0 else (if q.1 < 14 then 0 else 0))) else (if q.1 < 17 then (if q.1 < 16 then 137438962210 else 0) else (if q.1 < 18 then 0 else (if q.1 < 19 then 0 else 0))))) else (if q.1 < 30 then (if q.1 < 25 then (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else (if q.1 < 24 then 0 else 0))) else (if q.1 < 27 then (if q.1 < 26 then 0 else 0) else (if q.1 < 28 then 0 else (if q.1 < 29 then 0 else 0)))) else (if q.1 < 35 then (if q.1 < 32 then (if q.1 < 31 then 0 else 0) else (if q.1 < 33 then 0 else (if q.1 < 34 then 0 else 0))) else (if q.1 < 37 then (if q.1 < 36 then 0 else 0) else (if q.1 < 38 then 0 else (if q.1 < 39 then 0 else 0))))))
-  | 1 => (if q.1 < 20 then (if q.1 < 10 then (if q.1 < 5 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else (if q.1 < 4 then 0 else 0))) else (if q.1 < 7 then (if q.1 < 6 then 0 else 0) else (if q.1 < 8 then 0 else (if q.1 < 9 then 0 else 0)))) else (if q.1 < 15 then (if q.1 < 12 then (if q.1 < 11 then 0 else 0) else (if q.1 < 13 then 0 else (if q.1 < 14 then 137438962210 else 0))) else (if q.1 < 17 then (if q.1 < 16 then 549755848840 else 0) else (if q.1 < 18 then 0 else (if q.1 < 19 then 68719546641 else 137439093282))))) else (if q.1 < 30 then (if q.1 < 25 then (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else (if q.1 < 24 then 0 else 0))) else (if q.1 < 27 then (if q.1 < 26 then 0 else 0) else (if q.1 < 28 then 137474744866 else (if q.1 < 29 then 0 else 0)))) else (if q.1 < 35 then (if q.1 < 32 then (if q.1 < 31 then 0 else 0) else (if q.1 < 33 then 0 else (if q.1 < 34 then 0 else 0))) else (if q.1 < 37 then (if q.1 < 36 then 0 else 0) else (if q.1 < 38 then 0 else (if q.1 < 39 then 0 else 0))))))
-  | 2 => (if q.1 < 20 then (if q.1 < 10 then (if q.1 < 5 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else (if q.1 < 4 then 0 else 0))) else (if q.1 < 7 then (if q.1 < 6 then 206158430259 else 0) else (if q.1 < 8 then 824633721036 else (if q.1 < 9 then 0 else 0)))) else (if q.1 < 15 then (if q.1 < 12 then (if q.1 < 11 then 0 else 206158431027) else (if q.1 < 13 then 0 else (if q.1 < 14 then 0 else 0))) else (if q.1 < 17 then (if q.1 < 16 then 0 else 0) else (if q.1 < 18 then 0 else (if q.1 < 19 then 68719546641 else 137439093282))))) else (if q.1 < 30 then (if q.1 < 25 then (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else (if q.1 < 24 then 0 else 0))) else (if q.1 < 27 then (if q.1 < 26 then 0 else 0) else (if q.1 < 28 then 0 else (if q.1 < 29 then 0 else 0)))) else (if q.1 < 35 then (if q.1 < 32 then (if q.1 < 31 then 0 else 0) else (if q.1 < 33 then 0 else (if q.1 < 34 then 0 else 0))) else (if q.1 < 37 then (if q.1 < 36 then 0 else 0) else (if q.1 < 38 then 0 else (if q.1 < 39 then 0 else 0))))))
-  | 3 => (if q.1 < 20 then (if q.1 < 10 then (if q.1 < 5 then (if q.1 < 2 then (if q.1 < 1 then 0 else 0) else (if q.1 < 3 then 0 else (if q.1 < 4 then 0 else 0))) else (if q.1 < 7 then (if q.1 < 6 then 0 else 0) else (if q.1 < 8 then 0 else (if q.1 < 9 then 0 else 0)))) else (if q.1 < 15 then (if q.1 < 12 then (if q.1 < 11 then 0 else 0) else (if q.1 < 13 then 0 else (if q.1 < 14 then 0 else 0))) else (if q.1 < 17 then (if q.1 < 16 then 0 else 68719546641) else (if q.1 < 18 then 137439093282 else (if q.1 < 19 then 274878186564 else 549756373128))))) else (if q.1 < 30 then (if q.1 < 25 then (if q.1 < 22 then (if q.1 < 21 then 0 else 0) else (if q.1 < 23 then 0 else (if q.1 < 24 then 206161785651 else 0))) else (if q.1 < 27 then (if q.1 < 26 then 0 else 0) else (if q.1 < 28 then 0 else (if q.1 < 29 then 0 else 0)))) else (if q.1 < 35 then (if q.1 < 32 then (if q.1 < 31 then 0 else 138011615778) else (if q.1 < 33 then 0 else (if q.1 < 34 then 0 else 0))) else (if q.1 < 37 then (if q.1 < 36 then 0 else 0) else (if q.1 < 38 then 0 else (if q.1 < 39 then 0 else 0))))))
-  | _ => 0
+  ([68719476737, 0, 0, 0, 137438953474, 0, 0, 0, 274877906948, 0, 0, 0, 549755813896, 0, 0, 0, 0, 0, 0, 0, 0, 0, 206158430259, 0, 0, 0, 0, 0, 206158430259, 0, 824633721036, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 206158431027, 0, 0, 0, 0, 0, 0, 137438962210, 0, 0, 0, 0, 0, 0, 137438962210, 549755848840, 0, 0, 0, 0, 0, 68719546641, 0, 0, 0, 137439093282, 0, 68719546641, 68719546641, 274878186564, 0, 137439093282, 137439093282, 549756373128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 206161785651, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 137474744866, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 138011615778, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).getD (4 * q.1 + a.1) 0
+
 
 private lemma nfaPre_testBit_0 : ∀ q' q : Fin 40,
-    (nfaPre ⟨0, by omega⟩ q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q ⟨0, by omega⟩ b = some q') := by decide
+    (nfaPre 0 q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q 0 b = some q') := by decide
 private lemma nfaPre_testBit_1 : ∀ q' q : Fin 40,
-    (nfaPre ⟨1, by omega⟩ q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q ⟨1, by omega⟩ b = some q') := by decide
+    (nfaPre 1 q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q 1 b = some q') := by decide
 private lemma nfaPre_testBit_2 : ∀ q' q : Fin 40,
-    (nfaPre ⟨2, by omega⟩ q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q ⟨2, by omega⟩ b = some q') := by decide
+    (nfaPre 2 q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q 2 b = some q') := by decide
 private lemma nfaPre_testBit_3 : ∀ q' q : Fin 40,
-    (nfaPre ⟨3, by omega⟩ q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q ⟨3, by omega⟩ b = some q') := by decide
+    (nfaPre 3 q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q 3 b = some q') := by decide
 
 private lemma nfaPre_testBit (a : Fin 4) (q' q : Fin 40) :
     (nfaPre a q').testBit q.1 = decide (∃ b : Fin 4, nfaStep q a b = some q') := by
@@ -52,36 +48,36 @@ private lemma nfaPre_testBit (a : Fin 4) (q' q : Fin 40) :
   · exact nfaPre_testBit_3 q' q
 
 private def dfaMask (s : Fin 20) : ℕ :=
-  (if s.1 < 10 then (if s.1 < 5 then (if s.1 < 2 then (if s.1 < 1 then 68719476736 else 129) else (if s.1 < 3 then 262144 else (if s.1 < 4 then 264224 else 8454144))) else (if s.1 < 7 then (if s.1 < 6 then 294912 else 264352) else (if s.1 < 8 then 8978432 else (if s.1 < 9 then 0 else 32896)))) else (if s.1 < 15 then (if s.1 < 12 then (if s.1 < 11 then 134782976 else 526368) else (if s.1 < 13 then 2156789760 else (if s.1 < 14 then 32768 else 786432))) else (if s.1 < 17 then (if s.1 < 16 then 526496 else 128) else (if s.1 < 18 then 524288 else (if s.1 < 19 then 2156527616 else 134742016)))))
+  ([68719476736, 129, 262144, 264224, 8454144, 294912, 264352, 8978432, 0, 32896, 134782976, 526368, 2156789760, 32768, 786432, 526496, 128, 524288, 2156527616, 134742016] : List ℕ).getD s.1 0
 
 private def dfaTrans (s : Fin 20) (a : Fin 4) : Fin 20 :=
   match s.1 with
-  | 0 => match a.1 with | 0 => ⟨1, by omega⟩ | 1 => ⟨2, by omega⟩ | 2 => ⟨3, by omega⟩ | _ => ⟨4, by omega⟩
-  | 1 => match a.1 with | 0 => ⟨1, by omega⟩ | 1 => ⟨5, by omega⟩ | 2 => ⟨6, by omega⟩ | _ => ⟨7, by omega⟩
-  | 2 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨8, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨2, by omega⟩
-  | 3 => match a.1 with | 0 => ⟨9, by omega⟩ | 1 => ⟨10, by omega⟩ | 2 => ⟨11, by omega⟩ | _ => ⟨12, by omega⟩
-  | 4 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨2, by omega⟩ | 2 => ⟨2, by omega⟩ | _ => ⟨4, by omega⟩
-  | 5 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨13, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨14, by omega⟩
-  | 6 => match a.1 with | 0 => ⟨9, by omega⟩ | 1 => ⟨10, by omega⟩ | 2 => ⟨15, by omega⟩ | _ => ⟨12, by omega⟩
-  | 7 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨2, by omega⟩ | 2 => ⟨2, by omega⟩ | _ => ⟨7, by omega⟩
-  | 8 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨8, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨8, by omega⟩
-  | 9 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨13, by omega⟩ | 2 => ⟨16, by omega⟩ | _ => ⟨17, by omega⟩
-  | 10 => match a.1 with | 0 => ⟨13, by omega⟩ | 1 => ⟨10, by omega⟩ | 2 => ⟨17, by omega⟩ | _ => ⟨18, by omega⟩
-  | 11 => match a.1 with | 0 => ⟨9, by omega⟩ | 1 => ⟨10, by omega⟩ | 2 => ⟨11, by omega⟩ | _ => ⟨18, by omega⟩
-  | 12 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨19, by omega⟩ | 2 => ⟨17, by omega⟩ | _ => ⟨12, by omega⟩
-  | 13 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨13, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨17, by omega⟩
-  | 14 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨8, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨14, by omega⟩
-  | 15 => match a.1 with | 0 => ⟨9, by omega⟩ | 1 => ⟨10, by omega⟩ | 2 => ⟨15, by omega⟩ | _ => ⟨18, by omega⟩
-  | 16 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨13, by omega⟩ | 2 => ⟨16, by omega⟩ | _ => ⟨17, by omega⟩
-  | 17 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨8, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨17, by omega⟩
-  | 18 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨19, by omega⟩ | 2 => ⟨17, by omega⟩ | _ => ⟨18, by omega⟩
-  | 19 => match a.1 with | 0 => ⟨8, by omega⟩ | 1 => ⟨8, by omega⟩ | 2 => ⟨8, by omega⟩ | _ => ⟨17, by omega⟩
-  | _ => ⟨0, by omega⟩
+  | 0 => ([1, 2, 3, 4] : List (Fin 20)).getD a.1 0
+  | 1 => ([1, 5, 6, 7] : List (Fin 20)).getD a.1 0
+  | 2 => ([8, 8, 8, 2] : List (Fin 20)).getD a.1 0
+  | 3 => ([9, 10, 11, 12] : List (Fin 20)).getD a.1 0
+  | 4 => ([8, 2, 2, 4] : List (Fin 20)).getD a.1 0
+  | 5 => ([8, 13, 8, 14] : List (Fin 20)).getD a.1 0
+  | 6 => ([9, 10, 15, 12] : List (Fin 20)).getD a.1 0
+  | 7 => ([8, 2, 2, 7] : List (Fin 20)).getD a.1 0
+  | 8 => ([8, 8, 8, 8] : List (Fin 20)).getD a.1 0
+  | 9 => ([8, 13, 16, 17] : List (Fin 20)).getD a.1 0
+  | 10 => ([13, 10, 17, 18] : List (Fin 20)).getD a.1 0
+  | 11 => ([9, 10, 11, 18] : List (Fin 20)).getD a.1 0
+  | 12 => ([8, 19, 17, 12] : List (Fin 20)).getD a.1 0
+  | 13 => ([8, 13, 8, 17] : List (Fin 20)).getD a.1 0
+  | 14 => ([8, 8, 8, 14] : List (Fin 20)).getD a.1 0
+  | 15 => ([9, 10, 15, 18] : List (Fin 20)).getD a.1 0
+  | 16 => ([8, 13, 16, 17] : List (Fin 20)).getD a.1 0
+  | 17 => ([8, 8, 8, 17] : List (Fin 20)).getD a.1 0
+  | 18 => ([8, 19, 17, 18] : List (Fin 20)).getD a.1 0
+  | 19 => ([8, 8, 8, 17] : List (Fin 20)).getD a.1 0
+  | _ => 0
 
-private lemma dfaTrans_empty : ∀ a : Fin 4, dfaTrans ⟨8, by omega⟩ a = ⟨8, by omega⟩ := by decide
+private lemma dfaTrans_empty : ∀ a : Fin 4, dfaTrans 8 a = 8 := by decide
 
-private lemma dfaTrans_not_empty (s : Fin 20) (a : Fin 4) (h : dfaTrans s a ≠ ⟨8, by omega⟩) :
-    s ≠ ⟨8, by omega⟩ := by
+private lemma dfaTrans_not_empty (s : Fin 20) (a : Fin 4) (h : dfaTrans s a ≠ 8) :
+    s ≠ 8 := by
   intro hs; subst hs; exact h (dfaTrans_empty a)
 
 private lemma dfaMask_lt : ∀ s : Fin 20, dfaMask s < 2 ^ 40 := by decide
@@ -89,14 +85,14 @@ private lemma dfaMask_lt : ∀ s : Fin 20, dfaMask s < 2 ^ 40 := by decide
 private lemma dfaMask_ne_zero_iff : ∀ s : Fin 20, dfaMask s ≠ 0 ↔ s.1 ≠ 8 := by decide
 
 private lemma dfaMask_init : ∀ q : Fin 40,
-    (dfaMask ⟨0, by omega⟩).testBit q.1 = true ↔ q.1 = 36 := by decide
+    (dfaMask 0).testBit q.1 = true ↔ q.1 = 36 := by decide
 
 private lemma dfaTrans_spec_bit_0_0 : ∀ i : Fin 16, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ ⟨0, by omega⟩)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre ⟨0, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ 0)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre 0 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_0_16 : ∀ i : Fin 4, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ ⟨0, by omega⟩)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre ⟨0, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ 0)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre 0 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_0 (s : Fin 20) (q' : Fin 40) :
-    (dfaMask (dfaTrans s ⟨0, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨0, by omega⟩ q') != 0) := by
+    (dfaMask (dfaTrans s 0)).testBit q'.1 = ((dfaMask s &&& nfaPre 0 q') != 0) := by
   if h0 : s.1 < 16 then
     have hs : s = ⟨0 + (s.1 - 0), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_0_0 ⟨s.1 - 0, by omega⟩ q'
@@ -104,11 +100,11 @@ private lemma dfaTrans_spec_bit_0 (s : Fin 20) (q' : Fin 40) :
     have hs : s = ⟨16 + (s.1 - 16), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_0_16 ⟨s.1 - 16, by omega⟩ q'
 private lemma dfaTrans_spec_bit_1_0 : ∀ i : Fin 16, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ ⟨1, by omega⟩)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre ⟨1, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ 1)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre 1 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_1_16 : ∀ i : Fin 4, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ ⟨1, by omega⟩)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre ⟨1, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ 1)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre 1 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_1 (s : Fin 20) (q' : Fin 40) :
-    (dfaMask (dfaTrans s ⟨1, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨1, by omega⟩ q') != 0) := by
+    (dfaMask (dfaTrans s 1)).testBit q'.1 = ((dfaMask s &&& nfaPre 1 q') != 0) := by
   if h0 : s.1 < 16 then
     have hs : s = ⟨0 + (s.1 - 0), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_1_0 ⟨s.1 - 0, by omega⟩ q'
@@ -116,11 +112,11 @@ private lemma dfaTrans_spec_bit_1 (s : Fin 20) (q' : Fin 40) :
     have hs : s = ⟨16 + (s.1 - 16), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_1_16 ⟨s.1 - 16, by omega⟩ q'
 private lemma dfaTrans_spec_bit_2_0 : ∀ i : Fin 16, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ ⟨2, by omega⟩)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre ⟨2, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ 2)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre 2 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_2_16 : ∀ i : Fin 4, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ ⟨2, by omega⟩)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre ⟨2, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ 2)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre 2 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_2 (s : Fin 20) (q' : Fin 40) :
-    (dfaMask (dfaTrans s ⟨2, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨2, by omega⟩ q') != 0) := by
+    (dfaMask (dfaTrans s 2)).testBit q'.1 = ((dfaMask s &&& nfaPre 2 q') != 0) := by
   if h0 : s.1 < 16 then
     have hs : s = ⟨0 + (s.1 - 0), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_2_0 ⟨s.1 - 0, by omega⟩ q'
@@ -128,11 +124,11 @@ private lemma dfaTrans_spec_bit_2 (s : Fin 20) (q' : Fin 40) :
     have hs : s = ⟨16 + (s.1 - 16), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_2_16 ⟨s.1 - 16, by omega⟩ q'
 private lemma dfaTrans_spec_bit_3_0 : ∀ i : Fin 16, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ ⟨3, by omega⟩)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre ⟨3, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨0 + i.1, by omega⟩ 3)).testBit q'.1 = ((dfaMask ⟨0 + i.1, by omega⟩ &&& nfaPre 3 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_3_16 : ∀ i : Fin 4, ∀ q' : Fin 40,
-    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ ⟨3, by omega⟩)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre ⟨3, by omega⟩ q') != 0) := by decide
+    (dfaMask (dfaTrans ⟨16 + i.1, by omega⟩ 3)).testBit q'.1 = ((dfaMask ⟨16 + i.1, by omega⟩ &&& nfaPre 3 q') != 0) := by decide
 private lemma dfaTrans_spec_bit_3 (s : Fin 20) (q' : Fin 40) :
-    (dfaMask (dfaTrans s ⟨3, by omega⟩)).testBit q'.1 = ((dfaMask s &&& nfaPre ⟨3, by omega⟩ q') != 0) := by
+    (dfaMask (dfaTrans s 3)).testBit q'.1 = ((dfaMask s &&& nfaPre 3 q') != 0) := by
   if h0 : s.1 < 16 then
     have hs : s = ⟨0 + (s.1 - 0), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hs]; exact dfaTrans_spec_bit_3_0 ⟨s.1 - 0, by omega⟩ q'
@@ -191,7 +187,7 @@ private lemma dfaTrans_iff (s : Fin 20) (a : Fin 4) (q' : Fin 40) :
     rw [nfaPre_testBit, decide_eq_true_eq]; exact hb
 
 private def runDFA : (n : ℕ) → (Fin n → Fin 4) → Fin 20
-  | 0, _ => ⟨0, by omega⟩
+  | 0, _ => 0
   | n + 1, A => dfaTrans (runDFA n (fun i => A i.castSucc)) (A (Fin.last n))
 
 private def runNFA : (n : ℕ) → (Fin n → Fin 4) → (Fin n → Fin 4) → Option (Fin 40)
@@ -557,8 +553,8 @@ private lemma sum_lin (f0 f1 f2 f3 f4 f5 : Fin 20 → ℕ) (s' : Fin 20) (hs' : 
   · simp only [htr, ↓reduceIte]
     have hs : s.1 ≠ 8 := by
       intro heq
-      have h1 : s = ⟨8, by omega⟩ := Fin.ext heq
-      have h2 : dfaTrans s a = ⟨8, by omega⟩ := h1 ▸ dfaTrans_empty a
+      have h1 : s = 8 := Fin.ext heq
+      have h2 : dfaTrans s a = 8 := by rw [h1]; exact dfaTrans_empty a
       rw [htr] at h2; exact hs' (congrArg Fin.val h2)
     exact h s hs
   · simp [htr]

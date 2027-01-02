@@ -1,0 +1,988 @@
+import OMAStatements.S_arxiv_1809_05569_c2
+import Mathlib
+
+-- Credit: @pankajarm; part 1 reuses the proof of arxiv-1809.05569 by rodolfoquint and hafidh561
+-- Source: https://arxiv.org/abs/1809.05569
+
+namespace OMA.Proof_arxiv_1809_05569_c2
+
+open OMA.S_arxiv_1809_05569_c2 Finset
+
+lemma prime_orbit_inj {α : Type*} {p : ℕ} (hp : p.Prime) {g : Equiv.Perm α}
+    (hg : g ^ p = 1) {x : α} (hne : g x ≠ x) :
+    Function.Injective fun i : Fin p => (g ^ i.val) x := by
+  intro i j hij
+  wlog hle : i.val ≤ j.val generalizing i j
+  · exact (this hij.symm (le_of_not_ge hle)).symm
+  set d := j.val - i.val
+  by_cases hd0 : d = 0
+  · exact Fin.ext (by omega)
+  have hdpos : 0 < d := Nat.pos_of_ne_zero hd0
+  have hdlt : d < p := by omega
+  have hfix : (g ^ d) x = x := (g ^ i.val).injective <| by
+    rw [← Equiv.Perm.mul_apply, ← pow_add, Nat.add_sub_of_le hle]; exact hij.symm
+  have hmul : ∀ m, (g ^ (m * d)) x = x := fun m => by
+    induction m with
+    | zero => simp
+    | succ m ih => rw [Nat.succ_mul, pow_add, Equiv.Perm.mul_apply, hfix, ih]
+  haveI : NeZero p := ⟨hp.ne_zero⟩
+  have hu : IsUnit (d : ZMod p) := (ZMod.isUnit_iff_coprime d p).2 <|
+    Nat.coprime_comm.1 (hp.coprime_iff_not_dvd.2 (Nat.not_dvd_of_pos_of_lt hdpos hdlt))
+  set k := ((d : ZMod p)⁻¹).val
+  have hk : k * d % p = 1 := by
+    have hkdZ : ((k * d : ℕ) : ZMod p) = 1 := by
+      rw [Nat.cast_mul, ZMod.natCast_zmod_val, ZMod.inv_mul_of_unit _ hu]
+    have hmod : k * d ≡ 1 [MOD p] :=
+      (ZMod.natCast_eq_natCast_iff _ _ _).1 (by simpa using hkdZ)
+    exact Nat.mod_eq_of_modEq hmod hp.one_lt
+  have hkd : k * d = p * (k * d / p) + 1 := by have := Nat.div_add_mod (k * d) p; omega
+  exact False.elim <| hne <| by
+    have := hmul k
+    rwa [hkd, pow_add, pow_mul, hg, one_pow, one_mul, pow_one] at this
+
+lemma fixed_of_prime_pow_card_lt {α : Type*} [DecidableEq α] {p : ℕ} (hp : p.Prime)
+    {g : Equiv.Perm α} (hg : g ^ p = 1) {S : Finset α}
+    (hS : ∀ x ∈ S, g x ∈ S) (hcard : S.card < p) : ∀ x ∈ S, g x = x := by
+  intro x hx
+  by_contra hne
+  have hmem : ∀ k, (g ^ k) x ∈ S := fun k => by
+    induction k with
+    | zero => simpa using hx
+    | succ k ih => rw [pow_succ']; exact hS _ ih
+  have hci : (univ.image fun i : Fin p => (g ^ i.val) x).card = p := by
+    rw [card_image_of_injective _ (prime_orbit_inj hp hg hne), card_univ, Fintype.card_fin]
+  have : p ≤ S.card := hci ▸ card_le_card fun y hy => by
+    obtain ⟨i, _, rfl⟩ := mem_image.1 hy; exact hmem i.val
+  omega
+
+lemma prime_dvd_card_not_fixed {α : Type*} [Fintype α] [DecidableEq α] {p : ℕ}
+    (hp : p.Prime) {g : Equiv.Perm α} (hg : g ^ p = 1) :
+    p ∣ (univ.filter fun x : α => g x ≠ x).card := by
+  let S := univ.filter fun x : α => g x ≠ x
+  have hpowS : ∀ x ∈ S, ∀ k, (g ^ k) x ∈ S := by
+    intro x hx k
+    have hne : g x ≠ x := (mem_filter.1 hx).2
+    refine mem_filter.2 ⟨mem_univ _, fun hfix => hne ((g ^ k).injective ?_)⟩
+    rw [← Equiv.Perm.mul_apply, ← pow_succ, pow_succ', Equiv.Perm.mul_apply, hfix]
+  let orb (x : α) : Finset α := univ.image fun i : Fin p => (g ^ i.val) x
+  have horbc : ∀ x ∈ S, (orb x).card = p := fun x hx => by
+    rw [card_image_of_injective _ (prime_orbit_inj hp hg (mem_filter.1 hx).2),
+      card_univ, Fintype.card_fin]
+  have hself : ∀ x, x ∈ orb x := fun x => mem_image.2 ⟨⟨0, hp.pos⟩, mem_univ _, by simp⟩
+  have hmod : ∀ a, g ^ a = g ^ (a % p) := fun a => by
+    conv_lhs => rw [← Nat.div_add_mod a p]
+    rw [pow_add, pow_mul, hg, one_pow, one_mul]
+  have horbeq : ∀ x y, orb x = orb y ∨ Disjoint (orb x) (orb y) := by
+    intro x y
+    by_cases hne : (orb x ∩ orb y).Nonempty
+    · left
+      obtain ⟨z, hz⟩ := hne
+      rw [mem_inter] at hz
+      obtain ⟨i, _, rfl⟩ := mem_image.1 hz.1
+      obtain ⟨j, _, hj⟩ := mem_image.1 hz.2
+      ext w
+      simp only [orb, mem_image, mem_univ, true_and]
+      constructor
+      · rintro ⟨k, rfl⟩
+        refine ⟨⟨(k.val + p - i.val + j.val) % p, Nat.mod_lt _ hp.pos⟩, ?_⟩
+        rw [← hmod]
+        exact (g ^ i.val).injective <| by
+          rw [← Equiv.Perm.mul_apply, ← pow_add,
+            show i.val + (k.val + p - i.val + j.val) = k.val + p + j.val by omega,
+            pow_add, Equiv.Perm.mul_apply, hj, ← Equiv.Perm.mul_apply, ← pow_add,
+            show k.val + p + i.val = i.val + k.val + p by omega,
+            pow_add, hg, mul_one, pow_add, Equiv.Perm.mul_apply]
+      · rintro ⟨k, rfl⟩
+        refine ⟨⟨(k.val + p - j.val + i.val) % p, Nat.mod_lt _ hp.pos⟩, ?_⟩
+        rw [← hmod]
+        exact (g ^ j.val).injective <| by
+          rw [← Equiv.Perm.mul_apply, ← pow_add,
+            show j.val + (k.val + p - j.val + i.val) = k.val + p + i.val by omega,
+            pow_add, Equiv.Perm.mul_apply, ← hj, ← Equiv.Perm.mul_apply, ← pow_add,
+            show k.val + p + j.val = j.val + k.val + p by omega,
+            pow_add, hg, mul_one, pow_add, Equiv.Perm.mul_apply]
+    · exact Or.inr (disjoint_iff_inter_eq_empty.2 (not_nonempty_iff_eq_empty.1 hne))
+  let Orbs := S.image orb
+  have hSeq : S = Orbs.biUnion id := by
+    ext x; simp only [Orbs, mem_biUnion, mem_image, id_eq]
+    constructor
+    · intro hx; exact ⟨orb x, ⟨x, hx, rfl⟩, hself x⟩
+    · rintro ⟨O, ⟨y, hy, rfl⟩, hxO⟩
+      obtain ⟨i, _, rfl⟩ := mem_image.1 hxO; exact hpowS y hy i.val
+  have hdisj : (Orbs : Set (Finset α)).PairwiseDisjoint id := by
+    intro O₁ hO₁ O₂ hO₂ hne
+    obtain ⟨x, _, rfl⟩ := mem_image.1 hO₁
+    obtain ⟨y, _, rfl⟩ := mem_image.1 hO₂
+    exact (horbeq x y).resolve_left hne
+  change p ∣ S.card
+  rw [hSeq, card_biUnion hdisj]
+  have hall : ∀ O ∈ Orbs, O.card = p := fun O hO => by
+    obtain ⟨x, hx, rfl⟩ := mem_image.1 hO; exact horbc x hx
+  simp only [id_eq]; rw [sum_congr rfl hall, sum_const, smul_eq_mul]; exact dvd_mul_left _ _
+
+section GQ
+variable {s t : ℕ} {P L : Type} {I : P → L → Prop}
+
+lemma card_pts [Fintype P] [DecidableRel I] (hGQ : IsGQ s t I) (l : L) :
+    (univ.filter fun p : P => I p l).card = s + 1 := by
+  have h := hGQ.1 l; rw [← Set.ncard_coe_finset]; convert h using 2; ext p; simp
+
+lemma card_lns [Fintype L] [DecidableRel I] (hGQ : IsGQ s t I) (p : P) :
+    (univ.filter fun l : L => I p l).card = t + 1 := by
+  have h := hGQ.2.1 p; rw [← Set.ncard_coe_finset]; convert h using 2; ext l; simp
+
+lemma line_eq (hGQ : IsGQ s t I) {p q : P} (hpq : p ≠ q) {l m : L}
+    (hpl : I p l) (hql : I q l) (hpm : I p m) (hqm : I q m) : l = m :=
+  hGQ.2.2.1 p q hpq l m hpl hql hpm hqm
+
+lemma proj (hGQ : IsGQ s t I) {p : P} {l : L} (hnl : ¬ I p l) :
+    ∃! q : P, I q l ∧ ∃ m : L, I p m ∧ I q m := hGQ.2.2.2 p l hnl
+
+lemma card_P [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L] [DecidableRel I]
+    (hGQ : IsGQ s t I) (l₀ : L) : Fintype.card P = (s + 1) * (s * t + 1) := by
+  let OnL := univ.filter fun p => I p l₀
+  let OffL := univ.filter fun p => ¬ I p l₀
+  have hdisj : Disjoint OnL OffL := disjoint_left.2 fun p hp1 hp2 =>
+    (mem_filter.1 hp2).2 (mem_filter.1 hp1).2
+  have hunion : OnL ∪ OffL = univ := by ext p; simp [OnL, OffL, em]
+  have hcardP : Fintype.card P = OnL.card + OffL.card := by
+    rw [← card_univ, ← hunion, card_union_of_disjoint hdisj]
+  have hOnL : OnL.card = s + 1 := card_pts hGQ l₀
+  let Fibers : Finset (P × L × P) :=
+    OnL.biUnion fun q => ((univ.filter fun m => I q m ∧ m ≠ l₀).biUnion fun m =>
+      (univ.filter fun p => I p m ∧ p ≠ q).image fun p => (q, m, p))
+  have hcard_fib : Fibers.card = (s + 1) * t * s := by
+    rw [card_biUnion]
+    · have hinner : ∀ q ∈ OnL,
+          ((univ.filter fun m => I q m ∧ m ≠ l₀).biUnion fun m =>
+            (univ.filter fun p => I p m ∧ p ≠ q).image fun p => (q, m, p)).card = t * s := by
+        intro q hq
+        have hql₀ : I q l₀ := (mem_filter.1 hq).2
+        rw [card_biUnion]
+        · have hleaf : ∀ m ∈ univ.filter (fun m => I q m ∧ m ≠ l₀),
+              ((univ.filter fun p => I p m ∧ p ≠ q).image fun p => (q, m, p)).card = s := by
+            intro m hm
+            have hqm : I q m := (mem_filter.1 hm).2.1
+            rw [card_image_of_injective _ (fun _ _ h => by simpa using h)]
+            have hfilt : univ.filter (fun p => I p m ∧ p ≠ q) =
+                (univ.filter fun p => I p m).erase q := by ext p; simp [and_comm]
+            have hqmem : q ∈ univ.filter (fun p => I p m) := mem_filter.2 ⟨mem_univ _, hqm⟩
+            rw [hfilt, card_erase_of_mem hqmem, card_pts hGQ m]; omega
+          rw [sum_congr rfl hleaf, sum_const, smul_eq_mul]
+          have hmf : univ.filter (fun m => I q m ∧ m ≠ l₀) =
+              (univ.filter fun m => I q m).erase l₀ := by ext m; simp [and_comm]
+          have hl₀mem : l₀ ∈ univ.filter (fun m => I q m) := mem_filter.2 ⟨mem_univ _, hql₀⟩
+          rw [hmf, card_erase_of_mem hl₀mem, card_lns hGQ q]; simp
+        · intro m₁ _ m₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+          intro x hx1 hx2
+          obtain ⟨_, _, rfl⟩ := mem_image.1 hx1
+          obtain ⟨_, _, hEq⟩ := mem_image.1 hx2
+          exact hne (congrArg (fun z => z.2.1) hEq.symm)
+      rw [sum_congr rfl hinner, sum_const, smul_eq_mul, hOnL]; ring
+    · intro q₁ _ q₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+      intro x hx1 hx2
+      obtain ⟨_, _, h1⟩ := mem_biUnion.1 hx1
+      obtain ⟨_, _, rfl⟩ := mem_image.1 h1
+      obtain ⟨_, _, h2⟩ := mem_biUnion.1 hx2
+      obtain ⟨_, _, hEq⟩ := mem_image.1 h2
+      exact hne (congrArg Prod.fst hEq.symm)
+  have hOffL_eq : OffL.card = Fibers.card := by
+    refine card_bij (fun p hp =>
+      let hnl : ¬ I p l₀ := (mem_filter.1 hp).2
+      ((proj hGQ hnl).choose, (proj hGQ hnl).choose_spec.1.2.choose, p)) ?_ ?_ ?_
+    · intro p hp
+      have hnl : ¬ I p l₀ := (mem_filter.1 hp).2
+      have hspec := (proj hGQ hnl).choose_spec
+      let q := (proj hGQ hnl).choose
+      have hql₀ : I q l₀ := hspec.1.1
+      let m := hspec.1.2.choose
+      have hm_spec := hspec.1.2.choose_spec
+      have hpq : p ≠ q := fun h => hnl (h ▸ hql₀)
+      have hml₀ : m ≠ l₀ := fun h => hnl (h ▸ hm_spec.1)
+      simp only [Fibers, mem_biUnion, mem_image, OnL, mem_filter, mem_univ, true_and]
+      exact ⟨q, hql₀, m, ⟨hm_spec.2, hml₀⟩, p, ⟨hm_spec.1, hpq⟩, rfl⟩
+    · intro p₁ _ p₂ _ hEq; exact congrArg (fun z => z.2.2) hEq
+    · rintro ⟨q, m, p⟩ hmem
+      simp only [Fibers, mem_biUnion, mem_image, OnL, mem_filter, mem_univ, true_and] at hmem
+      obtain ⟨q', hq'l₀, m', ⟨hq'm', hm'l₀⟩, p', ⟨hp'm', hp'q'⟩, hEq⟩ := hmem
+      have hqeq : q' = q := congrArg Prod.fst hEq
+      have hmeq : m' = m := congrArg (fun z => z.2.1) hEq
+      have hpeq : p' = p := congrArg (fun z => z.2.2) hEq
+      subst hqeq; subst hmeq; subst hpeq
+      have hnl : ¬ I p' l₀ := fun hpl₀ =>
+        hm'l₀ (line_eq hGQ hp'q' hp'm' hq'm' hpl₀ hq'l₀)
+      refine ⟨p', mem_filter.2 ⟨mem_univ _, hnl⟩, ?_⟩
+      have hspec := (proj hGQ hnl).choose_spec
+      have hq_eq : (proj hGQ hnl).choose = q' := (hspec.2 q' ⟨hq'l₀, m', hp'm', hq'm'⟩).symm
+      have hm_spec := hspec.1.2.choose_spec
+      have hm_eq : hspec.1.2.choose = m' :=
+        line_eq hGQ hp'q' hm_spec.1 (hq_eq ▸ hm_spec.2) hp'm' hq'm'
+      exact Prod.ext hq_eq (Prod.ext hm_eq rfl)
+  rw [hcardP, hOnL, hOffL_eq, hcard_fib]; ring
+
+lemma card_L [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L] [DecidableRel I]
+    (hGQ : IsGQ s t I) (l₀ : L) : Fintype.card L = (t + 1) * (s * t + 1) := by
+  have h1 : (∑ p : P, (univ.filter fun l : L => I p l).card) =
+      ∑ l : L, (univ.filter fun p : P => I p l).card := by
+    simp_rw [card_filter]; exact sum_comm
+  simp_rw [card_lns hGQ, card_pts hGQ, sum_const, card_univ, smul_eq_mul] at h1
+  rw [card_P hGQ l₀] at h1
+  have hs1 : 0 < s + 1 := by omega
+  exact Nat.eq_of_mul_eq_mul_right hs1 (by linarith only [h1])
+
+lemma no_fixed_points [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L] [DecidableRel I]
+    (hts : t < s) (ht2 : 2 ≤ t) (hp : (s + 1).Prime) (hGQ : IsGQ s t I)
+    (σ : Equiv.Perm P) (τ : Equiv.Perm L)
+    (hauto : ∀ p l, I (σ p) (τ l) ↔ I p l) (hord : orderOf (σ, τ) = s + 1) :
+    ∀ x : P, σ x ≠ x := by
+  have hpow : (σ, τ) ^ (s + 1) = 1 := hord ▸ pow_orderOf_eq_one (σ, τ)
+  have hσpow : σ ^ (s + 1) = 1 := by
+    have := congrArg Prod.fst hpow; simpa [Prod.pow_fst] using this
+  have hτpow : τ ^ (s + 1) = 1 := by
+    have := congrArg Prod.snd hpow; simpa [Prod.pow_snd] using this
+  have hfix_col : ∀ x : P, σ x = x → ∀ y : P, (∃ l : L, I x l ∧ I y l) → σ y = y := by
+    intro x hx y ⟨l, hxl, hyl⟩
+    let Lx := univ.filter fun m : L => I x m
+    have hLx_pres : ∀ m ∈ Lx, τ m ∈ Lx := fun m hm =>
+      mem_filter.2 ⟨mem_univ _, by rw [← hx]; exact (hauto x m).2 (mem_filter.1 hm).2⟩
+    have hτl : τ l = l :=
+      fixed_of_prime_pow_card_lt hp hτpow hLx_pres (by rw [card_lns hGQ x]; omega) l
+        (mem_filter.2 ⟨mem_univ _, hxl⟩)
+    by_cases hxy : y = x
+    · exact hxy ▸ hx
+    · let Pl := (univ.filter fun z : P => I z l).erase x
+      have hPl_pres : ∀ z ∈ Pl, σ z ∈ Pl := by
+        intro z hz; rw [mem_erase, mem_filter] at hz ⊢
+        exact ⟨fun hzx => hz.1 (σ.injective (hzx.trans hx.symm)), mem_univ _,
+          by rw [← hτl]; exact (hauto z l).2 hz.2.2⟩
+      have hPl_card : Pl.card < s + 1 := by
+        have hxmem : x ∈ univ.filter (fun z : P => I z l) := mem_filter.2 ⟨mem_univ _, hxl⟩
+        rw [card_erase_of_mem hxmem, card_pts hGQ l]; omega
+      exact fixed_of_prime_pow_card_lt hp hσpow hPl_pres hPl_card y
+        (mem_erase.2 ⟨hxy, mem_filter.2 ⟨mem_univ _, hyl⟩⟩)
+  intro x hx
+  have hσ_id : σ = 1 := by
+    ext y; simp only [Equiv.Perm.coe_one, id_eq]
+    obtain ⟨l, hl⟩ := card_pos.1 (by rw [card_lns hGQ x]; omega : 0 < (univ.filter fun l : L => I x l).card)
+    have hxl : I x l := (mem_filter.1 hl).2
+    by_cases hyl : I y l
+    · exact hfix_col x hx y ⟨l, hxl, hyl⟩
+    · obtain ⟨q, ⟨hql, m, hym, hqm⟩, _⟩ := proj hGQ hyl
+      exact hfix_col q (hfix_col x hx q ⟨l, hxl, hql⟩) y ⟨m, hqm, hym⟩
+  have hτ_id : τ = 1 := by
+    ext l; simp only [Equiv.Perm.coe_one, id_eq]
+    obtain ⟨p₁, hp₁, p₂, hp₂, hne⟩ := one_lt_card.1 (by rw [card_pts hGQ l]; omega :
+      1 < (univ.filter fun p : P => I p l).card)
+    have hp₁τ : I p₁ (τ l) := by have := (hauto p₁ l).2 (mem_filter.1 hp₁).2; simpa [hσ_id] using this
+    have hp₂τ : I p₂ (τ l) := by have := (hauto p₂ l).2 (mem_filter.1 hp₂).2; simpa [hσ_id] using this
+    exact line_eq hGQ hne hp₁τ hp₂τ (mem_filter.1 hp₁).2 (mem_filter.1 hp₂).2
+  have h1 : (σ, τ) = 1 := Prod.ext hσ_id hτ_id
+  rw [h1, orderOf_one] at hord; omega
+
+lemma grid_bound [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L] [DecidableRel I]
+    {A B : Finset L} {d : ℕ} (hts : t < s) (ht2 : 2 ≤ t) (hGQ : IsGQ s t I)
+    (hA_card : A.card = d) (hd1 : 1 ≤ d) (hB_card : B.card = s + 1)
+    (hA_disj : ∀ l₁ ∈ A, ∀ l₂ ∈ A, l₁ ≠ l₂ → ∀ p : P, ¬ (I p l₁ ∧ I p l₂))
+    (hB_disj : ∀ m₁ ∈ B, ∀ m₂ ∈ B, m₁ ≠ m₂ → ∀ p : P, ¬ (I p m₁ ∧ I p m₂))
+    (hAB_meet : ∀ l ∈ A, ∀ m ∈ B, ∃ p : P, I p l ∧ I p m) :
+    s * (d - 1) ≤ t ^ 2 := by
+  obtain ⟨l₀, hl₀⟩ := card_pos.1 (by omega : 0 < A.card)
+  have hcardP : Fintype.card P = (s + 1) * (s * t + 1) := card_P hGQ l₀
+  have hcardL : Fintype.card L = (t + 1) * (s * t + 1) := card_L hGQ l₀
+  have hAB_disj : Disjoint A B := disjoint_left.2 fun l hlA hlB => by
+    obtain ⟨m₁, hm₁, m₂, hm₂, hne⟩ := one_lt_card.1 (by omega : 1 < B.card)
+    by_cases hlm₁ : l = m₁
+    · subst hlm₁
+      obtain ⟨p, hpl, hpm₂⟩ := hAB_meet l hlA m₂ hm₂
+      exact hB_disj l hlB m₂ hm₂ hne p ⟨hpl, hpm₂⟩
+    · obtain ⟨p, hpl, hpm₁⟩ := hAB_meet l hlA m₁ hm₁
+      exact hB_disj l hlB m₁ hm₁ hlm₁ p ⟨hpl, hpm₁⟩
+  let G : Finset P := A.biUnion fun l => univ.filter fun p => I p l
+  let UB : Finset P := B.biUnion fun m => univ.filter fun p => I p m
+  have hmemG : ∀ p : P, p ∈ G ↔ ∃ l ∈ A, I p l := fun p => by simp [G]
+  have hmemUB : ∀ p : P, p ∈ UB ↔ ∃ m ∈ B, I p m := fun p => by simp [UB]
+  have hG_sub_UB : G ⊆ UB := by
+    intro p hp
+    obtain ⟨l, hlA, hpl⟩ := (hmemG p).1 hp
+    let Pl := univ.filter fun x : P => I x l
+    let f : L → P := fun m => if hm : m ∈ B then (hAB_meet l hlA m hm).choose else p
+    have hf_inj : Set.InjOn f (B : Set L) := by
+      intro m₁ hm₁ m₂ hm₂ hEq
+      have hm₁' : m₁ ∈ B := mem_coe.1 hm₁
+      have hm₂' : m₂ ∈ B := mem_coe.1 hm₂
+      by_contra hne
+      have h1 : I (f m₁) m₁ := by simpa only [f, dif_pos hm₁'] using (hAB_meet l hlA m₁ hm₁').choose_spec.2
+      have h2 : I (f m₂) m₂ := by simpa only [f, dif_pos hm₂'] using (hAB_meet l hlA m₂ hm₂').choose_spec.2
+      exact hB_disj m₁ hm₁' m₂ hm₂' hne (f m₁) ⟨h1, hEq ▸ h2⟩
+    have hsub : B.image f ⊆ Pl := fun x hx => by
+      obtain ⟨m, hm, rfl⟩ := mem_image.1 hx
+      exact mem_filter.2 ⟨mem_univ _, by simpa only [f, dif_pos hm] using (hAB_meet l hlA m hm).choose_spec.1⟩
+    have hcard_eq : (B.image f).card = Pl.card := by
+      rw [card_image_of_injOn hf_inj, hB_card, card_pts hGQ l]
+    have heq_img : B.image f = Pl := eq_of_subset_of_card_le hsub (le_of_eq hcard_eq.symm)
+    have hp_img : p ∈ B.image f := by rw [heq_img]; exact mem_filter.2 ⟨mem_univ _, hpl⟩
+    obtain ⟨m, hmB, hfm⟩ := mem_image.1 hp_img
+    exact (hmemUB p).2 ⟨m, hmB, by
+      rw [← hfm]; simpa only [f, dif_pos hmB] using (hAB_meet l hlA m hmB).choose_spec.2⟩
+  have hG_card : G.card = d * (s + 1) := by
+    rw [card_biUnion]
+    · simp_rw [card_pts hGQ, sum_const, smul_eq_mul, hA_card]
+    · intro l₁ hl₁ l₂ hl₂ hne; change Disjoint _ _; rw [disjoint_left]
+      intro p hp₁ hp₂; exact hA_disj l₁ hl₁ l₂ hl₂ hne p ⟨(mem_filter.1 hp₁).2, (mem_filter.1 hp₂).2⟩
+  have hUB_card : UB.card = (s + 1) * (s + 1) := by
+    rw [card_biUnion]
+    · simp_rw [card_pts hGQ, sum_const, smul_eq_mul, hB_card]
+    · intro m₁ hm₁ m₂ hm₂ hne; change Disjoint _ _; rw [disjoint_left]
+      intro p hp₁ hp₂; exact hB_disj m₁ hm₁ m₂ hm₂ hne p ⟨(mem_filter.1 hp₁).2, (mem_filter.1 hp₂).2⟩
+  have hline1 : ∀ L' : L, L' ∉ A → L' ∉ B → ∀ p₁ ∈ G, ∀ p₂ ∈ G, I p₁ L' → I p₂ L' → p₁ = p₂ := by
+    intro L' hLA hLB p₁ hp₁ p₂ hp₂ h1L h2L
+    by_contra hne
+    obtain ⟨l₁, hl₁A, hp₁l₁⟩ := (hmemG p₁).1 hp₁
+    obtain ⟨l₂, hl₂A, hp₂l₂⟩ := (hmemG p₂).1 hp₂
+    obtain ⟨m₁, hm₁B, hp₁m₁⟩ := (hmemUB p₁).1 (hG_sub_UB hp₁)
+    obtain ⟨m₂, hm₂B, hp₂m₂⟩ := (hmemUB p₂).1 (hG_sub_UB hp₂)
+    have hl_ne : l₁ ≠ l₂ := fun e => hLA (line_eq hGQ hne h1L h2L hp₁l₁ (e ▸ hp₂l₂) ▸ hl₁A)
+    have hm_ne : m₁ ≠ m₂ := fun e => hLB (line_eq hGQ hne h1L h2L hp₁m₁ (e ▸ hp₂m₂) ▸ hm₁B)
+    have hp₂_not_l₁ : ¬ I p₂ l₁ := fun h => hA_disj l₁ hl₁A l₂ hl₂A hl_ne p₂ ⟨h, hp₂l₂⟩
+    obtain ⟨p₃, hp₃l₁, hp₃m₂⟩ := hAB_meet l₁ hl₁A m₂ hm₂B
+    have hp₁_ne_p₃ : p₁ ≠ p₃ := fun e => hB_disj m₁ hm₁B m₂ hm₂B hm_ne p₁ ⟨hp₁m₁, e ▸ hp₃m₂⟩
+    exact hp₁_ne_p₃ ((proj hGQ hp₂_not_l₁).unique ⟨hp₁l₁, L', h2L, h1L⟩ ⟨hp₃l₁, m₂, hp₂m₂, hp₃m₂⟩)
+  have hd_lt : d < s + 1 := by
+    have hd_le : d ≤ s + 1 := Nat.le_of_mul_le_mul_right
+      (by rw [← hG_card, ← hUB_card]; exact card_le_card hG_sub_UB) (by omega)
+    by_contra hnot
+    have hd_eq : d = s + 1 := by omega
+    have hUB_lt_P : UB.card < Fintype.card P := by
+      rw [hUB_card, hcardP]; exact Nat.mul_lt_mul_of_pos_left (by nlinarith only [hts, ht2]) (by omega)
+    obtain ⟨z, hz⟩ := card_pos.1 (show 0 < (univ \ UB).card by
+      have := card_sdiff_add_card_eq_card (subset_univ UB); simp [card_univ] at this; omega)
+    have hz_not_UB : z ∉ UB := (mem_sdiff.1 hz).2
+    have hz_not_G : z ∉ G := fun h => hz_not_UB (hG_sub_UB h)
+    have hz_not_l : ∀ l ∈ A, ¬ I z l := fun l hl h => hz_not_G ((hmemG z).2 ⟨l, hl, h⟩)
+    let projL : L → L := fun l =>
+      if hl : l ∈ A then (proj hGQ (hz_not_l l hl)).choose_spec.1.2.choose else l
+    have hproj_mem : ∀ l ∈ A, I z (projL l) := fun l hl => by
+      simpa only [projL, dif_pos hl] using (proj hGQ (hz_not_l l hl)).choose_spec.1.2.choose_spec.1
+    have hproj_inj : Set.InjOn projL (A : Set L) := by
+      intro l₁ hl₁ l₂ hl₂ hEq
+      have hl₁' : l₁ ∈ A := mem_coe.1 hl₁
+      have hl₂' : l₂ ∈ A := mem_coe.1 hl₂
+      by_contra hne
+      let q₁ := (proj hGQ (hz_not_l l₁ hl₁')).choose
+      let q₂ := (proj hGQ (hz_not_l l₂ hl₂')).choose
+      have hq₁l₁ : I q₁ l₁ := (proj hGQ (hz_not_l l₁ hl₁')).choose_spec.1.1
+      have hq₂l₂ : I q₂ l₂ := (proj hGQ (hz_not_l l₂ hl₂')).choose_spec.1.1
+      have hq₁L : I q₁ (projL l₁) := by
+        simpa only [projL, dif_pos hl₁'] using (proj hGQ (hz_not_l l₁ hl₁')).choose_spec.1.2.choose_spec.2
+      have hq₂L : I q₂ (projL l₁) := by
+        rw [hEq]; simpa only [projL, dif_pos hl₂'] using
+          (proj hGQ (hz_not_l l₂ hl₂')).choose_spec.1.2.choose_spec.2
+      have hLA : projL l₁ ∉ A := fun h => hz_not_G ((hmemG z).2 ⟨_, h, hproj_mem l₁ hl₁'⟩)
+      have hLB : projL l₁ ∉ B := fun h => hz_not_UB ((hmemUB z).2 ⟨_, h, hproj_mem l₁ hl₁'⟩)
+      have hq_eq : q₁ = q₂ := hline1 _ hLA hLB q₁ ((hmemG q₁).2 ⟨l₁, hl₁', hq₁l₁⟩)
+        q₂ ((hmemG q₂).2 ⟨l₂, hl₂', hq₂l₂⟩) hq₁L hq₂L
+      exact hA_disj l₁ hl₁' l₂ hl₂' hne q₁ ⟨hq₁l₁, hq_eq ▸ hq₂l₂⟩
+    have : A.card ≤ (univ.filter fun l : L => I z l).card := by
+      rw [← card_image_of_injOn hproj_inj]
+      exact card_le_card fun m hm => by
+        obtain ⟨l, hl, rfl⟩ := mem_image.1 hm
+        exact mem_filter.2 ⟨mem_univ _, hproj_mem l hl⟩
+    rw [hA_card, card_lns hGQ z] at this; omega
+  let S : Finset P := UB \ G
+  have hS_add : S.card + G.card = UB.card := card_sdiff_add_card_eq_card hG_sub_UB
+  have hS_card : S.card = (s + 1) * (s + 1 - d) := by
+    rw [hG_card, hUB_card] at hS_add
+    have hmul : (s + 1) * (s + 1 - d) + d * (s + 1) = (s + 1) * (s + 1) := by
+      have : (s + 1 - d) * (s + 1) + d * (s + 1) = (s + 1) * (s + 1) := by
+        rw [← add_mul, Nat.sub_add_cancel (by omega)]
+      linarith only [this]
+    omega
+  have hS_pos : 0 < S.card := by rw [hS_card]; exact Nat.mul_pos (by omega) (by omega)
+  let GMeet : Finset L := G.biUnion fun p => (univ.filter fun l : L => I p l) \ (A ∪ B)
+  let R : Finset L := univ \ ((A ∪ B) ∪ GMeet)
+  have hGMeet_card : GMeet.card = d * (s + 1) * (t - 1) := by
+    rw [card_biUnion]
+    · have hinner : ∀ p ∈ G, ((univ.filter fun l : L => I p l) \ (A ∪ B)).card = t - 1 := by
+        intro p hp
+        obtain ⟨lA, hlA, hplA⟩ := (hmemG p).1 hp
+        obtain ⟨mB, hmB, hpmB⟩ := (hmemUB p).1 (hG_sub_UB hp)
+        have hne_AB : lA ≠ mB := fun h => disjoint_left.1 hAB_disj hlA (h ▸ hmB)
+        have hinter : (univ.filter fun l : L => I p l) ∩ (A ∪ B) = {lA, mB} := by
+          ext l; simp only [mem_inter, mem_filter, mem_univ, true_and, mem_union, mem_insert, mem_singleton]
+          constructor
+          · rintro ⟨hpl, hlA' | hlB'⟩
+            · exact Or.inl (by by_contra hne; exact hA_disj l hlA' lA hlA hne p ⟨hpl, hplA⟩)
+            · exact Or.inr (by by_contra hne; exact hB_disj l hlB' mB hmB hne p ⟨hpl, hpmB⟩)
+          · rintro (rfl | rfl) <;> simp [hplA, hlA, hpmB, hmB]
+        have hsub : (univ.filter fun l : L => I p l) \ (A ∪ B) =
+            (univ.filter fun l : L => I p l) \ {lA, mB} := by rw [← hinter, sdiff_inter_self_left]
+        have hpair_sub : ({lA, mB} : Finset L) ⊆ univ.filter fun l : L => I p l := by
+          intro l hl; simp only [mem_insert, mem_singleton] at hl
+          rcases hl with rfl | rfl <;> exact mem_filter.2 ⟨mem_univ _, ‹_›⟩
+        have hadd := card_sdiff_add_card_eq_card hpair_sub
+        rw [card_lns hGQ p, card_pair hne_AB] at hadd
+        rw [hsub]; omega
+      rw [sum_congr rfl hinner, sum_const, smul_eq_mul, hG_card]
+    · intro p₁ hp₁ p₂ hp₂ hne; change Disjoint _ _; rw [disjoint_left]
+      intro l hl₁ hl₂
+      rw [mem_sdiff, mem_filter, mem_union] at hl₁ hl₂; push_neg at hl₁ hl₂
+      exact hne (hline1 l hl₁.2.1 hl₁.2.2 p₁ hp₁ p₂ hp₂ hl₁.1.2 hl₂.1.2)
+  have hdisj_AB_GMeet : Disjoint (A ∪ B) GMeet := disjoint_left.2 fun l hl1 hl2 => by
+    obtain ⟨p, _, hp⟩ := mem_biUnion.1 hl2; exact (mem_sdiff.1 hp).2 hl1
+  have hR_card_add : R.card + (d + (s + 1) + d * (s + 1) * (t - 1)) = (t + 1) * (s * t + 1) := by
+    have hunion_card : ((A ∪ B) ∪ GMeet).card = d + (s + 1) + d * (s + 1) * (t - 1) := by
+      rw [card_union_of_disjoint hdisj_AB_GMeet, card_union_of_disjoint hAB_disj, hA_card, hB_card, hGMeet_card]
+    have htot := card_sdiff_add_card_eq_card (subset_univ ((A ∪ B) ∪ GMeet))
+    rw [card_univ, hcardL, hunion_card] at htot; exact htot
+  have hS_line_in_R : ∀ q ∈ S, ∀ m ∈ B, I q m → ∀ l : L, I q l → l ≠ m → l ∈ R := by
+    intro q hq m hmB hqm l hql hlm
+    have hq_not_G : q ∉ G := (mem_sdiff.1 hq).2
+    have hlA : l ∉ A := fun h => hq_not_G ((hmemG q).2 ⟨l, h, hql⟩)
+    have hlB : l ∉ B := fun h => hB_disj l h m hmB hlm q ⟨hql, hqm⟩
+    have hlG : l ∉ GMeet := by
+      intro hmem
+      obtain ⟨p, hpG, hpl⟩ := mem_biUnion.1 hmem
+      have hpl' : I p l := (mem_filter.1 (mem_sdiff.1 hpl).1).2
+      obtain ⟨lA, hlA', hplA⟩ := (hmemG p).1 hpG
+      have hq_not_lA : ¬ I q lA := fun h => hq_not_G ((hmemG q).2 ⟨lA, hlA', h⟩)
+      obtain ⟨p₀, hp₀lA, hp₀m⟩ := hAB_meet lA hlA' m hmB
+      have hp_ne_p₀ : p ≠ p₀ := fun e => by
+        have hqp : q ≠ p := fun h => hq_not_G (h ▸ hpG)
+        exact hlm (line_eq hGQ hqp hql hpl' hqm (e ▸ hp₀m))
+      exact hp_ne_p₀ ((proj hGQ hq_not_lA).unique ⟨hplA, l, hql, hpl'⟩ ⟨hp₀lA, m, hqm, hp₀m⟩)
+    exact mem_sdiff.2 ⟨mem_univ _, by simp [hlA, hlB, hlG]⟩
+  have hR_props : ∀ l ∈ R, l ∉ A ∧ l ∉ B ∧ ∀ p ∈ G, ¬ I p l := by
+    intro l hlR
+    have hnot : l ∉ (A ∪ B) ∪ GMeet := (mem_sdiff.1 hlR).2
+    simp only [mem_union, not_or] at hnot
+    refine ⟨hnot.1.1, hnot.1.2, fun p hpG hpl => hnot.2 (mem_biUnion.2 ⟨p, hpG, mem_sdiff.2
+      ⟨mem_filter.2 ⟨mem_univ _, hpl⟩, by simp [hnot.1.1, hnot.1.2]⟩⟩)⟩
+  let k : L → ℕ := fun l => (S.filter fun q => I q l).card
+  have hsum1 : ∑ l ∈ R, k l = S.card * t := by
+    have hswap : ∑ l ∈ R, (S.filter fun q => I q l).card =
+        ∑ q ∈ S, (R.filter fun l => I q l).card := by simp_rw [card_filter]; exact sum_comm
+    rw [show (∑ l ∈ R, k l) = ∑ l ∈ R, (S.filter fun q => I q l).card from rfl, hswap]
+    have hq_deg : ∀ q ∈ S, (R.filter fun l => I q l).card = t := by
+      intro q hq
+      obtain ⟨m, hmB, hqm⟩ := (hmemUB q).1 (mem_sdiff.1 hq).1
+      have hfilt_eq : R.filter (fun l => I q l) = (univ.filter fun l => I q l).erase m := by
+        ext l; simp only [mem_filter, mem_erase, mem_univ, true_and]
+        constructor
+        · rintro ⟨hlR, hql⟩; exact ⟨fun h => (hR_props l hlR).2.1 (h ▸ hmB), hql⟩
+        · rintro ⟨hlm, hql⟩; exact ⟨hS_line_in_R q hq m hmB hqm l hql hlm, hql⟩
+      have hmmem : m ∈ univ.filter (fun l => I q l) := mem_filter.2 ⟨mem_univ _, hqm⟩
+      rw [hfilt_eq, card_erase_of_mem hmmem, card_lns hGQ q]; omega
+    rw [sum_congr rfl hq_deg, sum_const, smul_eq_mul]
+  have hsum2 : ∑ l ∈ R, k l * (k l - 1) = S.card * s := by
+    let PairsL : Finset (L × P × P) :=
+      R.biUnion fun l => (S.filter fun q => I q l).biUnion fun q₁ =>
+        ((S.filter fun q => I q l).erase q₁).image fun q₂ => (l, q₁, q₂)
+    have hcard_PL : PairsL.card = ∑ l ∈ R, k l * (k l - 1) := by
+      rw [card_biUnion]
+      · refine sum_congr rfl fun l _ => ?_
+        rw [card_biUnion]
+        · have h1 : ∀ q₁ ∈ S.filter (fun q => I q l),
+              (((S.filter fun q => I q l).erase q₁).image fun q₂ => (l, q₁, q₂)).card = k l - 1 := by
+            intro q₁ hq₁
+            rw [card_image_of_injective _ (fun _ _ h => by simpa using h), card_erase_of_mem hq₁]
+          rw [sum_congr rfl h1, sum_const, smul_eq_mul]
+        · intro q₁ _ q₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+          intro x hx₁ hx₂
+          obtain ⟨_, _, rfl⟩ := mem_image.1 hx₁
+          obtain ⟨_, _, hEq⟩ := mem_image.1 hx₂
+          exact hne (congrArg (fun z => z.2.1) hEq.symm)
+      · intro l₁ _ l₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+        intro x hx₁ hx₂
+        obtain ⟨_, _, h1⟩ := mem_biUnion.1 hx₁
+        obtain ⟨_, _, rfl⟩ := mem_image.1 h1
+        obtain ⟨_, _, h2⟩ := mem_biUnion.1 hx₂
+        obtain ⟨_, _, hEq⟩ := mem_image.1 h2
+        exact hne (congrArg Prod.fst hEq.symm)
+    let PairsR : Finset (P × L) :=
+      S.biUnion fun q₁ => (B.filter fun m₂ => ¬ I q₁ m₂).image fun m₂ => (q₁, m₂)
+    have hcard_PR : PairsR.card = S.card * s := by
+      rw [card_biUnion]
+      · have h1 : ∀ q₁ ∈ S, ((B.filter fun m₂ => ¬ I q₁ m₂).image fun m₂ => (q₁, m₂)).card = s := by
+          intro q₁ hq₁
+          obtain ⟨m₁, hm₁B, hq₁m₁⟩ := (hmemUB q₁).1 (mem_sdiff.1 hq₁).1
+          have hfilt : B.filter (fun m₂ => ¬ I q₁ m₂) = B.erase m₁ := by
+            ext m₂; simp only [mem_filter, mem_erase]
+            constructor
+            · rintro ⟨hm₂B, hnq₁⟩; exact ⟨fun h => hnq₁ (h ▸ hq₁m₁), hm₂B⟩
+            · rintro ⟨hne, hm₂B⟩; exact ⟨hm₂B, fun h => hB_disj m₂ hm₂B m₁ hm₁B hne q₁ ⟨h, hq₁m₁⟩⟩
+          rw [card_image_of_injective _ (fun _ _ h => by simpa using h), hfilt,
+            card_erase_of_mem hm₁B, hB_card]; omega
+        rw [sum_congr rfl h1, sum_const, smul_eq_mul]
+      · intro q₁ _ q₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+        intro x hx₁ hx₂
+        obtain ⟨_, _, rfl⟩ := mem_image.1 hx₁
+        obtain ⟨_, _, hEq⟩ := mem_image.1 hx₂
+        exact hne (congrArg Prod.fst hEq.symm)
+    have hmem_PR : ∀ x : P × L, x ∈ PairsR ↔ x.1 ∈ S ∧ x.2 ∈ B ∧ ¬ I x.1 x.2 := by
+      rintro ⟨q₁, m₂⟩; simp only [PairsR, mem_biUnion, mem_image, mem_filter]
+      constructor
+      · rintro ⟨q', hq', m', ⟨hm', hnq'⟩, hEq⟩
+        have h1 : q' = q₁ := congrArg Prod.fst hEq
+        have h2 : m' = m₂ := congrArg Prod.snd hEq
+        exact ⟨h1 ▸ hq', h2 ▸ hm', h1 ▸ h2 ▸ hnq'⟩
+      · rintro ⟨hq, hm, hnq⟩; exact ⟨q₁, hq, m₂, ⟨hm, hnq⟩, rfl⟩
+    have hbij : PairsR.card = PairsL.card := by
+      refine card_bij (fun x hx =>
+        let hmem := (hmem_PR x).1 hx
+        let huniq := proj hGQ hmem.2.2
+        (huniq.choose_spec.1.2.choose, x.1, huniq.choose)) ?_ ?_ ?_
+      · rintro ⟨q₁, m₂⟩ hx
+        have hmem := (hmem_PR (q₁, m₂)).1 hx
+        have huniq := proj hGQ hmem.2.2
+        let q₂ := huniq.choose
+        have hq₂m₂ : I q₂ m₂ := huniq.choose_spec.1.1
+        let l := huniq.choose_spec.1.2.choose
+        have hl_spec := huniq.choose_spec.1.2.choose_spec
+        have hq₁_ne_q₂ : q₁ ≠ q₂ := fun h => hmem.2.2 (h ▸ hq₂m₂)
+        obtain ⟨m₁, hm₁B, hq₁m₁⟩ := (hmemUB q₁).1 (mem_sdiff.1 hmem.1).1
+        have hlm₁ : l ≠ m₁ := fun hEq =>
+          hB_disj m₁ hm₁B m₂ hmem.2.1 (fun h => hmem.2.2 (h ▸ hq₁m₁)) q₂ ⟨hEq ▸ hl_spec.2, hq₂m₂⟩
+        have hlR : l ∈ R := hS_line_in_R q₁ hmem.1 m₁ hm₁B hq₁m₁ l hl_spec.1 hlm₁
+        have hq₂S : q₂ ∈ S := mem_sdiff.2 ⟨(hmemUB q₂).2 ⟨m₂, hmem.2.1, hq₂m₂⟩,
+          fun h => (hR_props l hlR).2.2 q₂ h hl_spec.2⟩
+        simp only [PairsL, mem_biUnion, mem_image, mem_erase, mem_filter]
+        exact ⟨l, hlR, q₁, ⟨hmem.1, hl_spec.1⟩, q₂, ⟨hq₁_ne_q₂.symm, hq₂S, hl_spec.2⟩, rfl⟩
+      · rintro ⟨q₁, m₂⟩ hx ⟨q₁', m₂'⟩ hx' hEq
+        have hmem := (hmem_PR (q₁, m₂)).1 hx
+        have hmem' := (hmem_PR (q₁', m₂')).1 hx'
+        have hq₁_eq : q₁ = q₁' := congrArg (fun z => z.2.1) hEq
+        have hq₂_eq : (proj hGQ hmem.2.2).choose = (proj hGQ hmem'.2.2).choose :=
+          congrArg (fun z => z.2.2) hEq
+        have hI1 : I (proj hGQ hmem.2.2).choose m₂ := (proj hGQ hmem.2.2).choose_spec.1.1
+        have hI2 : I (proj hGQ hmem.2.2).choose m₂' :=
+          hq₂_eq ▸ (proj hGQ hmem'.2.2).choose_spec.1.1
+        exact Prod.ext hq₁_eq (by by_contra hne; exact hB_disj m₂ hmem.2.1 m₂' hmem'.2.1 hne _ ⟨hI1, hI2⟩)
+      · rintro ⟨l, q₁, q₂⟩ hmem
+        simp only [PairsL, mem_biUnion, mem_image, mem_erase, mem_filter] at hmem
+        obtain ⟨l', hl'R, q₁', ⟨hq₁'S, hq₁'l'⟩, q₂', ⟨hne', hq₂'S, hq₂'l'⟩, hEq⟩ := hmem
+        have hleq : l' = l := congrArg Prod.fst hEq
+        have hq1eq : q₁' = q₁ := congrArg (fun z => z.2.1) hEq
+        have hq2eq : q₂' = q₂ := congrArg (fun z => z.2.2) hEq
+        subst hleq; subst hq1eq; subst hq2eq
+        obtain ⟨m₂, hm₂B, hq₂m₂⟩ := (hmemUB q₂').1 (mem_sdiff.1 hq₂'S).1
+        have hnq₁ : ¬ I q₁' m₂ := fun hq₁m₂ =>
+          (hR_props l' hl'R).2.1 (line_eq hGQ hne'.symm hq₁'l' hq₂'l' hq₁m₂ hq₂m₂ ▸ hm₂B)
+        refine ⟨(q₁', m₂), (hmem_PR (q₁', m₂)).2 ⟨hq₁'S, hm₂B, hnq₁⟩, ?_⟩
+        have huniq := proj hGQ hnq₁
+        have hq₂_eq : huniq.choose = q₂' := (huniq.choose_spec.2 q₂' ⟨hq₂m₂, l', hq₁'l', hq₂'l'⟩).symm
+        have hl_spec := huniq.choose_spec.1.2.choose_spec
+        have hl_eq : huniq.choose_spec.1.2.choose = l' :=
+          line_eq hGQ hne'.symm hl_spec.1 (hq₂_eq ▸ hl_spec.2) hq₁'l' hq₂'l'
+        exact Prod.ext hl_eq (Prod.ext rfl hq₂_eq)
+    rw [← hcard_PL, ← hbij, hcard_PR]
+  have hsum_sq : ∑ l ∈ R, (k l) ^ 2 = S.card * (s + t) := by
+    have hstep : ∀ l ∈ R, (k l) ^ 2 = k l * (k l - 1) + k l := fun l _ => by
+      cases k l with
+      | zero => simp
+      | succ m => simp only [Nat.add_sub_cancel]; ring
+    rw [sum_congr rfl hstep, sum_add_distrib, hsum2, hsum1]; ring
+  have hCS : (∑ l ∈ R, k l) ^ 2 ≤ R.card * ∑ l ∈ R, (k l) ^ 2 := by
+    have hCS_z : ((∑ l ∈ R, (k l : ℤ)) ^ 2) ≤ (R.card : ℤ) * ∑ l ∈ R, ((k l : ℤ) ^ 2) := by
+      simpa using sum_mul_sq_le_sq_mul_sq R (fun _ => (1 : ℤ)) (fun l => (k l : ℤ))
+    have : (((∑ l ∈ R, k l) ^ 2 : ℕ) : ℤ) ≤ ((R.card * ∑ l ∈ R, (k l) ^ 2 : ℕ) : ℤ) := by
+      push_cast; exact hCS_z
+    exact_mod_cast this
+  rw [hsum1, hsum_sq] at hCS
+  have hineq : S.card * t ^ 2 ≤ R.card * (s + t) :=
+    Nat.le_of_mul_le_mul_left (by
+      calc S.card * (S.card * t ^ 2) = (S.card * t) ^ 2 := by ring
+        _ ≤ R.card * (S.card * (s + t)) := hCS
+        _ = S.card * (R.card * (s + t)) := by ring) hS_pos
+  have hident : ((R.card : ℤ) * ((s : ℤ) + t) - (S.card : ℤ) * (t : ℤ) ^ 2) =
+      (s : ℤ) * ((t : ℤ) - 1) * ((t : ℤ) ^ 2 - (s : ℤ) * ((d : ℤ) - 1)) := by
+    have hR_z : (R.card : ℤ) = ((t : ℤ) + 1) * ((s : ℤ) * t + 1) -
+        ((d : ℤ) + ((s : ℤ) + 1) + (d : ℤ) * ((s : ℤ) + 1) * ((t : ℤ) - 1)) := by
+      have hcast : ((R.card + (d + (s + 1) + d * (s + 1) * (t - 1)) : ℕ) : ℤ) =
+          (((t + 1) * (s * t + 1) : ℕ) : ℤ) := by exact_mod_cast hR_card_add
+      have ht1 : ((t - 1 : ℕ) : ℤ) = (t : ℤ) - 1 := by omega
+      push_cast [ht1] at hcast; linarith only [hcast]
+    have hS_z : (S.card : ℤ) = ((s : ℤ) + 1) * ((s : ℤ) + 1 - d) := by
+      have hcast : (S.card : ℤ) = (((s + 1) * (s + 1 - d) : ℕ) : ℤ) := by exact_mod_cast hS_card
+      have hsd : ((s + 1 - d : ℕ) : ℤ) = (s : ℤ) + 1 - d := by omega
+      push_cast [hsd] at hcast; exact hcast
+    rw [hR_z, hS_z]; ring
+  have hnonneg : (0 : ℤ) ≤ (s : ℤ) * ((t : ℤ) - 1) * ((t : ℤ) ^ 2 - (s : ℤ) * ((d : ℤ) - 1)) := by
+    rw [← hident]; have : (S.card : ℤ) * (t : ℤ) ^ 2 ≤ (R.card : ℤ) * ((s : ℤ) + t) := by exact_mod_cast hineq
+    linarith only [this]
+  have hfinal_z : (0 : ℤ) ≤ (t : ℤ) ^ 2 - (s : ℤ) * ((d : ℤ) - 1) :=
+    nonneg_of_mul_nonneg_right hnonneg (mul_pos (by omega) (by omega))
+  have hd1_z : ((d - 1 : ℕ) : ℤ) = (d : ℤ) - 1 := by omega
+  have : ((s * (d - 1) : ℕ) : ℤ) ≤ ((t ^ 2 : ℕ) : ℤ) := by push_cast [hd1_z]; linarith only [hfinal_z]
+  exact_mod_cast this
+
+end GQ
+
+lemma main_proof : ∀ (s t : ℕ), t < s → 2 ≤ t → (s + 1).Prime →
+    ∀ (P L : Type) [Finite P] [Finite L] (I : P → L → Prop), IsGQ s t I →
+    ∀ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+      (∀ p l, I (σ p) (τ l) ↔ I p l) → orderOf (σ, τ) = s + 1 →
+      s * ⌈(⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) * (((s : ℚ) + 1) / (t : ℚ))⌉₊ ≤ t * (s + t) := by
+  classical
+  intro s t hts ht2 hp P L _ _ I hGQ σ τ hauto hord
+  letI : Fintype P := Fintype.ofFinite P
+  letI : Fintype L := Fintype.ofFinite L
+  have hpow : (σ, τ) ^ (s + 1) = 1 := hord ▸ pow_orderOf_eq_one (σ, τ)
+  have hσpow : σ ^ (s + 1) = 1 := by have := congrArg Prod.fst hpow; simpa [Prod.pow_fst] using this
+  have hτpow : τ ^ (s + 1) = 1 := by have := congrArg Prod.snd hpow; simpa [Prod.pow_snd] using this
+  have hL_nonempty : Nonempty L := by
+    by_contra hLempty
+    have hPempty : IsEmpty P := ⟨fun p => by
+      have hcard := card_lns hGQ p
+      have : (univ.filter fun l : L => I p l).card = 0 := by
+        haveI : IsEmpty L := not_nonempty_iff.1 hLempty; simp
+      omega⟩
+    haveI : IsEmpty L := not_nonempty_iff.1 hLempty
+    haveI : IsEmpty P := hPempty
+    have h1 : (σ, τ) = 1 := Prod.ext (Subsingleton.elim _ _) (Subsingleton.elim _ _)
+    rw [h1, orderOf_one] at hord; omega
+  obtain ⟨l_init⟩ := hL_nonempty
+  have hcardL : Fintype.card L = (t + 1) * (s * t + 1) := card_L hGQ l_init
+  have hnofix : ∀ x : P, σ x ≠ x := no_fixed_points hts ht2 hp hGQ σ τ hauto hord
+  let Lfix := univ.filter fun l => τ l = l
+  let Lnonfix := univ.filter fun l => τ l ≠ l
+  let r := Lfix.card
+  have hdiv_nonfix : (s + 1) ∣ Lnonfix.card := prime_dvd_card_not_fixed hp hτpow
+  have hsplitL : r + Lnonfix.card = (t + 1) * (s * t + 1) := by
+    have hdisj : Disjoint Lfix Lnonfix := disjoint_left.2 fun l h1 h2 =>
+      (mem_filter.1 h2).2 (mem_filter.1 h1).2
+    have hunion : Lfix ∪ Lnonfix = univ := by ext l; simp [Lfix, Lnonfix, em]
+    rw [← card_union_of_disjoint hdisj, hunion, card_univ, hcardL]
+  have hdiv_r : (s + 1) ∣ (r + t ^ 2 - 1) := by
+    obtain ⟨c, hc⟩ := hdiv_nonfix
+    have ht2_ge : 1 ≤ t ^ 2 := by nlinarith only [ht2]
+    have hident : r + t ^ 2 - 1 + c * (s + 1) = (s + 1) * (t ^ 2 + t) := by
+      have h1 : r + c * (s + 1) = (t + 1) * (s * t + 1) := by linarith only [hsplitL, hc]
+      have h2 : (t + 1) * (s * t + 1) + t ^ 2 = (s + 1) * (t ^ 2 + t) + 1 := by ring
+      omega
+    have hle : c ≤ t ^ 2 + t := by nlinarith only [hident]
+    refine ⟨t ^ 2 + t - c, ?_⟩
+    have hmul : (s + 1) * (t ^ 2 + t - c) = (s + 1) * (t ^ 2 + t) - (s + 1) * c :=
+      Nat.mul_sub_left_distrib _ _ _
+    have hcomm : (s + 1) * c = c * (s + 1) := mul_comm _ _
+    omega
+  have hr_pos : 1 ≤ r := by
+    by_contra hr0
+    have hr_eq : r = 0 := by omega
+    rw [hr_eq, zero_add] at hdiv_r
+    have hfac : t ^ 2 - 1 = (t - 1) * (t + 1) := by
+      have h1 : (t - 1) * (t + 1) + 1 = t ^ 2 := by
+        cases t with
+        | zero => omega
+        | succ k => simp only [Nat.add_sub_cancel]; ring
+      omega
+    rw [hfac] at hdiv_r
+    rcases hp.dvd_mul.1 hdiv_r with h1 | h2
+    · exact Nat.not_dvd_of_pos_of_lt (by omega) (by omega) h1
+    · exact Nat.not_dvd_of_pos_of_lt (by omega) (by omega) h2
+  obtain ⟨M, hM_eq⟩ := hdiv_r
+  have hLfix_disj : ∀ l₁ ∈ Lfix, ∀ l₂ ∈ Lfix, l₁ ≠ l₂ → ∀ p : P, ¬ (I p l₁ ∧ I p l₂) := by
+    intro l₁ hl₁ l₂ hl₂ hne p ⟨hp₁, hp₂⟩
+    have hτ₁ : τ l₁ = l₁ := (mem_filter.1 hl₁).2
+    have hτ₂ : τ l₂ = l₂ := (mem_filter.1 hl₂).2
+    have hσp₁ : I (σ p) l₁ := hτ₁ ▸ (hauto p l₁).2 hp₁
+    have hσp₂ : I (σ p) l₂ := hτ₂ ▸ (hauto p l₂).2 hp₂
+    exact hne (line_eq hGQ (hnofix p) hσp₁ hp₁ hσp₂ hp₂)
+  obtain ⟨l₀, hl₀⟩ := card_pos.1 (by omega : 0 < Lfix.card)
+  obtain ⟨x, hx⟩ := card_pos.1 (by rw [card_pts hGQ l₀]; omega :
+    0 < (univ.filter fun p : P => I p l₀).card)
+  have hxl₀ : I x l₀ := (mem_filter.1 hx).2
+  let OtherLines := (univ.filter fun m : L => I x m).erase l₀
+  have hOL_card : OtherLines.card = t := by
+    have hl₀mem : l₀ ∈ univ.filter (fun m : L => I x m) := mem_filter.2 ⟨mem_univ _, hxl₀⟩
+    rw [card_erase_of_mem hl₀mem, card_lns hGQ x]; omega
+  have hx_not_l : ∀ l ∈ Lfix.erase l₀, ¬ I x l := fun l hl h =>
+    hLfix_disj l (mem_of_mem_erase hl) l₀ hl₀ (ne_of_mem_erase hl) x ⟨h, hxl₀⟩
+  let projTo : L → L := fun l =>
+    if hl : l ∈ Lfix.erase l₀ then (proj hGQ (hx_not_l l hl)).choose_spec.1.2.choose else l₀
+  have hproj_mem_OL : ∀ l ∈ Lfix.erase l₀, projTo l ∈ OtherLines := by
+    intro l hl
+    have hspec := (proj hGQ (hx_not_l l hl)).choose_spec
+    let q := (proj hGQ (hx_not_l l hl)).choose
+    let m := hspec.1.2.choose
+    have hml₀ : m ≠ l₀ := fun h =>
+      hLfix_disj l (mem_of_mem_erase hl) l₀ hl₀ (ne_of_mem_erase hl) q ⟨hspec.1.1, h ▸ hspec.1.2.choose_spec.2⟩
+    dsimp only [projTo]; rw [dif_pos hl]
+    exact mem_erase.2 ⟨hml₀, mem_filter.2 ⟨mem_univ _, hspec.1.2.choose_spec.1⟩⟩
+  have hsum_fib : ∑ m ∈ OtherLines, ((Lfix.erase l₀).filter fun l => projTo l = m).card = r - 1 := by
+    rw [← card_biUnion]
+    · have : OtherLines.biUnion (fun m => (Lfix.erase l₀).filter fun l => projTo l = m) = Lfix.erase l₀ := by
+        ext l; simp only [mem_biUnion, mem_filter]
+        exact ⟨fun ⟨_, _, hl, _⟩ => hl, fun hl => ⟨projTo l, hproj_mem_OL l hl, hl, rfl⟩⟩
+      rw [this, card_erase_of_mem hl₀]
+    · intro m₁ _ m₂ _ hne; change Disjoint _ _; rw [disjoint_left]
+      intro l hl₁ hl₂; exact hne ((mem_filter.1 hl₁).2.symm.trans (mem_filter.1 hl₂).2)
+  obtain ⟨m₀, hm₀_OL, hm₀_ge⟩ : ∃ m₀ ∈ OtherLines,
+      r - 1 ≤ t * ((Lfix.erase l₀).filter fun l => projTo l = m₀).card := by
+    by_contra hall; push_neg at hall
+    have hlt : ∑ m ∈ OtherLines, ((Lfix.erase l₀).filter fun l => projTo l = m).card * t <
+        ∑ m ∈ OtherLines, (r - 1) :=
+      sum_lt_sum_of_nonempty (card_pos.1 (by omega)) fun m hm => by have := hall m hm; linarith only [this]
+    rw [← sum_mul, hsum_fib, sum_const, smul_eq_mul, hOL_card] at hlt; linarith only [hlt]
+  have hxm₀ : I x m₀ := (mem_filter.1 (mem_of_mem_erase hm₀_OL)).2
+  have hm₀_ne_l₀ : m₀ ≠ l₀ := ne_of_mem_erase hm₀_OL
+  have hm₀_not_fix : τ m₀ ≠ m₀ := fun hfix =>
+    hLfix_disj m₀ (mem_filter.2 ⟨mem_univ _, hfix⟩) l₀ hl₀ hm₀_ne_l₀ x ⟨hxm₀, hxl₀⟩
+  let A := Lfix.filter fun l => ∃ p : P, I p l ∧ I p m₀
+  let B := univ.image fun i : Fin (s + 1) => (τ ^ i.val) m₀
+  let d := A.card
+  have hl₀_A : l₀ ∈ A := mem_filter.2 ⟨hl₀, x, hxl₀, hxm₀⟩
+  have hd1 : 1 ≤ d := card_pos.2 ⟨l₀, hl₀_A⟩
+  have hfib_sub : (Lfix.erase l₀).filter (fun l => projTo l = m₀) ⊆ A.erase l₀ := by
+    intro l hl
+    rw [mem_filter] at hl
+    have hl_fix : l ∈ Lfix := mem_of_mem_erase hl.1
+    have hl_ne : l ≠ l₀ := ne_of_mem_erase hl.1
+    have hproj_eq : projTo l = m₀ := hl.2
+    have hspec := (proj hGQ (hx_not_l l hl.1)).choose_spec
+    have hm_eq : hspec.1.2.choose = m₀ := by
+      dsimp only [projTo] at hproj_eq
+      rw [dif_pos hl.1] at hproj_eq
+      exact hproj_eq
+    have hqm₀ : I (proj hGQ (hx_not_l l hl.1)).choose m₀ := by
+      have h2 := hspec.1.2.choose_spec.2
+      rwa [hm_eq] at h2
+    exact mem_erase.2 ⟨hl_ne, mem_filter.2 ⟨hl_fix,
+      (proj hGQ (hx_not_l l hl.1)).choose, hspec.1.1, hqm₀⟩⟩
+  have hd_pigeon : r - 1 ≤ t * (d - 1) :=
+    le_trans hm₀_ge (Nat.mul_le_mul_left t (by
+      have := card_le_card hfib_sub; rwa [card_erase_of_mem hl₀_A] at this))
+  have hauto_pow : ∀ (k : ℕ) (p : P) (l : L), I ((σ ^ k) p) ((τ ^ k) l) ↔ I p l := by
+    intro k; induction k with
+    | zero => intro p l; simp
+    | succ k ih => intro p l; rw [pow_succ', pow_succ', Equiv.Perm.mul_apply, Equiv.Perm.mul_apply, hauto, ih]
+  have hfix_pow : ∀ (k : ℕ) (l : L), τ l = l → (τ ^ k) l = l := by
+    intro k l hl; induction k with
+    | zero => simp
+    | succ k ih => rw [pow_succ', Equiv.Perm.mul_apply, ih, hl]
+  have hB_card : B.card = s + 1 := by
+    rw [card_image_of_injective _ (prime_orbit_inj hp hτpow hm₀_not_fix), card_univ, Fintype.card_fin]
+  have hσx_inj : Function.Injective fun i : Fin (s + 1) => (σ ^ i.val) x :=
+    prime_orbit_inj hp hσpow (hnofix x)
+  have hA_disj : ∀ l₁ ∈ A, ∀ l₂ ∈ A, l₁ ≠ l₂ → ∀ p : P, ¬ (I p l₁ ∧ I p l₂) :=
+    fun l₁ hl₁ l₂ hl₂ hne p => hLfix_disj l₁ (mem_filter.1 hl₁).1 l₂ (mem_filter.1 hl₂).1 hne p
+  have hAB_meet : ∀ l ∈ A, ∀ m ∈ B, ∃ p : P, I p l ∧ I p m := by
+    intro l hlA m hmB
+    obtain ⟨hlfix, p, hpl, hpm₀⟩ := mem_filter.1 hlA
+    obtain ⟨i, _, rfl⟩ := mem_image.1 hmB
+    refine ⟨(σ ^ i.val) p, ?_, (hauto_pow i.val p m₀).2 hpm₀⟩
+    rw [← hfix_pow i.val l (mem_filter.1 hlfix).2]; exact (hauto_pow i.val p l).2 hpl
+  have hB_disj : ∀ m₁ ∈ B, ∀ m₂ ∈ B, m₁ ≠ m₂ → ∀ y : P, ¬ (I y m₁ ∧ I y m₂) := by
+    intro m₁ hm₁ m₂ hm₂ hne y ⟨hym₁, hym₂⟩
+    obtain ⟨i, _, rfl⟩ := mem_image.1 hm₁
+    obtain ⟨j, _, rfl⟩ := mem_image.1 hm₂
+    have hij : i ≠ j := fun h => hne (by rw [h])
+    have hτl₀ : τ l₀ = l₀ := (mem_filter.1 hl₀).2
+    have hpi_l₀ : I ((σ ^ i.val) x) l₀ := by
+      rw [← hfix_pow i.val l₀ hτl₀]; exact (hauto_pow i.val x l₀).2 hxl₀
+    have hpj_l₀ : I ((σ ^ j.val) x) l₀ := by
+      rw [← hfix_pow j.val l₀ hτl₀]; exact (hauto_pow j.val x l₀).2 hxl₀
+    have hpi_m : I ((σ ^ i.val) x) ((τ ^ i.val) m₀) := (hauto_pow i.val x m₀).2 hxm₀
+    have hpj_m : I ((σ ^ j.val) x) ((τ ^ j.val) m₀) := (hauto_pow j.val x m₀).2 hxm₀
+    have hp_ne : (σ ^ i.val) x ≠ (σ ^ j.val) x := fun h => hij (hσx_inj h)
+    by_cases hyl₀ : I y l₀
+    · by_cases hyi : y = (σ ^ i.val) x
+      · subst hyi
+        have hEq : (τ ^ j.val) m₀ = l₀ := line_eq hGQ hp_ne hym₂ hpj_m hpi_l₀ hpj_l₀
+        have : τ ((τ ^ j.val) m₀) = (τ ^ j.val) m₀ := hEq ▸ hτl₀
+        have hcomm : (τ ^ j.val) (τ m₀) = (τ ^ j.val) m₀ := by
+          rw [← Equiv.Perm.mul_apply, ← pow_succ, pow_succ', Equiv.Perm.mul_apply, this]
+        exact hm₀_not_fix ((τ ^ j.val).injective hcomm)
+      · have hEq : (τ ^ i.val) m₀ = l₀ := line_eq hGQ hyi hym₁ hpi_m hyl₀ hpi_l₀
+        have : τ ((τ ^ i.val) m₀) = (τ ^ i.val) m₀ := hEq ▸ hτl₀
+        have hcomm : (τ ^ i.val) (τ m₀) = (τ ^ i.val) m₀ := by
+          rw [← Equiv.Perm.mul_apply, ← pow_succ, pow_succ', Equiv.Perm.mul_apply, this]
+        exact hm₀_not_fix ((τ ^ i.val).injective hcomm)
+    · exact hp_ne ((proj hGQ hyl₀).unique ⟨hpi_l₀, (τ ^ i.val) m₀, hym₁, hpi_m⟩
+        ⟨hpj_l₀, (τ ^ j.val) m₀, hym₂, hpj_m⟩)
+  have hgrid : s * (d - 1) ≤ t ^ 2 := grid_bound hts ht2 hGQ rfl hd1 hB_card hA_disj hB_disj hAB_meet
+  have hM_split : (r - 1) + t ^ 2 = (s + 1) * M := by omega
+  have hceil1_le_M : (⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) ≤ (M : ℚ) := by
+    have hM_ge_nat : (t ^ 2 : ℚ) / ((s : ℚ) + 1) ≤ (M : ℚ) := by
+      rw [div_le_iff₀ (by positivity)]
+      exact_mod_cast (show t ^ 2 ≤ M * (s + 1) by nlinarith only [hM_split])
+    exact_mod_cast Int.ceil_le.2 hM_ge_nat
+  have hceil2_le : ⌈(⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) * (((s : ℚ) + 1) / (t : ℚ))⌉₊ ≤ t + (d - 1) := by
+    refine Nat.ceil_le.2 ?_
+    calc (⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) * (((s : ℚ) + 1) / (t : ℚ))
+        ≤ (M : ℚ) * (((s : ℚ) + 1) / (t : ℚ)) := mul_le_mul_of_nonneg_right hceil1_le_M (by positivity)
+      _ = ((M * (s + 1) : ℕ) : ℚ) / (t : ℚ) := by push_cast; ring
+      _ ≤ ((t + (d - 1) : ℕ) : ℚ) := by
+        rw [div_le_iff₀ (by positivity)]
+        exact_mod_cast (show M * (s + 1) ≤ (t + (d - 1)) * t by nlinarith only [hM_split, hd_pigeon])
+  calc s * ⌈(⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) * (((s : ℚ) + 1) / (t : ℚ))⌉₊
+      ≤ s * (t + (d - 1)) := Nat.mul_le_mul_left s hceil2_le
+    _ = s * t + s * (d - 1) := by ring
+    _ ≤ s * t + t ^ 2 := Nat.add_le_add_left hgrid (s * t)
+    _ = t * (s + t) := by ring
+
+lemma isGQ_dual {s t : ℕ} {P L : Type} {I : P → L → Prop} (h : IsGQ s t I) :
+    IsGQ t s (fun (l : L) (p : P) => I p l) := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨h2, h1, ?_, ?_⟩
+  · intro l m hlm p q hlp hmp hlq hmq
+    by_contra hpq; exact hlm (h3 p q hpq l m hlp hlq hmp hmq)
+  · intro l p hpl
+    obtain ⟨q, ⟨hql, m, hpm, hqm⟩, huniq⟩ := h4 p l hpl
+    refine ⟨m, ⟨hpm, q, hql, hqm⟩, ?_⟩
+    rintro m' ⟨hpm', q', hq'l, hq'm'⟩
+    have hq' : q' = q := huniq q' ⟨hq'l, m', hpm', hq'm'⟩
+    subst hq'
+    exact h3 p q' (fun h => hpl (h ▸ hq'l)) m' m hpm' hq'm' hpm hqm
+
+lemma orderOf_swap {P L : Type} (σ : Equiv.Perm P) (τ : Equiv.Perm L) :
+    orderOf (τ, σ) = orderOf (σ, τ) :=
+  MulEquiv.orderOf_eq (MulEquiv.prodComm) (σ, τ)
+
+lemma part2 : ∀ (s t : ℕ), s < t → 2 ≤ s → (t + 1).Prime →
+      ∀ (P L : Type) [Finite P] [Finite L] (I : P → L → Prop), IsGQ s t I →
+      ∀ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+        (∀ p l, I (σ p) (τ l) ↔ I p l) → orderOf (σ, τ) = t + 1 →
+        t * ⌈(⌈((s : ℚ) ^ 2) / ((t : ℚ) + 1)⌉ : ℚ) * (((t : ℚ) + 1) / (s : ℚ))⌉₊ ≤ s * (s + t) := by
+  intro s t hst hs hp P L _ _ I hGQ σ τ hauto hord
+  simpa [add_comm] using main_proof t s hst hs hp L P (fun l p => I p l) (isGQ_dual hGQ) τ σ
+    (fun l p => hauto p l) (by rw [orderOf_swap]; exact hord)
+
+lemma cor_arith (s t n : ℕ) (hs : 2 ≤ s) (ht : 2 ≤ t)
+    (h1 : (t : ℚ) ^ 2 / ((n : ℚ) + 1) + t ≤ (s : ℚ) + 1)
+    (h2 : (s : ℚ) + 1 < (t : ℚ) ^ 2 / (n : ℚ)) :
+    t < s ∧ t * (s + t) < s * ⌈(⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ : ℚ) * (((s : ℚ) + 1) / (t : ℚ))⌉₊ := by
+  have hS : (2 : ℚ) ≤ s := by exact_mod_cast hs
+  have hT : (2 : ℚ) ≤ t := by exact_mod_cast ht
+  have hN0 : (0 : ℚ) ≤ n := by positivity
+  have hn : n ≠ 0 := by
+    rintro rfl
+    simp at h2
+    linarith
+  have hN : (1 : ℚ) ≤ n := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn
+  have hN1 : (0 : ℚ) < (n : ℚ) + 1 := by linarith
+  have k1 : (t : ℚ) ^ 2 ≤ ((n : ℚ) + 1) * ((s : ℚ) + 1 - t) := by
+    have : (t : ℚ) ^ 2 / ((n : ℚ) + 1) ≤ (s : ℚ) + 1 - t := by linarith
+    rw [div_le_iff₀ hN1] at this; linarith
+  have k2 : (n : ℚ) * ((s : ℚ) + 1) < (t : ℚ) ^ 2 := by
+    rw [lt_div_iff₀ (by linarith)] at h2; linarith
+  have hts : t < s := by
+    have hle : (t : ℚ) ≤ s := by nlinarith
+    have hne : (t : ℚ) ≠ s := by
+      intro he
+      rw [he] at k1 k2
+      nlinarith
+    exact_mod_cast lt_of_le_of_ne hle hne
+  refine ⟨hts, ?_⟩
+  have hceil : ⌈((t : ℚ) ^ 2) / ((s : ℚ) + 1)⌉ = (n : ℤ) + 1 := by
+    rw [Int.ceil_eq_iff]
+    have hS1 : (0 : ℚ) < (s : ℚ) + 1 := by linarith
+    push_cast
+    constructor
+    · rw [lt_div_iff₀ hS1]; linarith
+    · rw [div_le_iff₀ hS1]; nlinarith
+  rw [hceil]
+  push_cast
+  set X : ℚ := ((n : ℚ) + 1) * (((s : ℚ) + 1) / (t : ℚ)) with hX
+  have hXc : X ≤ (⌈X⌉₊ : ℚ) := Nat.le_ceil X
+  have hTpos : (0 : ℚ) < t := by linarith
+  have hXt : X * t = ((n : ℚ) + 1) * ((s : ℚ) + 1) := by
+    rw [hX]; field_simp
+  have key : (t : ℚ) * ((s : ℚ) + t) < (s : ℚ) * (⌈X⌉₊ : ℚ) := by
+    have e1 : (t : ℚ) ^ 2 * ((s : ℚ) + t) < ((n : ℚ) + 1) * (s : ℚ) * ((s : ℚ) + 1) := by
+      have : (t : ℚ) ^ 2 * ((s : ℚ) + t) ≤ ((n : ℚ) + 1) * ((s : ℚ) + 1 - t) * ((s : ℚ) + t) :=
+        mul_le_mul_of_nonneg_right k1 (by linarith)
+      nlinarith
+    have e2 : (t : ℚ) * ((t : ℚ) * ((s : ℚ) + t)) < (t : ℚ) * ((s : ℚ) * (⌈X⌉₊ : ℚ)) := by
+      have : (t : ℚ) * ((s : ℚ) * X) = (s : ℚ) * (((n : ℚ) + 1) * ((s : ℚ) + 1)) := by
+        rw [← hXt]; ring
+      nlinarith [mul_le_mul_of_nonneg_left hXc (by positivity : (0 : ℚ) ≤ (t : ℚ) * s)]
+    exact lt_of_mul_lt_mul_left e2 hTpos.le
+  exact_mod_cast key
+
+lemma part3 : ∀ (s t n : ℕ), 2 ≤ s → 2 ≤ t → (s + 1).Prime →
+      (t : ℚ) ^ 2 / ((n : ℚ) + 1) + t ≤ (s : ℚ) + 1 → (s : ℚ) + 1 < (t : ℚ) ^ 2 / (n : ℚ) →
+      ∀ (P L : Type) [Finite P] [Finite L] (I : P → L → Prop), IsGQ s t I →
+      ∀ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+        (∀ p l, I (σ p) (τ l) ↔ I p l) → orderOf (σ, τ) ≠ s + 1 := by
+  intro s t n hs ht hp h1 h2 P L _ _ I hGQ σ τ hauto hord
+  obtain ⟨hts, hlt⟩ := cor_arith s t n hs ht h1 h2
+  have := main_proof s t hts ht hp P L I hGQ σ τ hauto hord
+  omega
+
+def autGroup {P L : Type} (I : P → L → Prop) : Subgroup (Equiv.Perm P × Equiv.Perm L) where
+  carrier := {g | ∀ p l, I (g.1 p) (g.2 l) ↔ I p l}
+  one_mem' := by intro p l; simp
+  mul_mem' := by
+    intro a b ha hb p l
+    simp only [Prod.fst_mul, Prod.snd_mul, Equiv.Perm.mul_apply]
+    exact (ha _ _).trans (hb p l)
+  inv_mem' := by
+    intro a ha p l
+    have := ha (a.1⁻¹ p) (a.2⁻¹ l)
+    simp only [← Equiv.Perm.mul_apply, mul_inv_cancel, Equiv.Perm.one_apply] at this
+    simp only [Prod.fst_inv, Prod.snd_inv]; exact this.symm
+
+lemma aut_of_order {P L : Type} [Finite P] [Finite L] (I : P → L → Prop) (p : ℕ)
+    (hp : p.Prime) (hdvd : p ∣ Nat.card P) (x₀ : P)
+    (htr : ∀ x y : P, ∃ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+      (∀ a l, I (σ a) (τ l) ↔ I a l) ∧ σ x = y) :
+    ∃ (σ : Equiv.Perm P) (τ : Equiv.Perm L), (∀ a l, I (σ a) (τ l) ↔ I a l) ∧
+      orderOf (σ, τ) = p := by
+  have : Fact p.Prime := ⟨hp⟩
+  let G := autGroup I
+  let _ : MulAction G P :=
+    MulAction.compHom P ((MonoidHom.fst (Equiv.Perm P) (Equiv.Perm L)).comp G.subtype)
+  have : MulAction.IsPretransitive G P := ⟨fun x y => by
+    obtain ⟨σ, τ, hauto, hxy⟩ := htr x y; exact ⟨⟨(σ, τ), hauto⟩, hxy⟩⟩
+  have hdG : p ∣ Nat.card G :=
+    hdvd.trans ((MulAction.index_stabilizer_of_transitive G x₀) ▸ Subgroup.index_dvd_card _)
+  obtain ⟨g, hg⟩ := exists_prime_orderOf_dvd_card' (G := G) p hdG
+  refine ⟨(g : Equiv.Perm P × Equiv.Perm L).1, (g : Equiv.Perm P × Equiv.Perm L).2, g.2, ?_⟩
+  rw [Prod.mk.eta, Subgroup.orderOf_coe, hg]
+
+lemma part4 : ∀ (s t n : ℕ), 2 ≤ s → 2 ≤ t → (s + 1).Prime →
+      (t : ℚ) ^ 2 / ((n : ℚ) + 1) + t ≤ (s : ℚ) + 1 → (s : ℚ) + 1 < (t : ℚ) ^ 2 / (n : ℚ) →
+      ∀ (P L : Type) [Finite P] [Finite L] [Nonempty P] (I : P → L → Prop), IsGQ s t I →
+      ¬ ∀ p q : P, ∃ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+        (∀ x l, I (σ x) (τ l) ↔ I x l) ∧ σ p = q := by
+  classical
+  intro s t n hs ht hp h1 h2 P L _ _ _ I hGQ htr
+  let _ : Fintype P := Fintype.ofFinite P
+  let _ : Fintype L := Fintype.ofFinite L
+  obtain ⟨x₀⟩ := (inferInstance : Nonempty P)
+  obtain ⟨l₀, -⟩ : {l : L | I x₀ l}.Nonempty :=
+    Set.nonempty_of_ncard_ne_zero (by rw [hGQ.2.1 x₀]; omega)
+  have hcard : Nat.card P = (s + 1) * (s * t + 1) := by
+    rw [Nat.card_eq_fintype_card]; exact card_P hGQ l₀
+  obtain ⟨σ, τ, hauto, hord⟩ := aut_of_order I (s + 1) hp (hcard ▸ dvd_mul_right _ _) x₀ htr
+  exact part3 s t n hs ht hp h1 h2 P L I hGQ σ τ hauto hord
+
+lemma part5 : ∀ (P L : Type) [Finite P] [Finite L] [Nonempty L] (I : P → L → Prop),
+      IsGQ 4 12 I →
+      ¬ ∀ l m : L, ∃ (σ : Equiv.Perm P) (τ : Equiv.Perm L),
+        (∀ x k, I (σ x) (τ k) ↔ I x k) ∧ τ l = m := by
+  classical
+  intro P L _ _ _ I hGQ htr
+  let _ : Fintype P := Fintype.ofFinite P
+  let _ : Fintype L := Fintype.ofFinite L
+  obtain ⟨l₀⟩ := (inferInstance : Nonempty L)
+  have hcard : Nat.card L = 13 * 49 := by
+    rw [Nat.card_eq_fintype_card]; exact card_L hGQ l₀
+  obtain ⟨τ, σ, hauto, hord⟩ := aut_of_order (fun (l : L) (p : P) => I p l) 13 (by norm_num)
+    (hcard ▸ dvd_mul_right _ _) l₀ (fun l m => by
+      obtain ⟨σ, τ, h, hlm⟩ := htr l m; exact ⟨τ, σ, fun a b => h b a, hlm⟩)
+  have := part2 4 12 (by norm_num) (by norm_num) (by norm_num) P L I hGQ σ τ
+    (fun p l => hauto l p) (by rw [← orderOf_swap]; exact hord)
+  have hc1 : ⌈((((4 : ℕ) : ℚ)) ^ 2) / ((((12 : ℕ) : ℚ)) + 1)⌉ = 2 := by
+    rw [Int.ceil_eq_iff]; norm_num
+  rw [hc1] at this
+  have hc2 : ⌈(((2 : ℤ) : ℚ)) * (((((12 : ℕ) : ℚ)) + 1) / (((4 : ℕ) : ℚ)))⌉₊ = 7 := by
+    rw [Nat.ceil_eq_iff (by norm_num)]; norm_num
+  rw [hc2] at this; omega
+
+end OMA.Proof_arxiv_1809_05569_c2
+
+theorem OMA.solution : type_of% @OMA.S_arxiv_1809_05569_c2.main :=
+  ⟨OMA.Proof_arxiv_1809_05569_c2.main_proof, OMA.Proof_arxiv_1809_05569_c2.part2,
+    OMA.Proof_arxiv_1809_05569_c2.part3, OMA.Proof_arxiv_1809_05569_c2.part4,
+    OMA.Proof_arxiv_1809_05569_c2.part5⟩

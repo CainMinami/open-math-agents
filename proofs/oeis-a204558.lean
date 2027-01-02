@@ -93,20 +93,14 @@ lemma sumAP (n x0 D : ℕ) : ∑ k ∈ Finset.Icc 1 n, (x0 + D * (k - 1)) = n * 
       rw [this, show n+1+1-1 = n+1 by omega]; ring
 
 lemma aO (t : ℕ) : a (2*t+1) = (2*t+1)^2 * (2*t^2+2*t+1) := by
-  have hT : ∀ k, T (2*t+1) k = (2*t+1)*(2*t^2+1) + (2*(2*t+1)) * (k-1) := by
-    intro k; simp only [T, show 2*t+1-1 = 2*t by omega, (last_eq t).1, rowO]
-  simp only [a, hT, sumAP]
-  have : (2*t+1)*(2*t+1-1)/2 = (2*t+1)*t := by
-    rw [show 2*t+1-1 = 2*t by omega, show (2*t+1)*(2*t) = 2*((2*t+1)*t) by ring, Nat.mul_div_cancel_left _ (by norm_num)]
-  rw [this]; ring
+  simp only [a, T, show 2*t+1-1 = 2*t by omega, (last_eq t).1, rowO, sumAP]
+  rw [show (2*t+1)*(2*t) = 2*((2*t+1)*t) by ring, Nat.mul_div_cancel_left _ (by norm_num)]
+  ring
 
 lemma aE (t : ℕ) : a (2*t+2) = 2*(t+1)^2*(2*t+1)*(2*t+3) := by
-  have hT : ∀ k, T (2*t+2) k = (2*t+2)*((t+1)*(2*t+1)) + (2*t+2) * (k-1) := by
-    intro k; simp only [T, show 2*t+2-1 = 2*t+1 by omega, (last_eq t).2, rowE]
-  simp only [a, hT, sumAP]
-  have : (2*t+2)*(2*t+2-1)/2 = (t+1)*(2*t+1) := by
-    rw [show 2*t+2-1 = 2*t+1 by omega, show (2*t+2)*(2*t+1) = 2*((t+1)*(2*t+1)) by ring, Nat.mul_div_cancel_left _ (by norm_num)]
-  rw [this]; ring
+  simp only [a, T, show 2*t+2-1 = 2*t+1 by omega, (last_eq t).2, rowE, sumAP]
+  rw [show (2*t+2)*(2*t+1) = 2*((t+1)*(2*t+1)) by ring, Nat.mul_div_cancel_left _ (by norm_num)]
+  ring
 
 lemma a_zero : a 0 = 0 := by simp [a]
 
@@ -117,12 +111,11 @@ lemma closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = ((n : ℚ) ^ 2 * (-(-1 : �
   · have e : (-1:ℚ)^(2*t+2) = 1 := by rw [show 2*t+2 = 2*(t+1) by ring, pow_mul]; norm_num
     rw [aE, e]; push_cast; ring
 
-/-- integer values, by parity -/
-lemma aZ (u : ℕ) : (a (2*u) : ℤ) = 2*(u:ℤ)^2*(2*u-1)*(2*u+1) ∧ (a (2*u+1) : ℤ) = (2*(u:ℤ)+1)^2*(2*u^2+2*u+1) := by
-  refine ⟨?_, by rw [aO]; push_cast; ring⟩
-  rcases u with _ | t
+lemma all_values (n : ℕ) :
+    (a n : ℚ) = ((n : ℚ) ^ 2 * (-(-1 : ℚ) ^ n + (n : ℚ) ^ 2)) / 2 := by
+  cases n
   · simp [a_zero]
-  · rw [show 2*(t+1) = 2*t+2 by ring, aE]; push_cast; ring
+  · exact closed _ (by omega)
 
 open PowerSeries in
 lemma gf : PowerSeries.mk (fun n => (a n : ℤ)) * ((X - 1) ^ 5 * (X + 1) ^ 3) =
@@ -132,40 +125,17 @@ lemma gf : PowerSeries.mk (fun n => (a n : ℤ)) * ((X - 1) ^ 5 * (X + 1) ^ 3) =
       - 6 * (A * X^3) + 2 * (A * X^2) + 2 * (A * X^1) - A := by ring
   rw [hQ, show (-X * (X ^ 6 + 4 * X ^ 5 + 31 * X ^ 4 + 24 * X ^ 3 + 31 * X ^ 2 + 4 * X + 1) : ℤ⟦X⟧)
         = -(X^7 + C 4 * X^6 + C 31 * X^5 + C 24 * X^4 + C 31 * X^3 + C 4 * X^2 + X) by simp only [map_ofNat]; ring]
-  have v0 : (a 0 : ℤ) = 0 := by rw [a_zero]; rfl
-  have v1 : (a 1 : ℤ) = 1 := by have := (aZ 0).2; norm_num at this; exact_mod_cast this
-  have v2 : (a 2 : ℤ) = 6 := by have := (aZ 1).1; norm_num at this; exact_mod_cast this
-  have v3 : (a 3 : ℤ) = 45 := by have := (aZ 1).2; norm_num at this; exact_mod_cast this
-  have v4 : (a 4 : ℤ) = 120 := by have := (aZ 2).1; norm_num at this; exact_mod_cast this
-  have v5 : (a 5 : ℤ) = 325 := by have := (aZ 2).2; norm_num at this; exact_mod_cast this
-  have v6 : (a 6 : ℤ) = 630 := by have := (aZ 3).1; norm_num at this; exact_mod_cast this
-  have v7 : (a 7 : ℤ) = 1225 := by have := (aZ 3).2; norm_num at this; exact_mod_cast this
   ext n
   rw [show (2:ℤ⟦X⟧) = C (2:ℤ) by simp, show (6:ℤ⟦X⟧) = C (6:ℤ) by simp]
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk]
+  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk,
+    coeff_C, coeff_X_pow, coeff_X]
   rcases Nat.lt_or_ge n 8 with h | h
-  · interval_cases n <;> simp only [coeff_C, coeff_X_pow, coeff_X, a_zero,
-      v0, v1, v2, v3, v4, v5, v6, v7, Nat.cast_zero] <;> norm_num [coeff_C, map_ofNat]
-  · obtain ⟨N, rfl⟩ : ∃ N, n = N + 8 := ⟨n - 8, by omega⟩
-    simp only [coeff_X_pow, coeff_X, coeff_C,
-      show 4 ≤ N+8 by omega, show ¬ (N+8-2 = 0) by omega, show ¬ (N+8-3 = 0) by omega, show ¬ (N+8-4 = 0) by omega,
-      show ¬ (N+8-5 = 0) by omega, show ¬ (N+8-6 = 0) by omega, if_true,
-      show ¬ (N+8 = 7) by omega, show ¬ (N+8 = 6) by omega, show ¬ (N+8 = 5) by omega, show ¬ (N+8 = 4) by omega,
-      show ¬ (N+8 = 3) by omega, show ¬ (N+8 = 2) by omega, show ¬ (N+8 = 1) by omega, if_false,
-      add_zero]
-    simp only [show 8 ≤ N+8 by omega, show 7 ≤ N+8 by omega, show 6 ≤ N+8 by omega, show 5 ≤ N+8 by omega,
-      show 3 ≤ N+8 by omega, show 2 ≤ N+8 by omega, show 1 ≤ N+8 by omega, if_true]
-    rcases Nat.even_or_odd' N with ⟨u, rfl | rfl⟩
-    · rw [show 2*u+8-8 = 2*u by omega, show 2*u+8-7 = 2*(u+0)+1 by omega, show 2*u+8-6 = 2*(u+1) by omega,
-        show 2*u+8-5 = 2*(u+1)+1 by omega, show 2*u+8-3 = 2*(u+2)+1 by omega, show 2*u+8-2 = 2*(u+3) by omega,
-        show 2*u+8-1 = 2*(u+3)+1 by omega, show 2*u+8 = 2*(u+4) by omega]
-      rw [(aZ u).1, (aZ (u+0)).2, (aZ (u+1)).1, (aZ (u+1)).2, (aZ (u+2)).2, (aZ (u+3)).1, (aZ (u+3)).2, (aZ (u+4)).1]
-      push_cast; ring
-    · rw [show 2*u+1+8-8 = 2*u+1 by omega, show 2*u+1+8-7 = 2*(u+1) by omega, show 2*u+1+8-6 = 2*(u+1)+1 by omega,
-        show 2*u+1+8-5 = 2*(u+2) by omega, show 2*u+1+8-3 = 2*(u+3) by omega, show 2*u+1+8-2 = 2*(u+3)+1 by omega,
-        show 2*u+1+8-1 = 2*(u+4) by omega, show 2*u+1+8 = 2*(u+4)+1 by omega]
-      rw [(aZ u).2, (aZ (u+1)).1, (aZ (u+1)).2, (aZ (u+2)).1, (aZ (u+3)).1, (aZ (u+3)).2, (aZ (u+4)).1, (aZ (u+4)).2]
-      push_cast; ring
+  · interval_cases n <;> qify <;> norm_num [all_values]
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    simp (disch := omega) only [if_pos, if_neg, Nat.reduceSubDiff]
+    qify
+    simp [all_values, pow_add]
+    ring
 
 end OMA.S_oeis_a204558
 

@@ -18,26 +18,34 @@ lemma cover {a b : ℕ → ℕ} (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a 
   · exact Or.inr h
   · exact Or.inl ((hc m hm).2 h)
 
-lemma next_b {b : ℕ → ℕ} (hb : StrictMono b) {n k x : ℕ} (hk : b k = x) (h1 : b n < x)
-    (h2 : ∀ j, b n < b j → x ≤ b j) : b (n + 1) = x := by
-  have h3 : n < k := hb.lt_iff_lt.1 (by omega)
-  have h4 : b (n + 1) ≤ b k := hb.monotone h3
-  have h5 := h2 (n + 1) (hb (Nat.lt_succ_self n))
-  omega
-
-lemma b_ge {b : ℕ → ℕ} (hb : StrictMono b) (h0 : b 0 = 3) (n : ℕ) : n + 3 ≤ b n := by
-  induction n with
-  | zero => omega
-  | succ k ih => have h : b k < b (k + 1) := hb (by omega); omega
-
-theorem structure_b {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
+set_option maxHeartbeats 3000000 in
+theorem b_bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
     (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
     (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
     (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4) :
-    ∀ n, ∃ J, 1 ≤ J ∧ b n = n + J + 2 ∧ a J < b n ∧ b n < a (J + 1) ∧
-      (∀ k, n = k + 1 → (b n = b k + 1 ∨ (b n = b k + 2 ∧ b n = a J + 1 ∧ 2 ≤ J))) := by
-  have hbg := b_ge hb b0
+    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
+    (θ L U : ℝ) (hθ0 : 0 < θ) (hθ : θ * (c + θ) = 1)
+    (hA : t + 3 + d + θ * (t - L) ≤ U)
+    (hB : L ≤ t + 2 + d + θ * (t + 1 - c - θ - U))
+    (hC : t + 3 + d - 2 * θ ≤ U) (hD : L ≤ t + 3 + d - 2 * θ)
+    (h3L : L ≤ (a 3 : ℝ) - (c + 1 + θ) * 3) (h3U : (a 3 : ℝ) - (c + 1 + θ) * 3 ≤ U) (M : ℝ)
+    (hE : 2 + θ * (1 - L) < M) (hM : 3 ≤ M) :
+    ∀ n : ℕ, 1 ≤ n →
+      1 - θ * (U - 2) ≤ (b n : ℝ) - (1 + θ) * n ∧ (b n : ℝ) - (1 + θ) * n < M := by
+  have ge (n) : n+3 ≤ b n := by
+    induction n with
+    | zero => omega
+    | succ n ih => have h : b n < b (n+1) := hb (by omega); omega
+  have dis (i j) : a i ≠ b j := fun e =>
+    ((hc (b j) (by have := ge j; omega)).mp ⟨i,e⟩) ⟨j,rfl⟩
+  have gap {f : ℕ → ℕ} (h : StrictMono f) {k x} (lo : f k < x) (hi : x < f (k+1)) : x ∉ Set.range f := by
+    rintro ⟨j,rfl⟩
+    have := h.lt_iff_lt.mp lo
+    have := h.lt_iff_lt.mp hi
+    omega
+  have fill (j k x) (lo : a j < x) (hi : x < a (j+1)) (p : b k < x) (q : x ≤ b (k+1)) : b (k+1)=x := by
+    by_contra h
+    exact gap ha lo hi ((hc x (by omega)).mpr (gap hb p (by omega)))
   have hlow : ∀ m : ℕ, (m : ℤ) + t + 5 + c * (m + 2) + d ≤ a (m + 2) := by
     intro m
     rcases eq_or_ne m 1 with rfl | hm
@@ -46,30 +54,26 @@ theorem structure_b {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
       push_cast
       linarith
     have h1 := hr m hm
-    have h2 := hbg (m + t + 1)
-    have h3 := hb (Nat.lt_succ_self (m + t))
-    have h4 : b (m + t) < b (m + t + 1) := h3
+    have h2 := ge (m + t + 1)
+    have h4 : b (m + t) < b (m + t + 1) := hb (by omega)
     omega
-  intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
+  have hS : ∀ n, ∃ J, 1 ≤ J ∧ b n = n + J + 2 ∧ a J < b n ∧ b n < a (J + 1) ∧
+      (∀ k, n = k + 1 → (b n = b k + 1 ∨ (b n = b k + 2 ∧ b n = a J + 1 ∧ 2 ≤ J))) := by
+    intro n
+    induction n using Nat.strong_induction_on with | _ n ih =>
     match n, ih with
     | 0, _ =>
-      refine ⟨1, le_rfl, by omega, by omega, ?_, fun k hk => by omega⟩
-      have h2 := hlow 0
-      have h3 : 3 ≠ a 2 := fun h => by
-        have := not_both hc (i := 2) (j := 0) (by omega)
-        omega
-      push_cast at h2
-      have h5 : a 1 < a 2 := ha (by norm_num)
+      have := dis 2 0
+      have h : a 1 < a 2 := ha (by decide)
+      refine ⟨1,le_rfl,by omega,by omega,?_,fun k hk => by omega⟩
       show b 0 < a 2
       omega
-    | n + 1, ih =>
-      obtain ⟨J, hJ1, hbn, hJa, hJb, -⟩ := ih n (by omega)
-      have hlt : b n < b (n + 1) := hb (Nat.lt_succ_self n)
-      by_cases hcase : b n + 1 = a (J + 1)
-      · -- the next value is a (J+1), and the one after it belongs to b
-        obtain ⟨m, rfl⟩ : ∃ m, J = m + 1 := ⟨J - 1, by omega⟩
+    | n+1, ih =>
+      obtain ⟨J,hJ1,hbn,hJa,hJb,-⟩ := ih n (by omega)
+      have hlt : b n < b (n+1) := hb (by omega)
+      have hj := dis (J+1) (n+1)
+      by_cases hcase : b n+1 = a (J+1)
+      · obtain ⟨m,rfl⟩ : ∃ m, J = m+1 := ⟨J-1,by omega⟩
         have hl := hlow m
         have hgrow : a (m + 2) + 2 ≤ a (m + 3) := by
           rcases Nat.lt_or_ge m 2 with hm2 | hm2
@@ -93,162 +97,95 @@ theorem structure_b {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
           rw [e3] at e2
           omega
         have hcase' : b n + 1 = a (m + 2) := hcase
-        have hne : ∀ i, a i ≠ b n + 2 := by
-          intro i hi
-          have h1 : m + 2 < i := ha.lt_iff_lt.1 (by omega)
-          have h2 : a (m + 3) ≤ a i := ha.monotone h1
+        have hne := dis (m+2) (n+1)
+        have hnext := fill (m+2) n (b n+2) (by omega) (by change b n+2 < a (m+3); omega) (by omega) (by omega)
+        refine ⟨m+2,by omega,by omega,by omega,?_,fun k hk => ?_⟩
+        · show b (n+1) < a (m+3)
           omega
-        obtain ⟨k, hk⟩ : ∃ j, b j = b n + 2 := by
-          rcases cover hc (m := b n + 2) (by omega) with ⟨i, hi⟩ | h
-          · exact absurd hi (hne i)
-          · exact h
-        have hnext : b (n + 1) = b n + 2 := by
-          refine next_b hb hk (by omega) fun j hj => ?_
-          by_contra hcon
-          have := not_both hc (i := m + 2) (j := j) (by omega)
+        · obtain rfl : k=n := by omega
           omega
-        have h3 : a (m + 3) ≠ b (n + 1) := fun h => by
-          have := not_both hc h
-          omega
-        refine ⟨m + 2, by omega, by omega, by omega, ?_, ?_⟩
-        · show b (n + 1) < a (m + 3)
-          omega
-        · intro k hk
-          have : k = n := by omega
-          subst this
-          right
-          exact ⟨hnext, by omega, by omega⟩
-      · have hne : ∀ i, a i ≠ b n + 1 := by
-          intro i hi
-          have h1 : J < i := ha.lt_iff_lt.1 (by omega)
-          have h2 : a (J + 1) ≤ a i := ha.monotone h1
-          omega
-        obtain ⟨k, hk⟩ : ∃ j, b j = b n + 1 := by
-          rcases cover hc (m := b n + 1) (by omega) with ⟨i, hi⟩ | h
-          · exact absurd hi (hne i)
-          · exact h
-        have hnext : b (n + 1) = b n + 1 :=
-          next_b hb hk (by omega) fun j hj => by omega
-        refine ⟨J, hJ1, by omega, by omega, by omega, fun k hk => ?_⟩
-        have : k = n := by omega
-        subst this
-        exact Or.inl hnext
-
-theorem bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
-    (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
-    (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
-    (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
-    (θ L U : ℝ) (hθ0 : 0 < θ) (hθ : θ * (c + θ) = 1)
-    (hA : t + 3 + d + θ * (t - L) ≤ U)
-    (hB : L ≤ t + 2 + d + θ * (t + 1 - c - θ - U))
-    (hC : t + 3 + d - 2 * θ ≤ U) (hD : L ≤ t + 3 + d - 2 * θ)
-    (h3L : L ≤ (a 3 : ℝ) - (c + 1 + θ) * 3) (h3U : (a 3 : ℝ) - (c + 1 + θ) * 3 ≤ U) :
-    ∀ n : ℕ, 2 ≤ n → L ≤ (a n : ℝ) - (c + 1 + θ) * n ∧ (a n : ℝ) - (c + 1 + θ) * n ≤ U := by
-  have hS := structure_b ha hb hc a1 b0 t c d hc2 hd hr hl1 hg0 hg1
-  have hlow : ∀ m : ℕ, (m : ℤ) + t + 5 + c * (m + 2) + d ≤ a (m + 2) := by
-    intro m
-    rcases eq_or_ne m 1 with rfl | hm
-    · have e : (1 : ℕ) + 2 = 3 := rfl
-      rw [e]
-      push_cast
-      linarith
-    have h1 := hr m hm
-    have h2 := b_ge hb b0 (m + t + 1)
-    have h4 : b (m + t) < b (m + t + 1) := hb (by omega)
-    omega
-  intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    intro hn
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    rcases eq_or_ne m 1 with rfl | hm1
-    · have e : (1 : ℕ) + 2 = 3 := rfl
-      rw [e]
-      push_cast
-      exact ⟨h3L, h3U⟩
-    obtain ⟨J, hJ1, hbn, hJa, hJb, hgap⟩ := hS (m + t + 1)
-    have hrec := hr m hm1
-    have hg := hgap (m + t) rfl
-    have hval : ∃ e : ℤ, 0 ≤ e ∧ e ≤ 1 ∧ (J = 1 → e = 0) ∧
-        (a (m + 2) : ℤ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by
-      rcases hg with h | ⟨h, -, hJ2⟩
-      · refine ⟨0, le_rfl, by norm_num, fun _ => rfl, ?_⟩
-        have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
-        rw [e3]; omega
-      · refine ⟨1, by norm_num, le_rfl, fun h => by omega, ?_⟩
-        have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
-        rw [e3]; omega
-    obtain ⟨e, he0, he1, heJ, hval⟩ := hval
-    have hvalR : (a (m + 2) : ℝ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by exact_mod_cast hval
-    have he0R : (0 : ℝ) ≤ e := by exact_mod_cast he0
-    have he1R : (e : ℝ) ≤ 1 := by exact_mod_cast he1
-    have hm0 : (0 : ℝ) ≤ m := Nat.cast_nonneg m
-    have hidx : 2 ≤ J → J + 1 < m + 2 := by
-      intro hJ2
-      obtain ⟨q, rfl⟩ : ∃ q, J = q + 2 := ⟨J - 2, by omega⟩
-      have hl := hlow q
-      have hmul : 2 * ((q : ℤ) + 2) ≤ c * (q + 2) :=
-        mul_le_mul_of_nonneg_right hc2 (by positivity)
-      omega
-    push_cast
-    constructor
-    · by_cases h2 : J = 1 ∧ m = 0
-      · obtain ⟨rfl, rfl⟩ := h2
-        rw [hvalR]
+      · have hnext := fill J n (b n+1) (by omega) (by omega) (by omega) (by omega)
+        refine ⟨J,hJ1,by omega,by omega,by omega,fun k hk => ?_⟩
+        obtain rfl : k=n := by omega
+        omega
+  have hAB : ∀ n : ℕ, 2 ≤ n → L ≤ (a n : ℝ) - (c + 1 + θ) * n ∧ (a n : ℝ) - (c + 1 + θ) * n ≤ U := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | _ n ih =>
+      intro hn
+      obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+      rcases eq_or_ne m 1 with rfl | hm1
+      · have e : (1 : ℕ) + 2 = 3 := rfl
+        rw [e]
         push_cast
-        nlinarith
-      · have hlt : J + 1 < m + 2 := by
-          by_cases hJ2 : 2 ≤ J
-          · exact hidx hJ2
-          · omega
-        have hu := (ih (J + 1) hlt (by omega)).2
-        have hbR : ((m + t + 1 + J + 2 : ℕ) : ℝ) + 1 ≤ a (J + 1) := by
-          have : m + t + 1 + J + 2 + 1 ≤ a (J + 1) := by omega
-          exact_mod_cast this
-        push_cast at hu hbR
-        have key : (m : ℝ) + 2 + t + 1 - c - θ - U ≤ (c + θ) * J := by nlinarith
-        have key2 := mul_le_mul_of_nonneg_left key hθ0.le
-        have key3 : θ * ((c + θ) * J) = J := by rw [← mul_assoc, hθ, one_mul]
-        rw [hvalR]
-        nlinarith
-    · by_cases hJ2 : 2 ≤ J
-      · have hl := (ih J (by have := hidx hJ2; omega) hJ2).1
-        have hbR : (a J : ℝ) + 1 ≤ ((m + t + 1 + J + 2 : ℕ) : ℝ) := by
-          have : a J + 1 ≤ m + t + 1 + J + 2 := by omega
-          exact_mod_cast this
-        push_cast at hbR
-        have key : (c + θ) * J ≤ (m : ℝ) + 2 + t - L := by nlinarith
-        have key2 := mul_le_mul_of_nonneg_left key hθ0.le
-        have key3 : θ * ((c + θ) * J) = J := by rw [← mul_assoc, hθ, one_mul]
-        rw [hvalR]
-        nlinarith
-      · have hJe : J = 1 := by omega
-        have he : e = 0 := heJ hJe
-        subst hJe he
-        rw [hvalR]
-        push_cast
-        nlinarith
+        exact ⟨h3L, h3U⟩
+      obtain ⟨J, hJ1, hbn, hJa, hJb, hgap⟩ := hS (m + t + 1)
+      have hrec := hr m hm1
+      have hg := hgap (m + t) rfl
+      have hval : ∃ e : ℤ, 0 ≤ e ∧ e ≤ 1 ∧ (J = 1 → e = 0) ∧
+          (a (m + 2) : ℤ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by
+        rcases hg with h | ⟨h, -, hJ2⟩
+        · refine ⟨0, le_rfl, by norm_num, fun _ => rfl, ?_⟩
+          have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
+          rw [e3]; omega
+        · refine ⟨1, by norm_num, le_rfl, fun h => by omega, ?_⟩
+          have e3 : (c + 1) * ((m : ℤ) + 2) = c * (m + 2) + m + 2 := by ring
+          rw [e3]; omega
+      obtain ⟨e, he0, he1, heJ, hval⟩ := hval
+      have hvalR : (a (m + 2) : ℝ) = (c + 1) * (m + 2) + t + 2 + d + J + e := by exact_mod_cast hval
+      have he0R : (0 : ℝ) ≤ e := by exact_mod_cast he0
+      have he1R : (e : ℝ) ≤ 1 := by exact_mod_cast he1
+      have hm0 : (0 : ℝ) ≤ m := Nat.cast_nonneg m
+      have hidx : 2 ≤ J → J + 1 < m + 2 := by
+        intro hJ2
+        obtain ⟨q, rfl⟩ : ∃ q, J = q + 2 := ⟨J - 2, by omega⟩
+        have hl := hlow q
+        have hmul : 2 * ((q : ℤ) + 2) ≤ c * (q + 2) :=
+          mul_le_mul_of_nonneg_right hc2 (by positivity)
+        omega
+      push_cast
+      constructor
+      · by_cases h2 : J = 1 ∧ m = 0
+        · obtain ⟨rfl, rfl⟩ := h2
+          rw [hvalR]
+          push_cast
+          nlinarith
+        · have hlt : J + 1 < m + 2 := by
+            by_cases hJ2 : 2 ≤ J
+            · exact hidx hJ2
+            · omega
+          have hu := (ih (J + 1) hlt (by omega)).2
+          have hbR : ((m + t + 1 + J + 2 : ℕ) : ℝ) + 1 ≤ a (J + 1) := by
+            have : m + t + 1 + J + 2 + 1 ≤ a (J + 1) := by omega
+            exact_mod_cast this
+          push_cast at hu hbR
+          have key : (m : ℝ) + 2 + t + 1 - c - θ - U ≤ (c + θ) * J := by nlinarith
+          have key2 := mul_le_mul_of_nonneg_left key hθ0.le
+          have key3 : θ * ((c + θ) * J) = J := by rw [← mul_assoc, hθ, one_mul]
+          rw [hvalR]
+          nlinarith
+      · by_cases hJ2 : 2 ≤ J
+        · have hl := (ih J (by have := hidx hJ2; omega) hJ2).1
+          have hbR : (a J : ℝ) + 1 ≤ ((m + t + 1 + J + 2 : ℕ) : ℝ) := by
+            have : a J + 1 ≤ m + t + 1 + J + 2 := by omega
+            exact_mod_cast this
+          push_cast at hbR
+          have key : (c + θ) * J ≤ (m : ℝ) + 2 + t - L := by nlinarith
+          have key2 := mul_le_mul_of_nonneg_left key hθ0.le
+          have key3 : θ * ((c + θ) * J) = J := by rw [← mul_assoc, hθ, one_mul]
+          rw [hvalR]
+          nlinarith
+        · have hJe : J = 1 := by omega
+          have he : e = 0 := heJ hJe
+          subst hJe he
+          rw [hvalR]
+          push_cast
+          nlinarith
 
 
--- Conversion to b. With b n = n + J + 2 and a J < b n < a (J + 1), the upper bound on a (J + 1)
--- and b n + 1 <= a (J + 1) give 1 - θ (U - 2) <= b n - (1 + θ) n; the lower bound on a J (J >= 2)
--- and a J + 1 <= b n give b n - (1 + θ) n <= 2 + θ (1 - L), and J = 1 gives b n = n + 3.
-theorem b_bounds {a b : ℕ → ℕ} (ha : StrictMono a) (hb : StrictMono b)
-    (hc : ∀ m : ℕ, 0 < m → (m ∈ Set.range a ↔ m ∉ Set.range b))
-    (a1 : a 1 = 2) (b0 : b 0 = 3) (t : ℕ) (c d : ℤ) (hc2 : 2 ≤ c) (hd : -4 ≤ d)
-    (hr : ∀ m : ℕ, m ≠ 1 → (a (m + 2) : ℤ) = 2 * b (m + t + 1) - b (m + t) + c * (m + 2) + d)
-    (hl1 : (6 : ℤ) + t + 3 * c + d ≤ a 3) (hg0 : a 2 + 2 ≤ a 3) (hg1 : a 3 + 2 ≤ a 4)
-    (θ L U : ℝ) (hθ0 : 0 < θ) (hθ : θ * (c + θ) = 1)
-    (hA : t + 3 + d + θ * (t - L) ≤ U)
-    (hB : L ≤ t + 2 + d + θ * (t + 1 - c - θ - U))
-    (hC : t + 3 + d - 2 * θ ≤ U) (hD : L ≤ t + 3 + d - 2 * θ)
-    (h3L : L ≤ (a 3 : ℝ) - (c + 1 + θ) * 3) (h3U : (a 3 : ℝ) - (c + 1 + θ) * 3 ≤ U) (M : ℝ)
-    (hE : 2 + θ * (1 - L) < M) (hM : 3 ≤ M) :
-    ∀ n : ℕ, 1 ≤ n →
-      1 - θ * (U - 2) ≤ (b n : ℝ) - (1 + θ) * n ∧ (b n : ℝ) - (1 + θ) * n < M := by
-  have hS := structure_b ha hb hc a1 b0 t c d hc2 hd hr hl1 hg0 hg1
-  have hAB := bounds ha hb hc a1 b0 t c d hc2 hd hr hl1 hg0 hg1 θ L U hθ0 hθ hA hB hC hD h3L h3U
+  -- Conversion to b. With b n = n + J + 2 and a J < b n < a (J + 1), the upper bound on a (J + 1)
+  -- and b n + 1 <= a (J + 1) give 1 - θ (U - 2) <= b n - (1 + θ) n; the lower bound on a J (J >= 2)
+  -- and a J + 1 <= b n give b n - (1 + θ) n <= 2 + θ (1 - L), and J = 1 gives b n = n + 3.
   intro n hn
   obtain ⟨J, hJ1, hbn, hJa, hJb, -⟩ := hS n
   have hbnR : (b n : ℝ) = n + J + 2 := by exact_mod_cast hbn

@@ -14,555 +14,227 @@ import OMAStatements.S_oeis_a381888
 -- k - 1 descents), and complementing the values turns k - 1 descents into j - k descents.
 
 namespace OMA.P381888
-open OMA.S_oeis_a381888
-
-lemma wordDes_cons2 {m : ℕ} (a b : Fin m) (l : List (Fin m)) :
-    wordDes (a :: b :: l) = (if b < a then 1 else 0) + wordDes (b :: l) := rfl
-
-lemma chowDes_cons {m : ℕ} (a : Fin m) (u : List (Fin m)) :
-    chowDes (a :: u) = wordDes (a :: u)
-      + (Finset.univ.filter (fun t : Fin m => t ∉ a :: u ∧ a < t)).card := rfl
+open OMA.S_oeis_a381888 Finset List Fin Equiv
 
 /-- `0` on the empty word, `1 +` the number of descents otherwise. -/
-def st {m : ℕ} (v : List (Fin m)) : ℕ :=
-  match v with
+def st {m : ℕ} : List (Fin m) → ℕ
   | [] => 0
-  | _ :: _ => wordDes v + 1
+  | a :: l => wordDes (a :: l) + 1
 
-lemma wordDes_map {m k : ℕ} (f : Fin m → Fin k) (hf : ∀ p q, f p < f q ↔ p < q) :
-    ∀ l : List (Fin m), wordDes (l.map f) = wordDes l
+lemma wordDes_map {m k : ℕ} (f : Fin m → Fin k) :
+    ∀ l : List (Fin m), (∀ p ∈ l, ∀ q ∈ l, f p < f q ↔ p < q) → wordDes (l.map f) = wordDes l
+  | [], _ | [_], _ => rfl
+  | a :: b :: l, hf => by
+    simp only [List.map_cons, wordDes, hf b (by simp) a (by simp)]
+    exact congrArg _ (wordDes_map f (b :: l) fun p hp q hq =>
+      hf p (mem_cons_of_mem _ hp) q (mem_cons_of_mem _ hq))
+
+lemma st_map {m k : ℕ} (f : Fin m ↪o Fin k) : ∀ l : List (Fin m), st (l.map f) = st l
   | [] => rfl
-  | [_] => rfl
-  | a :: b :: l => by
-    have ih := wordDes_map f hf (b :: l)
-    simp only [List.map_cons, wordDes_cons2, hf] at ih ⊢
-    rw [ih]
-
-lemma st_map {m k : ℕ} (f : Fin m → Fin k) (hf : ∀ p q, f p < f q ↔ p < q) (l : List (Fin m)) :
-    st (l.map f) = st l := by
-  cases l with
-  | nil => rfl
-  | cons a l =>
-    show wordDes ((a :: l).map f) + 1 = wordDes (a :: l) + 1
-    rw [wordDes_map f hf]
+  | a :: l => congrArg (· + 1) (wordDes_map f (a :: l) fun _ _ _ _ => f.lt_iff_lt)
 
 /-! ### The exchange of two adjacent letters -/
 
-lemma swap_val {m : ℕ} (x y a : Fin m) (ha : a ≠ x) :
-    (Equiv.swap x y a).val = if a = y then x.val else a.val := by
-  by_cases h : a = y
-  · rw [if_pos h, h, Equiv.swap_apply_right]
-  · rw [Equiv.swap_apply_of_ne_of_ne ha h, if_neg h]
+lemma des_adj {m : ℕ} (a b : Fin m) (l : List (Fin m))
+    (h : a.val + 1 = b.val ∨ b.val + 1 = a.val) (ha : a ∉ b :: l) :
+    chowDes (a :: b :: l) = chowDes (b :: l) := by
+  have e : ({t | t ∉ a :: b :: l ∧ a < t} : Finset (Fin m))
+      = ({t | t ∉ b :: l ∧ b < t} : Finset (Fin m)).erase a := by
+    ext t
+    simp only [Finset.mem_filter, mem_univ, true_and, Finset.mem_erase, List.mem_cons, not_or, ne_eq,
+      and_assoc]
+    refine and_congr_right fun h1 => and_congr_right fun h2 => and_congr_right fun _ => ?_
+    have := val_ne_of_ne h1
+    have := val_ne_of_ne h2
+    rw [Fin.lt_def, Fin.lt_def]; omega
+  have key : a ∈ ({t | t ∉ b :: l ∧ b < t} : Finset (Fin m)) ↔ b < a := by
+    simp only [Finset.mem_filter, mem_univ, true_and, and_iff_right ha]
+  simp only [chowDes, wordDes, e]
+  split_ifs with hba
+  · have := card_erase_add_one (key.mpr hba); omega
+  · rw [erase_eq_of_notMem (mt key.mp hba), zero_add]
 
-lemma swap_lt {m : ℕ} (x y a b : Fin m) (h : y.val = x.val + 1) (ha : a ≠ x) (hb : b ≠ x) :
-    (Equiv.swap x y b < Equiv.swap x y a ↔ b < a) := by
-  have hax := Fin.val_ne_of_ne ha
-  have hbx := Fin.val_ne_of_ne hb
-  rw [Fin.lt_def, Fin.lt_def, swap_val x y a ha, swap_val x y b hb]
-  by_cases h1 : a = y <;> by_cases h2 : b = y
-  · rw [if_pos h1, if_pos h2, h1, h2]; simp
-  · have := Fin.val_ne_of_ne h2
-    rw [if_pos h1, if_neg h2, h1]; omega
-  · have := Fin.val_ne_of_ne h1
-    rw [if_neg h1, if_pos h2, h2]; omega
-  · have := Fin.val_ne_of_ne h1
-    have := Fin.val_ne_of_ne h2
-    rw [if_neg h1, if_neg h2]
-
-lemma wordDes_swap {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) :
-    ∀ l : List (Fin m), x ∉ l → wordDes (l.map (Equiv.swap x y)) = wordDes l
-  | [], _ => rfl
-  | [_], _ => rfl
-  | a :: b :: l, hx => by
-    have ha : a ≠ x := fun e => hx (by simp [e])
-    have hb : b ≠ x := fun e => hx (by simp [e])
-    have ih := wordDes_swap x y h (b :: l) (fun e => hx (List.mem_cons_of_mem _ e))
-    simp only [List.map_cons, wordDes_cons2, swap_lt x y a b h ha hb] at ih ⊢
-    rw [ih]
-
-lemma map_swap_swap {m : ℕ} (x y : Fin m) (l : List (Fin m)) :
-    (l.map (Equiv.swap x y)).map (Equiv.swap y x) = l := by
-  rw [Equiv.swap_comm y x, List.map_map]
-  have : (⇑(Equiv.swap x y) ∘ ⇑(Equiv.swap x y)) = id :=
-    funext (fun t => Equiv.swap_apply_self x y t)
-  rw [this, List.map_id]
+lemma des_swap {m : ℕ} (x y : Fin m) (h : x.val + 1 = y.val ∨ y.val + 1 = x.val)
+    (u : List (Fin m)) (hxu : x ∉ u) (hyu : y ∈ u) (h1 : u.head? ≠ some y) :
+    chowDes ((x :: u).map (swap x y)) = chowDes (x :: u) := by
+  cases u with
+  | nil => cases hyu
+  | cons z u =>
+    have hzx : z ≠ x := ne_of_mem_of_not_mem mem_cons_self hxu
+    have hzy : z ≠ y := fun e => h1 (e ▸ rfl)
+    have hs : swap x y z = z := swap_apply_of_ne_of_ne hzx hzy
+    have hA : wordDes ((z :: u).map (swap x y)) = wordDes (z :: u) :=
+      wordDes_map _ _ fun p hp q hq => by
+        have hp := ne_of_mem_of_not_mem hp hxu
+        have hq := ne_of_mem_of_not_mem hq hxu
+        simp only [swap_apply_def, hp, hq, if_false]
+        split_ifs <;> simp only [Fin.ext_iff, Fin.lt_def] at * <;> omega
+    have hB : z < y ↔ z < x := by
+      have := val_ne_of_ne hzx
+      have := val_ne_of_ne hzy
+      rw [Fin.lt_def, Fin.lt_def]; omega
+    have hF : #{t | t ∉ (x :: z :: u).map (swap x y) ∧ y < t} = #{t | t ∉ x :: z :: u ∧ x < t} := by
+      refine congrArg card (filter_congr fun t _ => ?_)
+      have hm : swap x y t ∈ x :: z :: u ↔ t ∈ x :: z :: u := by
+        rw [swap_apply_def]
+        split_ifs <;> simp only [*, List.mem_cons_self, mem_cons_of_mem x hyu]
+      rw [mem_map_of_involutive (swap_apply_self x y), hm]
+      refine and_congr_right fun ht => ?_
+      have := val_ne_of_ne (ne_of_mem_of_not_mem mem_cons_self ht)
+      have := val_ne_of_ne (ne_of_mem_of_not_mem (mem_cons_of_mem x hyu) ht)
+      rw [Fin.lt_def, Fin.lt_def]; omega
+    simp only [List.map_cons, swap_apply_left, hs] at hA hF ⊢
+    simp only [chowDes, wordDes, hA, hB, hF]
 
 /-- The map from words starting with `x` to words starting with `y`. -/
 def phi {m : ℕ} (x y : Fin m) : List (Fin m) → List (Fin m)
   | [] => []
-  | [_] => [y, x]
-  | _ :: z :: u =>
-    if z = y then y :: u
-    else if y ∈ u then y :: (z :: u).map (Equiv.swap x y)
-    else y :: x :: z :: u
-
-lemma phi_spec {m : ℕ} (x y : Fin m) (hne : x ≠ y) (u : List (Fin m)) (hw : (x :: u).Nodup) :
-    (phi x y (x :: u)).Nodup ∧ (phi x y (x :: u)).head? = some y
-      ∧ phi y x (phi x y (x :: u)) = x :: u := by
-  cases u with
-  | nil => exact ⟨by simp [phi, hne.symm], by simp [phi], by simp [phi]⟩
-  | cons z u =>
-    by_cases hzy : z = y
-    · rw [hzy] at hw ⊢
-      have e1 : phi x y (x :: y :: u) = y :: u := by simp [phi]
-      rw [e1]
-      refine ⟨(List.nodup_cons.mp hw).2, rfl, ?_⟩
-      have hxu : x ∉ u := fun e => (List.nodup_cons.mp hw).1 (List.mem_cons_of_mem _ e)
-      cases u with
-      | nil => simp [phi]
-      | cons c u =>
-        have hcx : c ≠ x := fun e => hxu (by simp [e])
-        have hxu' : x ∉ u := fun e => hxu (List.mem_cons_of_mem _ e)
-        simp [phi, hcx, hxu']
-    · have hxz : x ≠ z := fun e => (List.nodup_cons.mp hw).1 (by simp [e])
-      have hxu : x ∉ u := fun e =>
-        (List.nodup_cons.mp hw).1 (List.mem_cons_of_mem _ e)
-      by_cases hyu : y ∈ u
-      · have e1 : phi x y (x :: z :: u) = y :: (z :: u).map (Equiv.swap x y) := by
-          simp only [phi, if_neg hzy, if_pos hyu]
-        have e2 : y :: (z :: u).map (Equiv.swap x y) = (x :: z :: u).map (Equiv.swap x y) := by
-          simp only [List.map_cons, Equiv.swap_apply_left]
-        have hsz : Equiv.swap x y z ≠ x := by
-          rw [Equiv.swap_apply_of_ne_of_ne hxz.symm hzy]; exact hxz.symm
-        have hxm : x ∈ u.map (Equiv.swap x y) :=
-          List.mem_map.mpr ⟨y, hyu, Equiv.swap_apply_right x y⟩
-        have e3 : phi y x (y :: (z :: u).map (Equiv.swap x y))
-            = x :: ((z :: u).map (Equiv.swap x y)).map (Equiv.swap y x) := by
-          simp only [List.map_cons, phi, if_neg hsz, if_pos hxm]
-        rw [e1]
-        refine ⟨?_, rfl, ?_⟩
-        · rw [e2]; exact hw.map (Equiv.swap x y).injective
-        · rw [e3, map_swap_swap]
-      · have e1 : phi x y (x :: z :: u) = y :: x :: z :: u := by
-          simp only [phi, if_neg hzy, if_neg hyu]
-        rw [e1]
-        refine ⟨List.nodup_cons.mpr ⟨?_, hw⟩, rfl, by simp [phi]⟩
-        intro hm
-        rcases List.mem_cons.mp hm with h1 | h1
-        · exact hne h1.symm
-        · rcases List.mem_cons.mp h1 with h2 | h2
-          · exact hzy h2.symm
-          · exact hyu h2
-
-lemma des_A {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (u : List (Fin m)) (hyu : y ∉ u) :
-    chowDes (y :: x :: u) = chowDes (x :: u) := by
-  have hlt : x < y := by rw [Fin.lt_def]; omega
-  have hset : (Finset.univ.filter (fun t : Fin m => t ∉ x :: u ∧ x < t))
-      = insert y (Finset.univ.filter (fun t : Fin m => t ∉ y :: x :: u ∧ y < t)) := by
-    ext t
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert, List.mem_cons,
-      not_or]
-    constructor
-    · rintro ⟨⟨h1, h2⟩, h3⟩
-      by_cases hty : t = y
-      · exact Or.inl hty
-      · refine Or.inr ⟨⟨hty, h1, h2⟩, ?_⟩
-        have := Fin.val_ne_of_ne hty
-        rw [Fin.lt_def] at h3 ⊢; omega
-    · rintro (hty | ⟨⟨_, h1, h2⟩, h3⟩)
-      · rw [hty]; exact ⟨⟨hlt.ne', hyu⟩, hlt⟩
-      · exact ⟨⟨h1, h2⟩, lt_trans hlt h3⟩
-  rw [chowDes_cons, chowDes_cons, hset, Finset.card_insert_of_notMem (by simp), wordDes_cons2,
-    if_pos hlt]
-  omega
-
-lemma des_B {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (u : List (Fin m)) :
-    chowDes (y :: u) = chowDes (x :: y :: u) := by
-  have hset : (Finset.univ.filter (fun t : Fin m => t ∉ x :: y :: u ∧ x < t))
-      = Finset.univ.filter (fun t : Fin m => t ∉ y :: u ∧ y < t) := by
-    ext t
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, List.mem_cons, not_or]
-    constructor
-    · rintro ⟨⟨_, h1, h2⟩, h3⟩
-      refine ⟨⟨h1, h2⟩, ?_⟩
-      have := Fin.val_ne_of_ne h1
-      rw [Fin.lt_def] at h3 ⊢; omega
-    · rintro ⟨⟨h1, h2⟩, h3⟩
-      rw [Fin.lt_def] at h3
-      refine ⟨⟨?_, h1, h2⟩, ?_⟩
-      · intro e; rw [e] at h3; omega
-      · rw [Fin.lt_def]; omega
-  rw [chowDes_cons, chowDes_cons, hset, wordDes_cons2 x y, if_neg (by rw [Fin.lt_def]; omega)]
-  omega
-
-lemma des_C {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (z : Fin m) (u : List (Fin m))
-    (hxz : x ≠ z) (hzy : z ≠ y) (hxu : x ∉ u) (hyu : y ∈ u) :
-    chowDes (y :: (z :: u).map (Equiv.swap x y)) = chowDes (x :: z :: u) := by
-  have hzx := Fin.val_ne_of_ne hxz
-  have hzy' := Fin.val_ne_of_ne hzy
-  have e2 : y :: (z :: u).map (Equiv.swap x y) = (x :: z :: u).map (Equiv.swap x y) := by
-    simp only [List.map_cons, Equiv.swap_apply_left]
-  have hw1 : wordDes (y :: (z :: u).map (Equiv.swap x y)) = wordDes (x :: z :: u) := by
-    have hA := wordDes_swap x y h (z :: u) (fun e => by
-      rcases List.mem_cons.mp e with h1 | h1
-      · exact hxz h1
-      · exact hxu h1)
-    rw [List.map_cons] at hA ⊢
-    rw [Equiv.swap_apply_of_ne_of_ne hxz.symm hzy] at hA ⊢
-    rw [wordDes_cons2, wordDes_cons2, hA]
-    have : (z < y) ↔ (z < x) := by rw [Fin.lt_def, Fin.lt_def]; omega
-    simp only [this]
-  have hset : (Finset.univ.filter
-        (fun t : Fin m => t ∉ y :: (z :: u).map (Equiv.swap x y) ∧ y < t))
-      = Finset.univ.filter (fun t : Fin m => t ∉ x :: z :: u ∧ x < t) := by
-    ext t
-    rw [e2]
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    have hmem : t ∈ (x :: z :: u).map (Equiv.swap x y) ↔ Equiv.swap x y t ∈ x :: z :: u := by
-      constructor
-      · intro ht
-        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp ht
-        rw [Equiv.swap_apply_self]; exact hc
-      · intro ht
-        exact List.mem_map.mpr ⟨_, ht, Equiv.swap_apply_self x y t⟩
-    rw [hmem]
-    by_cases htx : t = x
-    · rw [htx, Equiv.swap_apply_left]
-      have h1 : y ∈ x :: z :: u := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hyu)
-      have h2 : x ∈ x :: z :: u := by simp
-      constructor
-      · intro hq; exact absurd h1 hq.1
-      · intro hq; exact absurd h2 hq.1
-    · by_cases hty : t = y
-      · rw [hty, Equiv.swap_apply_right]
-        have h1 : y ∈ x :: z :: u := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hyu)
-        have h2 : x ∈ x :: z :: u := by simp
-        constructor
-        · intro hq; exact absurd h2 hq.1
-        · intro hq; exact absurd h1 hq.1
-      · rw [Equiv.swap_apply_of_ne_of_ne htx hty]
-        have := Fin.val_ne_of_ne htx
-        have := Fin.val_ne_of_ne hty
-        have : (y < t) ↔ (x < t) := by rw [Fin.lt_def, Fin.lt_def]; omega
-        rw [this]
-  rw [chowDes_cons, chowDes_cons, hw1, hset]
-
-lemma phi_des {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (u : List (Fin m))
-    (hw : (x :: u).Nodup) : chowDes (phi x y (x :: u)) = chowDes (x :: u) := by
-  cases u with
-  | nil => exact des_A x y h [] (by simp)
-  | cons z u =>
-    by_cases hzy : z = y
-    · rw [hzy]
-      have e1 : phi x y (x :: y :: u) = y :: u := by simp [phi]
-      rw [e1]; exact des_B x y h u
-    · have hxz : x ≠ z := fun e => (List.nodup_cons.mp hw).1 (by simp [e])
-      have hxu : x ∉ u := fun e =>
-        (List.nodup_cons.mp hw).1 (List.mem_cons_of_mem _ e)
-      by_cases hyu : y ∈ u
-      · have e1 : phi x y (x :: z :: u) = y :: (z :: u).map (Equiv.swap x y) := by
-          simp only [phi, if_neg hzy, if_pos hyu]
-        rw [e1]; exact des_C x y h z u hxz hzy hxu hyu
-      · have e1 : phi x y (x :: z :: u) = y :: x :: z :: u := by
-          simp only [phi, if_neg hzy, if_neg hyu]
-        rw [e1]
-        refine des_A x y h (z :: u) ?_
-        intro hm
-        rcases List.mem_cons.mp hm with h2 | h2
-        · exact hzy h2.symm
-        · exact hyu h2
-
-lemma phi_props {m : ℕ} (x y : Fin m) (hne : x ≠ y) (w : List (Fin m)) (hw : w.Nodup)
-    (hh : w.head? = some x) :
-    (phi x y w).Nodup ∧ (phi x y w).head? = some y ∧ phi y x (phi x y w) = w := by
-  cases w with
-  | nil => simp at hh
-  | cons a u =>
-    have ha : a = x := by simpa using hh
-    rw [ha] at hw ⊢
-    exact phi_spec x y hne u hw
-
-lemma phi_des' {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (w : List (Fin m)) (hw : w.Nodup)
-    (hh : w.head? = some x) : chowDes (phi x y w) = chowDes w := by
-  cases w with
-  | nil => simp at hh
-  | cons a u =>
-    have ha : a = x := by simpa using hh
-    rw [ha] at hw ⊢
-    exact phi_des x y h u hw
+  | _ :: u => if u.head? = some y then u else if y ∈ u then y :: u.map (swap x y) else y :: x :: u
 
 /-! ### Counting -/
 
 /-- The finite set of duplicate-free words over `Fin m`. -/
-noncomputable def NL (m : ℕ) : Finset (List (Fin m)) :=
-  (Finset.univ : Finset {l : List (Fin m) // l.Nodup}).map (Function.Embedding.subtype _)
+def NL (m : ℕ) := univ.map (Function.Embedding.subtype fun l : List (Fin m) => l.Nodup)
 
 lemma mem_NL {m : ℕ} (l : List (Fin m)) : l ∈ NL m ↔ l.Nodup := by
   simp [NL]
 
-/-- Number of duplicate-free words with first letter `a` and statistic `i`. -/
-noncomputable def Hc (m : ℕ) (a : Fin m) (i : ℕ) : ℕ :=
-  ((NL m).filter (fun w => w.head? = some a ∧ chowDes w = i)).card
+/-- The duplicate-free words with first letter `a` and statistic `i`. -/
+def Fw (m : ℕ) (a : Fin m) (i : ℕ) := {w ∈ NL m | w.head? = some a ∧ chowDes w = i}
 
-lemma head_step {m : ℕ} (x y : Fin m) (h : y.val = x.val + 1) (i : ℕ) :
-    Hc m x i = Hc m y i := by
+lemma phi_spec {m i : ℕ} (x y : Fin m) (h : x.val + 1 = y.val ∨ y.val + 1 = x.val)
+    (w : List (Fin m)) (hw : w ∈ Fw m x i) : phi x y w ∈ Fw m y i ∧ phi y x (phi x y w) = w := by
+  obtain ⟨hn, hh, rfl⟩ := mem_filter.mp hw
+  obtain ⟨u, rfl⟩ := head?_eq_some_iff.mp hh
+  rw [mem_NL] at hn
+  obtain ⟨hxu, hu⟩ := nodup_cons.mp hn
   have hne : x ≠ y := fun e => by rw [e] at h; omega
-  unfold Hc
-  refine Finset.card_bij' (fun w _ => phi x y w) (fun w _ => phi y x w) ?_ ?_ ?_ ?_
-  · intro w hw
-    simp only [Finset.mem_filter, mem_NL] at hw ⊢
-    obtain ⟨hn, hh, hd⟩ := hw
-    obtain ⟨p1, p2, _⟩ := phi_props x y hne w hn hh
-    exact ⟨p1, p2, (phi_des' x y h w hn hh).trans hd⟩
-  · intro w hw
-    simp only [Finset.mem_filter, mem_NL] at hw ⊢
-    obtain ⟨hn, hh, hd⟩ := hw
-    obtain ⟨p1, p2, p3⟩ := phi_props y x hne.symm w hn hh
-    refine ⟨p1, p2, ?_⟩
-    have := phi_des' x y h (phi y x w) p1 p2
-    rw [p3] at this
-    rw [← this]; exact hd
-  · intro w hw
-    simp only [Finset.mem_filter, mem_NL] at hw
-    exact (phi_props x y hne w hw.1 hw.2.1).2.2
-  · intro w hw
-    simp only [Finset.mem_filter, mem_NL] at hw
-    exact (phi_props y x hne.symm w hw.1 hw.2.1).2.2
-
-lemma head_all (n i : ℕ) (a : Fin (n + 1)) : Hc (n + 1) a i = Hc (n + 1) (Fin.last n) i := by
-  induction a using Fin.reverseInduction with
-  | last => rfl
-  | cast j ih => exact (head_step j.castSucc j.succ (by simp) i).trans ih
-
-lemma b_eq (n k i : ℕ) :
-    b n k i = ((NL n).filter (fun w => w.length = k ∧ chowDes w + 1 = i)).card := by
-  unfold b
-  exact Nat.subtype_card _ (fun w => by simp [mem_NL])
-
-lemma lhs_eq (n k : ℕ) :
-    ∑ j ∈ Finset.range (n + 1), b (n + 1) (j + 1) (k + 1) = ∑ a : Fin (n + 1), Hc (n + 1) a k := by
-  have h1 : ((NL (n + 1)).filter (fun w => w ≠ [] ∧ chowDes w = k)).card
-      = ∑ j ∈ Finset.range (n + 1), b (n + 1) (j + 1) (k + 1) := by
-    rw [Finset.card_eq_sum_card_fiberwise (f := fun w : List (Fin (n + 1)) => w.length - 1)
-      (t := Finset.range (n + 1))]
-    · refine Finset.sum_congr rfl (fun j _ => ?_)
-      rw [b_eq]; congr 1; ext w
-      simp only [Finset.mem_filter, mem_NL]
-      constructor
-      · rintro ⟨⟨hn, hne, hd⟩, hl⟩
-        have : w.length ≠ 0 := fun e => hne (List.length_eq_zero_iff.mp e)
-        exact ⟨hn, by omega, by omega⟩
-      · rintro ⟨hn, hl, hd⟩
-        refine ⟨⟨hn, ?_, by omega⟩, by omega⟩
-        intro e; rw [e] at hl; simp at hl
-    · intro w hw
-      simp only [Finset.mem_coe, Finset.mem_filter, mem_NL] at hw
-      have := hw.1.length_le_card
-      simp only [Fintype.card_fin] at this
-      simp only [Finset.mem_coe, Finset.mem_range]; omega
-  have h2 : ((NL (n + 1)).filter (fun w => w ≠ [] ∧ chowDes w = k)).card
-      = ∑ a : Fin (n + 1), Hc (n + 1) a k := by
-    rw [Finset.card_eq_sum_card_fiberwise (f := fun w : List (Fin (n + 1)) => w.headI)
-      (t := Finset.univ)]
-    · refine Finset.sum_congr rfl (fun a _ => ?_)
-      unfold Hc; congr 1; ext w
-      simp only [Finset.mem_filter, mem_NL]
-      cases w with
-      | nil => simp
-      | cons c u =>
-        simp only [List.headI, List.head?_cons, Option.some.injEq, ne_eq, reduceCtorEq,
-          not_false_eq_true, true_and]
-        tauto
-    · intro w _; simp
-  rw [← h1, h2]
-
-/-! ### Words starting with the largest letter -/
-
-lemma chowDes_last (n : ℕ) (v : List (Fin n)) :
-    chowDes (Fin.last n :: v.map Fin.castSucc) = st v := by
-  have hF : (Finset.univ.filter (fun t : Fin (n + 1) =>
-      t ∉ Fin.last n :: v.map Fin.castSucc ∧ Fin.last n < t)).card = 0 := by
-    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-    intro t _ ht
-    exact absurd ht.2 (not_lt.mpr (Fin.le_last t))
-  rw [chowDes_cons, hF, add_zero]
-  cases v with
-  | nil => rfl
-  | cons c v =>
-    have := wordDes_map Fin.castSucc (fun p q => Fin.castSucc_lt_castSucc_iff) (c :: v)
-    rw [List.map_cons] at this ⊢
-    rw [wordDes_cons2, if_pos (Fin.castSucc_lt_last c), this]
-    show _ = wordDes (c :: v) + 1
-    omega
-
-lemma exists_map_castSucc {n : ℕ} : ∀ u : List (Fin (n + 1)), (∀ c ∈ u, c ≠ Fin.last n) →
-    ∃ v : List (Fin n), v.map Fin.castSucc = u
-  | [], _ => ⟨[], rfl⟩
-  | c :: u, h => by
-    obtain ⟨v, hv⟩ := exists_map_castSucc u (fun d hd => h d (List.mem_cons_of_mem _ hd))
-    obtain ⟨c', hc'⟩ := Fin.exists_castSucc_eq.mpr (h c (by simp))
-    exact ⟨c' :: v, by rw [List.map_cons, hc', hv]⟩
-
-/-- Number of duplicate-free words over `Fin n` with `st = i`. -/
-noncomputable def Ac (n i : ℕ) : ℕ := ((NL n).filter (fun v => st v = i)).card
-
-lemma last_eq (n i : ℕ) : Hc (n + 1) (Fin.last n) i = Ac n i := by
-  unfold Hc Ac
-  symm
-  refine Finset.card_bij (fun v _ => Fin.last n :: v.map Fin.castSucc) ?_ ?_ ?_
-  · intro v hv
-    simp only [Finset.mem_filter, mem_NL] at hv ⊢
-    refine ⟨?_, rfl, ?_⟩
-    · refine List.nodup_cons.mpr ⟨?_, hv.1.map (Fin.castSucc_injective n)⟩
-      intro hm
-      obtain ⟨c, _, hc⟩ := List.mem_map.mp hm
-      exact (Fin.castSucc_lt_last c).ne hc
-    · rw [chowDes_last]; exact hv.2
-  · intro v1 _ v2 _ e
-    exact (List.map_injective_iff.mpr (Fin.castSucc_injective n)) (List.cons.inj e).2
-  · intro w hw
-    simp only [Finset.mem_filter, mem_NL] at hw
-    obtain ⟨hn, hh, hd⟩ := hw
-    cases w with
-    | nil => simp at hh
-    | cons a u =>
-      have ha : a = Fin.last n := by simpa using hh
-      rw [ha] at hn hd ⊢
-      have hu : ∀ c ∈ u, c ≠ Fin.last n := fun c hc e => (List.nodup_cons.mp hn).1 (e ▸ hc)
-      obtain ⟨v, rfl⟩ := exists_map_castSucc u hu
-      refine ⟨v, ?_, rfl⟩
-      simp only [Finset.mem_filter, mem_NL]
-      refine ⟨List.Nodup.of_map _ (List.nodup_cons.mp hn).2, ?_⟩
-      rw [chowDes_last] at hd; exact hd
+  simp only [Fw, Finset.mem_filter, mem_NL]
+  by_cases h1 : u.head? = some y
+  · obtain ⟨v, rfl⟩ := head?_eq_some_iff.mp h1
+    have hxv : x ∉ v := fun e => hxu (mem_cons_of_mem _ e)
+    have : v.head? ≠ some x := fun e => hxv (mem_of_mem_head? e)
+    rw [show phi x y (x :: y :: v) = y :: v by simp [phi]]
+    exact ⟨⟨hu, rfl, (des_adj x y v h hxu).symm⟩, by simp [phi, this, hxv]⟩
+  by_cases h2 : y ∈ u
+  · rw [show phi x y (x :: u) = (x :: u).map (swap x y) by simp [phi, h1, h2]]
+    refine ⟨⟨hn.map (swap x y).injective, by simp, des_swap x y h u hxu h2 h1⟩, ?_⟩
+    have hm : x ∈ u.map (swap x y) := mem_map.mpr ⟨y, h2, swap_apply_right x y⟩
+    have : (u.map (swap x y)).head? ≠ some x := by simpa [swap_apply_eq_iff] using h1
+    simp only [List.map_cons, swap_apply_left, phi, if_neg this, if_pos hm, List.map_map]
+    simp [swap_comm y x, Function.comp_def]
+  · rw [show phi x y (x :: u) = y :: x :: u by simp [phi, h1, h2]]
+    have hy : y ∉ x :: u := by simp [h2, hne.symm]
+    exact ⟨⟨nodup_cons.mpr ⟨hy, hn⟩, rfl, des_adj y x u h.symm hy⟩, by simp [phi]⟩
 
 /-! ### Sorting words by their set of letters -/
 
 /-- Number of permutations `σ` of `Fin j` whose one-line notation has `st = i`. -/
-noncomputable def Pc (j i : ℕ) : ℕ :=
-  (Finset.univ.filter (fun σ : Equiv.Perm (Fin j) => st (List.ofFn σ) = i)).card
+def Pc (j i : ℕ) := #{σ : Equiv.Perm (Fin j) | st (ofFn σ) = i}
 
-lemma support_count {n : ℕ} (S : Finset (Fin n)) (j : ℕ) (hS : S.card = j) (i : ℕ) :
-    ((NL n).filter (fun v => st v = i ∧ v.toFinset = S)).card = Pc j i := by
-  unfold Pc
+lemma support_count {n : ℕ} (S : Finset (Fin n)) (i : ℕ) :
+    #{v ∈ NL n | st v = i ∧ v.toFinset = S} = Pc #S i := by
+  let e := S.orderEmbOfFin rfl
   symm
-  have hmono : ∀ p q : Fin j, S.orderEmbOfFin hS p < S.orderEmbOfFin hS q ↔ p < q :=
-    fun p q => (S.orderEmbOfFin hS).lt_iff_lt
-  refine Finset.card_bij (fun σ _ => (List.ofFn σ).map (S.orderEmbOfFin hS)) ?_ ?_ ?_
-  · intro σ hσ
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, mem_NL] at hσ ⊢
-    refine ⟨?_, ?_, ?_⟩
-    · exact (List.nodup_ofFn.mpr σ.injective).map (S.orderEmbOfFin hS).injective
-    · rw [st_map _ hmono]; exact hσ
-    · ext a
-      simp only [List.mem_toFinset, List.mem_map]
-      constructor
-      · rintro ⟨c, _, rfl⟩; exact Finset.orderEmbOfFin_mem S hS c
-      · intro ha
-        have hr : a ∈ Set.range (S.orderEmbOfFin hS) := by
-          rw [Finset.range_orderEmbOfFin]; exact ha
-        obtain ⟨c, rfl⟩ := hr
-        refine ⟨c, ?_, rfl⟩
-        rw [List.mem_ofFn]
-        exact Exists.intro (σ.symm c) (by simp)
-  · intro σ1 _ σ2 _ h
-    have h1 := (List.map_injective_iff.mpr (S.orderEmbOfFin hS).injective) h
-    exact Equiv.ext (fun t => congrFun (List.ofFn_injective h1) t)
-  · intro v hv
-    simp only [Finset.mem_filter, mem_NL] at hv
-    obtain ⟨hn, hst, hS'⟩ := hv
-    have hl : v.length = j := by rw [← hS, ← hS', List.toFinset_card_of_nodup hn]
-    have hex : ∀ t : Fin j, ∃ p : Fin j,
-        S.orderEmbOfFin hS p = v[t.val]'(by rw [hl]; exact t.isLt) := by
-      intro t
-      have hm : v[t.val]'(by rw [hl]; exact t.isLt) ∈ S := by
-        rw [← hS']; exact List.mem_toFinset.mpr (List.getElem_mem _)
-      have hr : v[t.val]'(by rw [hl]; exact t.isLt) ∈ Set.range (S.orderEmbOfFin hS) := by
-        rw [Finset.range_orderEmbOfFin]; exact hm
-      exact hr
-    choose f hf using hex
-    have hinj : Function.Injective f := by
-      intro t1 t2 he
-      have h3 := hf t1
-      rw [he, hf t2] at h3
-      exact Fin.ext (hn.getElem_inj_iff.mp h3.symm)
-    have hmap : (List.ofFn f).map (S.orderEmbOfFin hS) = v := by
-      apply List.ext_getElem
-      · simp [hl]
-      · intro t h1 h2
-        simp only [List.getElem_map, List.getElem_ofFn]
-        exact hf ⟨t, by simpa using h1⟩
-    refine ⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hinj), ?_, hmap⟩
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    rw [← hst, ← hmap, st_map _ hmono]
-    rfl
+  refine card_bij (fun σ _ => (ofFn σ).map e) (fun σ hσ => ?_)
+    (fun _ _ _ _ h => Equiv.ext <| congrFun <| ofFn_injective <| map_injective_iff.mpr e.injective h)
+    fun v hv => ?_
+  · have : ((ofFn σ).map e).toFinset = S := by
+      ext a
+      rw [mem_toFinset, map_ofFn, mem_ofFn', σ.surjective.range_comp, range_orderEmbOfFin, mem_coe]
+    exact mem_filter.mpr ⟨(mem_NL _).mpr ((nodup_ofFn.mpr σ.injective).map e.injective),
+      (st_map e _).trans (mem_filter.mp hσ).2, this⟩
+  · obtain ⟨hn, hst, hS⟩ := mem_filter.mp hv
+    rw [mem_NL] at hn
+    obtain ⟨w, rfl⟩ : v ∈ Set.range (List.map e) := by
+      rw [Set.range_list_map]
+      exact fun a ha => by rwa [range_orderEmbOfFin, mem_coe, ← hS, mem_toFinset]
+    have hl : w.length = #S := by rw [← length_map e, ← toFinset_card_of_nodup hn, hS]
+    have hw : ofFn (fun t : Fin #S => w.get (t.cast hl.symm)) = w :=
+      ext_getElem (by simp [hl]) (by simp)
+    have hf : Function.Injective fun t : Fin #S => w.get (t.cast hl.symm) :=
+      nodup_ofFn.mp (by rw [hw]; exact hn.of_map _)
+    refine ⟨ofBijective _ (Finite.injective_iff_bijective.mp hf), ?_, congrArg (List.map e) hw⟩
+    exact mem_filter.mpr ⟨mem_univ _, by rw [← hst, st_map]; exact congrArg st hw⟩
 
-lemma Ac_eq (n i : ℕ) : Ac n i = ∑ j ∈ Finset.range (n + 1), n.choose j * Pc j i := by
-  unfold Ac
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun v : List (Fin n) => v.toFinset)
-    (t := (Finset.univ : Finset (Fin n)).powerset)]
-  · have hfib : ∀ S ∈ (Finset.univ : Finset (Fin n)).powerset,
-        (((NL n).filter (fun v => st v = i)).filter (fun v => v.toFinset = S)).card
-          = Pc S.card i := by
-      intro S _
-      rw [← support_count S S.card rfl i, Finset.filter_filter]
-    rw [Finset.sum_congr rfl hfib, Finset.sum_powerset_apply_card (fun j => Pc j i)]
-    simp [Finset.card_univ]
-  · intro v _; simp
+/-! ### Words starting with a given letter -/
+
+lemma head_all (n i : ℕ) (a : Fin (n + 1)) :
+    #(Fw (n + 1) a i) = ∑ j ∈ range (n + 1), n.choose j * Pc j i := by
+  induction a using reverseInduction with
+  | cast j ih =>
+    have h : (j.castSucc : ℕ) + 1 = j.succ := by simp
+    exact (card_nbij' (phi j.castSucc j.succ) (phi j.succ j.castSucc)
+      (fun w hw => (phi_spec _ _ (.inl h) w hw).1) (fun w hw => (phi_spec _ _ (.inr h) w hw).1)
+      (fun w hw => (phi_spec _ _ (.inl h) w hw).2)
+      (fun w hw => (phi_spec _ _ (.inr h) w hw).2)).trans ih
+  | last =>
+    have key (v : List (Fin n)) : chowDes (last n :: v.map castSucc) = st v := by
+      rw [← st_map castSuccOrderEmb]
+      cases v <;> simp [chowDes, wordDes, st, (le_last _).not_gt, castSucc_lt_last, add_comm] <;> rfl
+    trans #{v ∈ NL n | st v = i}
+    · symm
+      refine card_bij (fun v _ => last n :: v.map castSucc) (fun v hv => ?_)
+        (fun _ _ _ _ e => map_injective_iff.mpr (castSucc_injective n) (cons.inj e).2)
+        fun w hw => ?_
+      · rw [Finset.mem_filter, mem_NL] at hv
+        exact mem_filter.mpr ⟨(mem_NL _).mpr (nodup_cons.mpr ⟨by simp [castSucc_ne_last],
+          hv.1.map (castSucc_injective n)⟩), rfl, (key v).trans hv.2⟩
+      · obtain ⟨hn, hh, hd⟩ := mem_filter.mp hw
+        obtain ⟨u, rfl⟩ := head?_eq_some_iff.mp hh
+        rw [mem_NL, nodup_cons] at hn
+        obtain ⟨v, rfl⟩ : u ∈ Set.range (List.map castSucc) := by
+          rw [Set.range_list_map]
+          exact fun c hc => exists_castSucc_eq.mpr (ne_of_mem_of_not_mem hc hn.1)
+        exact ⟨v, mem_filter.mpr ⟨(mem_NL _).mpr (hn.2.of_map _), (key v).symm.trans hd⟩, rfl⟩
+    · rw [card_eq_sum_card_fiberwise (f := List.toFinset) (t := univ) fun _ _ => mem_univ _]
+      simp only [Finset.filter_filter, support_count]
+      rw [← powerset_univ, sum_powerset_apply_card (Pc · i)]
+      simp
 
 /-! ### Complementing the values of a permutation -/
 
-lemma rev_des {m : ℕ} : ∀ l : List (Fin m), l.Nodup → wordDes (l.map Fin.rev) + st l = l.length
-  | [], _ => rfl
-  | [_], _ => rfl
+lemma rev_des {m : ℕ} : ∀ l : List (Fin m), l.Nodup → wordDes (l.map rev) + st l = l.length
+  | [], _ | [_], _ => rfl
   | a :: b :: l, h => by
-    have hab : a ≠ b := fun e => (List.nodup_cons.mp h).1 (by simp [e])
-    have ih := rev_des (b :: l) (List.nodup_cons.mp h).2
-    have hv := Fin.val_ne_of_ne hab
-    simp only [List.map_cons, wordDes_cons2, List.length_cons, st, Fin.rev_lt_rev] at ih ⊢
-    by_cases hlt : b < a
-    · have hn : ¬ a < b := not_lt.mpr hlt.le
-      rw [if_neg hn, if_pos hlt]; omega
-    · have hp : a < b := by rw [Fin.lt_def] at hlt ⊢; omega
-      rw [if_pos hp, if_neg hlt]; omega
+    have ih := rev_des (b :: l) h.of_cons
+    rcases lt_or_gt_of_ne (ne_of_not_mem_cons (nodup_cons.mp h).1) with hab | hab <;>
+      simp [wordDes, st, hab, hab.not_gt] at ih ⊢ <;> omega
 
 lemma Pc_eq (j i : ℕ) : Pc j i = if i ≤ j then eulerian1 j (j - i) else 0 := by
-  have key : ∀ σ : Equiv.Perm (Fin j),
-      wordDes (List.ofFn (σ.trans Fin.revPerm)) + st (List.ofFn σ) = j := by
-    intro σ
-    have h := rev_des (List.ofFn σ) (List.nodup_ofFn.mpr σ.injective)
-    rw [List.map_ofFn, List.length_ofFn] at h
-    exact h
-  have hE : eulerian1 j (j - i)
-      = (Finset.univ.filter
-          (fun σ : Equiv.Perm (Fin j) => wordDes (List.ofFn σ) = j - i)).card := by
-    unfold eulerian1
-    exact Nat.subtype_card _ (fun σ => by simp)
-  have hinv : ∀ σ : Equiv.Perm (Fin j), (σ.trans Fin.revPerm).trans Fin.revPerm = σ := by
-    intro σ; ext t; simp
+  have key (σ : Equiv.Perm (Fin j)) : wordDes (ofFn (rev ∘ σ)) + st (ofFn σ) = j := by
+    simpa [map_ofFn] using rev_des _ (nodup_ofFn.mpr σ.injective)
   split_ifs with hij
-  · rw [hE]
-    unfold Pc
-    refine Finset.card_bij' (fun σ _ => σ.trans Fin.revPerm) (fun σ _ => σ.trans Fin.revPerm)
-      ?_ ?_ ?_ ?_
-    · intro σ hσ
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hσ ⊢
-      have := key σ; omega
-    · intro σ hσ
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hσ ⊢
-      have := key (σ.trans Fin.revPerm)
-      rw [hinv] at this; omega
-    · intro σ _; exact hinv σ
-    · intro σ _; exact hinv σ
-  · unfold Pc
-    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-    intro σ _ h
-    have := key σ; omega
+  · rw [eulerian1, Nat.card_eq_fintype_card, Fintype.card_subtype]
+    refine card_equiv (Equiv.mulLeft revPerm) fun σ => ?_
+    have := key σ
+    simp only [Finset.mem_filter, mem_univ, true_and]
+    show _ ↔ wordDes (ofFn (rev ∘ σ)) = j - i
+    omega
+  · refine card_eq_zero.mpr (filter_eq_empty_iff.mpr fun σ _ h => ?_)
+    have := key σ
+    omega
 
 end OMA.P381888
 
-open OMA.S_oeis_a381888 OMA.P381888 in
+open OMA.S_oeis_a381888 OMA.P381888 Finset List in
 theorem OMA.solution : type_of% @OMA.S_oeis_a381888.main := by
-  intro n k hk
-  rw [lhs_eq]
-  unfold T
-  rw [Finset.sum_congr rfl (fun a _ => head_all n k a), Finset.sum_const, Finset.card_univ,
-    Fintype.card_fin, smul_eq_mul, last_eq, Ac_eq]
-  congr 1
-  rw [← Finset.sum_subset (s₁ := Finset.Icc k n) (s₂ := Finset.range (n + 1))]
-  · refine Finset.sum_congr rfl (fun j hj => ?_)
-    rw [Pc_eq, if_pos (Finset.mem_Icc.mp hj).1]
-  · intro j hj
-    simp only [Finset.mem_Icc, Finset.mem_range] at hj ⊢; omega
-  · intro j hj1 hj2
-    simp only [Finset.mem_Icc, Finset.mem_range] at hj1 hj2
-    rw [Pc_eq, if_neg (by omega), mul_zero]
+  intro n k _
+  have h : #{w ∈ NL (n + 1) | w ≠ [] ∧ chowDes w = k}
+      = ∑ j ∈ range (n + 1), b (n + 1) (j + 1) (k + 1) := by
+    rw [card_eq_sum_card_fiberwise (f := fun w => w.length - 1) (t := range (n + 1)) fun w hw => ?_]
+    · refine sum_congr rfl fun j _ => (Nat.subtype_card _ fun w => ?_).symm
+      cases w <;> simp [mem_NL] <;> tauto
+    · have := ((mem_NL _).mp (mem_filter.mp hw).1).length_le_card
+      simp at this ⊢
+      omega
+  have e (a : Fin (n + 1)) : {w ∈ NL (n + 1) | (w ≠ [] ∧ chowDes w = k) ∧ w.headI = a}
+      = Fw (n + 1) a k :=
+    filter_congr fun w _ => by cases w <;> simp [and_comm]
+  rw [← h, card_eq_sum_card_fiberwise (f := headI) (t := univ) fun _ _ => mem_univ _, T]
+  simp only [Finset.filter_filter, e, head_all, Pc_eq, Finset.sum_const, card_univ, Fintype.card_fin,
+    smul_eq_mul, mul_ite, mul_zero, ← sum_filter]
+  congr 2
+  ext
+  simp
+  omega

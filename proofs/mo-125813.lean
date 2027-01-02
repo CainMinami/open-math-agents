@@ -1,263 +1,106 @@
 import OMAStatements.S_mo_125813
 import Mathlib
 
-namespace OMA.P_mo_125813
+namespace OMA.W95C
+open MeasureTheory Set Filter Topology
 
-open Filter Topology Finset
+noncomputable def φ (α s : ℝ) : ℝ := s ^ (-α-1) * Real.sin s ^ 2
+noncomputable def D (α t : ℝ) : ℝ := if t ≤ 1 then t ^ (1-α) else t ^ (-α-1)
 
-/-- minus the binomial coefficients of (1 - v)^β, shifted by one: (1-v)^β = 1 - ∑ d k v^(k+1) -/
-noncomputable def d (β : ℝ) (k : ℕ) : ℝ := (-1) ^ k * Ring.choose β (k + 1)
+lemma phi_le (α : ℝ) (h1 : 1 < α) (t s : ℝ) (ht : 0 < t) (hts : t ≤ s) :
+    ‖φ α s‖ ≤ D α t := by
+  have hs : 0 < s := ht.trans_le hts
+  rw [Real.norm_of_nonneg (by unfold φ; positivity)]
+  unfold φ D
+  split_ifs
+  · calc _ ≤ s ^ (-α-1) * s ^ 2 := by gcongr ?_ * ?_; exact Real.sin_sq_le_sq
+      _ = s ^ (1-α) := by rw [← Real.rpow_add_natCast hs.ne']; ring_nf
+      _ ≤ _ := Real.rpow_le_rpow_of_nonpos ht hts (by linarith)
+  · exact (mul_le_of_le_one_right (by positivity) (Real.sin_sq_le_one _)).trans
+      (Real.rpow_le_rpow_of_nonpos ht hts (by linarith))
 
-lemma choose_succ (β : ℝ) (k : ℕ) :
-    Ring.choose β (k + 1) = Ring.choose β k * (β - k) / (k + 1) := by
-  have h := Ring.choose_smul_choose β (Nat.le_succ k)
-  simp only [Nat.succ_eq_add_one, Nat.choose_succ_self_right, add_tsub_cancel_left,
-    Ring.choose_one_right, nsmul_eq_mul] at h
-  rw [← h]
-  push_cast
-  field_simp
+lemma D_int (α : ℝ) (h1 : 1 < α) (h2 : α < 2) : IntegrableOn (D α) (Ioi 0) := by
+  rw [← Ioc_union_Ioi_eq_Ioi zero_le_one]
+  refine IntegrableOn.union ?_ ?_
+  · exact (intervalIntegral.intervalIntegrable_rpow' (show -1 < 1-α by linarith)).1.congr_fun
+      (fun t ht => (if_pos ht.2).symm) measurableSet_Ioc
+  · exact (integrableOn_Ioi_rpow_of_lt (show -α-1 < -1 by linarith) zero_lt_one).congr_fun
+      (fun t ht => (if_neg (not_le.2 ht)).symm) measurableSet_Ioi
 
-lemma d_succ (β : ℝ) (k : ℕ) : d β (k + 1) = d β k * ((k + 1 - β) / (k + 2)) := by
-  unfold d
-  rw [choose_succ β (k + 1)]
-  push_cast
-  have : (k : ℝ) + 1 + 1 ≠ 0 := by positivity
-  field_simp
+lemma phi_meas (α x : ℝ) : Measurable (fun t : ℝ => φ α (x * ⌈t / x⌉₊)) := by
+  unfold φ; fun_prop
+
+lemma bnd (α x : ℝ) (h1 : 1 < α) (hx : 0 < x) :
+    ∀ᵐ t ∂volume.restrict (Ioi 0), ‖φ α (x * ⌈t / x⌉₊)‖ ≤ D α t :=
+  (ae_restrict_mem measurableSet_Ioi).mono fun t ht =>
+    phi_le α h1 t _ ht ((div_le_iff₀' hx).1 (Nat.le_ceil _))
+
+lemma sum_eq (α x : ℝ) (h1 : 1 < α) (h2 : α < 2) (hx : 0 < x) :
+    ∫ t in Ioi 0, φ α (x * ⌈t / x⌉₊) = ∑' n : ℕ, x * φ α (x * n) := by
+  have hm : Measurable fun t : ℝ => ⌈t / x⌉₊ := by fun_prop
+  have hI : IntegrableOn (fun t => φ α (x * ⌈t / x⌉₊)) (Ioi 0) :=
+    (D_int α h1 h2).mono' (phi_meas α x).aestronglyMeasurable (bnd α x h1 hx)
+  rw [← integral_map hm.aemeasurable (f := fun n : ℕ => φ α (x * n)) .of_discrete,
+    integral_countable ((integrable_map_measure (g := fun n : ℕ => φ α (x * n))
+      .of_discrete hm.aemeasurable).2 hI)]
+  congr 1; funext n
+  rw [map_measureReal_apply hm (measurableSet_singleton n), smul_eq_mul]
+  rcases n with _ | n
+  · simp [φ]
+  · have e : (fun t : ℝ => ⌈t / x⌉₊) ⁻¹' {n+1} = Ioc (x * n) (x * (n+1 : ℕ)) := by
+      ext t
+      simp [Nat.ceil_eq_iff, lt_div_iff₀' hx, div_le_iff₀' hx]
+    rw [e, measureReal_restrict_apply measurableSet_Ioc,
+      inter_eq_left.2 (Ioc_subset_Ioi_self.trans (Ioi_subset_Ioi (by positivity))),
+      Real.volume_real_Ioc_of_le (by gcongr; simp)]
+    push_cast; ring
+
+lemma summ (α : ℝ) (h1 : 1 < α) (x : ℝ) :
+    Summable (fun n : ℕ => (n:ℝ) ^ (-α-1) * Real.sin ((n:ℝ) * x) ^ 2) :=
+  .of_nonneg_of_le (fun n => by positivity)
+    (fun n => mul_le_of_le_one_right (by positivity) (Real.sin_sq_le_one _))
+    (Real.summable_nat_rpow.2 (by linarith))
+
+lemma tsum_div (α x : ℝ) (hx : 0 < x) :
+    (∑' n : ℕ, (n:ℝ) ^ (-α-1) * Real.sin ((n:ℝ) * x) ^ 2) / x ^ α =
+      ∑' n : ℕ, x * φ α (x * n) := by
+  rw [← tsum_div_const]
+  congr 1; funext n
+  have e : x ^ (-α-1) * x = (x ^ α)⁻¹ := by
+    rw [← Real.rpow_add_one hx.ne', sub_add_cancel, Real.rpow_neg hx.le]
+  rw [φ, Real.mul_rpow hx.le n.cast_nonneg, div_eq_mul_inv, ← e, mul_comm x n]
   ring
 
-lemma d_nonneg {β : ℝ} (h0 : 0 < β) (h1 : β < 1) (k : ℕ) : 0 ≤ d β k := by
-  induction k with
-  | zero => simp [d, Ring.choose_one_right]; exact h0.le
-  | succ k ih =>
-    rw [d_succ]
-    apply mul_nonneg ih
-    apply div_nonneg
-    · have : (0 : ℝ) ≤ k := Nat.cast_nonneg k
-      linarith
-    · positivity
+lemma lim (α : ℝ) (h1 : 1 < α) (h2 : α < 2) :
+    Tendsto (fun x => ∫ t in Ioi 0, φ α (x * ⌈t / x⌉₊)) (𝓝[>] 0)
+      (𝓝 (∫ t in Ioi 0, φ α t)) := by
+  refine tendsto_integral_filter_of_dominated_convergence (D α)
+    (.of_forall fun x => (phi_meas α x).aestronglyMeasurable)
+    (eventually_mem_nhdsWithin.mono fun x hx => bnd α x h1 hx) (D_int α h1 h2) ?_
+  refine (ae_restrict_mem measurableSet_Ioi).mono fun t (ht : 0 < t) => ?_
+  have hcont : ContinuousAt (φ α) t :=
+    (Real.continuousAt_rpow_const _ _ (Or.inl ht.ne')).mul (Real.continuous_sin.pow 2).continuousAt
+  refine hcont.tendsto.comp (((tendsto_nat_ceil_mul_div_atTop ht.le).comp
+    tendsto_inv_nhdsGT_zero).congr fun x => ?_)
+  simp [div_eq_mul_inv, mul_comm]
 
-lemma hasSum_d (β : ℝ) {v : ℝ} (hv : |v| < 1) :
-    HasSum (fun k => d β k * v ^ (k + 1)) (1 - (1 - v) ^ β) := by
-  have hmem : (-v) ∈ Metric.eball (0 : ℝ) 1 := by
-    rw [← ENNReal.ofReal_one, Metric.emetric_ball]
-    simpa using hv
-  have h := (Real.one_add_rpow_hasFPowerSeriesOnBall_zero (a := β)).hasSum hmem
-  simp only [binomialSeries_apply, zero_add, List.ofFn_const, List.prod_replicate,
-    smul_eq_mul] at h
-  have h2 := (hasSum_nat_add_iff' 1).mpr h
-  simp only [range_one, sum_singleton, pow_zero, mul_one, Ring.choose_zero_right] at h2
-  have e : (fun k => d β k * v ^ (k + 1))
-      = fun n => -(Ring.choose β (n + 1) * (-v) ^ (n + 1)) := by
-    funext k
-    simp only [d]
-    rw [neg_pow v]
-    ring
-  have e2 : 1 - (1 - v) ^ β = -((1 + -v) ^ β - 1) := by
-    rw [← sub_eq_add_neg]
-    ring
-  rw [e, e2]
-  exact h2.neg
+lemma Cpos (α : ℝ) (h1 : 1 < α) (h2 : α < 2) : 0 < ∫ t in Ioi 0, φ α t := by
+  have hI : IntegrableOn (φ α) (Ioi 0) :=
+    (D_int α h1 h2).mono' (by unfold φ; fun_prop)
+      ((ae_restrict_mem measurableSet_Ioi).mono fun t ht => phi_le α h1 t t ht le_rfl)
+  rw [setIntegral_pos_iff_support_of_nonneg_ae
+    ((ae_restrict_mem measurableSet_Ioi).mono fun t (ht : 0 < t) => by unfold φ; positivity) hI]
+  refine ((Measure.measure_Ioo_pos volume).2 Real.pi_pos).trans_le (measure_mono fun t ht => ⟨?_, ht.1⟩)
+  exact (mul_pos (Real.rpow_pos_of_pos ht.1 _)
+    (pow_pos (Real.sin_pos_of_pos_of_lt_pi ht.1 ht.2) 2)).ne'
 
-lemma sum_d_le {β : ℝ} (h0 : 0 < β) (h1 : β < 1) (K : ℕ) : ∑ k ∈ range K, d β k ≤ 1 := by
-  have hcont : Continuous (fun v : ℝ => ∑ k ∈ range K, d β k * v ^ (k + 1)) := by fun_prop
-  have ht : Tendsto (fun v : ℝ => ∑ k ∈ range K, d β k * v ^ (k + 1)) (𝓝[<] 1)
-      (𝓝 (∑ k ∈ range K, d β k)) := by
-    have := (hcont.tendsto 1).mono_left (nhdsWithin_le_nhds (s := Set.Iio 1))
-    simpa using this
-  refine le_of_tendsto ht ?_
-  filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with v hv
-  have hv' : |v| < 1 := by rw [abs_of_pos hv.1]; exact hv.2
-  have hs := hasSum_d β hv'
-  have hle := sum_le_hasSum (range K)
-    (fun k _ => mul_nonneg (d_nonneg h0 h1 k) (pow_nonneg hv.1.le _)) hs
-  have : 0 ≤ (1 - v) ^ β := Real.rpow_nonneg (by linarith [hv.2]) _
-  linarith
+lemma sol : type_of% @OMA.S_mo_125813.main := by
+  intro α h1 h2
+  refine ⟨fun n => (n:ℝ) ^ (-α-1), fun n => by positivity, summ α h1,
+    _, (Cpos α h1 h2).ne', (lim α h1 h2).congr' ?_⟩
+  exact eventually_mem_nhdsWithin.mono fun x hx =>
+    (sum_eq α x h1 h2 hx).trans (tsum_div α x hx).symm
 
-lemma summable_d {β : ℝ} (h0 : 0 < β) (h1 : β < 1) : Summable (d β) :=
-  summable_of_sum_range_le (d_nonneg h0 h1) (sum_d_le h0 h1)
+end OMA.W95C
 
-lemma tsum_d {β : ℝ} (h0 : 0 < β) (h1 : β < 1) : ∑' k, d β k = 1 := by
-  apply le_antisymm (Real.tsum_le_of_sum_range_le (d_nonneg h0 h1) (sum_d_le h0 h1))
-  have hc : Continuous (fun v : ℝ => 1 - (1 - v) ^ β) := by
-    have := Real.continuous_rpow_const h0.le
-    fun_prop
-  have ht : Tendsto (fun v : ℝ => 1 - (1 - v) ^ β) (𝓝[<] 1) (𝓝 1) := by
-    have := (hc.tendsto 1).mono_left (nhdsWithin_le_nhds (s := Set.Iio 1))
-    simpa [Real.zero_rpow h0.ne.symm] using this
-  refine le_of_tendsto ht ?_
-  filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with v hv
-  have hv' : |v| < 1 := by rw [abs_of_pos hv.1]; exact hv.2
-  have hs := hasSum_d β hv'
-  rw [← hs.tsum_eq]
-  refine (hs.summable).tsum_le_tsum (fun k => ?_) (summable_d h0 h1)
-  have : v ^ (k + 1) ≤ 1 := pow_le_one₀ hv.1.le hv.2.le
-  have := mul_le_mul_of_nonneg_left this (d_nonneg h0 h1 k)
-  simpa using this
-
-/-- powers of the cosine as nonnegative combinations of cosines of multiples -/
-lemma cos_pow (y : ℝ) (k : ℕ) :
-    Real.cos y ^ k
-      = (1 / 2) ^ k * ∑ m ∈ range (k + 1), (k.choose m : ℝ) * Real.cos ((2 * m - k) * y) := by
-  have h : ((Real.cos y : ℝ) : ℂ) ^ k = ∑ m ∈ range (k + 1),
-      (((1 / 2 : ℝ) ^ k * (k.choose m : ℝ) : ℝ) : ℂ)
-        * Complex.exp ((((2 * m - k) * y : ℝ) : ℂ) * Complex.I) := by
-    have h2 : ((Real.cos y : ℝ) : ℂ)
-        = (Complex.exp (y * Complex.I) + Complex.exp (-(y * Complex.I))) / 2 := by
-      rw [Complex.ofReal_cos, eq_div_iff (by norm_num), mul_comm, Complex.two_cos, neg_mul]
-    rw [h2, div_pow, add_pow, Finset.sum_div]
-    refine Finset.sum_congr rfl fun m hm => ?_
-    have hm' : m ≤ k := Nat.lt_succ_iff.mp (Finset.mem_range.mp hm)
-    rw [← Complex.exp_nat_mul, ← Complex.exp_nat_mul, ← Complex.exp_add]
-    have : (m : ℂ) * (y * Complex.I) + ((k - m : ℕ) : ℂ) * (-(y * Complex.I))
-        = (((2 * m - k) * y : ℝ) : ℂ) * Complex.I := by
-      push_cast [Nat.cast_sub hm']
-      ring
-    rw [this]
-    push_cast
-    simp only [one_div, inv_pow]
-    ring
-  have h3 := congrArg Complex.re h
-  rw [← Complex.ofReal_pow, Complex.ofReal_re, Complex.re_sum] at h3
-  rw [h3, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun m _ => ?_
-  rw [Complex.re_ofReal_mul, Complex.exp_ofReal_mul_I_re]
-  ring
-
-lemma one_sub_cos_pow (x : ℝ) (k : ℕ) :
-    1 - Real.cos (2 * x) ^ k
-      = ∑ m ∈ range (k + 1), 2 * (1 / 2) ^ k * (k.choose m : ℝ)
-          * Real.sin ((Int.natAbs (2 * (m : ℤ) - k) : ℝ) * x) ^ 2 := by
-  have h1 : (1 : ℝ) = (1 / 2) ^ k * ∑ m ∈ range (k + 1), (k.choose m : ℝ) := by
-    have := Nat.sum_range_choose k
-    have h : (∑ m ∈ range (k + 1), (k.choose m : ℝ)) = 2 ^ k := by exact_mod_cast this
-    rw [h, ← mul_pow]
-    norm_num
-  rw [cos_pow]
-  nth_rewrite 1 [h1]
-  rw [← mul_sub, ← Finset.sum_sub_distrib, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun m _ => ?_
-  have habs : Real.sin ((Int.natAbs (2 * (m : ℤ) - k) : ℝ) * x) ^ 2
-      = Real.sin ((2 * m - k) * x) ^ 2 := by
-    have hc : ((Int.natAbs (2 * (m : ℤ) - k) : ℕ) : ℝ) = |(2 * (m : ℝ) - k)| := by
-      rw [Nat.cast_natAbs]
-      push_cast
-      rfl
-    rw [hc]
-    rcases abs_choice (2 * (m : ℝ) - k) with h | h
-    · rw [h]
-    · rw [h, neg_mul, Real.sin_neg, neg_sq]
-  rw [habs, Real.sin_sq_eq_half_sub]
-  have : (2 * (m : ℝ) - k) * (2 * x) = 2 * ((2 * m - k) * x) := by ring
-  rw [this]
-  ring
-
-/-- weights on pairs (k, m) -/
-noncomputable def w (β : ℝ) (p : ℕ × ℕ) : ℝ :=
-  d β p.1 * (2 * (1 / 2) ^ (p.1 + 1) * ((p.1 + 1).choose p.2 : ℝ))
-
-/-- the frequency attached to the pair (k, m) -/
-def nu (p : ℕ × ℕ) : ℕ := Int.natAbs (2 * (p.2 : ℤ) - ((p.1 + 1 : ℕ) : ℤ))
-
-lemma w_nonneg {β : ℝ} (h0 : 0 < β) (h1 : β < 1) (p : ℕ × ℕ) : 0 ≤ w β p :=
-  mul_nonneg (d_nonneg h0 h1 _) (by positivity)
-
-/-- the terms of the double series at x -/
-noncomputable def g (β x : ℝ) (p : ℕ × ℕ) : ℝ := w β p * Real.sin ((nu p : ℝ) * x) ^ 2
-
-lemma hasSum_inner (β x : ℝ) (k : ℕ) :
-    HasSum (fun m => g β x (k, m)) (d β k * (1 - Real.cos (2 * x) ^ (k + 1))) := by
-  rw [one_sub_cos_pow, Finset.mul_sum]
-  have : HasSum (fun m => g β x (k, m)) (∑ m ∈ range (k + 1 + 1), g β x (k, m)) :=
-    hasSum_sum_of_ne_finset_zero (fun m hm => by
-      have : k + 1 < m := by
-        simp at hm
-        omega
-      simp [g, w, Nat.choose_eq_zero_of_lt this])
-  convert this using 1
-  refine Finset.sum_congr rfl fun m _ => ?_
-  simp only [g, w, nu]
-  push_cast
-  ring
-
-lemma summable_g {β : ℝ} (h0 : 0 < β) (h1 : β < 1) (x : ℝ) : Summable (g β x) := by
-  have hnn : 0 ≤ g β x := fun p => mul_nonneg (w_nonneg h0 h1 p) (sq_nonneg _)
-  rw [summable_prod_of_nonneg hnn]
-  refine ⟨fun k => (hasSum_inner β x k).summable, ?_⟩
-  have : (fun k => ∑' m, g β x (k, m)) = fun k => d β k * (1 - Real.cos (2 * x) ^ (k + 1)) :=
-    funext fun k => (hasSum_inner β x k).tsum_eq
-  rw [this]
-  refine Summable.of_nonneg_of_le (fun k => ?_) (fun k => ?_) ((summable_d h0 h1).mul_right 2)
-  · have : Real.cos (2 * x) ^ (k + 1) ≤ 1 :=
-      pow_le_one₀ (n := k + 1) (abs_nonneg _) (Real.abs_cos_le_one _) |>.trans' (by
-        rw [← abs_pow]; exact le_abs_self _)
-    exact mul_nonneg (d_nonneg h0 h1 k) (by linarith)
-  · have : -1 ≤ Real.cos (2 * x) ^ (k + 1) := by
-      have h := pow_le_one₀ (n := k + 1) (abs_nonneg _) (Real.abs_cos_le_one (2 * x))
-      rw [← abs_pow] at h
-      exact (abs_le.mp h).1
-    exact mul_le_mul_of_nonneg_left (by linarith) (d_nonneg h0 h1 k)
-
-lemma tsum_g {β : ℝ} (h0 : 0 < β) (h1 : β < 1) {x : ℝ} (hx : |Real.cos (2 * x)| < 1) :
-    ∑' p, g β x p = (1 - Real.cos (2 * x)) ^ β := by
-  rw [(summable_g h0 h1 x).tsum_prod]
-  have : (fun k => ∑' m, g β x (k, m)) = fun k => d β k - d β k * Real.cos (2 * x) ^ (k + 1) :=
-    funext fun k => by rw [(hasSum_inner β x k).tsum_eq]; ring
-  rw [this, (summable_d h0 h1).tsum_sub (hasSum_d β hx).summable, tsum_d h0 h1,
-    (hasSum_d β hx).tsum_eq]
-  ring
-
-/-- the coefficients: total weight of the pairs with frequency n -/
-noncomputable def theta (β : ℝ) (n : ℕ) : ℝ := ∑' b : nu ⁻¹' {n}, w β b
-
-lemma hasSum_theta {β : ℝ} (h0 : 0 < β) (h1 : β < 1) (x : ℝ) :
-    HasSum (fun n : ℕ => theta β n * Real.sin ((n : ℝ) * x) ^ 2) (∑' p, g β x p) := by
-  have h := (summable_g h0 h1 x).hasSum.tsum_fiberwise nu
-  have e : (fun n : ℕ => theta β n * Real.sin ((n : ℝ) * x) ^ 2)
-      = fun c => ∑' b : nu ⁻¹' {c}, g β x b := by
-    funext n
-    simp only [theta]
-    rw [← tsum_mul_right]
-    refine tsum_congr fun b => ?_
-    have hb : nu b.1 = n := b.2
-    simp [g, hb]
-  rw [e]
-  exact h
-
-end OMA.P_mo_125813
-
-open Filter Topology OMA.P_mo_125813 in
-theorem OMA.solution : type_of% @OMA.S_mo_125813.main := by
-  intro α hα1 hα2
-  have h0 : 0 < α / 2 := by linarith
-  have h1 : α / 2 < 1 := by linarith
-  refine ⟨theta (α / 2), fun n => tsum_nonneg fun b => w_nonneg h0 h1 _,
-    fun x => (hasSum_theta h0 h1 x).summable, (2 : ℝ) ^ (α / 2), by positivity, ?_⟩
-  have hc : Continuous (fun x : ℝ => (2 * Real.sinc x ^ 2) ^ (α / 2)) := by
-    have := Real.continuous_rpow_const h0.le
-    have := Real.continuous_sinc
-    fun_prop
-  have ht : Tendsto (fun x : ℝ => (2 * Real.sinc x ^ 2) ^ (α / 2)) (𝓝[>] 0)
-      (𝓝 ((2 : ℝ) ^ (α / 2))) := by
-    have := (hc.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0))
-    simpa using this
-  refine ht.congr' ?_
-  filter_upwards [Ioo_mem_nhdsGT (show (0 : ℝ) < 1 by norm_num)] with x hx
-  have hxpos : 0 < x := hx.1
-  have hsin0 : 0 < Real.sin x := Real.sin_pos_of_pos_of_lt_pi hxpos (by linarith [hx.2, Real.pi_gt_three])
-  have hsin1 : Real.sin x < 1 := (Real.sin_lt hxpos).trans hx.2
-  have hcos : Real.cos (2 * x) = 1 - 2 * Real.sin x ^ 2 := by
-    rw [Real.cos_two_mul, Real.cos_sq']; ring
-  have hsq : Real.sin x ^ 2 < 1 := by nlinarith
-  have hsq0 : 0 < Real.sin x ^ 2 := by positivity
-  have habs : |Real.cos (2 * x)| < 1 := by
-    rw [abs_lt, hcos]; constructor <;> linarith
-  rw [(hasSum_theta h0 h1 x).tsum_eq, tsum_g h0 h1 habs, hcos, Real.sinc_of_ne_zero hxpos.ne.symm]
-  have hxa : x ^ α = (x ^ 2) ^ (α / 2) := by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hxpos.le]
-    congr 1
-    push_cast
-    ring
-  have e : 1 - (1 - 2 * Real.sin x ^ 2) = 2 * Real.sin x ^ 2 := by ring
-  rw [e, hxa, ← Real.div_rpow (by positivity) (by positivity)]
-  congr 1
-  field_simp
+theorem OMA.solution : type_of% @OMA.S_mo_125813.main := OMA.W95C.sol

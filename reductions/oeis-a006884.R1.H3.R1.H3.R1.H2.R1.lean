@@ -1,0 +1,25 @@
+import OMAReductions.R_oeis_a006884_R1_H3_R1_H3_R1
+
+/-!
+Refine H2 at n = 133072.
+-/
+
+namespace OMA.R_oeis_a006884_R1_H3_R1_H3_R1_H2_R1
+
+open OMA.S_oeis_a006884
+
+def H1 : Prop :=
+  ∀ n : ℕ, 66536 < n → n ≤ 133072 → n % 16 = 15 → n / 65536 % 4 = 2 →
+    (0xcffffffffbffffdffffbfadefffefbdefefffbf7fbffffffbdfffeffffcdfffeffeedfeefbdfffdbfdfbfefefbdefbfffffff7edfef9dff6effffecfffaeeeffdefffffffbffdfdfefdfdefefffffbfffaffff9ffffffffffacffaffff4fffefdffefbfffbffffcfffeffef2fffcfbfefffef7edffbbdff7fbffdedefeadfffffaffffeffedefedfffbffedefffffbfffefffbf6fffefff7ffbffedfff8ffffffe4fdfdffbfffbdffafbfefafffefbffefffffafffdffbeeeffffafeffeff6feffdfdff7ffefffdfffdffefeffbff3cffaffdffffefffffffff7fef6ffcfffefff7ffefefbfcfbdfffffdaeefffcfbfffffaffefffbffffbffeefefffecfffffefffffdfffffffdbeefededeffdffbfefcfffbf7ffbfeeffffd7feffffcfffffffefdef7fb8fffdffffafefefb7edbffbbfffbeffffcfffeeffffeefff2dfefffffffaeeffdfffdfffdffefceffbfbfff8cfffdfffbfeffffefffaffefcfffefebffffffdbffffdfffeffefefffcfaeffffeffafffbfefffffdffafffeef7fffffb8fffffffefedffffffed4eefbfbffaecdfbd6fefdfffffefffeefffcffbdfffcfdffffbffffdffbfbfefcfffafbdfffefffcffffff7aeeaeffefffbef7effffbdfffffffdffdeffdefeeefffffafefafebffefeffffefeffbdef7ffcfffefffffffd7fbefffdfeeffdefefffcfbfbdbf2ffeefebff7bffffefefffeefffff : ℕ).testBit (n / 16 % 4096) = true → ∃ k : ℕ, collatz^[k] n = 1
+
+def H2 : Prop :=
+  ∀ n : ℕ, 133072 < n → n % 16 = 15 → n / 65536 % 4 = 2 →
+    (0xcffffffffbffffdffffbfadefffefbdefefffbf7fbffffffbdfffeffffcdfffeffeedfeefbdfffdbfdfbfefefbdefbfffffff7edfef9dff6effffecfffaeeeffdefffffffbffdfdfefdfdefefffffbfffaffff9ffffffffffacffaffff4fffefdffefbfffbffffcfffeffef2fffcfbfefffef7edffbbdff7fbffdedefeadfffffaffffeffedefedfffbffedefffffbfffefffbf6fffefff7ffbffedfff8ffffffe4fdfdffbfffbdffafbfefafffefbffefffffafffdffbeeeffffafeffeff6feffdfdff7ffefffdfffdffefeffbff3cffaffdffffefffffffff7fef6ffcfffefff7ffefefbfcfbdfffffdaeefffcfbfffffaffefffbffffbffeefefffecfffffefffffdfffffffdbeefededeffdffbfefcfffbf7ffbfeeffffd7feffffcfffffffefdef7fb8fffdffffafefefb7edbffbbfffbeffffcfffeeffffeefff2dfefffffffaeeffdfffdfffdffefceffbfbfff8cfffdfffbfeffffefffaffefcfffefebffffffdbffffdfffeffefefffcfaeffffeffafffbfefffffdffafffeef7fffffb8fffffffefedffffffed4eefbfbffaecdfbd6fefdfffffefffeefffcffbdfffcfdffffbffffdffbfbfefcfffafbdfffefffcffffff7aeeaeffefffbef7effffbdfffffffdffdeffdefeeefffffafefafebffefeffffefeffbdef7ffcfffefffffffd7fbefffdfeeffdefefffcfbfbdbf2ffeefebff7bffffefefffeefffff : ℕ).testBit (n / 16 % 4096) = true → ∃ k : ℕ, collatz^[k] n = 1
+
+theorem main : H1 → H2 → OMA.R_oeis_a006884_R1_H3_R1_H3_R1.H2 := by
+  intro h1 h2 n hlo
+  by_cases h : n ≤ 133072
+  · exact h1 n hlo h
+  · exact h2 n (Nat.lt_of_not_ge h)
+
+end OMA.R_oeis_a006884_R1_H3_R1_H3_R1_H2_R1

@@ -21,10 +21,7 @@ private theorem weak_exists {n : ℕ} (x : Word n) : ∃ s : Pair, Weak x s := b
   refine ⟨⟨s,by simp [s,h01]⟩,?_⟩
   intro i hi j hj
   obtain ⟨k,rfl⟩ := e.surjective j
-  have hk : 1 < k := by
-    by_contra! h
-    have : k=0 ∨ k=1 := by omega
-    rcases this with rfl | rfl <;> simp [s] at hj
+  have hk : 1 < k := by grind
   simp only [s,mem_insert,mem_singleton] at hi
   rcases hi with rfl | rfl
   · exact Tuple.monotone_sort x (Fin.zero_le k)
@@ -123,10 +120,8 @@ private def unpack {n : ℕ} (s : Pair) (b : Fin (n+1)) :
       else ⟨b.val+1+(y.2 ⟨j,h⟩).val,by have := (y.2 ⟨j,h⟩).isLt; omega⟩
     ⟨x, by
       refine ⟨fun i hi => ?_,?_,fun j hj => ?_⟩
-      · change (x i).val ≤ b.val
-        simpa [x,hi] using Nat.le_of_lt_succ (y.1.val ⟨i,hi⟩).isLt
-      · obtain ⟨i,he⟩ := y.1.property
-        exact ⟨i.val,i.property,Fin.ext (by simpa [x,i.property] using he)⟩
+      · grind
+      · grind
       · change b.val < (x j).val
         simp [x,hj]; omega⟩
   left_inv x := by
@@ -167,12 +162,7 @@ private theorem low_card (s : Pair) (b : ℕ) :
   have hh : (Fintype.card (Low s b) : ℤ) + (b : ℤ)^2 = (b+1 : ℤ)^2 := by exact_mod_cast h
   linarith
 
-private theorem outside_card (s : Pair) : Fintype.card (Outside s) = 4 := by
-  have h := Fintype.card_congr (Equiv.sumCompl (fun i : Fin 6 => i ∈ s.val))
-  rw [Fintype.card_sum,Fintype.card_fin] at h
-  change Fintype.card ↥s.val + Fintype.card (Outside s) = 6 at h
-  rw [Fintype.card_coe,s.property] at h
-  omega
+private theorem outside_card (s : Pair) : Fintype.card (Outside s) = 4 := by aesop
 
 private theorem class_card (n : ℕ) (s : Pair) (b : Fin (n+1)) [Fintype (Class n s b)] :
     (Fintype.card (Class n s b) : ℤ) = (2*(b.val : ℤ)+1)*((n : ℤ)-b.val)^4 := by
@@ -222,25 +212,18 @@ private theorem value (n : ℕ) : (a n : ℚ) = P n := by
 private theorem recurrence (n : ℕ) (hn : 8 ≤ n) :
     (a n : ℚ) = 7*a (n-1)-21*a (n-2)+35*a (n-3)-35*a (n-4)+21*a (n-5)-7*a (n-6)+a (n-7) := by
   obtain ⟨m,rfl⟩ : ∃ m, n=m+8 := ⟨n-8,by omega⟩
-  simp only [show m+8-1 = m+7 by omega,show m+8-2 = m+6 by omega,show m+8-3 = m+5 by omega,show m+8-4 = m+4 by omega,show m+8-5 = m+3 by omega,show m+8-6 = m+2 by omega,show m+8-7 = m+1 by omega,value,P,Q]
-  push_cast
+  simp [value, P, Q]
   ring
 
 private theorem generating :
     PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 7 : PowerSeries ℚ) = 15 * X * (1 + X) ^ 2 * (1 + 10 * X + X ^ 2) := by
-  let S := mk (fun n => if n < 1 then 0 else (a n : ℚ))
-  change S * _ = _
-  have lhs : S*(1-X)^7 = S - (7:ℕ) • (S*X^1) + (21:ℕ) • (S*X^2) - (35:ℕ) • (S*X^3) + (35:ℕ) • (S*X^4) - (21:ℕ) • (S*X^5) + (7:ℕ) • (S*X^6) - S*X^7 := by simp only [nsmul_eq_mul]; ring
-  have rhs : (15*X*(1+X)^2*(1+10*X+X^2) : PowerSeries ℚ) = (15:ℕ) • X^1 + (180:ℕ) • X^2 + (330:ℕ) • X^3 + (180:ℕ) • X^4 + (15:ℕ) • X^5 := by simp only [nsmul_eq_mul]; ring
-  rw [lhs,rhs]
-  ext n
-  simp only [map_add,map_sub,map_nsmul,coeff_mul_X_pow',coeff_X_pow,S,coeff_mk]
-  by_cases h : 8 ≤ n
-  · have recn := recurrence n h
-    simp (disch := omega) only [if_pos, if_neg, nsmul_eq_mul]
-    norm_num
-    linarith
-  · interval_cases n <;> norm_num [value,P,Q]
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|k) <;>
+    simp [← map_ofNat C, coeff_mul_X_pow', coeff_X_pow, coeff_X]
+  all_goals try solve | norm_num [value, P, Q]
+  have r := recurrence (k + 8) (by omega)
+  simp at r
+  linarith
 
 theorem result : type_of% @OMA.S_oeis_a249961.main := ⟨generating,recurrence⟩
 

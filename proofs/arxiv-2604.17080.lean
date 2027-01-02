@@ -23,17 +23,12 @@ theorem shiftSum (r : ℕ) (hr : 0 < r) (s : ℕ) :
       by_cases h0 : ρ = 0
       · simp [h0]
       · rw [if_neg h0]
-        have hpos : (0 : ℤ) < ((n + 1 : ℕ) : ℤ) := by positivity
-        refine ((Int.ediv_emod_unique hpos).mpr
-          (⟨?_, ?_, ?_⟩ : ((n + 1 : ℕ) : ℤ) - (ρ : ℤ) + ((n + 1 : ℕ) : ℤ) * (-1) = _ ∧ _ ∧ _)).1
-        · push_cast; ring
-        · push_cast; omega
-        · push_cast; omega
+        exact Int.ediv_eq_neg_one_of_neg_of_le (by omega) (by omega)
     rw [sum_congr rfl h2, sum_ite, sum_const_zero, sum_const]
     have hc : ((range (n + 1)).filter (fun ρ => ¬ ρ = 0)).card = n := by
       have : (range (n + 1)).filter (fun ρ => ¬ ρ = 0) = (range (n + 1)).erase 0 := by
         ext x; simp [and_comm]
-      rw [this, card_erase_of_mem (by simp), card_range]; rfl
+      grind
     rw [hc]; push_cast; simp
   | succ s ih =>
     rw [sum_range_succ] at ih
@@ -61,9 +56,7 @@ theorem main_proof : type_of% @OMA.S_arxiv_2604_17080.main := by
     rw [← sum_fiberwise_of_maps_to (g := fun k => e k % r) (t := range r)
       (fun k _ => mem_range.mpr (Nat.mod_lt _ hr)), mul_sum]
     refine sum_congr rfl fun ρ hρ => ?_
-    have : ∀ k ∈ univ.filter (fun k => e k % r = ρ), F (e k % r) = F ρ := by
-      intro k hk
-      rw [(mem_filter.mp hk).2]
+    have : ∀ k ∈ univ.filter (fun k => e k % r = ρ), F (e k % r) = F ρ := by grind
     rw [sum_congr rfl this, sum_const, hres ρ (mem_range.mp hρ)]
     simp
   have hS : 2 * ∑ ρ ∈ range r, (ρ : ℤ) = (r : ℤ) * ((r : ℤ) - 1) := by
@@ -84,24 +77,14 @@ theorem main_proof : type_of% @OMA.S_arxiv_2604_17080.main := by
     push_cast at h'
     linarith
   -- sum of the quotients
-  have hQ : 2 * ∑ k, ((e k / r : ℕ) : ℤ) = (r : ℤ) * ((r : ℤ) - 1) * ((d : ℤ) - 1) := by
-    have h1 : (r : ℤ) * (2 * ∑ k, ((e k / r : ℕ) : ℤ))
-        = (r : ℤ) * ((r : ℤ) * ((r : ℤ) - 1) * ((d : ℤ) - 1)) := by
-      rw [hdecomp, hmod] at hsumz
-      linear_combination hsumz - (r : ℤ) * hS
-    exact mul_left_cancel₀ hrz h1
+  have hQ : 2 * ∑ k, ((e k / r : ℕ) : ℤ) = (r : ℤ) * ((r : ℤ) - 1) * ((d : ℤ) - 1) := by nlinarith
   have hfl : ∀ (s : ℕ) (k : Fin (r ^ 2)), ⌊((s : ℚ) - (e k : ℚ)) / (r : ℚ)⌋
       = ((s : ℤ) - ((e k % r : ℕ) : ℤ)) / (r : ℤ) - ((e k / r : ℕ) : ℤ) := by
     intro s k
     have h1 : ((s : ℚ) - (e k : ℚ)) = (((s : ℤ) - (e k : ℤ) : ℤ) : ℚ) := by push_cast; ring
     rw [h1, Rat.floor_intCast_div_natCast]
-    have h2 : (s : ℤ) - (e k : ℤ)
-        = ((s : ℤ) - ((e k % r : ℕ) : ℤ)) + (r : ℤ) * (-((e k / r : ℕ) : ℤ)) := by
-      have := Nat.div_add_mod (e k) r
-      have h3 : (e k : ℤ) = (r : ℤ) * ((e k / r : ℕ) : ℤ) + ((e k % r : ℕ) : ℤ) := by
-        exact_mod_cast this.symm
-      linarith
-    rw [h2, Int.add_mul_ediv_left _ _ hrz]
+    rw [Int.natCast_emod, Int.natCast_ediv, Int.emod_def, ← sub_add,
+      Int.add_mul_ediv_left _ _ hrz]
     ring
   have part1 : ∀ s : ℕ, 2 * ∑ k, (⌊((s : ℚ) - (e k : ℚ)) / (r : ℚ)⌋ + 1) =
       2 * (r : ℤ) * ((s : ℤ) + 1) - (r : ℤ) * ((r : ℤ) - 1) * ((d : ℤ) - 1) := by
@@ -136,7 +119,7 @@ theorem main_proof : type_of% @OMA.S_arxiv_2604_17080.main := by
       have h1 : ((2 * ∑ j, e j % r : ℕ) : ℤ) = ((r ^ 2 * (r - 1) : ℕ) : ℤ) := by
         rw [Nat.cast_mul, Nat.cast_sum, Nat.cast_mul, Nat.cast_sub hr, Nat.cast_pow, hmod,
           Nat.cast_ofNat, Nat.cast_one]
-        linear_combination (r : ℤ) * hS
+        grind
       exact_mod_cast h1
     have hk : e k + ∑ j, e j % r ≤ ∑ j, e j + e k % r := by
       rw [← add_sum_erase univ (fun j => e j) (mem_univ k),

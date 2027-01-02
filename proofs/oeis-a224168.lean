@@ -1,875 +1,385 @@
 import OMAStatements.S_oeis_a224168
 import Mathlib
 
--- Proof of the formulas of OEIS A224168 (statement by @ivillar).
--- Idea: the conditions only involve three consecutive lines, so the count is a walk count on pairs of consecutive
--- lines (transfer matrix). The pairs are grouped into classes such that the number of successors in each class
--- depends only on the class (checked by decide); the class counts V n c then satisfy an explicit linear system, from
--- which the recurrence follows by linear algebra, and the g.f. and the closed form follow from the recurrence and
--- initial values.
+/-!
+Proof of the conjectures for OEIS A224168 by a finite automaton that the kernel builds itself.
 
-namespace OMAA224168Helpers
+The array is read row by row. The state is the last row and, for each cell and each direction in which the lines
+are unimodal, a mark that says whether the line through this cell has already gone down. The kernel checks for every
+state that is reached that the difference of order 10 of the number of continuations vanishes; linearity
+carries this to all lengths.
+-/
 
-open OMA.S_oeis_a224168
+namespace OMA.A224168
 
-/-- The lines of the array (the states of the transfer matrix are pairs of consecutive lines). -/
-abbrev R := Fin 3 → Fin 4
+open OMA.S_oeis_a224168 Finset
 
-instance (u v w : R) : Decidable (TriOK u v w) := by unfold TriOK; infer_instance
+/-! Words of letters. A letter is a number whose digits in base `4` are the 3 cells of one row of the array. -/
 
-abbrev tri (r s t : R) : Prop := TriOK r s t
+/-- Cell `i` of the letter `u`. -/
+def dg (u i : ℕ) : ℕ := u / 4 ^ i % 4
 
-instance (u v : R) : Decidable (BlockOK u v) := by unfold BlockOK; infer_instance
+/-- Cell `i` and cell `j` of the letter `k` places later lie on one line: straight, diagonal or antidiagonal. -/
+def E : ℕ → ℕ → ℕ → ℕ → Prop
+  | 0, _, i, j => i = j
+  | 1, k, i, j => i + k = j
+  | _ + 2, k, i, j => j + k = i
 
-abbrev compat (r s : R) : Prop := BlockOK r s
+lemma E_add {d k l i j m : ℕ} (h : E d k i j) (h' : E d l j m) : E d (k + l) i m := by
+  rcases d with _ | _ | d <;> simp only [E] at * <;> omega
 
-instance (u : R) : Decidable (LineOK u) := by unfold LineOK; infer_instance
+lemma E_split {d k : ℕ} {i j : Fin 3} (h : E d (k + 2) i j) : ∃ m : Fin 3, E d 1 i m ∧ E d (k + 1) m j := by
+  rcases d with _ | _ | d <;> simp only [E] at *
+  · exact ⟨i, rfl, h⟩
+  · exact ⟨⟨i + 1, by omega⟩, rfl, by dsimp only; omega⟩
+  · exact ⟨⟨i - 1, by omega⟩, by dsimp only; omega, by dsimp only; omega⟩
 
-/-- Quantifier-free form of unimodality of a row of length 3: the middle entry is not a strict minimum. -/
-def OkFast (u : Fin 3 → Fin 4) : Prop := ¬ (u 1 < u 0 ∧ u 1 < u 2)
+/-- The lines of direction `d` are nondecreasing. -/
+def ND (d : ℕ) {n : ℕ} (w : Fin n → ℕ) : Prop :=
+  ∀ s t : Fin n, t.val = s.val + 1 → ∀ i j : Fin 3, E d 1 i j → dg (w s) i ≤ dg (w t) j
 
-instance (u : Fin 3 → Fin 4) : Decidable (OkFast u) := by unfold OkFast; infer_instance
+/-- The lines of direction `d` do not rise after they have gone down. -/
+def NV (d : ℕ) {n : ℕ} (w : Fin n → ℕ) : Prop :=
+  ∀ r s t : Fin n, r < s → s < t → ∀ i j k : Fin 3, E d (s.val - r.val) i j → E d (t.val - s.val) j k →
+    dg (w s) j < dg (w r) i → dg (w t) k ≤ dg (w s) j
 
-theorem ok_iff : ∀ u : Fin 3 → Fin 4, LineOK u ↔ OkFast u := by decide +kernel
+lemma ND_cons {d n u : ℕ} {x : Fin (n + 1) → ℕ} : ND d (Fin.cons u x : Fin (n + 2) → ℕ) ↔
+    (∀ i j : Fin 3, E d 1 i j → dg u i ≤ dg (x 0) j) ∧ ND d x := by
+  refine ⟨fun h => ⟨h 0 1 rfl, fun s t e => h s.succ t.succ (by simp [e])⟩, fun h s t e => ?_⟩
+  cases t using Fin.cases with
+  | zero => simp at e
+  | succ t =>
+    cases s using Fin.cases with
+    | zero =>
+      obtain rfl : t = 0 := Fin.ext (by simpa using e)
+      exact h.1
+    | succ s => exact h.2 s t (by simpa using e)
 
-abbrev ok (r : R) : Prop := OkFast r
+lemma NV_cons {d n u : ℕ} {x : Fin n → ℕ} : NV d (Fin.cons u x : Fin (n + 1) → ℕ) ↔
+    (∀ s t : Fin n, s < t → ∀ i j k : Fin 3, E d (s.val + 1) i j → E d (t.val - s.val) j k →
+      dg (x s) j < dg u i → dg (x t) k ≤ dg (x s) j) ∧ NV d x := by
+  refine ⟨fun h => ⟨fun s t a => h 0 s.succ t.succ (Fin.succ_pos _) (Fin.succ_lt_succ_iff.2 a) |> fun h i j k e e' =>
+      h i j k e (by simpa using e'), fun r s t a b i j k e e' =>
+      h r.succ s.succ t.succ (Fin.succ_lt_succ_iff.2 a) (Fin.succ_lt_succ_iff.2 b) i j k (by simpa using e) (by simpa using e')⟩,
+    fun ⟨h1, h2⟩ r s t a b i j k e e' => ?_⟩
+  obtain ⟨s, rfl⟩ := Fin.exists_succ_eq.2 (Fin.ne_zero_of_lt a)
+  obtain ⟨t, rfl⟩ := Fin.exists_succ_eq.2 (Fin.ne_zero_of_lt b)
+  have b := Fin.succ_lt_succ_iff.1 b
+  cases r using Fin.cases with
+  | zero => exact h1 s t b i j k e (by simpa using e')
+  | succ r => exact h2 r s t (Fin.succ_lt_succ_iff.1 a) b i j k (by simpa using e) (by simpa using e')
 
-abbrev ini (_r : R) : Prop := True
+/-- The word `x` may follow the letter `u` on the lines of direction `d`; in the cells with `F` they must not rise. -/
+def W (d u : ℕ) (F : ℕ → Prop) {n : ℕ} (x : Fin n → ℕ) : Prop :=
+  (∀ (i j : Fin 3) (t : Fin n), E d (t.val + 1) i j → F i → dg (x t) j ≤ dg u i) ∧ NV d (Fin.cons u x : Fin (n + 1) → ℕ)
 
-abbrev Walk2 {n : ℕ} (x : Fin (n + 2) → R) : Prop :=
-  (∀ i, ok (x i)) ∧ (∀ i : Fin (n + 1), compat (x i.castSucc) (x i.succ)) ∧
-    ∀ i : Fin n, tri (x i.castSucc.castSucc) (x i.succ.castSucc) (x i.succ.succ)
+/-- One more letter `c`. The new marks are the cells where the line was marked before or goes down now. -/
+lemma W_cons {d n u c : ℕ} {F G : ℕ → Prop} {x : Fin n → ℕ}
+    (hG : ∀ j : Fin 3, G j ↔ ∃ i : Fin 3, E d 1 i j ∧ (F i ∨ dg c j < dg u i)) :
+    W d u F (Fin.cons c x : Fin (n + 1) → ℕ) ↔ (∀ i j : Fin 3, E d 1 i j → F i → dg c j ≤ dg u i) ∧ W d c G x := by
+  rw [W, NV_cons, W]
+  refine ⟨fun ⟨h1, h2, h3⟩ => ⟨fun i j => h1 i j 0, fun i j t e g => ?_, h3⟩,
+    fun ⟨h1, h2, h3⟩ => ⟨fun i j t e f => ?_, fun s t a i j k e e' l => ?_, h3⟩⟩
+  · obtain ⟨m, em, hm⟩ := (hG i).1 g
+    rcases lt_or_ge (dg c i) (dg u m) with l | l
+    · exact h2 0 t.succ (Fin.succ_pos _) m i j em e l
+    · exact (h1 m j t.succ (by simpa [add_comm] using E_add em e) (hm.resolve_right l.not_gt)).trans l
+  · cases t using Fin.cases with
+    | zero => exact h1 i j e f
+    | succ t =>
+      obtain ⟨m, em, e⟩ := E_split e
+      exact (h2 m j t e ((hG m).2 ⟨i, em, .inl f⟩)).trans (h1 i m em f)
+  · obtain ⟨t, rfl⟩ := Fin.exists_succ_eq.2 (Fin.ne_zero_of_lt a)
+    cases s using Fin.cases with
+    | zero => exact h2 j k t e' ((hG j).2 ⟨i, e, .inr l⟩)
+    | succ s =>
+      have a := Fin.succ_lt_succ_iff.1 a
+      obtain ⟨m, em, e⟩ := E_split e
+      have e' : E d (t.val - s.val) j k := by simpa using e'
+      rcases lt_or_ge (dg (x s) j) (dg c m) with g | g
+      · exact (NV_cons.1 h3).1 s t a m j k e e' g
+      · have := E_add e e'
+        rw [show s.val + 1 + (t.val - s.val) = t.val + 1 by omega] at this
+        exact (h2 m k t this ((hG m).2 ⟨i, em, .inr (g.trans_lt l)⟩)).trans g
 
-theorem walk2_cons (n : ℕ) (r : R) (y : Fin (n + 2) → R) :
-    Walk2 (Fin.cons r y : Fin (n + 3) → R) ↔ ok r ∧ compat r (y 0) ∧ tri r (y 0) (y 1) ∧ Walk2 y := by
-  have e0 : (Fin.cons r y : Fin (n + 3) → R) 0 = r := Fin.cons_zero _ _
-  have es : ∀ i : Fin (n + 2), (Fin.cons r y : Fin (n + 3) → R) i.succ = y i :=
-    fun i => Fin.cons_succ _ _ i
+/-! The automaton: a state is the last letter `u` and the number `f` whose bit `3 * i + d` is the mark of cell `i`
+for the direction `d`. -/
+
+/-- Directions in which the lines are nondecreasing, and in which they are unimodal. -/
+def dn : List ℕ := [0]
+def du : List ℕ := [1, 2]
+
+/-- The condition on one letter. -/
+def P (c : ℕ) : Prop := ∃ k : Fin 3, (∀ i j : Fin 3, i ≤ j → j ≤ k → dg c i ≤ dg c j) ∧ ∀ i j : Fin 3, k ≤ i → i ≤ j → dg c j ≤ dg c i
+
+instance : DecidablePred P := fun c => by unfold P; infer_instance
+
+/-- `g` holds for the cell before cell `j` on a line of direction `d`. -/
+def ex (d j : ℕ) (g : ℕ → Bool) : Bool :=
+  match d with
+  | 0 => g j
+  | 1 => Nat.ble 1 j && g (j - 1)
+  | _ + 2 => Nat.ble (j + 2) 3 && g (j + 1)
+
+lemma ex_iff {d : ℕ} {j : Fin 3} {g : ℕ → Bool} : ex d j g = true ↔ ∃ i : Fin 3, E d 1 i j ∧ g i = true := by
+  rcases d with _ | _ | d
+  · exact ⟨fun h => ⟨j, rfl, h⟩, fun ⟨i, e, h⟩ => (show (i : ℕ) = j from e) ▸ h⟩
+  · simp only [ex, E, Bool.and_eq_true, Nat.ble_eq]
+    exact ⟨fun h => ⟨⟨j - 1, by omega⟩, by dsimp only; omega, h.2⟩, fun ⟨i, e, h⟩ => ⟨by omega, by rwa [← e, Nat.add_sub_cancel]⟩⟩
+  · simp only [ex, E, Bool.and_eq_true, Nat.ble_eq]
+    exact ⟨fun h => ⟨⟨j + 1, by omega⟩, rfl, h.2⟩, fun ⟨i, e, h⟩ => ⟨by omega, by rwa [e]⟩⟩
+
+def mk (f d i : ℕ) : Bool := f.testBit (3 * i + d)
+
+/-- The letter `c` may follow in the state `(u, f)`. -/
+def ok (u f c : ℕ) : Bool := (List.finRange 3).all fun j =>
+  (dn.all fun d => !ex d j fun i => Nat.blt (dg c j) (dg u i)) &&
+  du.all fun d => !ex d j fun i => mk f d i && Nat.blt (dg u i) (dg c j)
+
+/-- The marks after this step. -/
+def nx (u f c : ℕ) : ℕ := Nat.ofBits fun q : Fin (3 * 3) => du.contains (q.val % 3) &&
+  ex (q.val % 3) (q.val / 3) fun i => mk f (q.val % 3) i || Nat.blt (dg c (q.val / 3)) (dg u i)
+
+lemma nx_iff {u f c d : ℕ} (hd : d ∈ du) (h3 : d < 3) (j : Fin 3) :
+    mk (nx u f c) d j = true ↔ ∃ i : Fin 3, E d 1 i j ∧ (mk f d i = true ∨ dg c j < dg u i) := by
+  rw [mk, nx, Nat.testBit_ofBits_lt _ _ (by omega)]
+  simp only [show (3 * j.val + d) % 3 = d by omega, show (3 * j.val + d) / 3 = j by omega, Bool.and_eq_true, ex_iff,
+    List.contains_iff_mem, hd, true_and, Bool.or_eq_true, Nat.blt_eq]
+
+lemma ok_iff {u f c : ℕ} : ok u f c = true ↔ (∀ d ∈ dn, ∀ i j : Fin 3, E d 1 i j → dg u i ≤ dg c j) ∧
+    ∀ d ∈ du, ∀ i j : Fin 3, E d 1 i j → mk f d i = true → dg c j ≤ dg u i := by
+  simp only [ok, List.all_eq_true, List.mem_finRange, true_imp_iff, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true,
+    ex_iff, Nat.blt_eq, not_exists, not_and, not_lt]
+  exact ⟨fun h => ⟨fun d hd i j => (h j).1 d hd i, fun d hd i j => (h j).2 d hd i⟩,
+    fun h j => ⟨fun d hd i => h.1 d hd i j, fun d hd i => h.2 d hd i j⟩⟩
+
+/-- The word `x` may follow in the state `(u, f)`. -/
+def Q (u f : ℕ) {n : ℕ} (x : Fin n → ℕ) : Prop := (∀ t, P (x t)) ∧
+  (∀ d ∈ dn, ND d (Fin.cons u x : Fin (n + 1) → ℕ)) ∧ ∀ d ∈ du, W d u (fun i => mk f d i = true) x
+
+lemma Q_cons {u f c n : ℕ} {x : Fin n → ℕ} :
+    Q u f (Fin.cons c x : Fin (n + 1) → ℕ) ↔ (P c ∧ ok u f c = true) ∧ Q c (nx u f c) x := by
+  have h d (hd : d ∈ du) := W_cons (x := x) (F := fun i => mk f d i = true) (G := fun j => mk (nx u f c) d j = true) (nx_iff (u := u) (f := f) (c := c) hd (by revert d; decide))
+  simp only [Q, ok_iff, Fin.forall_fin_succ (P := fun t => P _), Fin.cons_zero, Fin.cons_succ, ND_cons, forall₂_and,
+    forall₂_congr h]
+  tauto
+
+/-- The array with the letters `x` is counted. -/
+def Gd {n : ℕ} (x : Fin n → ℕ) : Prop := (∀ t, P (x t)) ∧ (∀ d ∈ dn, ND d x) ∧ ∀ d ∈ du, NV d x
+
+lemma Gd_cons {c n : ℕ} {x : Fin n → ℕ} : Gd (Fin.cons c x : Fin (n + 1) → ℕ) ↔ P c ∧ Q c 0 x := by
+  simp only [Gd, Q, W, mk, Nat.zero_testBit, Bool.false_eq_true, false_imp_iff, implies_true, true_and,
+    Fin.forall_fin_succ (P := fun t => P _), Fin.cons_zero, Fin.cons_succ, and_assoc]
+
+/-! The kernel program. -/
+
+/-- Apply `g` to the computed number. -/
+def fo {α : Type} (g : ℕ → α) : ℕ → α
+  | 0 => g 0
+  | k + 1 => g (k + 1)
+
+lemma fo_eq {α : Type} (g : ℕ → α) (n : ℕ) : fo g n = g n := by cases n <;> rfl
+
+def K : List ℕ := (List.range 64).filter fun c => P c
+
+def R (u f : ℕ) : List ℕ := K.filter (ok u f)
+
+/-- Number of words of length `n` that may follow in the state `(u, f)`. -/
+def V : ℕ → ℕ → ℕ → ℕ
+  | 0, _, _ => 1
+  | n + 1, u, f => ((R u f).map fun c => fo (V n c) (nx u f c)).sum
+
+def A (n : ℕ) : ℕ := (K.map fun c => V n c 0).sum
+
+/-- Difference of order 10. -/
+def D (f : ℕ → ℕ) (n : ℕ) : ℤ := ∑ k ∈ range 11, (-1) ^ k * Nat.choose 10 k * f (n - k)
+
+/-- From `(u, f)` every state that is reached in less than the given number of changes satisfies the recurrence. -/
+def ch : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => false
+  | m + 1, u, f => decide (D (fun k => V k u f) 11 = 0) &&
+      (R u f).all fun c => fo (fun g => (Nat.beq c u && Nat.beq g f) || ch m c g) (nx u f c)
+
+/-- Coefficients of the numerator. -/
+def Z : List ℤ := [50, 184, 149, 378, -327, 412, -228, 107, -22, 3]
+
+/-- Coefficients of the closed form, times 181440. -/
+def p : List ℤ := [-544320, 935568, 2140272, 3289192, 1946952, 982149, 261828, 54498, 5508, 353]
+
+lemma ck : (K.all fun c => ch 16 c 0) = true ∧
+    (∀ n < 11, ∑ k ∈ range 11, (-1) ^ k * Nat.choose 10 k * (if k ≤ n then (A (n - k) : ℤ) else 0) = Z.getD n 0) ∧
+    ∀ k < 10, (181440 : ℤ) * A (k + 0) = p.foldr (fun (c s : ℤ) => c + (k + 1) * s) 0 := by
+  decide +kernel
+
+open Classical in
+/-- Number of words of length `n` that satisfy `q`. -/
+noncomputable def N (n : ℕ) (q : (Fin n → ℕ) → Prop) : ℕ := #{w : Fin n → Fin 64 | q fun t => w t}
+
+lemma N_succ {n : ℕ} (q : (Fin (n + 1) → ℕ) → Prop) (p : ℕ → Bool) (r : ℕ → (Fin n → ℕ) → Prop)
+    (h : ∀ c x, q (Fin.cons c x) ↔ p c = true ∧ r c x) :
+    N (n + 1) q = (((List.range 64).filter p).map fun c => N n (r c)).sum := by
+  have s (M : ℕ) (g : ℕ → ℕ) : ∑ c ∈ range M, (bif p c then g c else 0) = (((List.range M).filter p).map g).sum := by
+    induction M with
+    | zero => rfl
+    | succ M ih => cases h : p M <;> simp [sum_range_succ, List.range_succ, ih, h]
+  rw [← s, ← Fin.sum_univ_eq_sum_range fun c => bif p c then N n (r c) else 0, N, card_filter,
+    ← (Fin.consEquiv fun _ => Fin 64).sum_comp, Fintype.sum_prod_type]
+  refine sum_congr rfl fun c _ => ?_
+  have e (w : Fin n → Fin 64) : q (fun t => (Fin.consEquiv (fun _ => Fin 64) (c, w) t : ℕ)) ↔ p c = true ∧ r c fun t => (w t : ℕ) := by
+    rw [← h]
+    exact iff_of_eq (congrArg q (funext fun t => by cases t using Fin.cases <;> rfl))
+  classical
+  trans ∑ w : Fin n → Fin 64, if p c = true ∧ r c (fun t => (w t : ℕ)) then 1 else 0
+  · exact sum_congr rfl fun w _ => if_congr (e w) rfl rfl
+  · cases p c <;> simp [N] <;> congr
+
+lemma N_Q (n u f : ℕ) : N (n + 1) (Q u f) = ((R u f).map fun c => N n (Q c (nx u f c))).sum := by
+  rw [N_succ _ (fun c => ok u f c && decide (P c)) (fun c => Q c (nx u f c)) fun c x => by
+    rw [Q_cons, Bool.and_eq_true, decide_eq_true_eq, and_comm (a := P c)], R, K, List.filter_filter]
+
+lemma N_V : ∀ n u f, N n (Q u f) = V n u f
+  | 0, u, f => by
+    have h (x : Fin 0 → ℕ) : Q u f x :=
+      ⟨fun t => t.elim0, fun _ _ s t e => by omega, fun _ _ => ⟨fun _ _ t => t.elim0, fun r s t a b => by omega⟩⟩
+    simp [N, h, V]
+  | n + 1, u, f => by simp only [N_Q, N_V n, V, fo_eq]
+
+lemma D_sum (l : List ℕ) (g : ℕ → ℕ → ℕ) (n : ℕ) (h : ∀ c ∈ l, D (g c) n = 0) : D (fun k => (l.map (g · k)).sum) n = 0 := by
+  induction l with
+  | nil => simp [D]
+  | cons c l ih =>
+    have := ih fun c hc => h c (.tail _ hc)
+    have := h c (.head _)
+    simp only [D, List.map_cons, List.sum_cons, Nat.cast_add, mul_add, sum_add_distrib] at *
+    omega
+
+lemma rc : ∀ m F u f, ch F u f = true → D (fun k => N (m + k) (Q u f)) 11 = 0
+  | _, 0, _, _, h => nomatch h
+  | 0, F + 1, u, f, h => by
+    simp only [ch, Bool.and_eq_true, decide_eq_true_eq] at h
+    simpa only [Nat.zero_add, N_V] using h.1
+  | m + 1, F + 1, u, f, h => by
+    have e (k : ℕ) : N (m + 1 + k) (Q u f) = ((R u f).map fun c => N (m + k) (Q c (nx u f c))).sum := by
+      rw [Nat.add_right_comm, N_Q]
+    simp only [e]
+    refine D_sum _ (fun c k => N (m + k) (Q c (nx u f c))) _ fun c hc => ?_
+    have h' := h
+    simp only [ch, Bool.and_eq_true, List.all_eq_true, fo_eq, Bool.or_eq_true, Nat.beq_eq] at h'
+    obtain ⟨rfl, e⟩ | h' := h'.2 c hc
+    · rw [e]
+      exact rc m _ _ _ h
+    · exact rc m _ _ _ h'
+
+/-- A letter is a number below `4 ^ 3 = 64`. -/
+def e : Fin 64 ≃ (Fin 3 → Fin 4) := (finFunctionFinEquiv : (Fin 3 → Fin 4) ≃ Fin (4 ^ 3)).symm
+
+lemma good_iff {n : ℕ} (w : Fin n → Fin 64) : Good (fun i j => e (w i) j) ↔ Gd fun t => (w t : ℕ) := by
+  simp only [Good, Gd, dn, du, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true, true_and, and_assoc]
   constructor
-  · rintro ⟨h1, h2, h3⟩
-    refine ⟨?_, ?_, ?_, fun i => ?_, fun i => ?_, fun i => ?_⟩
-    · simpa only [e0] using h1 0
-    · simpa only [Fin.castSucc_zero, e0, es] using h2 0
-    · have a3 := h3 0
-      simp only [Fin.castSucc_zero, e0, es, ← Fin.succ_castSucc] at a3
-      rw [Fin.succ_zero_eq_one] at a3
-      exact a3
-    · simpa only [es] using h1 i.succ
-    · simpa only [← Fin.succ_castSucc, es] using h2 i.succ
-    · simpa only [← Fin.succ_castSucc, es] using h3 i.succ
-  · rintro ⟨h1, h2, h3, g1, g2, g3⟩
-    refine ⟨fun i => ?_, fun i => ?_, fun i => ?_⟩
-    · induction i using Fin.cases with
-      | zero => simpa only [e0] using h1
-      | succ j => simpa only [es] using g1 j
-    · induction i using Fin.cases with
-      | zero => simpa only [Fin.castSucc_zero, e0, es] using h2
-      | succ j => simpa only [← Fin.succ_castSucc, es] using g2 j
-    · induction i using Fin.cases with
-      | zero =>
-        simp only [Fin.castSucc_zero, e0, es, ← Fin.succ_castSucc]
-        rw [Fin.succ_zero_eq_one]
-        exact h3
-      | succ j => simpa only [← Fin.succ_castSucc, es] using g3 j
-
-theorem walk2_zero (y : Fin 2 → R) : Walk2 y ↔ (ok (y 0) ∧ ok (y 1)) ∧ compat (y 0) (y 1) := by
-  constructor
-  · rintro ⟨h1, h2, -⟩
-    exact ⟨⟨h1 0, h1 1⟩, h2 0⟩
-  · rintro ⟨⟨a0, a1⟩, c⟩
-    refine ⟨Fin.forall_fin_two.mpr ⟨a0, a1⟩, fun i => ?_, fun i => i.elim0⟩
-    have hi : i = 0 := Fin.eq_zero i
-    subst hi
-    exact c
-
-/-- F2(n, s, t): the number of sequences of n + 2 lines satisfying the conditions, starting with s, t. -/
-def F2 (n : ℕ) (s t : R) : ℕ :=
-  ∑ y : Fin (n + 2) → R, if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0
-
-theorem F2_zero (s t : R) : F2 0 s t = if (ok s ∧ ok t) ∧ compat s t then 1 else 0 := by
-  unfold F2
-  have h : ∀ y : Fin 2 → R, (if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0) =
-      if y = ![s, t] then (if (ok s ∧ ok t) ∧ compat s t then 1 else 0) else 0 := by
-    intro y
-    by_cases hy : y = ![s, t]
-    · have h0 : y 0 = s := by rw [hy]; rfl
-      have h1 : y 1 = t := by rw [hy]; rfl
-      rw [if_pos hy]
-      refine if_congr ⟨fun hh => ?_, fun hh => ⟨?_, h0, h1⟩⟩ rfl rfl
-      · have := (walk2_zero y).mp hh.1
-        rw [h0, h1] at this
-        exact this
-      · rw [walk2_zero, h0, h1]
-        exact hh
-    · rw [if_neg hy, if_neg]
-      rintro ⟨-, h0, h1⟩
-      apply hy
-      funext i
-      refine Fin.cases ?_ (fun j => ?_) i
-      · rw [h0]; rfl
-      · rw [Subsingleton.elim j 0]
-        exact h1
-  rw [Finset.sum_congr rfl (fun y _ => h y), Finset.sum_ite_eq', if_pos (Finset.mem_univ _)]
-
-theorem F2_succ (n : ℕ) (s t : R) :
-    F2 (n + 1) s t = ∑ u : R, if ok s ∧ compat s t ∧ tri s t u then F2 n t u else 0 := by
-  have lhs : F2 (n + 1) s t = ∑ y : Fin (n + 2) → R,
-      if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0 := by
-    unfold F2
-    rw [← (Fin.consEquiv (fun _ : Fin (n + 3) => R)).sum_comp, Fintype.sum_prod_type, Finset.sum_comm]
-    apply Finset.sum_congr rfl
-    intro y _
-    have h : ∀ r : R, (if Walk2 ((Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y)) ∧
-        (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) 0 = s ∧
-        (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) 1 = t then 1 else 0) =
-        if r = s then (if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0)
-          else 0 := by
-      intro r
-      have e1 : (Fin.cons r y : Fin (n + 3) → R) 1 = y 0 := by
-        rw [← Fin.succ_zero_eq_one, Fin.cons_succ]
-      rw [show (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) = (Fin.cons r y : Fin (n + 3) → R)
-        from rfl]
-      simp only [walk2_cons, Fin.cons_zero, e1]
-      by_cases hr : r = s
-      · subst hr
-        rw [if_pos rfl]
-        refine if_congr ⟨fun hh => ?_, fun hh => ?_⟩ rfl rfl
-        · obtain ⟨⟨k1, k2, k3, k4⟩, -, k5⟩ := hh
-          rw [k5] at k2 k3
-          exact ⟨⟨k1, k2, k3⟩, k4, k5⟩
-        · obtain ⟨⟨k1, k2, k3⟩, k4, k5⟩ := hh
-          refine ⟨⟨k1, ?_, ?_, k4⟩, rfl, k5⟩
-          · rw [k5]; exact k2
-          · rw [k5]; exact k3
-      · rw [if_neg hr, if_neg (fun hh => hr hh.2.1)]
-    rw [Finset.sum_congr rfl (fun r _ => h r), Finset.sum_ite_eq', if_pos (Finset.mem_univ _)]
-  rw [lhs]
-  unfold F2
-  have h2 : ∀ u : R, (if ok s ∧ compat s t ∧ tri s t u then
-      ∑ y : Fin (n + 2) → R, (if Walk2 y ∧ y 0 = t ∧ y 1 = u then 1 else 0) else 0) =
-      ∑ y : Fin (n + 2) → R, if y 1 = u then
-        (if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0) else 0 := by
-    intro u
-    split_ifs with hu
-    · apply Finset.sum_congr rfl
-      intro y _
-      by_cases hy : y 1 = u
-      · rw [if_pos hy]
-        refine if_congr ⟨fun hh => ⟨?_, hh.1, hh.2.1⟩, fun hh => ⟨hh.2.1, hh.2.2, hy⟩⟩ rfl rfl
-        rw [hy]; exact hu
-      · rw [if_neg hy, if_neg (fun hh => hy hh.2.2)]
-    · symm
-      apply Finset.sum_eq_zero
-      intro y _
-      by_cases hy : y 1 = u
-      · rw [if_pos hy, if_neg]
-        intro hh
-        apply hu
-        rw [← hy]; exact hh.1
-      · rw [if_neg hy]
-  rw [Finset.sum_congr rfl (fun u _ => h2 u), Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro y _
-  rw [Finset.sum_ite_eq, if_pos (Finset.mem_univ _)]
-
-theorem good2_iff (n : ℕ) (x : Fin (n + 2) → R) : Good x ↔ Walk2 x ∧ ini (x 0) := by
-  unfold Good
-  constructor
-  · rintro ⟨h1, h2, h3⟩
-    exact ⟨⟨fun i => (ok_iff _).mp (h1 i), fun i => h2 i.castSucc i.succ (by simp),
-      fun i => h3 i.castSucc.castSucc i.succ.castSucc i.succ.succ (by simp) (by simp)⟩, trivial⟩
-  · rintro ⟨⟨h1, h2, h3⟩, -⟩
+  · rintro ⟨h0, h1, h2⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · exact h0
+    · have h := h1
+      exact fun s t e i j e' => by
+        obtain rfl := Fin.ext e'
+        exact h s t e i
+    · have h := h2
+      exact fun r s t a b i j k (e : i.val + (s.val - r.val) = j.val) (e' : j.val + (t.val - s.val) = k.val) l => not_lt.1 fun m => by
+        have p : s.val = r.val + 1 ∧ t.val = s.val + 1 := by omega
+        obtain rfl : i = 0 := Fin.ext (show i.val = 0 by omega)
+        obtain rfl : j = 1 := Fin.ext (show j.val = 1 by omega)
+        obtain rfl : k = 2 := Fin.ext (show k.val = 2 by omega)
+        exact (h r s t p.1 p.2).2 ⟨l, m⟩
+    · have h := h2
+      exact fun r s t a b i j k (e : j.val + (s.val - r.val) = i.val) (e' : k.val + (t.val - s.val) = j.val) l => not_lt.1 fun m => by
+        have p : s.val = r.val + 1 ∧ t.val = s.val + 1 := by omega
+        obtain rfl : i = 2 := Fin.ext (show i.val = 2 by omega)
+        obtain rfl : j = 1 := Fin.ext (show j.val = 1 by omega)
+        obtain rfl : k = 0 := Fin.ext (show k.val = 0 by omega)
+        exact (h r s t p.1 p.2).1 ⟨l, m⟩
+  · rintro ⟨g0, g1, g2, g3⟩
     refine ⟨?_, ?_, ?_⟩
-    · exact fun i => (ok_iff _).mpr (h1 i)
-    · intro i j hij
-      have hi : (i : ℕ) < n + 1 := by have := j.isLt; omega
-      have e1 : (⟨i, hi⟩ : Fin (n + 1)).castSucc = i := Fin.ext rfl
-      have e2 : (⟨i, hi⟩ : Fin (n + 1)).succ = j := Fin.ext (by simp [hij])
-      have := h2 ⟨i, hi⟩
-      rw [e1, e2] at this
-      exact this
-    · intro i j l hij hjl
-      have hi : (i : ℕ) < n := by have := l.isLt; omega
-      have e1 : (⟨i, hi⟩ : Fin n).castSucc.castSucc = i := Fin.ext rfl
-      have e2 : (⟨i, hi⟩ : Fin n).succ.castSucc = j := Fin.ext (by simp [hij])
-      have e3 : (⟨i, hi⟩ : Fin n).succ.succ = l := Fin.ext (by simp [hjl, hij])
-      have := h3 ⟨i, hi⟩
-      rw [e1, e2, e3] at this
-      exact this
-
-/-- The class table, indexed by the entries of two consecutive lines. -/
-def clsT : List (List (List (List (List (List ℕ))))) :=
-  [[[[[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]], [[1, 16, 16, 16], [5, 17, 18, 19], [9, 20, 21, 22], [13, 23, 24, 25]], [[2, 16, 16, 16], [6, 18, 16, 16], [10, 21, 26, 27], [14, 24, 28, 29]], [[3, 16, 16, 16], [7, 19, 16, 16], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 32, 33, 34], [31, 5, 6, 7], [31, 9, 10, 11], [31, 13, 14, 15]], [[31, 35, 35, 35], [31, 17, 18, 19], [31, 20, 21, 22], [31, 23, 24, 25]], [[31, 35, 35, 35], [31, 18, 16, 16], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 35, 35, 35], [31, 19, 16, 16], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 33, 34], [31, 31, 36, 37], [31, 31, 10, 11], [31, 31, 14, 15]], [[31, 31, 35, 35], [31, 31, 38, 39], [31, 31, 21, 22], [31, 31, 24, 25]], [[31, 31, 35, 35], [31, 31, 40, 40], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 35, 35], [31, 31, 40, 40], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 34], [31, 31, 31, 37], [31, 31, 31, 41], [31, 31, 31, 15]], [[31, 31, 31, 35], [31, 31, 31, 39], [31, 31, 31, 42], [31, 31, 31, 25]], [[31, 31, 31, 35], [31, 31, 31, 40], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 35], [31, 31, 31, 40], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]], [[31, 31, 31, 31], [5, 17, 18, 19], [9, 20, 21, 22], [13, 23, 24, 25]], [[31, 31, 31, 31], [6, 18, 16, 16], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [7, 19, 16, 16], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 5, 6, 7], [31, 9, 10, 11], [31, 13, 14, 15]], [[31, 31, 31, 31], [31, 17, 18, 19], [31, 20, 21, 22], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 18, 16, 16], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 19, 16, 16], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 36, 37], [31, 31, 10, 11], [31, 31, 14, 15]], [[31, 31, 31, 31], [31, 31, 38, 39], [31, 31, 21, 22], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 40, 40], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 40, 40], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 37], [31, 31, 31, 41], [31, 31, 31, 15]], [[31, 31, 31, 31], [31, 31, 31, 39], [31, 31, 31, 42], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 40], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 40], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [8, 9, 10, 11], [12, 13, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [9, 20, 21, 22], [13, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 9, 10, 11], [31, 13, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 20, 21, 22], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 10, 11], [31, 31, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 21, 22], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 41], [31, 31, 31, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 42], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [12, 13, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [13, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 13, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 14, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 15]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 30]]]]], [[[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[32, 35, 35, 35], [5, 17, 18, 19], [9, 20, 21, 22], [13, 23, 24, 25]], [[33, 35, 35, 35], [6, 18, 16, 16], [10, 21, 26, 27], [14, 24, 28, 29]], [[34, 35, 35, 35], [7, 19, 16, 16], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [5, 17, 18, 19], [9, 20, 21, 22], [13, 23, 24, 25]], [[31, 31, 31, 31], [6, 18, 16, 16], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [7, 19, 16, 16], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 17, 18, 19], [31, 20, 21, 22], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 18, 16, 16], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 19, 16, 16], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 38, 39], [31, 31, 21, 22], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 40, 40], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 40, 40], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 39], [31, 31, 31, 42], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 40], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 40], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [9, 20, 21, 22], [13, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 20, 21, 22], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 21, 22], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 42], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [13, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 23, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 24, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 25]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 30]]]]], [[[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[33, 35, 35, 35], [36, 38, 40, 40], [10, 21, 26, 27], [14, 24, 28, 29]], [[34, 35, 35, 35], [37, 39, 40, 40], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [36, 38, 40, 40], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [37, 39, 40, 40], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 38, 40, 40], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 39, 40, 40], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [10, 21, 26, 27], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [11, 22, 27, 16], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 21, 26, 27], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 22, 27, 16], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 26, 27], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 27, 16], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 43], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 44], [31, 31, 31, 30]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [14, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 24, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 28, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 29]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 30]]]]], [[[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[34, 35, 35, 35], [37, 39, 40, 40], [41, 42, 43, 44], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [37, 39, 40, 40], [41, 42, 43, 44], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 39, 40, 40], [31, 42, 43, 44], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [41, 42, 43, 44], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 42, 43, 44], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 43, 44], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]]]], [[[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [15, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 25, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 29, 30]]], [[[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31]], [[31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 31], [31, 31, 31, 30]]]]]]
-
-/-- The class of a pair of consecutive lines: pairs of the same class have the same number of successors
-in each class. -/
-def cls2 (s t : R) : ℕ :=
-  ((((((clsT).getD (s 0 : ℕ) []).getD (s 1 : ℕ) []).getD (s 2 : ℕ) []).getD (t 0 : ℕ) []).getD (t 1 : ℕ) []).getD (t 2 : ℕ) 0
-
-/-- Mt i j: the number of successors in class j of a pair of class i. -/
-def Mt (i j : ℕ) : ℕ :=
-  (([[1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 14, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 5, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 16, 1, 1, 1, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 2, 1, 2, 1, 32, 0, 1, 1, 6, 1, 1, 1, 1, 4, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 48, 0, 0, 1, 3, 0, 1, 0, 1, 2, 1, 1, 1, 1],
-    [0, 0, 0, 0, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 5, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 5, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 2, 1, 2, 1, 40, 0, 0, 0, 0, 1, 1, 1, 1, 4, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 52, 0, 0, 0, 0, 0, 1, 0, 1, 2, 1, 1, 1, 1],
-    [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 1, 2, 2, 2, 1, 0, 0, 0, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 2, 1, 2, 1, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 1, 2, 1, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 1, 2, 1, 52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 2, 1, 56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 37, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 2, 1, 2, 1, 46, 0, 0, 0, 0, 0, 0, 1, 1, 4, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 55, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 1, 1, 1],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, 1, 2, 2, 1, 2, 1, 2, 1, 46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 2, 1, 2, 1, 52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 1, 2, 1, 55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 2, 1, 58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 61, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 2, 1, 56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 62, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 29, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] : List (List ℕ)).getD i []).getD j 0
-
-/-- V n c: the number of walks of n + 2 lines starting with a given pair of lines of class c. -/
-def V : ℕ → ℕ → ℕ
-  | 0, c => ([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0] : List ℕ).getD c 0
-  | n + 1, c => ([0 + 1 * V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 1 * V n 4 + 2 * V n 5 + 2 * V n 6 + 2 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 14 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 0 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 16 * V n 31 + 1 * V n 32 + 1 * V n 33 + 1 * V n 34 + 9 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 32 * V n 31 + 0 * V n 32 + 1 * V n 33 + 1 * V n 34 + 6 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 1 * V n 34 + 3 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 1 * V n 4 + 2 * V n 5 + 2 * V n 6 + 2 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 16 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 28 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 40 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 32 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 40 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 64 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 37 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 55 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 58 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 55 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 58 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 61 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 1 * V n 43 + 1 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 62 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 1 * V n 30 + 63 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 0 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 4 * V n 31 + 1 * V n 32 + 1 * V n 33 + 1 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 8 * V n 31 + 0 * V n 32 + 1 * V n 33 + 1 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 12 * V n 31 + 0 * V n 32 + 0 * V n 33 + 1 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 16 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 20 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 26 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 26 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 1 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 29 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 32 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 42 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 44 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 1 * V n 43 + 0 * V n 44,
-      0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44] : List ℕ).getD c 0
-
-theorem V_s0 (n : ℕ) : V (n + 1) 0 = 0 + 1 * V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 1 * V n 4 + 2 * V n 5 + 2 * V n 6 + 2 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 14 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 0 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s1 (n : ℕ) : V (n + 1) 1 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 16 * V n 31 + 1 * V n 32 + 1 * V n 33 + 1 * V n 34 + 9 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s2 (n : ℕ) : V (n + 1) 2 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 32 * V n 31 + 0 * V n 32 + 1 * V n 33 + 1 * V n 34 + 6 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s3 (n : ℕ) : V (n + 1) 3 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 1 * V n 34 + 3 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s4 (n : ℕ) : V (n + 1) 4 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 1 * V n 4 + 2 * V n 5 + 2 * V n 6 + 2 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 16 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s5 (n : ℕ) : V (n + 1) 5 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 28 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s6 (n : ℕ) : V (n + 1) 6 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 40 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s7 (n : ℕ) : V (n + 1) 7 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s8 (n : ℕ) : V (n + 1) 8 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 1 * V n 8 + 2 * V n 9 + 2 * V n 10 + 2 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 32 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s9 (n : ℕ) : V (n + 1) 9 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 40 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s10 (n : ℕ) : V (n + 1) 10 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s11 (n : ℕ) : V (n + 1) 11 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s12 (n : ℕ) : V (n + 1) 12 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 1 * V n 12 + 2 * V n 13 + 2 * V n 14 + 2 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s13 (n : ℕ) : V (n + 1) 13 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s14 (n : ℕ) : V (n + 1) 14 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s15 (n : ℕ) : V (n + 1) 15 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s16 (n : ℕ) : V (n + 1) 16 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 64 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s17 (n : ℕ) : V (n + 1) 17 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 5 * V n 16 + 1 * V n 17 + 2 * V n 18 + 2 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 37 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s18 (n : ℕ) : V (n + 1) 18 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 1 * V n 38 + 1 * V n 39 + 4 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s19 (n : ℕ) : V (n + 1) 19 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 55 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 1 * V n 39 + 2 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s20 (n : ℕ) : V (n + 1) 20 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 1 * V n 20 + 2 * V n 21 + 2 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s21 (n : ℕ) : V (n + 1) 21 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 52 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s22 (n : ℕ) : V (n + 1) 22 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 58 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s23 (n : ℕ) : V (n + 1) 23 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 1 * V n 23 + 2 * V n 24 + 2 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 55 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s24 (n : ℕ) : V (n + 1) 24 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 58 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s25 (n : ℕ) : V (n + 1) 25 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 61 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s26 (n : ℕ) : V (n + 1) 26 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 1 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 1 * V n 26 + 2 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 56 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s27 (n : ℕ) : V (n + 1) 27 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 1 * V n 43 + 1 * V n 44 := rfl
-theorem V_s28 (n : ℕ) : V (n + 1) 28 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 1 * V n 28 + 2 * V n 29 + 1 * V n 30 + 60 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s29 (n : ℕ) : V (n + 1) 29 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 1 * V n 30 + 62 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s30 (n : ℕ) : V (n + 1) 30 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 1 * V n 30 + 63 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s31 (n : ℕ) : V (n + 1) 31 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 0 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s32 (n : ℕ) : V (n + 1) 32 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 0 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 1 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 4 * V n 31 + 1 * V n 32 + 1 * V n 33 + 1 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s33 (n : ℕ) : V (n + 1) 33 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 8 * V n 31 + 0 * V n 32 + 1 * V n 33 + 1 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s34 (n : ℕ) : V (n + 1) 34 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 12 * V n 31 + 0 * V n 32 + 0 * V n 33 + 1 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s35 (n : ℕ) : V (n + 1) 35 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 16 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s36 (n : ℕ) : V (n + 1) 36 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13 + 1 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 20 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 1 * V n 36 + 1 * V n 37 + 1 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s37 (n : ℕ) : V (n + 1) 37 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 26 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 1 * V n 37 + 0 * V n 38 + 1 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s38 (n : ℕ) : V (n + 1) 38 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 1 * V n 21 + 1 * V n 22 + 0 * V n 23 + 1 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 26 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 1 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s39 (n : ℕ) : V (n + 1) 39 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 29 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 1 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s40 (n : ℕ) : V (n + 1) 40 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 32 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-theorem V_s41 (n : ℕ) : V (n + 1) 41 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 1 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 42 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 1 * V n 41 + 1 * V n 42 + 1 * V n 43 + 0 * V n 44 := rfl
-theorem V_s42 (n : ℕ) : V (n + 1) 42 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 1 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 44 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 1 * V n 42 + 1 * V n 43 + 0 * V n 44 := rfl
-theorem V_s43 (n : ℕ) : V (n + 1) 43 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 1 * V n 29 + 0 * V n 30 + 46 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 1 * V n 43 + 0 * V n 44 := rfl
-theorem V_s44 (n : ℕ) : V (n + 1) 44 = 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13 + 0 * V n 14 + 0 * V n 15 + 0 * V n 16 + 0 * V n 17 + 0 * V n 18 + 0 * V n 19 + 0 * V n 20 + 0 * V n 21 + 0 * V n 22 + 0 * V n 23 + 0 * V n 24 + 0 * V n 25 + 0 * V n 26 + 0 * V n 27 + 0 * V n 28 + 0 * V n 29 + 0 * V n 30 + 48 * V n 31 + 0 * V n 32 + 0 * V n 33 + 0 * V n 34 + 0 * V n 35 + 0 * V n 36 + 0 * V n 37 + 0 * V n 38 + 0 * V n 39 + 0 * V n 40 + 0 * V n 41 + 0 * V n 42 + 0 * V n 43 + 0 * V n 44 := rfl
-
-theorem V_z (c : ℕ) : V 0 c = ([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0] : List ℕ).getD c 0 := rfl
-
-theorem cls2_lt : ∀ s t : R, cls2 s t < 45 := by decide +kernel
-
-theorem sum_clsf (f : R → ℕ) (hf : ∀ t, f t < 45) (g : ℕ → ℕ) (P : R → Prop) [DecidablePred P] :
-    (∑ t : R, if P t then g (f t) else 0) =
-      ∑ c ∈ Finset.range 45, (Finset.univ.filter (fun t : R => f t = c ∧ P t)).card * g c := by
-  have h1 : ∀ t : R, (if P t then g (f t) else 0) =
-      ∑ c ∈ Finset.range 45, if f t = c ∧ P t then g c else 0 := by
-    intro t
-    rw [Finset.sum_eq_single (f t)]
-    · by_cases hp : P t <;> simp [hp]
-    · intro c _ hc
-      rw [if_neg]
-      exact fun h => hc h.1.symm
-    · intro h
-      exact absurd (Finset.mem_range.mpr (hf t)) h
-  rw [Finset.sum_congr rfl (fun t _ => h1 t), Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro c _
-  rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul]
-
-/-- The lines, numbered by their base-4 digits. -/
-abbrev E : R ≃ Fin (4 ^ 3) := finFunctionFinEquiv
-
-/-- The line with digit code x. -/
-def dec (x : ℕ) : R := fun i => ⟨x / 4 ^ (i : ℕ) % 4, Nat.mod_lt _ (by norm_num)⟩
-
-theorem E_symm (a : Fin (4 ^ 3)) : E.symm a = dec a := by
-  funext i
-  exact Fin.ext rfl
-
-theorem dec_E (t : R) : dec (E t : ℕ) = t := by
-  rw [← E_symm, Equiv.symm_apply_apply]
-
-/-- mem2 b c: the codes x of the lines such that the pair (line b, line x) has class c. -/
-def mem2 (b c : ℕ) : List ℕ :=
-  (([[[0], [1, 16], [2, 32], [3, 48], [4], [5, 20], [6, 36], [7, 52], [8], [9, 24], [10, 40], [11, 56], [12], [13, 28], [14, 44], [15, 60], [17, 18, 19, 33, 34, 35, 38, 39, 49, 50, 51, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [5], [6], [7], [], [9], [10], [11], [], [13], [14], [15], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60], [1], [2], [3], [17, 18, 19, 33, 34, 35, 49, 50, 51], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [10], [11], [], [], [14], [15], [59], [], [], [], [], [26], [27], [], [30], [31], [42], [43, 58], [46], [47, 62], [63], [0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 28, 29, 32, 33, 36, 37, 40, 41, 44, 45, 48, 49, 52, 53, 56, 57, 60, 61], [], [2], [3], [18, 19, 34, 35, 50, 51], [6], [7], [22], [23], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [15], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50, 52, 53, 54, 56, 57, 58, 60, 61, 62], [], [], [3], [19, 35, 51], [], [7], [], [23], [39, 55], [11], [27], [43], [59]],
-    [[], [], [], [], [4], [5, 20], [6, 36], [7, 52], [8], [9, 24], [10, 40], [11, 56], [12], [13, 28], [14, 44], [15, 60], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 16, 17, 18, 19, 32, 33, 34, 35, 48, 49, 50, 51], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [5], [6], [7], [], [9], [10], [11], [], [13], [14], [15], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 8, 12, 16, 17, 18, 19, 20, 24, 28, 32, 33, 34, 35, 36, 40, 44, 48, 49, 50, 51, 52, 56, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [10], [11], [], [], [14], [15], [59], [], [], [], [], [26], [27], [], [30], [31], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 8, 9, 12, 13, 16, 17, 18, 19, 20, 21, 24, 25, 28, 29, 32, 33, 34, 35, 36, 37, 40, 41, 44, 45, 48, 49, 50, 51, 52, 53, 56, 57, 60, 61], [], [], [], [], [6], [7], [22], [23], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [15], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 60, 61, 62], [], [], [], [], [], [7], [], [23], [39, 55], [11], [27], [43], [59]],
-    [[], [], [], [], [], [], [], [], [8], [9, 24], [10, 40], [11, 56], [12], [13, 28], [14, 44], [15, 60], [59], [], [], [], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23, 32, 33, 34, 35, 36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [9], [10], [11], [], [13], [14], [15], [59], [], [], [], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [10], [11], [], [], [14], [15], [59], [], [], [], [], [26], [27], [], [30], [31], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [15], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 61, 62], [], [], [], [], [], [], [], [], [], [11], [27], [43], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [12], [13, 28], [14, 44], [15, 60], [], [], [], [], [], [], [], [29], [30, 45], [31, 61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [13], [14], [15], [], [], [], [], [], [], [], [29], [30, 45], [31, 61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [14], [15], [], [], [], [], [], [], [], [], [30], [31], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [15], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [20], [36], [52], [], [24], [40], [56], [], [28], [44], [60], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [16], [32], [48], [17, 18, 19, 33, 34, 35, 49, 50, 51], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [20], [36], [52], [], [24], [40], [56], [], [28], [44], [60], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 32, 33, 34, 35, 48, 49, 50, 51], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [38, 39, 54, 55, 59], [21], [22, 37], [23, 53], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 28, 32, 33, 34, 35, 36, 40, 44, 48, 49, 50, 51, 52, 56, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [], [26], [27], [], [30], [31], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 28, 29, 32, 33, 34, 35, 36, 37, 40, 41, 44, 45, 48, 49, 50, 51, 52, 53, 56, 57, 60, 61], [], [], [], [], [], [], [22], [23], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 60, 61, 62], [], [], [], [], [], [], [], [23], [39, 55], [], [27], [43], [59]],
-    [[], [], [], [], [], [], [], [], [], [24], [40], [56], [], [28], [44], [60], [59], [], [], [], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 32, 33, 34, 35, 36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [25], [26, 41], [27, 57], [29], [30, 45], [31, 61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [], [26], [27], [], [30], [31], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [27], [43], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [28], [44], [60], [], [], [], [], [], [], [], [29], [30, 45], [31, 61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [29], [30, 45], [31, 61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [30], [31], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [31], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [40], [56], [], [], [44], [60], [59], [], [], [], [], [41], [57], [], [45], [61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], [], [32], [48], [33, 34, 35, 49, 50, 51], [36], [52], [37], [53], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [40], [56], [], [], [44], [60], [59], [], [], [], [], [41], [57], [], [45], [61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 48, 49, 50, 51], [], [], [], [], [36], [52], [37], [53], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [], [41], [57], [], [45], [61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 40, 44, 48, 49, 50, 51, 52, 56, 60], [], [], [], [], [], [], [37], [53], [38, 39, 54, 55], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [40], [56], [], [], [44], [60], [59], [], [], [], [], [41], [57], [], [45], [61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [], [41], [57], [], [45], [61], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [59], [], [], [], [], [], [], [], [], [], [42], [43, 58], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [], [43], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [44], [60], [], [], [], [], [], [], [], [], [45], [61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [45], [61], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [46], [47, 62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [47], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [60], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47], [], [], [48], [49, 50, 51], [], [52], [], [53], [54, 55], [56], [57], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [60], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51], [], [], [], [], [], [52], [], [53], [54, 55], [56], [57], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 56, 60], [], [], [], [], [], [], [], [53], [54, 55], [], [57], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [60], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55], [], [], [], [], [], [], [], [], [], [56], [57], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60], [], [], [], [], [], [], [], [], [], [], [57], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [58], [59]],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [60], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [61], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [62], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61], [], [], [], [], [], [], [], [], [], [], [], [], []],
-    [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [63], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62], [], [], [], [], [], [], [], [], [], [], [], [], []]] : List (List (List ℕ))).getD b []).getD c []
-
-theorem mem2_nodup : ∀ b < 4 ^ 3, ∀ c < 45, (mem2 b c).Nodup := by decide +kernel
-
-theorem mem2_sound : ∀ b < 4 ^ 3, ∀ c < 45, ∀ x ∈ mem2 b c, x < 4 ^ 3 ∧ cls2 (dec b) (dec x) = c := by
-  decide +kernel
-
-theorem mem2_complete : ∀ b < 4 ^ 3, ∀ x < 4 ^ 3, x ∈ mem2 b (cls2 (dec b) (dec x)) := by decide +kernel
-
-theorem card_cls2 (t : R) (c : ℕ) (hc : c < 45) (P : R → Prop) [DecidablePred P] :
-    (Finset.univ.filter (fun u : R => cls2 t u = c ∧ P u)).card =
-      ((mem2 (E t : ℕ) c).filter (fun x => P (dec x))).length := by
-  have hb := (E t).isLt
-  have hn := List.toFinset_card_of_nodup
-    ((mem2_nodup (E t : ℕ) hb c hc).filter (fun x => decide (P (dec x))))
-  rw [← hn]
-  apply Finset.card_bij (fun u _ => ((E u : Fin (4 ^ 3)) : ℕ))
-  · intro u hu
-    rw [Finset.mem_filter] at hu
-    rw [List.mem_toFinset, List.mem_filter]
-    refine ⟨?_, ?_⟩
-    · have h := mem2_complete (E t : ℕ) hb (E u : ℕ) (E u).isLt
-      rw [dec_E, dec_E, hu.2.1] at h
-      exact h
-    · rw [dec_E]
-      exact decide_eq_true hu.2.2
-  · intro u1 _ u2 _ h
-    exact E.injective (Fin.ext h)
-  · intro x hx
-    rw [List.mem_toFinset, List.mem_filter] at hx
-    obtain ⟨hx1, hx2⟩ := hx
-    have hs := mem2_sound (E t : ℕ) hb c hc x hx1
-    rw [dec_E] at hs
-    obtain ⟨hs1, hs2⟩ := hs
-    have e : E.symm ⟨x, hs1⟩ = dec x := E_symm ⟨x, hs1⟩
-    have he : E (dec x) = ⟨x, hs1⟩ := (congrArg E e).symm.trans (Equiv.apply_symm_apply E ⟨x, hs1⟩)
-    refine ⟨dec x, ?_, congrArg Fin.val he⟩
-    rw [Finset.mem_filter]
-    exact ⟨Finset.mem_univ _, hs2, of_decide_eq_true hx2⟩
-
-theorem cntL_0 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 0 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_1 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 1 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_2 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 2 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_3 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 3 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_4 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 4 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_5 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 5 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_6 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 6 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_7 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 7 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_8 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 8 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_9 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 9 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_10 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 10 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_11 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 11 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_12 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 12 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_13 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 13 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem cntL_14 : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 = 14 → ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  decide +kernel
-
-theorem chunk_lt : ∀ a < 4 ^ 3, ∀ b < 4 ^ 3, (a * 64 + b) / 275 < 15 := by decide +kernel
-
-theorem cntL (a b : ℕ) (ha : a < 4 ^ 3) (hb : b < 4 ^ 3) : ∀ c < 45,
-    ((mem2 b c).filter (fun x => ok (dec a) ∧ compat (dec a) (dec b) ∧ tri (dec a) (dec b) (dec x))).length =
-      Mt (cls2 (dec a) (dec b)) c := by
-  have h := chunk_lt a ha b hb
-  generalize hq : (a * 64 + b) / 275 = q at h
-  interval_cases q
-  · exact cntL_0 a ha b hb hq
-  · exact cntL_1 a ha b hb hq
-  · exact cntL_2 a ha b hb hq
-  · exact cntL_3 a ha b hb hq
-  · exact cntL_4 a ha b hb hq
-  · exact cntL_5 a ha b hb hq
-  · exact cntL_6 a ha b hb hq
-  · exact cntL_7 a ha b hb hq
-  · exact cntL_8 a ha b hb hq
-  · exact cntL_9 a ha b hb hq
-  · exact cntL_10 a ha b hb hq
-  · exact cntL_11 a ha b hb hq
-  · exact cntL_12 a ha b hb hq
-  · exact cntL_13 a ha b hb hq
-  · exact cntL_14 a ha b hb hq
-
-theorem cnt (s t : R) (c : ℕ) (hc : c < 45) :
-    (Finset.univ.filter (fun u : R => cls2 t u = c ∧ (ok s ∧ compat s t ∧ tri s t u))).card =
-      Mt (cls2 s t) c := by
-  rw [card_cls2 t c hc (fun u => ok s ∧ compat s t ∧ tri s t u)]
-  have h := cntL (E s : ℕ) (E t : ℕ) (E s).isLt (E t).isLt c hc
-  rw [dec_E, dec_E] at h
-  exact h
-
-
-theorem cnt0 : ∀ s t : R, (if (ok s ∧ ok t) ∧ compat s t then 1 else 0) = V 0 (cls2 s t) := by
-  decide +kernel
-
-theorem tcntL : ∀ c < 45, (∑ a ∈ Finset.range (4 ^ 3),
-    ((mem2 a c).filter (fun _ => ini (dec a))).length) = ([1, 2, 2, 2, 2, 8, 8, 8, 3, 12, 18, 18, 4, 16, 24, 32, 59, 7, 14, 14, 11, 32, 32, 15, 44, 58, 22, 44, 31, 80, 50, 3269, 2, 4, 6, 36, 4, 8, 6, 12, 36, 6, 10, 12, 12] : List ℕ).getD c 0 := by decide +kernel
-
-theorem tcnt (c : ℕ) (hc : c < 45) :
-    (∑ s : R, (Finset.univ.filter (fun t : R => cls2 s t = c ∧ ini s)).card) =
-      ([1, 2, 2, 2, 2, 8, 8, 8, 3, 12, 18, 18, 4, 16, 24, 32, 59, 7, 14, 14, 11, 32, 32, 15, 44, 58, 22, 44, 31, 80, 50, 3269, 2, 4, 6, 36, 4, 8, 6, 12, 36, 6, 10, 12, 12] : List ℕ).getD c 0 := by
-  have h1 : ∀ s : R, (Finset.univ.filter (fun t : R => cls2 s t = c ∧ ini s)).card =
-      ((mem2 (E s : ℕ) c).filter (fun _ => ini (dec (E s : ℕ)))).length := by
-    intro s
-    rw [card_cls2 s c hc (fun _ => ini s), dec_E]
-  rw [Finset.sum_congr rfl (fun s _ => h1 s),
-    Equiv.sum_comp E (fun a : Fin (4 ^ 3) => ((mem2 (a : ℕ) c).filter (fun _ => ini (dec (a : ℕ)))).length),
-    Fin.sum_univ_eq_sum_range (fun a => ((mem2 a c).filter (fun _ => ini (dec a))).length) (4 ^ 3)]
-  exact tcntL c hc
-
-/-- Left-nested sum f 0 + f 1 + ... + f (k-1), unfolding definitionally. -/
-def sumTo : ℕ → (ℕ → ℕ) → ℕ
-  | 0, _ => 0
-  | k + 1, f => sumTo k f + f k
-
-theorem sum_range_sumTo (f : ℕ → ℕ) (k : ℕ) : (∑ c ∈ Finset.range k, f c) = sumTo k f := by
-  induction k with
-  | zero => simp [sumTo]
-  | succ k ih => simp [sumTo, Finset.sum_range_succ, ih]
-
-theorem step (n : ℕ) : ∀ i < 45, (∑ c ∈ Finset.range 45, Mt i c * V n c) = V (n + 1) i := by
-  intro i hi
-  rw [sum_range_sumTo]
-  interval_cases i <;> rfl
-
-theorem F2_eq (n : ℕ) : ∀ s t : R, F2 n s t = V n (cls2 s t) := by
-  induction n with
-  | zero => intro s t; rw [F2_zero]; exact cnt0 s t
-  | succ n ih =>
-    intro s t
-    rw [F2_succ]
-    simp only [ih]
-    rw [sum_clsf (cls2 t) (cls2_lt t) (V n) (fun u => ok s ∧ compat s t ∧ tri s t u),
-      ← step n (cls2 s t) (cls2_lt s t)]
-    apply Finset.sum_congr rfl
-    intro c hc
-    rw [cnt s t c (Finset.mem_range.mp hc)]
-
-/-- U n: the number of arrays with n + 2 lines. -/
-def U (n : ℕ) : ℕ := 0 + 1 * V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 2 * V n 4 + 8 * V n 5 + 8 * V n 6 + 8 * V n 7 + 3 * V n 8 + 12 * V n 9 + 18 * V n 10 + 18 * V n 11 + 4 * V n 12 + 16 * V n 13 + 24 * V n 14 + 32 * V n 15 + 59 * V n 16 + 7 * V n 17 + 14 * V n 18 + 14 * V n 19 + 11 * V n 20 + 32 * V n 21 + 32 * V n 22 + 15 * V n 23 + 44 * V n 24 + 58 * V n 25 + 22 * V n 26 + 44 * V n 27 + 31 * V n 28 + 80 * V n 29 + 50 * V n 30 + 3269 * V n 31 + 2 * V n 32 + 4 * V n 33 + 6 * V n 34 + 36 * V n 35 + 4 * V n 36 + 8 * V n 37 + 6 * V n 38 + 12 * V n 39 + 36 * V n 40 + 6 * V n 41 + 10 * V n 42 + 12 * V n 43 + 12 * V n 44
-
-theorem usum (n : ℕ) : (∑ c ∈ Finset.range 45, ([1, 2, 2, 2, 2, 8, 8, 8, 3, 12, 18, 18, 4, 16, 24, 32, 59, 7, 14, 14, 11, 32, 32, 15, 44, 58, 22, 44, 31, 80, 50, 3269, 2, 4, 6, 36, 4, 8, 6, 12, 36, 6, 10, 12, 12] : List ℕ).getD c 0 * V n c) = U n := by
-  rw [sum_range_sumTo]
-  rfl
-
-theorem a_eq (n : ℕ) : a (n + 2) = U n := by
-  unfold a
-  rw [Nat.card_congr (Equiv.subtypeEquivRight (good2_iff n)), Nat.card_eq_fintype_card,
-    Fintype.card_subtype, Finset.card_filter]
-  have h1 : (∑ x : Fin (n + 2) → R, if Walk2 x ∧ ini (x 0) then 1 else 0) =
-      ∑ s : R, ∑ t : R, if ini s then F2 n s t else 0 := by
-    unfold F2
-    have h2 : ∀ s t : R, (if ini s then ∑ y : Fin (n + 2) → R,
-        (if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0) else 0) =
-        ∑ y : Fin (n + 2) → R, if y 0 = s ∧ y 1 = t then (if Walk2 y ∧ ini (y 0) then 1 else 0)
-          else 0 := by
-      intro s t
-      split_ifs with hs
-      · apply Finset.sum_congr rfl
-        intro y _
-        by_cases hy : y 0 = s ∧ y 1 = t
-        · rw [if_pos hy]
-          refine if_congr ⟨fun hh => ⟨hh.1, ?_⟩, fun hh => ⟨hh.1, hy⟩⟩ rfl rfl
-          rw [hy.1]; exact hs
-        · rw [if_neg hy, if_neg (fun hh => hy hh.2)]
-      · symm
-        apply Finset.sum_eq_zero
-        intro y _
-        by_cases hy : y 0 = s ∧ y 1 = t
-        · rw [if_pos hy, if_neg]
-          intro hh
-          apply hs
-          rw [← hy.1]; exact hh.2
-        · rw [if_neg hy]
-    have inner : ∀ (y : Fin (n + 2) → R) (c : ℕ) (s : R),
-        (∑ t : R, if y 0 = s ∧ y 1 = t then c else 0) = if y 0 = s then c else 0 := by
-      intro y c s
-      by_cases h : y 0 = s
-      · simp [h]
-      · simp [h]
-    rw [Finset.sum_congr rfl (fun s _ => Finset.sum_congr rfl (fun t _ => h2 s t)),
-      Finset.sum_congr rfl (fun s _ => Finset.sum_comm), Finset.sum_comm]
-    apply Finset.sum_congr rfl
-    intro y _
-    rw [Finset.sum_congr rfl (fun s _ => inner y _ s), Finset.sum_ite_eq, if_pos (Finset.mem_univ _)]
-  rw [h1]
-  simp only [F2_eq]
-  rw [Finset.sum_congr rfl (fun s _ => sum_clsf (cls2 s) (cls2_lt s) (V n) (fun _ => ini s)),
-    Finset.sum_comm, ← usum n]
-  apply Finset.sum_congr rfl
-  intro c hc
-  rw [← Finset.sum_mul, tcnt c (Finset.mem_range.mp hc)]
-
-theorem good1_iff (x : Fin 1 → R) : Good x ↔ ok (x 0) ∧ ini (x 0) := by
-  unfold Good
-  constructor
-  · rintro ⟨h1, h2, h3⟩
-    exact ⟨(ok_iff _).mp (h1 0), trivial⟩
-  · rintro ⟨h1, -⟩
-    exact ⟨fun i => by rw [Subsingleton.elim i 0]; exact (ok_iff _).mpr h1,
-      fun i j hij => by exfalso; have := i.isLt; have := j.isLt; omega,
-      fun i j l hij hjl => by exfalso; have := i.isLt; have := j.isLt; omega⟩
-
-theorem a_v1 : a 1 = 50 := by
-  unfold a
-  rw [Nat.card_congr (Equiv.subtypeEquivRight good1_iff), Nat.card_eq_fintype_card,
-    Fintype.card_subtype, Finset.card_filter, ← (Equiv.funUnique (Fin 1) R).symm.sum_comp]
-  simp only [Equiv.funUnique_symm_apply]
-  decide +kernel
-
-theorem up0 (n : ℕ) : U n = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 2 * V n 4 + 8 * V n 5 + 8 * V n 6 + 8 * V n 7 + 3 * V n 8 + 12 * V n 9 + 18 * V n 10 + 18 * V n 11 + 4 * V n 12 + 16 * V n 13 + 24 * V n 14 + 32 * V n 15 + 59 * V n 16 + 7 * V n 17 + 14 * V n 18 + 14 * V n 19 + 11 * V n 20 + 32 * V n 21 + 32 * V n 22 + 15 * V n 23 + 44 * V n 24 + 58 * V n 25 + 22 * V n 26 + 44 * V n 27 + 31 * V n 28 + 80 * V n 29 + 50 * V n 30 + 3269 * V n 31 + 2 * V n 32 + 4 * V n 33 + 6 * V n 34 + 36 * V n 35 + 4 * V n 36 + 8 * V n 37 + 6 * V n 38 + 12 * V n 39 + 36 * V n 40 + 6 * V n 41 + 10 * V n 42 + 12 * V n 43 + 12 * V n 44 := by
-  unfold U
-  ring
-
-theorem up1 (n : ℕ) : U (n + 1) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 3 * V n 4 + 18 * V n 5 + 18 * V n 6 + 18 * V n 7 + 6 * V n 8 + 36 * V n 9 + 72 * V n 10 + 72 * V n 11 + 10 * V n 12 + 60 * V n 13 + 120 * V n 14 + 200 * V n 15 + 231 * V n 16 + 20 * V n 17 + 40 * V n 18 + 40 * V n 19 + 46 * V n 20 + 176 * V n 21 + 176 * V n 22 + 81 * V n 23 + 314 * V n 24 + 514 * V n 25 + 142 * V n 26 + 284 * V n 27 + 276 * V n 28 + 868 * V n 29 + 614 * V n 30 + 42604 * V n 31 + 4 * V n 32 + 10 * V n 33 + 18 * V n 34 + 36 * V n 35 + 18 * V n 36 + 42 * V n 37 + 34 * V n 38 + 78 * V n 39 + 144 * V n 40 + 48 * V n 41 + 110 * V n 42 + 146 * V n 43 + 118 * V n 44 := by
-  rw [up0 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up2 (n : ℕ) : U (n + 2) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 4 * V n 4 + 32 * V n 5 + 32 * V n 6 + 32 * V n 7 + 10 * V n 8 + 80 * V n 9 + 200 * V n 10 + 200 * V n 11 + 20 * V n 12 + 160 * V n 13 + 400 * V n 14 + 800 * V n 15 + 767 * V n 16 + 44 * V n 17 + 88 * V n 18 + 88 * V n 19 + 132 * V n 20 + 624 * V n 21 + 624 * V n 22 + 283 * V n 23 + 1360 * V n 24 + 2660 * V n 25 + 582 * V n 26 + 1164 * V n 27 + 1443 * V n 28 + 5364 * V n 29 + 4231 * V n 30 + 292281 * V n 31 + 6 * V n 32 + 18 * V n 33 + 38 * V n 34 + 36 * V n 35 + 48 * V n 36 + 128 * V n 37 + 112 * V n 38 + 292 * V n 39 + 360 * V n 40 + 200 * V n 41 + 586 * V n 42 + 896 * V n 43 + 592 * V n 44 := by
-  rw [show n + 2 = (n + 1) + 1 from rfl, up1 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up3 (n : ℕ) : U (n + 3) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 5 * V n 4 + 50 * V n 5 + 50 * V n 6 + 50 * V n 7 + 15 * V n 8 + 150 * V n 9 + 450 * V n 10 + 450 * V n 11 + 35 * V n 12 + 350 * V n 13 + 1050 * V n 14 + 2450 * V n 15 + 2174 * V n 16 + 83 * V n 17 + 166 * V n 18 + 166 * V n 19 + 305 * V n 20 + 1716 * V n 21 + 1716 * V n 22 + 768 * V n 23 + 4402 * V n 24 + 10014 * V n 25 + 1833 * V n 26 + 3666 * V n 27 + 5499 * V n 28 + 23614 * V n 29 + 20664 * V n 30 + 1419454 * V n 31 + 8 * V n 32 + 28 * V n 33 + 68 * V n 34 + 36 * V n 35 + 100 * V n 36 + 300 * V n 37 + 282 * V n 38 + 824 * V n 39 + 732 * V n 40 + 600 * V n 41 + 2152 * V n 42 + 3792 * V n 43 + 2110 * V n 44 := by
-  rw [show n + 3 = (n + 1) + 2 from rfl, up2 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up4 (n : ℕ) : U (n + 4) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 6 * V n 4 + 72 * V n 5 + 72 * V n 6 + 72 * V n 7 + 21 * V n 8 + 252 * V n 9 + 882 * V n 10 + 882 * V n 11 + 56 * V n 12 + 672 * V n 13 + 2352 * V n 14 + 6272 * V n 15 + 5401 * V n 16 + 141 * V n 17 + 282 * V n 18 + 282 * V n 19 + 611 * V n 20 + 3988 * V n 21 + 3988 * V n 22 + 1764 * V n 23 + 11746 * V n 24 + 30470 * V n 25 + 4828 * V n 26 + 9656 * V n 27 + 16932 * V n 28 + 82536 * V n 29 + 79724 * V n 30 + 5435553 * V n 31 + 10 * V n 32 + 40 * V n 33 + 110 * V n 34 + 36 * V n 35 + 180 * V n 36 + 600 * V n 37 + 600 * V n 38 + 1942 * V n 39 + 1308 * V n 40 + 1470 * V n 41 + 6260 * V n 42 + 12594 * V n 43 + 6050 * V n 44 := by
-  rw [show n + 4 = (n + 1) + 3 from rfl, up3 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up5 (n : ℕ) : U (n + 5) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 7 * V n 4 + 98 * V n 5 + 98 * V n 6 + 98 * V n 7 + 28 * V n 8 + 392 * V n 9 + 1568 * V n 10 + 1568 * V n 11 + 84 * V n 12 + 1176 * V n 13 + 4704 * V n 14 + 14112 * V n 15 + 12057 * V n 16 + 222 * V n 17 + 444 * V n 18 + 444 * V n 19 + 1106 * V n 20 + 8218 * V n 21 + 8218 * V n 22 + 3598 * V n 23 + 27300 * V n 24 + 79540 * V n 25 + 11160 * V n 26 + 22320 * V n 27 + 44682 * V n 28 + 243848 * V n 29 + 258566 * V n 30 + 17487805 * V n 31 + 12 * V n 32 + 54 * V n 33 + 166 * V n 34 + 36 * V n 35 + 294 * V n 36 + 1078 * V n 37 + 1136 * V n 38 + 4034 * V n 39 + 2136 * V n 40 + 3136 * V n 41 + 15498 * V n 42 + 35206 * V n 43 + 14882 * V n 44 := by
-  rw [show n + 5 = (n + 1) + 4 from rfl, up4 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up6 (n : ℕ) : U (n + 6) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 8 * V n 4 + 128 * V n 5 + 128 * V n 6 + 128 * V n 7 + 36 * V n 8 + 576 * V n 9 + 2592 * V n 10 + 2592 * V n 11 + 120 * V n 12 + 1920 * V n 13 + 8640 * V n 14 + 28800 * V n 15 + 24675 * V n 16 + 330 * V n 17 + 660 * V n 18 + 660 * V n 19 + 1856 * V n 20 + 15472 * V n 21 + 15472 * V n 22 + 6714 * V n 23 + 57192 * V n 24 + 184920 * V n 25 + 23346 * V n 26 + 46692 * V n 27 + 104890 * V n 28 + 633770 * V n 29 + 733606 * V n 30 + 49232412 * V n 31 + 14 * V n 32 + 70 * V n 33 + 238 * V n 34 + 36 * V n 35 + 448 * V n 36 + 1792 * V n 37 + 1974 * V n 38 + 7630 * V n 39 + 3264 * V n 40 + 6048 * V n 41 + 34076 * V n 42 + 86490 * V n 43 + 32650 * V n 44 := by
-  rw [show n + 6 = (n + 1) + 5 from rfl, up5 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up7 (n : ℕ) : U (n + 7) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 9 * V n 4 + 162 * V n 5 + 162 * V n 6 + 162 * V n 7 + 45 * V n 8 + 810 * V n 9 + 4050 * V n 10 + 4050 * V n 11 + 165 * V n 12 + 2970 * V n 13 + 14850 * V n 14 + 54450 * V n 15 + 47022 * V n 16 + 469 * V n 17 + 938 * V n 18 + 938 * V n 19 + 2937 * V n 20 + 27150 * V n 21 + 27150 * V n 22 + 11691 * V n 23 + 110490 * V n 24 + 392610 * V n 25 + 45137 * V n 26 + 90274 * V n 27 + 224613 * V n 28 + 1488876 * V n 29 + 1871255 * V n 30 + 124687728 * V n 31 + 16 * V n 32 + 88 * V n 33 + 328 * V n 34 + 36 * V n 35 + 648 * V n 36 + 2808 * V n 37 + 3212 * V n 38 + 13424 * V n 39 + 4740 * V n 40 + 10800 * V n 41 + 68400 * V n 42 + 192160 * V n 43 + 65546 * V n 44 := by
-  rw [show n + 7 = (n + 1) + 6 from rfl, up6 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up8 (n : ℕ) : U (n + 8) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 10 * V n 4 + 200 * V n 5 + 200 * V n 6 + 200 * V n 7 + 55 * V n 8 + 1100 * V n 9 + 6050 * V n 10 + 6050 * V n 11 + 220 * V n 12 + 4400 * V n 13 + 24200 * V n 14 + 96800 * V n 15 + 84455 * V n 16 + 643 * V n 17 + 1286 * V n 18 + 1286 * V n 19 + 4435 * V n 20 + 45032 * V n 21 + 45032 * V n 22 + 19261 * V n 23 + 200024 * V n 24 + 774818 * V n 25 + 81874 * V n 26 + 163748 * V n 27 + 446653 * V n 28 + 3223178 * V n 29 + 4376420 * V n 30 + 289764285 * V n 31 + 18 * V n 32 + 108 * V n 33 + 438 * V n 34 + 36 * V n 35 + 900 * V n 36 + 4200 * V n 37 + 4962 * V n 38 + 22296 * V n 39 + 6612 * V n 40 + 18150 * V n 41 + 127734 * V n 42 + 393936 * V n 43 + 122576 * V n 44 := by
-  rw [show n + 8 = (n + 1) + 7 from rfl, up7 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up9 (n : ℕ) : U (n + 9) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 11 * V n 4 + 242 * V n 5 + 242 * V n 6 + 242 * V n 7 + 66 * V n 8 + 1452 * V n 9 + 8712 * V n 10 + 8712 * V n 11 + 286 * V n 12 + 6292 * V n 13 + 37752 * V n 14 + 163592 * V n 15 + 144323 * V n 16 + 856 * V n 17 + 1712 * V n 18 + 1712 * V n 19 + 6446 * V n 20 + 71324 * V n 21 + 71324 * V n 22 + 30327 * V n 23 + 343310 * V n 24 + 1439878 * V n 25 + 140890 * V n 26 + 281780 * V n 27 + 835648 * V n 28 + 6522230 * V n 29 + 9523182 * V n 30 + 627011792 * V n 31 + 20 * V n 32 + 130 * V n 33 + 570 * V n 34 + 36 * V n 35 + 1210 * V n 36 + 6050 * V n 37 + 7350 * V n 38 + 35334 * V n 39 + 8928 * V n 40 + 29040 * V n 41 + 224950 * V n 42 + 756138 * V n 43 + 216318 * V n 44 := by
-  rw [show n + 9 = (n + 1) + 8 from rfl, up8 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem up10 (n : ℕ) : U (n + 10) = V n 0 + 2 * V n 1 + 2 * V n 2 + 2 * V n 3 + 12 * V n 4 + 288 * V n 5 + 288 * V n 6 + 288 * V n 7 + 78 * V n 8 + 1872 * V n 9 + 12168 * V n 10 + 12168 * V n 11 + 364 * V n 12 + 8736 * V n 13 + 56784 * V n 14 + 264992 * V n 15 + 236415 * V n 16 + 1112 * V n 17 + 2224 * V n 18 + 2224 * V n 19 + 9076 * V n 20 + 108704 * V n 21 + 108704 * V n 22 + 45981 * V n 23 + 563576 * V n 24 + 2544412 * V n 25 + 231958 * V n 26 + 463916 * V n 27 + 1485573 * V n 28 + 12470746 * V n 29 + 19498227 * V n 30 + 1277510983 * V n 31 + 22 * V n 32 + 154 * V n 33 + 726 * V n 34 + 36 * V n 35 + 1584 * V n 36 + 8448 * V n 37 + 10516 * V n 38 + 53856 * V n 39 + 11736 * V n 40 + 44616 * V n 41 + 377366 * V n 42 + 1373900 * V n 43 + 363772 * V n 44 := by
-  rw [show n + 10 = (n + 1) + 9 from rfl, up9 (n + 1)]
-  simp only [V_s0, V_s1, V_s2, V_s3, V_s4, V_s5, V_s6, V_s7, V_s8, V_s9, V_s10, V_s11, V_s12, V_s13, V_s14, V_s15, V_s16, V_s17, V_s18, V_s19, V_s20, V_s21, V_s22, V_s23, V_s24, V_s25, V_s26, V_s27, V_s28, V_s29, V_s30, V_s31, V_s32, V_s33, V_s34, V_s35, V_s36, V_s37, V_s38, V_s39, V_s40, V_s41, V_s42, V_s43, V_s44]
-  ring
-
-theorem kry (n : ℕ) :
-    (-288 * (V n 31 : ℚ) = 0) := by
-  induction n with
-  | zero => simp [V_z]
-  | succ n ih =>
-    have h0 := ih
-    simp only [V_s31]; push_cast; linear_combination (0 : ℚ) * h0
-
-theorem a_v2 : a 2 = 684 := by
-  rw [show a 2 = U 0 from a_eq _]; decide +kernel
-
-theorem a_v3 : a 3 = 4739 := by
-  rw [show a 3 = U 1 from a_eq _]; decide +kernel
-
-theorem a_v4 : a 4 = 22988 := by
-  rw [show a 4 = U 2 from a_eq _]; decide +kernel
-
-theorem a_v5 : a 5 = 87878 := by
-  rw [show a 5 = U 3 from a_eq _]; decide +kernel
-
-theorem a_v6 : a 6 = 282372 := by
-  rw [show a 6 = U 4 from a_eq _]; decide +kernel
-
-theorem a_v7 : a 7 = 794220 := by
-  rw [show a 7 = U 5 from a_eq _]; decide +kernel
-
-theorem a_v8 : a 8 = 2010035 := by
-  rw [show a 8 = U 6 from a_eq _]; decide +kernel
-
-theorem a_v9 : a 9 = 4668304 := by
-  rw [show a 9 = U 7 from a_eq _]; decide +kernel
-
-theorem a_v10 : a 10 = 10095924 := by
-  rw [show a 10 = U 8 from a_eq _]; decide +kernel
-
-theorem a_v11 : a 11 = 20559019 := by
-  rw [show a 11 = U 9 from a_eq _]; decide +kernel
-
-theorem a_rec : ∀ m : ℕ, 11 ≤ m → (a m : ℤ) = 10 * (a (m - 1) : ℤ) - 45 * (a (m - 2) : ℤ) + 120 * (a (m - 3) : ℤ) - 210 * (a (m - 4) : ℤ) + 252 * (a (m - 5) : ℤ) - 210 * (a (m - 6) : ℤ) + 120 * (a (m - 7) : ℤ) - 45 * (a (m - 8) : ℤ) + 10 * (a (m - 9) : ℤ) - (a (m - 10) : ℤ) := by
-  intro m hm
-  by_cases hlt : m < 12
-  · interval_cases m
-    norm_num [a_v1, a_v2, a_v3, a_v4, a_v5, a_v6, a_v7, a_v8, a_v9, a_v10, a_v11]
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 12 := ⟨m - 12, by omega⟩
-  rw [show k + 12 - 1 = k + 11 by omega, show k + 12 - 2 = k + 10 by omega, show k + 12 - 3 = k + 9 by omega, show k + 12 - 4 = k + 8 by omega, show k + 12 - 5 = k + 7 by omega, show k + 12 - 6 = k + 6 by omega, show k + 12 - 7 = k + 5 by omega, show k + 12 - 8 = k + 4 by omega, show k + 12 - 9 = k + 3 by omega, show k + 12 - 10 = k + 2 by omega]
-  rw [show a (k + 12) = U (k + 10) from a_eq _, show a (k + 11) = U (k + 9) from a_eq _, show a (k + 10) = U (k + 8) from a_eq _, show a (k + 9) = U (k + 7) from a_eq _, show a (k + 8) = U (k + 6) from a_eq _, show a (k + 7) = U (k + 5) from a_eq _, show a (k + 6) = U (k + 4) from a_eq _, show a (k + 5) = U (k + 3) from a_eq _, show a (k + 4) = U (k + 2) from a_eq _, show a (k + 3) = U (k + 1) from a_eq _, show a (k + 2) = U (k) from a_eq _]
-  rw [up10 k, up9 k, up8 k, up7 k, up6 k, up5 k, up4 k, up3 k, up2 k, up1 k, up0 k]
-  push_cast
-  have h := (kry k)
-  have hz : -288 * (V k 31 : ℤ) = 0 := by exact_mod_cast h
-  linear_combination hz
-
-theorem gf_eq : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = G := by
-  rw [G, PowerSeries.eq_mul_inv_iff_mul_eq (by simp)]
-  set F' := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
-  have e1 : F' * ((1 - PowerSeries.X) ^ 10) = F' - PowerSeries.C (10 : ℚ) * (PowerSeries.X ^ 1 * F') + PowerSeries.C (45 : ℚ) * (PowerSeries.X ^ 2 * F') - PowerSeries.C (120 : ℚ) * (PowerSeries.X ^ 3 * F') + PowerSeries.C (210 : ℚ) * (PowerSeries.X ^ 4 * F') - PowerSeries.C (252 : ℚ) * (PowerSeries.X ^ 5 * F') + PowerSeries.C (210 : ℚ) * (PowerSeries.X ^ 6 * F') - PowerSeries.C (120 : ℚ) * (PowerSeries.X ^ 7 * F') + PowerSeries.C (45 : ℚ) * (PowerSeries.X ^ 8 * F') - PowerSeries.C (10 : ℚ) * (PowerSeries.X ^ 9 * F') + PowerSeries.X ^ 10 * F' := by
-    simp only [map_ofNat]
-    ring
-  have e2 : (PowerSeries.X * (50 + 184 * PowerSeries.X + 149 * PowerSeries.X ^ 2 + 378 * PowerSeries.X ^ 3 - 327 * PowerSeries.X ^ 4 + 412 * PowerSeries.X ^ 5 - 228 * PowerSeries.X ^ 6 + 107 * PowerSeries.X ^ 7 - 22 * PowerSeries.X ^ 8 + 3 * PowerSeries.X ^ 9) : PowerSeries ℚ) = PowerSeries.C (50 : ℚ) * PowerSeries.X ^ 1 + PowerSeries.C (184 : ℚ) * PowerSeries.X ^ 2 + PowerSeries.C (149 : ℚ) * PowerSeries.X ^ 3 + PowerSeries.C (378 : ℚ) * PowerSeries.X ^ 4 - PowerSeries.C (327 : ℚ) * PowerSeries.X ^ 5 + PowerSeries.C (412 : ℚ) * PowerSeries.X ^ 6 - PowerSeries.C (228 : ℚ) * PowerSeries.X ^ 7 + PowerSeries.C (107 : ℚ) * PowerSeries.X ^ 8 - PowerSeries.C (22 : ℚ) * PowerSeries.X ^ 9 + PowerSeries.C (3 : ℚ) * PowerSeries.X ^ 10 := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [F', map_sub, map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
-  by_cases hn : n ≤ 10
-  · interval_cases n <;> norm_num [a_v1, a_v2, a_v3, a_v4, a_v5, a_v6, a_v7, a_v8, a_v9, a_v10]
-  · obtain ⟨j, rfl⟩ : ∃ j, n = j + 11 := ⟨n - 11, by omega⟩
-    have h := a_rec (j + 11) (by omega)
-    rw [show j + 11 - 1 = j + 10 by omega, show j + 11 - 2 = j + 9 by omega, show j + 11 - 3 = j + 8 by omega, show j + 11 - 4 = j + 7 by omega, show j + 11 - 5 = j + 6 by omega, show j + 11 - 6 = j + 5 by omega, show j + 11 - 7 = j + 4 by omega, show j + 11 - 8 = j + 3 by omega, show j + 11 - 9 = j + 2 by omega, show j + 11 - 10 = j + 1 by omega] at h
-    have q : (a (j + 11) : ℚ) = 10 * (a (j + 10) : ℚ) - 45 * (a (j + 9) : ℚ) + 120 * (a (j + 8) : ℚ) - 210 * (a (j + 7) : ℚ) + 252 * (a (j + 6) : ℚ) - 210 * (a (j + 5) : ℚ) + 120 * (a (j + 4) : ℚ) - 45 * (a (j + 3) : ℚ) + 10 * (a (j + 2) : ℚ) - (a (j + 1) : ℚ) := by exact_mod_cast h
+    · exact g0
+    · exact fun i j a => fun k => g1 i j a k k rfl
+    · exact fun i j l a b => ⟨fun ⟨p, q⟩ => absurd (g3 i j l (by omega) (by omega) 2 1 0 (show 1 + (j.val - i.val) = 2 by omega) (show 0 + (l.val - j.val) = 1 by omega) p) (not_le.2 q),
+        fun ⟨p, q⟩ => absurd (g2 i j l (by omega) (by omega) 0 1 2 (show 0 + (j.val - i.val) = 1 by omega) (show 1 + (l.val - j.val) = 2 by omega) p) (not_le.2 q)⟩
+
+lemma a_N (n : ℕ) : a n = N n Gd := by
+  classical
+  rw [a, Nat.card_eq_fintype_card, Fintype.card_subtype, N, card_filter, card_filter, ← (Equiv.piCongrRight fun _ => e).sum_comp]
+  exact sum_congr rfl fun w _ => if_congr (good_iff w) rfl rfl
+
+lemma aN (n : ℕ) : a (n + 1) = (K.map fun c => N n (Q c 0)).sum := by
+  rw [a_N, N_succ _ (fun c => decide (P c)) (fun c => Q c 0) fun c x => by rw [Gd_cons, decide_eq_true_eq], K]
+
+/-- The coefficients of the product with `(1 - X) ^ 10`. -/
+lemma co (n : ℕ) : ∑ k ∈ range 11, (-1) ^ k * Nat.choose 10 k * (if k ≤ n then (a (n - k + 1) : ℤ) else 0) = Z.getD n 0 := by
+  by_cases h : n < 11
+  · simpa only [aN, N_V, A] using ck.2.1 n h
+  · have := D_sum K (fun c k => N (n - 11 + k) (Q c 0)) 11 fun c hc => rc _ _ _ _ (List.all_eq_true.1 ck.1 c hc)
+    rw [List.getD_eq_default _ _ (show Z.length ≤ n from le_trans (by decide) (not_lt.1 h)), ← this]
+    refine sum_congr rfl fun k hk => ?_
+    have := mem_range.1 hk
+    rw [if_pos (by omega), aN]
+    beta_reduce
+    rw [show n - 11 + (11 - k) = n - k by omega]
+
+lemma re (m : ℕ) : (a (m + 11) : ℤ) = 10 * (a (m + 10) : ℤ) - 45 * (a (m + 9) : ℤ) + 120 * (a (m + 8) : ℤ) - 210 * (a (m + 7) : ℤ) + 252 * (a (m + 6) : ℤ) - 210 * (a (m + 5) : ℤ) + 120 * (a (m + 4) : ℤ) - 45 * (a (m + 3) : ℤ) + 10 * (a (m + 2) : ℤ) - (a (m + 1) : ℤ) := by
+  have := co (m + 10)
+  rw [List.getD_eq_default _ _ (show Z.length ≤ m + 10 from Nat.le_add_left _ _)] at this
+  simp [sum_range_succ, Nat.choose] at this
+  linarith
+
+open PowerSeries in
+lemma gf : PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * (1 - X) ^ 10 = 50 + 184 * X + 149 * X ^ 2 + 378 * X ^ 3 - 327 * X ^ 4 + 412 * X ^ 5 - 228 * X ^ 6 + 107 * X ^ 7 - 22 * X ^ 8 + 3 * X ^ 9 := by
+  have e : ((1 - X) ^ 10 : ℚ⟦X⟧) = ∑ k ∈ range 11, C ((-1) ^ k * Nat.choose 10 k : ℚ) * X ^ k := by
+    rw [sub_eq_neg_add, add_pow]
+    refine sum_congr rfl fun k _ => ?_
+    rw [neg_pow]
     simp
-    linear_combination q
+    ring
+  trans ∑ k ∈ range 10, C (Z.getD k 0 : ℚ) * X ^ k
+  swap
+  · simp [sum_range_succ, Z]
+    ring
+  ext n
+  have e' : coeff n (∑ k ∈ range 10, C (Z.getD k 0 : ℚ) * X ^ k) = (Z.getD n 0 : ℚ) := by
+    simp only [map_sum, coeff_C_mul_X_pow, sum_ite_eq, mem_range]
+    split_ifs with h
+    · rfl
+    · rw [List.getD_eq_default _ _ (not_lt.1 h), Int.cast_zero]
+  rw [e', e, mul_sum]
+  simp only [map_sum, mul_left_comm _ (C _), coeff_C_mul, coeff_mul_X_pow', coeff_mk]
+  have := congrArg (Int.cast : ℤ → ℚ) (co n)
+  push_cast at this
+  exact this
 
-theorem closed0 : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = (353 / 181440) * (n : ℚ) ^ 9 + (17 / 560) * (n : ℚ) ^ 8 + (9083 / 30240) * (n : ℚ) ^ 7 + (1039 / 720) * (n : ℚ) ^ 6 + (46769 / 8640) * (n : ℚ) ^ 5 + (3863 / 360) * (n : ℚ) ^ 4 + (411149 / 22680) * (n : ℚ) ^ 3 + (14863 / 1260) * (n : ℚ) ^ 2 + (6497 / 1260) * (n : ℚ) - 3 := by
-  intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    intro hn
-    by_cases hlt : n < 11
-    · interval_cases n <;> norm_num [a_v1, a_v2, a_v3, a_v4, a_v5, a_v6, a_v7, a_v8, a_v9, a_v10]
-    · obtain ⟨k, rfl⟩ : ∃ k, n = k + 11 := ⟨n - 11, by omega⟩
-      have h1 := ih (k + 10) (by omega) (by omega)
-      have h2 := ih (k + 9) (by omega) (by omega)
-      have h3 := ih (k + 8) (by omega) (by omega)
-      have h4 := ih (k + 7) (by omega) (by omega)
-      have h5 := ih (k + 6) (by omega) (by omega)
-      have h6 := ih (k + 5) (by omega) (by omega)
-      have h7 := ih (k + 4) (by omega) (by omega)
-      have h8 := ih (k + 3) (by omega) (by omega)
-      have h9 := ih (k + 2) (by omega) (by omega)
-      have h10 := ih (k + 1) (by omega) (by omega)
-      have hr := a_rec (k + 11) (by omega)
-      rw [show k + 11 - 1 = k + 10 by omega, show k + 11 - 2 = k + 9 by omega, show k + 11 - 3 = k + 8 by omega, show k + 11 - 4 = k + 7 by omega, show k + 11 - 5 = k + 6 by omega, show k + 11 - 6 = k + 5 by omega, show k + 11 - 7 = k + 4 by omega, show k + 11 - 8 = k + 3 by omega, show k + 11 - 9 = k + 2 by omega, show k + 11 - 10 = k + 1 by omega] at hr
-      have q : (a (k + 11) : ℚ) = 10 * (a (k + 10) : ℚ) - 45 * (a (k + 9) : ℚ) + 120 * (a (k + 8) : ℚ) - 210 * (a (k + 7) : ℚ) + 252 * (a (k + 6) : ℚ) - 210 * (a (k + 5) : ℚ) + 120 * (a (k + 4) : ℚ) - 45 * (a (k + 3) : ℚ) + 10 * (a (k + 2) : ℚ) - (a (k + 1) : ℚ) := by exact_mod_cast hr
-      rw [q, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]
-      push_cast
-      ring
+/-- The closed form satisfies the same recurrence. -/
+lemma cf (m : ℕ) : (181440 : ℤ) * a (m + 1) = p.foldr (fun (c s : ℤ) => c + (m + 1) * s) 0 := by
+  induction m using Nat.strong_induction_on with | _ m ih
+  by_cases h : m < 10
+  · rw [← ck.2.2 m h, show m + 1 = m + 0 + 1 from rfl, aN, A]
+    simp only [N_V, Nat.add_zero]
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    have i (k) (hk : k < 10) := ih (m + k) (by omega)
+    have r := re m
+    simp only [p, List.foldr_cons, List.foldr_nil, Nat.add_assoc, Nat.cast_add] at i r ⊢
+    linear_combination (norm := (push_cast; ring_nf)) 181440 * r + 10 * i 9 (by decide) - 45 * i 8 (by decide) + 120 * i 7 (by decide) - 210 * i 6 (by decide) + 252 * i 5 (by decide) - 210 * i 4 (by decide) + 120 * i 3 (by decide) - 45 * i 2 (by decide) + 10 * i 1 (by decide) - i 0 (by decide)
 
-end OMAA224168Helpers
+end OMA.A224168
 
-open OMA.S_oeis_a224168 OMAA224168Helpers
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a224168.main :=
-  ⟨a_rec, gf_eq, closed0⟩
+open OMA.S_oeis_a224168 OMA.A224168 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a224168.main := by
+  refine ⟨fun n hn => ?_, ?_, fun n hn => ?_⟩
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (show 11 ≤ n from hn)
+    exact re m
+  · rw [G, PowerSeries.eq_mul_inv_iff_mul_eq (by simp)]
+    rw [show PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = X * PowerSeries.mk fun n => (a (n + 1) : ℚ) by
+      ext (_ | n)
+      · rw [PowerSeries.coeff_mk, if_pos rfl, PowerSeries.coeff_zero_X_mul]
+      · rw [PowerSeries.coeff_mk, if_neg n.succ_ne_zero, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_mk], mul_assoc, gf] <;> ring
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (show 1 ≤ n from hn)
+    have := congrArg (Int.cast : ℤ → ℚ) (cf m)
+    simp only [p, List.foldr_cons, List.foldr_nil] at this
+    push_cast at this ⊢
+    linear_combination this / 181440

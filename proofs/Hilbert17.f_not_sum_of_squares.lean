@@ -1,81 +1,57 @@
 import FormalConjectures.HilbertProblems.«17»
 
-/-! The Motzkin polynomial is not a sum of squares of real polynomials, via supporting hyperplanes of its Newton polygon. -/
+-- Credit: @Asad-Iqbal407, proof written by Claude Opus 5.6 (first solve: @philipsaint)
 
-open MvPolynomial
+/-!
+Shorter proof that the Motzkin polynomial `f` is not a sum of squares.
+
+Suppose `f = ∑ S i ^ 2` and restrict each `S i` to the lines `(X, X)`, `(X, -X)`, `(X, 0)`, `(0, X)`.
+Every `S i ^ 2` is at most `f` at each point, which bounds its degree on these lines. On the two diagonals
+`f = 2 X ^ 6 - 3 X ^ 4 + 1` vanishes at `±1`, so a cubic `S i` vanishes there as well, and its coefficients
+of degree 0 and 2 add up to 0. On the axes `f = 1`, so `S i` is constant. Comparing coefficients gives
+`S i (0, 0) = 0` for all `i`, but `f (0, 0) = 1`. The accepted proof works with the Newton polygon instead.
+-/
+
+open Polynomial Hilbert17
 
 theorem OMA.solution : type_of% @Hilbert17.f_not_sum_of_squares := by
-  classical
-  rintro ⟨n, -, S, hS⟩
-  let e (a b : ℕ) : Fin 2 →₀ ℕ := Finsupp.single 0 a + Finsupp.single 1 b
-  have he (a b : ℕ) : e a b 0 = a ∧ e a b 1 = b := by simp [e]
-  have ext2 {x y : Fin 2 →₀ ℕ} (h0 : x 0 = y 0) (h1 : x 1 = y 1) : x = y := by
-    ext i; fin_cases i <;> assumption
-  have hf (x : Fin 2 →₀ ℕ) : coeff x Hilbert17.f =
-      (if x = e 4 2 then (1 : ℝ) else 0) + (if x = e 2 4 then 1 else 0) -
-      (if x = e 2 2 then 3 else 0) + (if x = 0 then 1 else 0) := by
-    have pm (a b : ℕ) : (X 0 ^ a * X 1 ^ b : MvPolynomial (Fin 2) ℝ) = monomial (e a b) 1 := by
-      rw [X_pow_eq_monomial, X_pow_eq_monomial, monomial_mul, one_mul]
-    rw [Hilbert17.f, mul_assoc, pm, pm, pm, show (3 : MvPolynomial (Fin 2) ℝ) = C 3 from rfl,
-      C_mul_monomial, mul_one]
-    simp [coeff_monomial, coeff_one, eq_comm]
-  have sqc (μ : Fin 2 →₀ ℕ)
-      (h : ∀ i, ∀ β ∈ (S i).support, ∀ γ ∈ (S i).support, β + γ = μ + μ → β = μ) :
-      coeff (μ + μ) Hilbert17.f = ∑ i, coeff μ (S i) ^ 2 := by
-    rw [hS, coeff_sum]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [sq, coeff_mul, sq]
-    refine Finset.sum_eq_single (μ, μ) (fun ⟨β, γ⟩ hbg hne => ?_) fun h => absurd (by simp) h
-    have hbg' := Finset.HasAntidiagonal.mem_antidiagonal.1 hbg
-    by_contra hp
-    obtain rfl := h i β (mem_support_iff.2 fun h => hp (by simp [h]))
-      γ (mem_support_iff.2 fun h => hp (by simp [h])) hbg'
-    exact hne (Prod.ext rfl (add_left_cancel hbg'))
-  have top (p q : ℤ) (hq : q ≠ 0) (i : Fin n) (β : Fin 2 →₀ ℕ) (hβ : β ∈ (S i).support) :
-      p * β 0 + q * β 1 ≤ max (max (2 * p + q) (p + 2 * q)) 0 := by
-    let U := Finset.univ.biUnion fun j => (S j).support
-    obtain ⟨μ, hμ, hmax⟩ := Finset.exists_max_image U (fun x => toLex (p * x 0 + q * x 1, x 0))
-      ⟨β, Finset.mem_biUnion.2 ⟨i, Finset.mem_univ _, hβ⟩⟩
-    have hm (j : Fin n) (x : Fin 2 →₀ ℕ) (hx : x ∈ (S j).support) :
-        p * x 0 + q * x 1 ≤ p * μ 0 + q * μ 1 ∧ (p * x 0 + q * x 1 = p * μ 0 + q * μ 1 → x 0 ≤ μ 0) := by
-      have := hmax x (Finset.mem_biUnion.2 ⟨j, Finset.mem_univ _, hx⟩)
-      simp only [Prod.Lex.le_iff, ofLex_toLex] at this; omega
-    have hpos : 0 < coeff (μ + μ) Hilbert17.f := by
-      rw [sqc μ fun j x hx y hy hxy => ?_]
-      · obtain ⟨k, -, hk⟩ := Finset.mem_biUnion.1 hμ
-        exact Finset.sum_pos' (fun _ _ => sq_nonneg _) ⟨k, Finset.mem_univ _, sq_pos_of_ne_zero (mem_support_iff.1 hk)⟩
-      · have e0 : (x 0 : ℤ) + y 0 = μ 0 + μ 0 := by exact_mod_cast congrArg (· 0) hxy
-        have e1 : (x 1 : ℤ) + y 1 = μ 1 + μ 1 := by exact_mod_cast congrArg (· 1) hxy
-        have hsum : (p * x 0 + q * x 1) + (p * y 0 + q * y 1) = (p * μ 0 + q * μ 1) + (p * μ 0 + q * μ 1) := by
-          linear_combination p * e0 + q * e1
-        have hx' := hm j x hx; have hy' := hm j y hy
-        have hxe : p * x 0 + q * x 1 = p * μ 0 + q * μ 1 := by linarith
-        have hye : p * y 0 + q * y 1 = p * μ 0 + q * μ 1 := by linarith
-        have hx0 : x 0 = μ 0 := by have := hx'.2 hxe; have := hy'.2 hye; omega
-        exact ext2 hx0 (by exact_mod_cast mul_left_cancel₀ hq (show q * (x 1 : ℤ) = q * (μ 1 : ℤ) by rw [hx0] at hxe; linarith))
-    rw [hf] at hpos
-    have hc : (μ 0 = 2 ∧ μ 1 = 1) ∨ (μ 0 = 1 ∧ μ 1 = 2) ∨ (μ 0 = 0 ∧ μ 1 = 0) := by
-      by_contra hne
-      have n1 : μ + μ ≠ e 4 2 := fun h => hne (.inl ⟨by have := congrArg (· 0) h; simp [e] at this; omega,
-        by have := congrArg (· 1) h; simp [e] at this; omega⟩)
-      have n2 : μ + μ ≠ e 2 4 := fun h => hne (.inr (.inl ⟨by have := congrArg (· 0) h; simp [e] at this; omega,
-        by have := congrArg (· 1) h; simp [e] at this; omega⟩))
-      have n3 : μ + μ ≠ 0 := fun h => hne (.inr (.inr ⟨by have := congrArg (· 0) h; simp at this; omega,
-        by have := congrArg (· 1) h; simp at this; omega⟩))
-      rw [if_neg n1, if_neg n2, if_neg n3] at hpos; split_ifs at hpos <;> linarith
-    have := (hm i β hβ).1
-    rcases hc with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> simp [h0, h1] at this ⊢ <;> omega
-  have hc := sqc (e 1 1) fun i β hβ γ hγ h => by
-    have := top 1 1 (by norm_num) i β hβ; have := top 1 (-2) (by norm_num) i β hβ
-    have := top (-2) 1 (by norm_num) i β hβ; have := top 1 1 (by norm_num) i γ hγ
-    have := top 1 (-2) (by norm_num) i γ hγ; have := top (-2) 1 (by norm_num) i γ hγ
-    have e0 := congrArg (· 0) h; have e1 := congrArg (· 1) h
-    simp only [Finsupp.add_apply, he] at e0 e1
-    exact ext2 (by rw [(he 1 1).1]; omega) (by rw [(he 1 1).2]; omega)
-  rw [hf] at hc
-  have h1 : e 1 1 + e 1 1 = e 2 2 := ext2 (by simp [e]) (by simp [e])
-  have h2 : e 1 1 + e 1 1 ≠ e 4 2 := fun h => by have := congrArg (· 0) h; simp [e] at this
-  have h3 : e 1 1 + e 1 1 ≠ e 2 4 := fun h => by have := congrArg (· 1) h; simp [e] at this
-  have h4 : e 1 1 + e 1 1 ≠ 0 := fun h => by have := congrArg (· 0) h; simp [e] at this
-  rw [if_neg h2, if_neg h3, if_pos h1, if_neg h4] at hc
-  linarith [Finset.sum_nonneg fun i (_ : i ∈ Finset.univ) => sq_nonneg (coeff (e 1 1) (S i))]
+  rintro ⟨n, -, S, h⟩
+  let F (a b : ℝ[X]) := MvPolynomial.aeval (R := ℝ) ![a, b]
+  have B i a b x : (F a b (S i)).eval x ^ 2 ≤ (F a b f).eval x := by
+    rw [h, map_sum, eval_finsetSum]
+    simpa using Finset.single_le_sum (f := fun i => (F a b (S i)).eval x ^ 2) (fun j _ => sq_nonneg _) (Finset.mem_univ i)
+  have D i a b : (F a b (S i) ^ 2).natDegree ≤ (F a b f).natDegree := by
+    by_contra! g
+    refine (Asymptotics.IsBigO.of_bound 1 (.of_forall fun x => ?_)).not_isLittleO (eventually_atTop_not_isRoot _ (ne_zero_of_natDegree_gt g)).frequently (isLittleO_atTop_of_degree_lt _ _ (degree_lt_degree g))
+    simpa using (B i a b x).trans (le_abs_self _)
+  have K p : (F X X p).coeff 0 + (F X X p).coeff 2 + ((F X (-X) p).coeff 0 + (F X (-X) p).coeff 2) = 2 * ((F X 0 p).coeff 0 + (F X 0 p).coeff 2 + (F 0 X p).coeff 2) := by
+    induction p using MvPolynomial.induction_on' with
+    | add p q hp hq => simp only [map_add, coeff_add] at *; linarith
+    | monomial m c =>
+      simp [F, MvPolynomial.aeval_monomial, Finsupp.prod_fintype]
+      generalize m 0 = a, m 1 = b
+      obtain _ | _ | _ | a := a <;> obtain _ | _ | _ | b := b <;> simp [neg_pow (X : ℝ[X]), coeff_X_pow_mul', coeff_mul_X_pow', coeff_one, coeff_X, two_mul]
+  have Y i (b : ℝ[X]) (hb : b ^ 2 = X ^ 2) : (F X b (S i)).coeff 0 + (F X b (S i)).coeff 2 = 0 := by
+    have e : F X b f = 2 * X ^ 6 - 3 * X ^ 4 + 1 := by
+      simp [F, f]
+      linear_combination (X ^ 4 + X ^ 2 * (b ^ 2 + X ^ 2) - 3 * X ^ 2) * hb
+    have d := D i X b
+    have e1 := B i X b 1
+    have e2 := B i X b (-1)
+    have : (2 * X ^ 6 - 3 * X ^ 4 + 1 : ℝ[X]).natDegree ≤ 6 := by compute_degree
+    rw [e] at d e1 e2
+    rw [natDegree_pow] at d
+    rw [eval_eq_sum_range' (n := 4) (by omega)] at e1 e2
+    simp [Finset.sum_range_succ] at e1 e2
+    norm_num at e1 e2
+    linarith
+  have Z i : (F X 0 (S i)).coeff 0 = 0 := by
+    have k := K (S i)
+    have d1 := D i X 0
+    have d2 := D i 0 X
+    simp [F, f] at d1 d2
+    rw [Y i X rfl, Y i (-X) (neg_sq X), coeff_eq_zero_of_natDegree_lt (n := 2) (p := F X 0 (S i)) (by simp [F, d1]), coeff_eq_zero_of_natDegree_lt (n := 2) (p := F 0 X (S i)) (by simp [F, d2])] at k
+    linarith
+  have := congrArg (fun p => (F X 0 p).coeff 0) h
+  simp [pow_two, mul_coeff_zero, Z] at this
+  simp [F, f] at this

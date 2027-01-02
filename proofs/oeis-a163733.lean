@@ -290,47 +290,20 @@ theorem W_succ (n : ℕ) (up : Option Row) (fb : Row) :
   refine Finset.sum_congr rfl fun r _ => ?_
   split_ifs <;> simp
 
-def inS (up : Option Row) (fb : Row) : Prop :=
-  (up = some ![1, 1] ∧ fb = ![0, 1]) ∨ (up = some ![1, 1] ∧ fb = ![1, 0]) ∨
-    (up = some ![0, 1] ∧ fb = ![0, 0]) ∨ (up = some ![1, 0] ∧ fb = ![0, 0])
-
-instance (up : Option Row) (fb : Row) : Decidable (inS up fb) := by unfold inS; infer_instance
-
-theorem W_base : ∀ up fb, inS up fb → W 0 up fb = 0 := by decide +kernel
-
-theorem inS_step : ∀ up fb, inS up fb → ∀ r, okr up fb r → inS (some r) (nfb up r) := by
-  decide +kernel
-
-theorem inS_init : ∀ r, okr (some ![1, 1]) ![0, 0] r → ∀ r', okr (some r) (nfb (some ![1, 1]) r) r' →
-    inS (some r') (nfb (some r) r') := by
-  decide +kernel
-
-theorem W_zero (n : ℕ) : ∀ up fb, inS up fb → W n up fb = 0 := by
-  induction n with
-  | zero => exact W_base
-  | succ n ih =>
-    intro up fb h
-    rw [W_succ]
-    refine Finset.sum_eq_zero fun r _ => ?_
-    split_ifs with hr
-    · exact ih _ _ (inS_step up fb h r hr)
-    · rfl
+-- With an actual previous row, two transitions suffice for every mask.
+-- The residual evolves by the very same row transfer as the counts.
+theorem W_zero (m : ℕ) : ∀ u fb, W (m + 2) (some u) fb = 0 := by
+  induction m with
+  | zero => decide +kernel
+  | succ m ih =>
+    intro u fb
+    rw [show m.succ + 2 = m + 2 + 1 by omega, W_succ]
+    simp [ih]
 
 theorem a_rec (m : ℕ) : (a (m + 5) : ℤ) = a (m + 4) + a (m + 3) := by
-  have h : W (m + 2) (some ![1, 1]) ![0, 0] = 0 := by
-    rw [W_succ]
-    refine Finset.sum_eq_zero fun r _ => ?_
-    split_ifs with hr
-    · rw [W_succ]
-      refine Finset.sum_eq_zero fun r' _ => ?_
-      split_ifs with hr'
-      · exact W_zero m _ _ (inS_init r hr r' hr')
-      · rfl
-    · rfl
-  simp only [W] at h
+  have h := W_zero m ![1, 1] ![0, 0]
   rw [a_eq, a_eq, a_eq]
-  simp only [show m + 2 + 2 = m + 4 by ring, show m + 2 + 1 = m + 3 by ring] at h
-  linarith
+  exact (sub_eq_iff_eq_add.mp (sub_eq_zero.mp h)).trans (add_comm _ _)
 
 theorem a1 : a 1 = 1 := by rw [a_eq]; decide +kernel
 theorem a2 : a 2 = 1 := by rw [a_eq]; decide +kernel
@@ -364,3 +337,5 @@ theorem gf : (1 - X - X ^ 2) * mk (fun n => (a (n + 1) : ℤ)) = (1 - X ^ 3 : Po
 end A163733Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a163733.main := A163733Proof.gf
+
+

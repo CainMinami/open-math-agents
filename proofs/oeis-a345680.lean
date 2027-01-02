@@ -127,60 +127,26 @@ end A345680
 
 namespace A345680
 
-lemma g_linear_bound_of_step
-    (hs : ∀ n : ℕ, g n = ((n % 10 : ℕ) : ℤ) ^ 2 - g (n / 10)) :
-    ∀ n : ℕ, (g n).natAbs ≤ 9 * n := by
-  intro n
+-- A two-digit block contributes at most 81 in absolute value.
+-- The coarse bound on the prefix suffices for strict contraction.
+lemma block_bound : ∀ r : Fin 100, (g r).natAbs ≤ 81 ∧ (g r).natAbs ≤ 9 * r.val := by
+  decide +kernel
+
+lemma bounds (n : ℕ) : (g n).natAbs ≤ 9*n ∧ (100 ≤ n → (g n).natAbs < n) := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
-    by_cases hn : n = 0
-    · simp [hn, g]
-    have hrem : n % 10 < 10 := Nat.mod_lt n (by decide)
-    have hsquare : (n % 10) ^ 2 ≤ 9 * (n % 10) := by
-      simpa [pow_two, Nat.mul_comm] using Nat.mul_le_mul_left (n % 10) (show n % 10 ≤ 9 by omega)
-    have hdiv : n / 10 < n := Nat.div_lt_self (by omega) (by decide)
-    have hrec := ih (n / 10) hdiv
-    have hdigits := Nat.mod_add_div n 10
-    calc
-      (g n).natAbs = (((n % 10 : ℕ) : ℤ) ^ 2 - g (n / 10)).natAbs := by rw [hs n]
-      _ ≤ (((n % 10 : ℕ) : ℤ) ^ 2).natAbs + (g (n / 10)).natAbs :=
-        Int.natAbs_sub_le _ _
-      _ = (n % 10) ^ 2 + (g (n / 10)).natAbs := by
-        simp only [Int.natAbs_pow, Int.natAbs_natCast]
-      _ ≤ 9 * (n % 10) + 9 * (n / 10) := Nat.add_le_add hsquare hrec
-      _ ≤ 9 * n := by omega
+    by_cases hn : n < 100
+    · exact ⟨(block_bound ⟨n, hn⟩).2, by omega⟩
+    have hq := (ih (n / 100) (by omega)).1
+    have hr : n % 100 < 100 := by omega
+    have hb : (g (n % 100)).natAbs ≤ 81 := (block_bound ⟨_, hr⟩).1
+    have he := g_concat (n / 100) 1 (n % 100) (by simpa using hr)
+    rw [pow_one, Nat.div_add_mod' n 100] at he
+    rw [he]
+    have := Int.natAbs_add_le (g (n / 100)) (g (n % 100))
+    omega
 
-lemma g_contract_of_step
-    (hs : ∀ n : ℕ, g n = ((n % 10 : ℕ) : ℤ) ^ 2 - g (n / 10))
-    {n : ℕ} (hn : 100 ≤ n) : (g n).natAbs < n := by
-  have hblock : g n =
-      (((n % 10 : ℕ) : ℤ) ^ 2 - ((n / 10 % 10 : ℕ) : ℤ) ^ 2) + g (n / 100) := by
-    rw [hs n, hs (n / 10), Nat.div_div_eq_div_mul]
-    norm_num
-    ring
-  have hrem₀ : n % 10 < 10 := Nat.mod_lt _ (by decide)
-  have hrem₁ : n / 10 % 10 < 10 := Nat.mod_lt _ (by decide)
-  have hb₀ : ((n % 10 : ℕ) : ℤ) ^ 2 ≤ 81 := by
-    have : ((n % 10 : ℕ) : ℤ) ≤ 9 := by omega
-    nlinarith [mul_le_mul (show ((n % 10 : ℕ) : ℤ) ≤ 9 by omega) (show ((n % 10 : ℕ) : ℤ) ≤ 9 by omega) (show (0 : ℤ) ≤ ((n % 10 : ℕ) : ℤ) by omega) (show (0 : ℤ) ≤ 9 by omega)]
-  have hb₁ : ((n / 10 % 10 : ℕ) : ℤ) ^ 2 ≤ 81 := by
-    have : ((n / 10 % 10 : ℕ) : ℤ) ≤ 9 := by omega
-    nlinarith [mul_le_mul (show ((n / 10 % 10 : ℕ) : ℤ) ≤ 9 by omega) (show ((n / 10 % 10 : ℕ) : ℤ) ≤ 9 by omega) (show (0 : ℤ) ≤ ((n / 10 % 10 : ℕ) : ℤ) by omega) (show (0 : ℤ) ≤ 9 by omega)]
-  have hb : ((((n % 10 : ℕ) : ℤ) ^ 2 - ((n / 10 % 10 : ℕ) : ℤ) ^ 2).natAbs : ℤ) ≤ 81 := by
-    rw [Int.natCast_natAbs, abs_le]
-    constructor <;> nlinarith [sq_nonneg ((n % 10 : ℕ) : ℤ), sq_nonneg ((n / 10 % 10 : ℕ) : ℤ)]
-  have hbn : (((n % 10 : ℕ) : ℤ) ^ 2 - ((n / 10 % 10 : ℕ) : ℤ) ^ 2).natAbs ≤ 81 := by
-    exact_mod_cast hb
-  have hstep : (g n).natAbs ≤ 81 + (g (n / 100)).natAbs := by
-    rw [hblock]
-    exact le_trans (Int.natAbs_add_le _ _) (Nat.add_le_add_right hbn _)
-  have hrec := g_linear_bound_of_step hs (n / 100)
-  have hdiv : 100 * (n / 100) ≤ n := Nat.mul_div_le n 100
-  have hq : 1 ≤ n / 100 := by omega
-  omega
-
-lemma g_contract {n : ℕ} (hn : 100 ≤ n) : (g n).natAbs < n :=
-  g_contract_of_step g_step hn
+lemma g_contract {n : ℕ} (hn : 100 ≤ n) : (g n).natAbs < n := (bounds n).2 hn
 
 lemma delta_contract {n : ℕ} (hn : 100 ≤ n) : delta 0 n < n := by
   simpa [delta, g_zero] using g_contract hn
@@ -429,3 +395,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a345680.main := by
     (A345680.good_singleton_of_digits A345680.g_concat A345680.g_surjective)
   obtain ⟨m, hm⟩ := allGood (Finset.range L)
   exact ⟨m, fun i hi => hm i (Finset.mem_range.mpr hi)⟩
+

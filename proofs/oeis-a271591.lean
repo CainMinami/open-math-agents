@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a271591
-import Mathlib
 
 /-!
 Proof of the run-length statement for A271591 (second most significant bit of tribonacci numbers).
@@ -38,21 +37,11 @@ theorem T_ge : ∀ n : ℕ, 1 ≤ T (n + 2) ∧ 1 ≤ T (n + 3) ∧ 2 ≤ T (n +
     simp only [Nat.add_assoc, Nat.reduceAdd] at h ih ⊢
     refine ⟨ih.2.1, ?_, ?_⟩ <;> omega
 
-theorem a_zero (k n : ℕ) (h1 : 2 * 2 ^ k ≤ T n) (h2 : T n < 3 * 2 ^ k) : a n = 0 := by
-  have hl : Nat.log 2 (T n) = k + 1 :=
-    Nat.log_eq_of_pow_le_of_lt_pow (by rw [pow_succ]; omega) (by rw [pow_succ, pow_succ]; omega)
-  have hd : T n / 2 ^ k = 2 := Nat.div_eq_of_lt_le (by omega) (by omega)
-  unfold a
-  rw [hl]
-  simp [hd]
-
-theorem a_one (k n : ℕ) (h1 : 3 * 2 ^ k ≤ T n) (h2 : T n < 4 * 2 ^ k) : a n = 1 := by
-  have hl : Nat.log 2 (T n) = k + 1 :=
-    Nat.log_eq_of_pow_le_of_lt_pow (by rw [pow_succ]; omega) (by rw [pow_succ, pow_succ]; omega)
-  have hd : T n / 2 ^ k = 3 := Nat.div_eq_of_lt_le (by omega) (by omega)
-  unfold a
-  rw [hl]
-  simp [hd]
+theorem a_eq (k n d : ℕ) (h1 : d * 2 ^ k ≤ T n) (h2 : T n < (d + 1) * 2 ^ k)
+    (hd : 2 ≤ d ∧ d ≤ 3 := by omega) : a n = d - 2 := by
+  rw [a, Nat.log_eq_of_pow_le_of_lt_pow (by rw [pow_succ]; nlinarith) (by rw [pow_succ, pow_succ]; nlinarith),
+    Nat.add_sub_cancel, Nat.div_eq_of_lt_le h1 h2]
+  omega
 
 theorem a_lt (n : ℕ) : a n < 2 := Nat.mod_lt _ (by norm_num)
 
@@ -66,38 +55,40 @@ theorem bracket (x : ℕ) (hx : 2 ≤ x) : ∃ k : ℕ, 2 * 2 ^ k ≤ x ∧ x < 
   rw [pow_succ, pow_succ] at h3
   exact ⟨l, by omega, by omega⟩
 
-theorem small : a 4 = 0 ∧ a 5 = 0 ∧ a 6 = 1 ∧ a 7 = 1 ∧ a 8 = 1 ∧ a 9 = 0 ∧ a 10 = 0 ∧
-    a 11 = 0 ∧ a 12 = 0 ∧ a 13 = 1 := by
-  decide
+end A271591P
 
-theorem big (m : ℕ) (hm : 9 ≤ m) (hne : a m ≠ a (m + 1)) :
-    ∃ L : ℕ, (∀ j : ℕ, j < L → a (m + 1 + j) = a (m + 1)) ∧ a (m + 1 + L) ≠ a (m + 1) ∧
-      ((a (m + 1) = 0 ∧ (L = 4 ∨ L = 5)) ∨ (a (m + 1) = 1 ∧ (L = 3 ∨ L = 4))) := by
-  have r0 := (ratio m hm).1
-  have r1 := (ratio (m + 1) (by omega)).1
-  have r2 := (ratio (m + 2) (by omega)).1
-  have r3 := (ratio (m + 3) (by omega)).1
-  have r4 := (ratio (m + 4) (by omega)).1
-  have r5 := (ratio (m + 5) (by omega)).1
+open OMA.S_oeis_a271591 A271591P in
+set_option maxHeartbeats 1200000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a271591.main := by
+  refine ⟨by decide,by decide,by decide,fun i hi hne => ?_⟩
+  by_cases h : i<10
+  · interval_cases i
+    · exact ⟨3,by decide⟩
+    · exact (hne (by decide)).elim
+    · exact (hne (by decide)).elim
+    · exact ⟨4,by decide⟩
+  obtain ⟨m,rfl⟩ : ∃ m,i=m+1 := ⟨i-1,by omega⟩
+  have hm : 9 ≤ m := by omega
+  rw [Nat.add_sub_cancel] at hne
+  obtain ⟨r0,r1⟩ := ratio m hm
+  obtain ⟨r2,r3⟩ := ratio (m+2) (by omega)
+  obtain ⟨r4,r5⟩ := ratio (m+4) (by omega)
   have hT : 2 ≤ T m := by
-    obtain ⟨c, rfl⟩ : ∃ c, m = c + 4 := ⟨m - 4, by omega⟩
-    exact (T_ge c).2.2
+    simpa [Nat.sub_add_cancel (show 4 ≤ m by omega)] using (T_ge (m-4)).2.2
   obtain ⟨k, hk1, hk2⟩ := bracket (T m) hT
   have e1 : (2 : ℕ) ^ (k + 1) = 2 * 2 ^ k := by ring
   have e2 : (2 : ℕ) ^ (k + 2) = 4 * 2 ^ k := by ring
   have e3 : (2 : ℕ) ^ (k + 3) = 8 * 2 ^ k := by ring
   have e4 : (2 : ℕ) ^ (k + 4) = 16 * 2 ^ k := by ring
   have e5 : (2 : ℕ) ^ (k + 5) = 32 * 2 ^ k := by ring
-  have z := fun j n => a_zero (k + j) n
-  have o := fun j n => a_one (k + j) n
-  have z0 := a_zero k
-  have o0 := a_one k
-  simp only [Nat.add_assoc, Nat.reduceAdd] at r1 r2 r3 r4 r5
+  have z := fun j n => a_eq (k + j) n 2
+  have o := fun j n => a_eq (k + j) n 3
+  simp only [Nat.add_assoc, Nat.reduceAdd] at r2 r3 r4 r5
   have l0 := a_lt m
   have l1 := a_lt (m + 1)
   rcases lt_or_ge (T m) (3 * 2 ^ k) with h | h
-  · -- a m = 0, a run of ones starts at m + 1
-    have am : a m = 0 := z0 m hk1 h
+  case' inl => -- a m = 0, a run of ones starts at m + 1
+    have am := a_eq k m 2 hk1 h
     have a1 : a (m + 1) = 1 := by omega
     have b1 : T (m + 1) < 4 * 2 ^ k := by
       by_contra hc
@@ -106,24 +97,15 @@ theorem big (m : ℕ) (hm : 9 ≤ m) (hne : a m ≠ a (m + 1)) :
     have a2 : a (m + 2) = 1 := o 1 (m + 2) (by omega) (by omega)
     have a3 : a (m + 3) = 1 := o 2 (m + 3) (by omega) (by omega)
     rcases lt_or_ge (T (m + 4)) (24 * 2 ^ k) with h4 | h4
-    · have a4 : a (m + 4) = 0 := z 3 (m + 4) (by omega) (by omega)
-      refine ⟨3, ?_, by rw [a1]; show a (m + 4) ≠ 1; omega, Or.inr ⟨a1, Or.inl rfl⟩⟩
-      intro j hj
-      interval_cases j
-      · rfl
-      · show a (m + 2) = a (m + 1); omega
-      · show a (m + 3) = a (m + 1); omega
-    · have a4 : a (m + 4) = 1 := o 3 (m + 4) (by omega) (by omega)
+    case' inl =>
+      have a4 : a (m + 4) = 0 := z 3 (m + 4) (by omega) (by omega)
+      refine ⟨3,?_,?_,?_⟩
+    case' inr =>
+      have a4 : a (m + 4) = 1 := o 3 (m + 4) (by omega) (by omega)
       have a5 : a (m + 5) = 0 := z 4 (m + 5) (by omega) (by omega)
-      refine ⟨4, ?_, by rw [a1]; show a (m + 5) ≠ 1; omega, Or.inr ⟨a1, Or.inr rfl⟩⟩
-      intro j hj
-      interval_cases j
-      · rfl
-      · show a (m + 2) = a (m + 1); omega
-      · show a (m + 3) = a (m + 1); omega
-      · show a (m + 4) = a (m + 1); omega
-  · -- a m = 1, a run of zeros starts at m + 1
-    have am : a m = 1 := o0 m h hk2
+      refine ⟨4,?_,?_,?_⟩
+  case' inr => -- a m = 1, a run of zeros starts at m + 1
+    have am := a_eq k m 3 h hk2
     have a1 : a (m + 1) = 0 := by omega
     have b1 : T (m + 1) < 6 * 2 ^ k := by
       by_contra hc
@@ -133,40 +115,14 @@ theorem big (m : ℕ) (hm : 9 ≤ m) (hne : a m ≠ a (m + 1)) :
     have a3 : a (m + 3) = 0 := z 3 (m + 3) (by omega) (by omega)
     have a4 : a (m + 4) = 0 := z 4 (m + 4) (by omega) (by omega)
     rcases lt_or_ge (T (m + 5)) (64 * 2 ^ k) with h5 | h5
-    · have a5 : a (m + 5) = 1 := o 4 (m + 5) (by omega) (by omega)
-      refine ⟨4, ?_, by rw [a1]; show a (m + 5) ≠ 0; omega, Or.inl ⟨a1, Or.inl rfl⟩⟩
-      intro j hj
-      interval_cases j
-      · rfl
-      · show a (m + 2) = a (m + 1); omega
-      · show a (m + 3) = a (m + 1); omega
-      · show a (m + 4) = a (m + 1); omega
-    · have a5 : a (m + 5) = 0 := z 5 (m + 5) (by omega) (by omega)
+    case' inl =>
+      have a5 : a (m + 5) = 1 := o 4 (m + 5) (by omega) (by omega)
+      refine ⟨4,?_,?_,?_⟩
+    case' inr =>
+      have a5 : a (m + 5) = 0 := z 5 (m + 5) (by omega) (by omega)
       have a6 : a (m + 6) = 1 := o 5 (m + 6) (by omega) (by omega)
-      refine ⟨5, ?_, by rw [a1]; show a (m + 6) ≠ 0; omega, Or.inl ⟨a1, Or.inr rfl⟩⟩
-      intro j hj
-      interval_cases j
-      · rfl
-      · show a (m + 2) = a (m + 1); omega
-      · show a (m + 3) = a (m + 1); omega
-      · show a (m + 4) = a (m + 1); omega
-      · show a (m + 5) = a (m + 1); omega
+      refine ⟨5,?_,?_,?_⟩
 
-end A271591P
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a271591.main := by
-  obtain ⟨s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := A271591P.small
-  refine ⟨s4, s5, s6, ?_⟩
-  intro i hi hne
-  rcases Nat.lt_or_ge i 10 with h | h
-  · interval_cases i <;> norm_num at hne ⊢
-    · refine ⟨3, ?_, by norm_num; omega, Or.inr ⟨s6, Or.inl rfl⟩⟩
-      intro j hj
-      interval_cases j <;> norm_num <;> omega
-    · omega
-    · omega
-    · refine ⟨4, ?_, by norm_num; omega, Or.inl ⟨s9, Or.inl rfl⟩⟩
-      intro j hj
-      interval_cases j <;> norm_num <;> omega
-  · obtain ⟨m, rfl⟩ : ∃ m, i = m + 1 := ⟨i - 1, by omega⟩
-    exact A271591P.big m (by omega) hne
+  all_goals
+    try intro j hj; interval_cases j
+    all_goals simp [Nat.add_assoc] <;> omega

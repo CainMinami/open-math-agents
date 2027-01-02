@@ -1,7 +1,10 @@
 import OMAStatements.S_oeis_a259268
 import Mathlib.RingTheory.PowerSeries.Derivative
 import Mathlib.RingTheory.PowerSeries.Substitution
-import Mathlib.Tactic
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 import Mathlib.Data.ZMod.Basic
 
 /-! # Coefficientwise continuity of normalized substitution
@@ -13,6 +16,7 @@ by one degree when both factors vary.
 -/
 
 namespace Conjectures.Reversion
+-- Adapted from the original fixed-point proof of Hanna’s conjecture.
 open PowerSeries Finset
 open scoped PowerSeries
 noncomputable section
@@ -25,17 +29,6 @@ theorem close_iff (n : ℕ) (a b : PS R) :
     Close n a b ↔ ∀ i<n,coeff i a=coeff i b := by simp only [Close,X_pow_dvd_iff,map_sub,sub_eq_zero]
 
 theorem close_refl (n : ℕ) (a : PS R) : Close n a a := by simp [Close]
-theorem close_add {n : ℕ} {a b f g : PS R} (h : Close n a b) (k : Close n f g) :
-    Close n (a+f) (b+g) := by
-  convert dvd_add h k using 1 <;> ring
-theorem close_sub {n : ℕ} {a b f g : PS R} (h : Close n a b) (k : Close n f g) :
-    Close n (a-f) (b-g) := by
-  change X^n ∣ (a-f)-(b-g)
-  rw [show (a-f)-(b-g)=(a-b)-(f-g) by ring]
-  exact dvd_sub h k
-theorem close_const_mul {n : ℕ} (c : PS R) {a b : PS R} (h : Close n a b) :
-    Close n (c*a) (c*b) := by simpa only [Close,← mul_sub] using dvd_mul_of_dvd_right h c
-
 theorem close_prod {n : ℕ} {a b f g : PS R} (h : Close n a b) (k : Close n f g)
     (ha : Vanish a) (hg : Vanish g) : Close (n+1) (a*f) (b*g) := by
   have p := mul_dvd_mul (X_dvd_iff.mpr ha) k
@@ -55,35 +48,26 @@ theorem close_pow_succ {n : ℕ} {a b : PS R} (h : Close n a b) (ha : Vanish a) 
   rw [pow_succ,pow_succ]
   exact close_prod (close_pow h j) h (vanish_pow ha hj) hb
 
-theorem coeff_comp (a f : PS R) (ha : Vanish a) (n : ℕ) :
-    coeff n (subst a f)=∑ j∈range (n+1),coeff j f*coeff n (a^j) := by
-  rw [coeff_subst' (HasSubst.of_constantCoeff_zero' ha)]
-  have hb : Function.support (fun j => coeff j f • coeff n (a^j)) ⊆ (range (n+1) : Set ℕ) := by
-    intro j hj
-    by_contra h
-    have lt : n<j := by change j∉range (n+1) at h; simp only [mem_range] at h; omega
-    apply hj
-    obtain ⟨p,ep⟩ := X_dvd_iff.mpr ha
-    change coeff j f • coeff n (a^j)=0
-    rw [ep,mul_pow,coeff_X_pow_mul',if_neg (by omega)]
-    exact smul_zero _
-  rw [finsum_eq_sum_of_support_subset _ hb]
-  simp only [smul_eq_mul]
-
 theorem comp_constant {a : PS R} (ha : Vanish a) (f : PS R) :
     constantCoeff (subst a f)=constantCoeff f := by
-  rw [← coeff_zero_eq_constantCoeff_apply,coeff_comp _ _ ha]
-  simp [coeff_zero_eq_constantCoeff_apply]
+  rw [← coeff_zero_eq_constantCoeff_apply,coeff_subst' (HasSubst.of_constantCoeff_zero' ha),
+    finsum_eq_single _ 0]
+  · simp [coeff_zero_eq_constantCoeff_apply]
+  intro j hj
+  simp only [coeff_zero_eq_constantCoeff_apply,map_pow,ha,zero_pow hj,smul_zero]
 
 theorem close_comp {n : ℕ} {a b f g : PS R} (ha : Vanish a) (hb : Vanish b)
     (ab : Close n a b) (fg : Close n f g) : Close n (subst a f) (subst b g) := by
-  apply (close_iff ..).mpr
-  intro k hk
-  rw [coeff_comp _ _ ha,coeff_comp _ _ hb]
-  apply sum_congr rfl
-  intro j hj
-  rw [(close_iff ..).mp fg j (by simp only [mem_range] at hj; omega),
-    (close_iff ..).mp (close_pow ab j) k hk]
+  refine (close_iff ..).mpr fun i hi => ?_
+  rw [coeff_subst' (HasSubst.of_constantCoeff_zero' ha),
+    coeff_subst' (HasSubst.of_constantCoeff_zero' hb)]
+  apply finsum_congr
+  intro j
+  rw [(close_iff ..).mp (close_pow ab j) i hi]
+  by_cases e : j<n
+  · rw [(close_iff ..).mp fg j e]
+  have d : X^j ∣ b^j := pow_dvd_pow_of_dvd (X_dvd_iff.mpr hb) _
+  rw [X_pow_dvd_iff.mp d i (by omega),smul_zero,smul_zero]
 
 end
 end Conjectures.Reversion
@@ -123,12 +107,17 @@ theorem step_near {p q : Pair R} (hp : Normal p) (hq : Normal q) {n : ℕ}
   have ca : Vanish (subst p.1 p.1) := (comp_constant pa _).trans pa
   have cb : Vanish (subst p.1 p.2) := (comp_constant pa _).trans pb
   have db : Vanish (subst q.1 q.2) := (comp_constant qa _).trans qb
+  have sp : Vanish (p.1-X) := by simp [Vanish,pa]
+  have sq : Vanish (q.1-X) := by simp [Vanish,qa]
+  have s : Close n (p.1-X) (q.1-X) := by simpa [Close] using h₁
   constructor
-  · exact close_add (close_refl _ _) (close_const_mul _ (close_prod aa (close_pow ba k) ca (vanish_pow db hk)))
-  · have sp : Vanish (p.1-X) := by simp [Vanish,pa]
-    have sq : Vanish (q.1-X) := by simp [Vanish,qa]
-    exact close_add (close_sub (close_refl _ _) (close_pow_succ (close_sub h₁ (close_refl _ _)) sp sq 1 (by decide)))
-      (close_pow_succ ba cb db k hk)
+  · simp only [Close,step,add_sub_add_left_eq_sub,← mul_sub]
+    exact dvd_mul_of_dvd_right (close_prod aa (close_pow ba k) ca (vanish_pow db hk)) _
+  · have e := close_pow_succ s sp sq 1 (by decide)
+    have t := close_pow_succ ba cb db k hk
+    unfold Close at *
+    dsimp only [step]
+    convert dvd_sub t e using 1 <;> ring
 
 def approximant (R : Type*) [CommRing R] (k : ℕ) : ℕ → Pair R
   | 0 => (0,0)
@@ -139,10 +128,14 @@ theorem approx_normal (k n : ℕ) : Normal (approximant R k n) := by
   | zero => simp [approximant,Normal,Vanish]
   | succ n ih => exact step_normal ih k
 
-theorem consecutive {k : ℕ} (hk : 0<k) (n : ℕ) : Near n (approximant R k n) (approximant R k (n+1)) := by
-  induction n with
+-- Any two approximants past a given index agree through that degree.
+theorem stable {k : ℕ} (hk : 0<k) (n i j : ℕ) (a : n ≤ i) (b : n ≤ j) :
+    Near n (approximant R k i) (approximant R k j) := by
+  induction n generalizing i j with
   | zero => simp [Near,Close]
-  | succ n ih => exact step_near (approx_normal ..) (approx_normal ..) ih hk
+  | succ n h =>
+    cases i <;> cases j <;> try omega
+    exact step_near (approx_normal ..) (approx_normal ..) (h _ _ (by omega) (by omega)) hk
 
 def canonical (R : Type*) [CommRing R] (k : ℕ) : Pair R :=
   (mk fun n => coeff n (approximant R k (n+1)).1,mk fun n => coeff n (approximant R k (n+1)).2)
@@ -152,15 +145,9 @@ theorem canonical_normal (k : ℕ) : Normal (canonical R k) := by
   simpa only [Normal,Vanish,canonical,← coeff_zero_eq_constantCoeff_apply,coeff_mk] using h
 
 theorem approx_close {k : ℕ} (hk : 0<k) (n : ℕ) : Near n (approximant R k n) (canonical R k) := by
-  constructor <;> apply (close_iff ..).mpr <;> intro i hi
-  · simp only [canonical,coeff_mk]
-    induction n,hi using Nat.le_induction with
-    | base => rfl
-    | succ n hn ih => exact (((close_iff ..).mp (consecutive hk n).1) i (by omega)).symm.trans ih
-  · simp only [canonical,coeff_mk]
-    induction n,hi using Nat.le_induction with
-    | base => rfl
-    | succ n hn ih => exact (((close_iff ..).mp (consecutive hk n).2) i (by omega)).symm.trans ih
+  constructor <;> apply (close_iff ..).mpr <;> intro i hi <;> simp only [canonical,coeff_mk]
+  · exact (close_iff ..).mp (stable hk (i+1) n (i+1) hi le_rfl).1 i (Nat.lt_succ_self i)
+  · exact (close_iff ..).mp (stable hk (i+1) n (i+1) hi le_rfl).2 i (Nat.lt_succ_self i)
 
 theorem canonical_fixed {k : ℕ} (hk : 0<k) : canonical R k=step k (canonical R k) := by
   apply Prod.ext <;> ext n
@@ -226,7 +213,7 @@ theorem first_eq_iff {k : ℕ} {a b : PS R} (ha : Vanish a) :
   have h := HasSubst.of_constantCoeff_zero' ha
   simp only [argument,step,subst_sub h,subst_mul h,subst_X h,subst_pow h,subst_C]
   change a-C ((k+1:ℕ):R)*(subst a a*subst a b^k)=X ↔ _
-  constructor <;> intro e <;> linear_combination e
+  exact sub_eq_iff_eq_add
 
 theorem reverse_inverse {a u : PS R} (ha : Vanish a) (h₁ : coeff 1 a=1) (e : subst a u=X) :
     subst u a=X := by
@@ -294,23 +281,14 @@ theorem canonical_defines {k : ℕ} (hk : 0<k) : Defines k (canonical R k) := by
   have harg := (first_eq_iff hn.1).mpr (congrArg Prod.fst f)
   exact ⟨hn,derivative_fixed hk hn f,harg,reverse_inverse hn.1 (linear_coeff hk hn f) harg⟩
 
-theorem eq_of_deriv {a b : PS ℚ} (hc : constantCoeff a=constantCoeff b)
-    (hd : derivative ℚ a=derivative ℚ b) : a=b := by
-  ext n
-  cases n with
-  | zero => simpa only [coeff_zero_eq_constantCoeff_apply] using hc
-  | succ n =>
-    have h:=congrArg (coeff n) hd
-    simp only [coeff_derivative] at h
-    exact mul_right_cancel₀ (by positivity : (n:ℚ)+1≠0) h
-
 theorem original_fixed {k : ℕ} {p : Pair ℚ} (h : Defines k p) : p=step k p := by
   obtain ⟨a,b⟩ := p
   obtain ⟨⟨ha,hb⟩,hd,hinv,_⟩ := h
   have fa := (first_eq_iff ha).mp hinv
   change a=X+C ((k+1:ℕ):ℚ)*(subst a a*(subst a b)^k) at fa
   apply Prod.ext fa
-  apply eq_of_deriv
+  refine derivative.ext ?_ ?_
+  rotate_left
   · simp [step,comp_constant ha,ha,hb]
   · have hs:=HasSubst.of_constantCoeff_zero' ha
     change derivative ℚ b=derivative ℚ (X^2-(a-X)^2+(subst a b)^(k+1))
@@ -372,9 +350,10 @@ theorem supported_pow {m : ℕ} {c : ZMod m} {a : PS R} (h : Supported m c a) (k
 theorem supported_comp {m : ℕ} {c : ZMod m} {a f : PS R} (ha : Vanish a)
     (h : Supported m 1 a) (g : Supported m c f) : Supported m c (subst a f) := by
   intro n hn
-  rw [coeff_comp _ _ ha]
-  apply sum_eq_zero
-  intro j _
+  rw [coeff_subst' (HasSubst.of_constantCoeff_zero' ha)]
+  apply finsum_eq_zero_of_forall_eq_zero
+  intro j
+  rw [smul_eq_mul]
   by_cases hc : (j:ZMod m)=c
   · have hp : (n:ZMod m)≠1*j := by simpa [hc] using hn
     rw [supported_pow h j n hp,mul_zero]
@@ -425,56 +404,20 @@ noncomputable section
 theorem unique_rational (k : ℕ) (hk : 0<k) : ∃! p : Pair ℚ, Defines k p := by
   exact ⟨canonical ℚ k,canonical_defines hk,fun p h => (integer_origin hk h).trans (transfer_canonical _ hk)⟩
 
-theorem even_derivative (k : ℕ) (hk : 0<k) (j : ℕ) :
-    coeff (2*j+1) (canonical ℤ k).1=((j:ℤ)+1)*coeff (2*j+2) (canonical ℤ k).2 := by
-  have e:=congrArg (coeff (2*j+1)) (derivative_fixed hk (canonical_normal (R:=ℤ) k) (canonical_fixed hk))
-  change coeff (2*j+1) (derivative ℤ (canonical ℤ k).2)=coeff (2*j+1) (2*(canonical ℤ k).1) at e
-  rw [coeff_derivative,show (2:PS ℤ)=C (2:ℤ) by simp,coeff_C_mul] at e
-  push_cast at e
-  linarith
-
-theorem divisibility_binary (n : ℕ) (hn : 0<n) :
-    coeff (2*n-1) (canonical ℤ 1).1=(n:ℤ)*coeff (2*n) (canonical ℤ 1).2 := by
-  obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
-  simpa only [Nat.mul_succ,Nat.add_sub_cancel,Nat.cast_succ,show 2*j+2-1=2*j+1 by omega] using
-    even_derivative 1 (by decide) j
-
-theorem divisibility_ternary (n : ℕ) (hn : 0<n) :
-    coeff (4*n-3) (canonical ℤ 2).1=((2:ℤ)*n-1)*coeff (4*n-2) (canonical ℤ 2).2 := by
-  obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
-  have e:=even_derivative 2 (by decide) (2*j)
-  rw [show 4*(j+1)-3=2*(2*j)+1 by omega,show 4*(j+1)-2=2*(2*j)+2 by omega]
-  push_cast at e ⊢
-  linear_combination e
-
 end
 end Conjectures.Reversion
-
-/-! # Divisibility by 2n−1 in Hanna’s ternary reversion series
-
-Proves integrality of the rational coefficients and Hanna's exact divisibility
-at every positive index.
--/
-
-namespace Conjectures.Reversion
-open PowerSeries
-open scoped PowerSeries Classical
-noncomputable section
-
-theorem hanna259268 : (∃! p : Pair ℚ, Defines 2 p) ∧
-    ∀ p : Pair ℚ, Defines 2 p → ∃ a b : ℤ⟦X⟧,
-      p.1=map (Int.castRingHom ℚ) a ∧ p.2=map (Int.castRingHom ℚ) b ∧
-      (∀ n : ℕ,(n:ZMod 4)≠1 → coeff n a=0) ∧
-      (∀ n : ℕ,(n:ZMod 4)≠2 → coeff n b=0) ∧
-      ∀ n : ℕ, 0<n → coeff (4*n-3) a=((2:ℤ)*n-1)*coeff (4*n-2) b := by
+open Conjectures.Reversion PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a259268.main := by
   refine ⟨unique_rational 2 (by decide),?_⟩
   intro p hp
   have h:=integer_origin (by decide : 0<2) hp
   let g := canonical ℤ 2
   refine ⟨g.1,g.2,congrArg Prod.fst h,congrArg Prod.snd h,(canonical_support 2).1,(canonical_support 2).2,?_⟩
-  exact divisibility_ternary
-
-end
-end Conjectures.Reversion
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a259268.main := Conjectures.Reversion.hanna259268
+  intro n hn
+  have e:=congrArg (coeff (4*n-3)) (derivative_fixed (by decide : 0<2)
+    (canonical_normal (R:=ℤ) 2) (canonical_fixed (by decide)))
+  change coeff (4*n-3) (derivative ℤ g.2)=coeff (4*n-3) (2*g.1) at e
+  rw [coeff_derivative,show (2:PS ℤ)=C (2:ℤ) by simp,coeff_C_mul,
+    show 4*n-3+1=4*n-2 by omega,Nat.cast_sub (by omega)] at e
+  push_cast at e
+  linarith

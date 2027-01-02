@@ -18,7 +18,7 @@ private theorem box_notMem {a b c x : ℝ} (h : x ∉ Ioo a b) : box a b c x = 0
 
 private theorem box_integrable (a b c : ℝ) : Integrable (box a b c) := by
   rw [box, integrable_indicator_iff measurableSet_Ioo]
-  exact integrableOn_const (by simp [Real.volume_Ioo])
+  simp
 
 private theorem box_nonneg {a b c : ℝ} (hc : 0 ≤ c) (x : ℝ) :
     0 ≤ box a b c x := by
@@ -29,6 +29,10 @@ private theorem box_outside {a b c x : ℝ} (ha : 0 ≤ a) (hb : b ≤ 1)
   apply indicator_of_notMem
   exact fun ⟨h₁, h₂⟩ => hx ⟨ha.trans h₁.le, h₂.le.trans hb⟩
 
+private theorem box_density {a b c : ℝ} (ha : 0 ≤ a) (hb : b ≤ 1) (hc : 0 ≤ c)
+    (hn : max 0 (b - a) * c = 1) : IsDensity (box a b c) :=
+  ⟨box_integrable .., box_nonneg hc, fun _ => box_outside ha hb, (box_int ..).trans hn⟩
+
 private noncomputable def tent (x : ℝ) : ℝ :=
   2 * max 0 (min (2 * (1 - x)) (2 * (x - 1 / 2)))
 
@@ -37,54 +41,45 @@ private theorem tent_outside {x : ℝ} (hx : x ∉ Icc (0 : ℝ) 1) : tent x = 0
   rw [max_eq_left]
   · ring
   by_cases h : x < 0
-  · exact (min_le_right _ _).trans (by linarith)
-  · have hx' : 1 < x := lt_of_not_ge (fun hx' => hx ⟨le_of_not_gt h, hx'⟩)
-    exact (min_le_left _ _).trans (by linarith)
+  · grind
+  · grind
 
 private theorem tent_nonneg (x : ℝ) : 0 ≤ tent x :=
   mul_nonneg (by norm_num) (le_max_left _ _)
 
+private theorem tent_cont : Continuous tent := by
+  unfold tent
+  fun_prop
+
 private theorem tent_integrable : Integrable tent :=
-  (show Continuous tent by unfold tent; fun_prop).integrable_of_hasCompactSupport
+  tent_cont.integrable_of_hasCompactSupport
     (HasCompactSupport.intro isCompact_Icc fun _ hx => tent_outside hx)
 
-private theorem tent_int_pos : 0 < ∫ x, tent x := by
-  rw [integral_pos_iff_support_of_nonneg tent_nonneg tent_integrable]
-  have hs : Ioo (1 / 2 : ℝ) 1 ⊆ Function.support tent := by
-    intro x hx
-    have h : 0 < min (2 * (1 - x)) (2 * (x - 1 / 2)) :=
-      lt_min (by linarith [hx.2]) (by linarith [hx.1])
-    exact ne_of_gt (mul_pos (by norm_num) (h.trans_le (le_max_right _ _)))
-  have hv : 0 < volume (Ioo (1 / 2 : ℝ) 1) := by
-    rw [Real.volume_Ioo, ENNReal.ofReal_pos]
-    norm_num
-  exact hv.trans_le (measure_mono hs)
+private theorem tent_int_pos : 0 < ∫ x, tent x :=
+  integral_pos_of_integrable_nonneg_nonzero tent_cont tent_integrable tent_nonneg
+    (show tent (3 / 4) ≠ 0 by norm_num [tent, min_def, max_def])
 
 private theorem response {f : ℝ → ℝ} (hzero : ∀ y ≤ 0, f y = 0)
     (hone : ∀ y ∈ Ioo (1 / 2 : ℝ) 1, f y = 1)
     (hout : ∀ y ≥ 1, f y = 0) (c : ℝ) :
     Satisfies (1 / 2) c (fun x => c * tent x) f (box (1 / 2) 1 2) := by
   intro x
-  have hhalf : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
-  rw [hhalf]
+  rw [show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num]
   simp only [div_eq_mul_inv]
   norm_num
   change (∫ t in (0 : ℝ)..min ((1 - x) * 2) (x * 2),
     c * f (x + 1 / 2 * t) * box (1 / 2) 1 2 (x - 1 / 2 * t)) = c * tent x
-  set z := min ((1 - x) * 2) (x * 2) with hz
+  set z := min ((1 - x) * 2) (x * 2)
   by_cases hx : x ∈ Icc (0 : ℝ) 1
   · have hz₀ : 0 ≤ z := le_min (by linarith [hx.2]) (by linarith [hx.1])
     set u := min (2 * (1 - x)) (2 * (x - 1 / 2)) with hu
-    have huz : u ≤ z := by
-      apply le_min
-      · linarith [min_le_left (2 * (1 - x)) (2 * (x - 1 / 2))]
-      · linarith [min_le_right (2 * (1 - x)) (2 * (x - 1 / 2))]
+    have huz : u ≤ z := by grind
     rw [intervalIntegral.integral_of_le hz₀]
     have hcong : EqOn (fun t => c * f (x + 1 / 2 * t) *
           box (1 / 2) 1 2 (x - 1 / 2 * t)) (box 0 u (c * 2)) (Ioc 0 z) := by
       intro t ht
       have ht₀ := ht.1
-      have ht₁ := (ht.2).trans (min_le_left ((1 - x) * 2) (x * 2))
+      change c * f (x + 1 / 2 * t) * box (1 / 2) 1 2 (x - 1 / 2 * t) = box 0 u (c * 2) t
       by_cases h : t < u
       · have ha : t < 2 * (1 - x) := h.trans_le (min_le_left _ _)
         have hb : t < 2 * (x - 1 / 2) := h.trans_le (min_le_right _ _)
@@ -92,12 +87,8 @@ private theorem response {f : ℝ → ℝ} (hzero : ∀ y ≤ 0, f y = 0)
           ⟨by linarith, by linarith⟩
         have hb' : x - 1 / 2 * t ∈ Ioo (1 / 2 : ℝ) 1 :=
           ⟨by linarith, by linarith [hx.2]⟩
-        change c * f (x + 1 / 2 * t) * box (1 / 2) 1 2 (x - 1 / 2 * t) =
-          box 0 u (c * 2) t
         rw [box_mem hb', hone _ ha', box_mem (mem_Ioo.mpr ⟨ht₀, h⟩), mul_one]
       · have hr : t ∉ Ioo 0 u := fun ht' => h ht'.2
-        change c * f (x + 1 / 2 * t) * box (1 / 2) 1 2 (x - 1 / 2 * t) =
-          box 0 u (c * 2) t
         rw [box_notMem hr]
         by_cases ha : 1 ≤ x + 1 / 2 * t
         · rw [hout _ ha, mul_zero, zero_mul]
@@ -118,9 +109,8 @@ private theorem response {f : ℝ → ℝ} (hzero : ∀ y ≤ 0, f y = 0)
     ring
   · have hz₀ : z ≤ 0 := by
       by_cases h : x < 0
-      · exact (min_le_right _ _).trans (by linarith)
-      · have h' : 1 < x := lt_of_not_ge (fun h' => hx ⟨le_of_not_gt h, h'⟩)
-        exact (min_le_left _ _).trans (by linarith)
+      · grind
+      · grind
     rw [tent_outside hx, mul_zero]
     conv_rhs => rw [← intervalIntegral.integral_zero (a := (0 : ℝ)) (b := z) (μ := volume)]
     apply intervalIntegral.integral_congr
@@ -128,10 +118,8 @@ private theorem response {f : ℝ → ℝ} (hzero : ∀ y ≤ 0, f y = 0)
     intro t ht
     change c * f (x + 1 / 2 * t) * box (1 / 2) 1 2 (x - 1 / 2 * t) = 0
     by_cases h : x < 0
-    · rw [hzero _ (by linarith [ht.2]), mul_zero, zero_mul]
-    · have h' : 1 < x := lt_of_not_ge (fun h' => hx ⟨le_of_not_gt h, h'⟩)
-      have hb : x - 1 / 2 * t ∉ Ioo (1 / 2 : ℝ) 1 := fun hb => by linarith [hb.2, ht.2]
-      rw [box_notMem hb, mul_zero]
+    · grind
+    · grind
 
 theorem OMA.solution : type_of% @OMA.S_mo_158654.main := by
   let f := box 0 1 1
@@ -144,13 +132,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_158654.main := by
   · refine ⟨tent_integrable.const_mul _, fun x => mul_nonneg hc.le (tent_nonneg x),
       fun x hx => by simp [tent_outside hx], ?_⟩
     rw [integral_const_mul]
-    exact inv_mul_cancel₀ (ne_of_gt tent_int_pos)
-  · refine ⟨box_integrable .., box_nonneg (by norm_num), ?_, ?_⟩
-    · intro x hx
-      exact box_outside le_rfl le_rfl hx
-    · dsimp [f]
-      rw [box_int]
-      norm_num
+    grind
+  · exact box_density le_rfl le_rfl (by norm_num) (by norm_num)
   · refine ⟨(box_integrable ..).add (box_integrable ..),
       fun x => add_nonneg (box_nonneg (by norm_num) x) (box_nonneg (by norm_num) x),
       ?_, ?_⟩
@@ -160,12 +143,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_158654.main := by
     · dsimp [g]
       rw [integral_add (box_integrable ..) (box_integrable ..), box_int, box_int]
       norm_num
-  · refine ⟨box_integrable .., box_nonneg (by norm_num), ?_, ?_⟩
-    · intro x hx
-      exact box_outside (by norm_num) le_rfl hx
-    · dsimp [b]
-      rw [box_int]
-      norm_num
+  · exact box_density (by norm_num) le_rfl (by norm_num) (by norm_num)
   · intro h
     have hs : Ioo (0 : ℝ) (1 / 4) ⊆ {x | f x ≠ g x} := by
       intro x hx

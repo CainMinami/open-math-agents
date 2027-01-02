@@ -192,65 +192,19 @@ theorem tvl_spec : ∀ (l : List ℕ) (up : Bool), l ≠ [] → l.Nodup →
     obtain ⟨i1, i2, i3⟩ := tvl_spec (z :: zs) (decide (y < z)) (by simp) hch'
     have hflag := mcB_flag (z :: zs)
     have hd := dlt_le (z :: zs)
-    rcases Nat.lt_or_gt_of_ne hyz with hlt | hgt
-    · have e1 : decide (y < z) = true := decide_eq_true hlt
-      have es : (if up = true ∧ z < y then 1 else 0) = 0 :=
-        if_neg (fun h => Nat.lt_asymm hlt h.2)
-      have ed : dlt (y :: z :: zs) = 0 := if_neg (Nat.lt_asymm hlt)
-      rw [e1] at i1 i2 i3
-      have i2' : (tvl true (z :: zs)).count (mcB true (z :: zs)) + dlt (z :: zs) =
-          2 * mcB true (z :: zs) := i2
-      have ht : tvl up (y :: z :: zs) =
-          (1 + mcB false (z :: zs)) :: (tvl true (z :: zs)).map (fun v => 0 + v) := by
-        show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-          (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-        rw [e1, es]
-      have hc : mcB up (y :: z :: zs) = 0 + mcB true (z :: zs) := by
-        rw [mcB_cons2, e1, es]
-      obtain ⟨g1, g2⟩ := step_aux (tvl true (z :: zs)) (1 + mcB false (z :: zs)) 0
-        (mcB true (z :: zs)) i1 (by omega)
-      rw [ht, hc, ed]
-      refine ⟨g1, ?_, ?_⟩
-      · rw [g2]
-        split_ifs <;> omega
-      · simp [i3]
-    · have e1 : decide (y < z) = false := decide_eq_false (Nat.lt_asymm hgt)
-      have ed : dlt (y :: z :: zs) = 1 := if_pos hgt
-      rw [e1] at i1 i2 i3
-      have i2' : (tvl false (z :: zs)).count (mcB false (z :: zs)) + 0 =
-          2 * mcB false (z :: zs) := i2
-      by_cases hup : up = true
-      · have es : (if up = true ∧ z < y then 1 else 0) = 1 := if_pos ⟨hup, hgt⟩
-        have ht : tvl up (y :: z :: zs) =
-            (1 + mcB false (z :: zs)) :: (tvl false (z :: zs)).map (fun v => 1 + v) := by
-          show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-            (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-          rw [e1, es]
-        have hc : mcB up (y :: z :: zs) = 1 + mcB false (z :: zs) := by
-          rw [mcB_cons2, e1, es]
-        obtain ⟨g1, g2⟩ := step_aux (tvl false (z :: zs)) (1 + mcB false (z :: zs)) 1
-          (mcB false (z :: zs)) i1 (Or.inl rfl)
-        rw [ht, hc, ed]
-        refine ⟨g1, ?_, ?_⟩
-        · rw [g2, if_pos rfl, if_pos hup]
-          omega
-        · simp [i3]
-      · have es : (if up = true ∧ z < y then 1 else 0) = 0 := if_neg (fun h => hup h.1)
-        have ht : tvl up (y :: z :: zs) =
-            (1 + mcB false (z :: zs)) :: (tvl false (z :: zs)).map (fun v => 0 + v) := by
-          show (1 + mcB false (z :: zs)) :: (tvl (decide (y < z)) (z :: zs)).map
-            (fun v => (if up = true ∧ z < y then 1 else 0) + v) = _
-          rw [e1, es]
-        have hc : mcB up (y :: z :: zs) = 0 + mcB false (z :: zs) := by
-          rw [mcB_cons2, e1, es]
-        obtain ⟨g1, g2⟩ := step_aux (tvl false (z :: zs)) (1 + mcB false (z :: zs)) 0
-          (mcB false (z :: zs)) i1 (Or.inr (by omega))
-        rw [ht, hc, ed]
-        refine ⟨g1, ?_, ?_⟩
-        · rw [g2, if_neg (show ¬ (1 + mcB false (z :: zs) = 0 + mcB false (z :: zs)) by omega),
-            if_neg hup]
-          omega
-        · simp [i3]
+    -- Every gap after the first inherits the same contribution from y.
+    -- Only the first insertion has to be compared with the shifted count.
+    obtain ⟨g1, g2⟩ := step_aux (tvl (decide (y < z)) (z :: zs))
+      (1 + mcB false (z :: zs)) (if up = true ∧ z < y then 1 else 0)
+      (mcB (decide (y < z)) (z :: zs)) i1 (by
+        rcases Nat.lt_or_gt_of_ne hyz with h | h <;> cases up <;>
+          simp [h, Nat.lt_asymm h] <;> omega)
+    rw [tvl, mcB_cons2, dlt]
+    refine ⟨g1, ?_, ?_⟩
+    · rw [g2]
+      rcases Nat.lt_or_gt_of_ne hyz with h | h <;> cases up <;>
+        simp [h, Nat.lt_asymm h] at i2 ⊢ <;> (try split_ifs) <;> omega
+    · simp [i3]
 
 theorem count_two (T : List ℕ) (c : ℕ) (h : ∀ v ∈ T, v = c ∨ v = c + 1) :
     T.count c + T.count (c + 1) = T.length := by
@@ -516,78 +470,14 @@ theorem kotesovec (n : ℕ) :
   rw [closedA, zpow_sub₀ (by norm_num : (2 : ℚ) ≠ 0), zpow_natCast, h8]
   ring
 
-theorem a_zero : a 0 = 0 := by
-  rw [closedA]
-  norm_num
-
-theorem a_one : a 1 = 0 := by
-  rw [closedA]
-  norm_num
-
-theorem a_two : a 2 = 0 := by
-  rw [closedA]
-  norm_num
-
-theorem a_three : a 3 = 0 := by
-  rw [closedA]
-  norm_num
-
-theorem a_four : a 4 = 1 := by
-  rw [closedA]
-  norm_num
-
-theorem a_five : a 5 = 17 := by
-  rw [closedA]
-  norm_num
-
-theorem a_six : a 6 = 180 := by
-  rw [closedA]
-  norm_num
-
-theorem a_seven : a 7 = 1536 := by
-  rw [closedA]
-  norm_num
-
-/-- The first eight terms listed in the entry, from the definition of `a`. -/
-theorem controls :
-    a 0 = 0 ∧ a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 0 ∧ a 4 = 1 ∧ a 5 = 17 ∧ a 6 = 180 ∧ a 7 = 1536 :=
-  ⟨a_zero, a_one, a_two, a_three, a_four, a_five, a_six, a_seven⟩
-
-open PowerSeries in
-theorem gen_fun :
-    PowerSeries.mk a * ((2 * X - 1) ^ 3 * (4 * X - 1) ^ 2 * (6 * X - 1)) =
-      -X ^ 4 * (3 * X - 1) := by
-  have key : PowerSeries.mk a * ((2 * X - 1) ^ 3 * (4 * X - 1) ^ 2 * (6 * X - 1)) =
-      C 1 * (PowerSeries.mk a * X ^ 0) - C 20 * (PowerSeries.mk a * X ^ 1) +
-        C 160 * (PowerSeries.mk a * X ^ 2) - C 656 * (PowerSeries.mk a * X ^ 3) +
-        C 1456 * (PowerSeries.mk a * X ^ 4) - C 1664 * (PowerSeries.mk a * X ^ 5) +
-        C 768 * (PowerSeries.mk a * X ^ 6) := by
-    simp only [map_one, map_ofNat]
-    ring
-  have hrhs : -(X : ℚ⟦X⟧) ^ 4 * (3 * X - 1) = C 1 * X ^ 4 - C 3 * X ^ 5 := by
-    simp only [map_one, map_ofNat]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  by_cases hk : k < 6
-  · interval_cases k <;> norm_num [a_zero, a_one, a_two, a_three, a_four, a_five]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 6 := ⟨k - 6, by omega⟩
-    simp only [show 0 ≤ j + 6 by omega, show 1 ≤ j + 6 by omega, show 2 ≤ j + 6 by omega,
-      show 3 ≤ j + 6 by omega, show 4 ≤ j + 6 by omega, show 5 ≤ j + 6 by omega,
-      show 6 ≤ j + 6 by omega,
-      show j + 6 - 0 = j + 6 by omega, show j + 6 - 1 = j + 5 by omega,
-      show j + 6 - 2 = j + 4 by omega, show j + 6 - 3 = j + 3 by omega,
-      show j + 6 - 4 = j + 2 by omega, show j + 6 - 5 = j + 1 by omega,
-      show j + 6 - 6 = j by omega,
-      show ¬ (j + 6 = 4) by omega, show ¬ (j + 6 = 5) by omega, if_true, if_false]
-    rw [closedA (j + 6), closedA (j + 5), closedA (j + 4), closedA (j + 3), closedA (j + 2),
-      closedA (j + 1), closedA j]
-    push_cast
-    ring
-
 end OMA.Helpers
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a130651.main :=
-  ⟨OMA.Helpers.kotesovec, OMA.Helpers.gen_fun⟩
+open OMA.Helpers PowerSeries in
+set_option maxHeartbeats 1200000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a130651.main := by
+  refine ⟨kotesovec,?_⟩
+  ring_nf
+  ext (_|_|_|_|_|_|k) <;>
+    simp only [map_add,map_sub,map_neg,← map_ofNat C,coeff_C_mul,coeff_mul_C,
+      coeff_X_pow_mul',coeff_mul_X_pow',coeff_succ_X_mul,coeff_succ_mul_X,coeff_X_pow,coeff_X,coeff_mk] <;>
+    simp [closedA] <;> ring

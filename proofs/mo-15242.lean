@@ -19,121 +19,50 @@ abbrev Vertex := Fin 25
 def clear (used removed : List ℕ) : Bool :=
   used.all fun i => !(removed.contains i)
 
-lemma present {used removed : List ℕ} (hc : clear used removed = true)
-    {i : ℕ} (hi : i ∈ used) : i ∉ removed := by
-  simpa [clear, List.all_eq_true] using (List.all_eq_true.mp hc i hi)
+def forward (a b : ℕ) (u w : List ℕ) : Bool :=
+  (u.any fun i => decide (i < 20 ∧ a = i / 4 * 5 + i % 4 ∧ b = a + 1)) ||
+    decide (a < 20 ∧ a ∈ w ∧ b = a + 5)
 
-lemma horizontal (h v : List ℕ) (i : Fin 20) (x y : Vertex)
-    (hx : x.val = i.val / 4 * 5 + i.val % 4) (hy : y.val = x.val + 1)
-    (hi : i.val ∉ h) : (grid 4 h v).Reachable x y :=
-  SimpleGraph.Adj.reachable (show adjacent 4 h v x y from Or.inl ⟨i, i.isLt, hi, hx, hy⟩)
+def checkPath (u w : List ℕ) : Vertex → List Vertex → Bool
+  | x, [] => x == 22
+  | x, y :: l => (forward x y u w || forward y x u w) && checkPath u w y l
 
-lemma vertical (h v : List ℕ) (i : Fin 20) (x y : Vertex)
-    (hx : x.val = i.val) (hy : y.val = x.val + 5)
-    (hi : i.val ∉ v) : (grid 4 h v).Reachable x y :=
-  SimpleGraph.Adj.reachable (show adjacent 4 h v x y from
-    Or.inr (Or.inr (Or.inl ⟨hx ▸ i.isLt, hx ▸ hi, hy⟩)))
+lemma sound {h v u w : List ℕ} (hh : clear u h = true) (hv : clear w v = true)
+    (x : Vertex) (l : List Vertex) (hc : checkPath u w x l = true) :
+    (grid 4 h v).Reachable x (22 : Vertex) := by
+  have step (a b : Vertex) (e : forward a b u w = true) : (grid 4 h v).Adj a b := by
+    simp only [forward, Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq] at e
+    simp [clear, List.all_eq_true] at hh hv
+    rcases e with ⟨i, hi, il, ha, hb⟩ | ⟨il, ha, hb⟩
+    · exact Or.inl ⟨i, il, hh _ hi, ha, hb⟩
+    · exact Or.inr (Or.inr (Or.inl ⟨il, hv _ ha, hb⟩))
+  induction l generalizing x with
+  | nil =>
+    simp [checkPath] at hc
+    subst x
+    exact .rfl
+  | cons y l ih =>
+    simp only [checkPath, Bool.and_eq_true, Bool.or_eq_true] at hc
+    exact (SimpleGraph.Adj.reachable (hc.1.elim (step x y)
+      (fun e => (step y x e).symm))).trans (ih y hc.2)
 
--- Six routes from the origin to the vertex at column two, row four.
-
-def route0 (h v : List ℕ) : Bool := clear [0, 1] h && clear [2, 7, 12, 17] v
-
-lemma route0_sound (h v : List ℕ) (hc : route0 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (horizontal h v 0 0 1 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 1 1 2 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 2 2 7 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 7 7 12 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 12 12 17 rfl rfl (present hv (by decide))).trans ?_
-  exact (vertical h v 17 17 22 rfl rfl (present hv (by decide)))
-
-def route1 (h v : List ℕ) : Bool := clear [4, 17] h && clear [0, 6, 11, 16] v
-
-lemma route1_sound (h v : List ℕ) (hc : route1 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (vertical h v 0 0 5 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 4 5 6 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 6 6 11 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 11 11 16 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 16 16 21 rfl rfl (present hv (by decide))).trans ?_
-  exact (horizontal h v 17 21 22 rfl rfl (present hh (by decide)))
-
-def route2 (h v : List ℕ) : Bool := clear [0, 5, 6, 18] h && clear [1, 8, 13, 18] v
-
-lemma route2_sound (h v : List ℕ) (hc : route2 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (horizontal h v 0 0 1 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 1 1 6 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 5 6 7 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 6 7 8 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 8 8 13 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 13 13 18 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 18 18 23 rfl rfl (present hv (by decide))).trans ?_
-  exact (horizontal h v 18 22 23 rfl rfl (present hh (by decide))).symm
-
-def route3 (h v : List ℕ) : Bool := clear [8, 9, 10, 11, 18, 19] h && clear [0, 5, 14, 19] v
-
-lemma route3_sound (h v : List ℕ) (hc : route3 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (vertical h v 0 0 5 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 5 5 10 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 8 10 11 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 9 11 12 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 10 12 13 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 11 13 14 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 14 14 19 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 19 19 24 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 19 23 24 rfl rfl (present hh (by decide))).symm.trans ?_
-  exact (horizontal h v 18 22 23 rfl rfl (present hh (by decide))).symm
-
-def route4 (h v : List ℕ) : Bool := clear [0, 4, 16, 17] h && clear [1, 5, 10, 15] v
-
-lemma route4_sound (h v : List ℕ) (hc : route4 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (horizontal h v 0 0 1 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 1 1 6 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 4 5 6 rfl rfl (present hh (by decide))).symm.trans ?_
-  refine (vertical h v 5 5 10 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 10 10 15 rfl rfl (present hv (by decide))).trans ?_
-  refine (vertical h v 15 15 20 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 16 20 21 rfl rfl (present hh (by decide))).trans ?_
-  exact (horizontal h v 17 21 22 rfl rfl (present hh (by decide)))
-
-def route5 (h v : List ℕ) : Bool := clear [4, 5, 6, 7, 10, 11, 14, 18] h && clear [0, 9, 12, 18] v
-
-lemma route5_sound (h v : List ℕ) (hc : route5 h v = true) : connectedTo 4 h v 2 4 := by
-  obtain ⟨hh, hv⟩ := Bool.and_eq_true_iff.mp hc
-  refine ⟨⟨22, by decide⟩, rfl, ?_⟩
-  refine (vertical h v 0 0 5 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 4 5 6 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 5 6 7 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 6 7 8 rfl rfl (present hh (by decide))).trans ?_
-  refine (horizontal h v 7 8 9 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 9 9 14 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 11 13 14 rfl rfl (present hh (by decide))).symm.trans ?_
-  refine (horizontal h v 10 12 13 rfl rfl (present hh (by decide))).symm.trans ?_
-  refine (vertical h v 12 12 17 rfl rfl (present hv (by decide))).trans ?_
-  refine (horizontal h v 14 17 18 rfl rfl (present hh (by decide))).trans ?_
-  refine (vertical h v 18 18 23 rfl rfl (present hv (by decide))).trans ?_
-  exact (horizontal h v 18 22 23 rfl rfl (present hh (by decide))).symm
+-- Horizontal indices, vertical indices and successive vertices after the origin.
+def routes : List (List ℕ × List ℕ × List Vertex) :=
+  [([0,1], [2,7,12,17], [1,2,7,12,17,22]),
+   ([4,17], [0,6,11,16], [5,6,11,16,21,22]),
+   ([0,5,6,18], [1,8,13,18], [1,6,7,8,13,18,23,22]),
+   ([8,9,10,11,18,19], [0,5,14,19], [5,10,11,12,13,14,19,24,23,22]),
+   ([0,4,16,17], [1,5,10,15], [1,6,5,10,15,20,21,22]),
+   ([4,5,6,7,10,11,14,18], [0,9,12,18], [5,6,7,8,9,14,13,12,17,18,23,22])]
 
 def routeOK (h v : List ℕ) : Bool :=
-  route0 h v || (route1 h v || (route2 h v || (route3 h v || (route4 h v || route5 h v))))
+  routes.any fun r => clear r.1 h && clear r.2.1 v
 
 lemma route_sound (h v : List ℕ) (hc : routeOK h v = true) : connectedTo 4 h v 2 4 := by
-  simp only [routeOK, Bool.or_eq_true] at hc
-  rcases hc with h0 | h1 | h2 | h3 | h4 | h5
-  · exact route0_sound h v h0
-  · exact route1_sound h v h1
-  · exact route2_sound h v h2
-  · exact route3_sound h v h3
-  · exact route4_sound h v h4
-  · exact route5_sound h v h5
+  have valid : (routes.all fun r => checkPath r.1 r.2.1 0 r.2.2) = true := by decide
+  obtain ⟨r, hr, e⟩ := List.any_eq_true.mp hc
+  obtain ⟨hh,hv⟩ := Bool.and_eq_true_iff.mp e
+  exact ⟨(22 : Vertex), rfl, sound hh hv 0 _ (List.all_eq_true.mp valid r hr)⟩
 
 -- A cut separates the endpoints when every edge crossing it has been deleted.
 def gone (cut removed : List ℕ) : Bool := cut.all fun e => removed.contains e

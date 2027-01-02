@@ -1,39 +1,39 @@
 import OMAReductions.R_oeis_a255679_R1
+import Mathlib
+
+-- Step oeis-a255679.R1.H2: hypothesis H2 of reduction oeis-a255679.R1
 
 theorem OMA.solution : OMA.R_oeis_a255679_R1.H2 := by
-  show ∀ n i : ℕ, 0 < n → 0 < i →
-    n ≤ Nat.nth Nat.Prime i - Nat.nth Nat.Prime (i - 1) →
-    ∃ k : ℕ, 0 < k ∧ Nat.primeCounting (k * n) = i
-  intro n i hn hi hgap
-  have hxp : (Nat.nth Nat.Prime (i - 1)).Prime := Nat.prime_nth_prime _
-  have hx2 : 2 ≤ Nat.nth Nat.Prime (i - 1) := hxp.two_le
-  have hcx : Nat.primeCounting' (Nat.nth Nat.Prime (i - 1)) = i - 1 :=
-    Nat.primeCounting'_nth_eq _
-  have hcy : Nat.primeCounting' (Nat.nth Nat.Prime i) = i :=
-    Nat.primeCounting'_nth_eq _
-  generalize Nat.nth Nat.Prime (i - 1) = x at hxp hx2 hcx hgap
-  generalize Nat.nth Nat.Prime i = y at hcy hgap
-  have hdm := Nat.div_add_mod' (x + n - 1) n
-  have hml := Nat.mod_lt (x + n - 1) hn
-  generalize (x + n - 1) / n = k at hdm
-  generalize (x + n - 1) % n = r at hdm hml
-  have h1 : x ≤ k * n := by omega
-  have h2 : k * n + 1 ≤ y := by omega
-  have hk : 0 < k := by
-    rcases Nat.eq_zero_or_pos k with h | h
-    · subst h
-      omega
+  intro n i x y z
+  have f : (setOf Nat.Prime).Infinite := Nat.infinite_setOf_prime
+  set a := Nat.nth Nat.Prime (i - 1)
+  set b := Nat.nth Nat.Prime i
+  have l : a < b := Nat.nth_strictMono f (by omega)
+  have g : n ≤ b - a := z
+  have m : 2 ≤ a := (Nat.prime_nth_prime (i - 1)).two_le
+  have c : Nat.count Nat.Prime a = i - 1 := Nat.count_nth_of_infinite f _
+  have d : Nat.count Nat.Prime b = i := Nat.count_nth_of_infinite f _
+  have e : Nat.count Nat.Prime (a + 1) = i := by
+    rw [Nat.count_succ, c, if_pos (Nat.prime_nth_prime (i - 1))]
+    omega
+  set k := (a + n - 1) / n with h
+  have u : a ≤ k * n := by
+    have p := Nat.div_add_mod (a + n - 1) n
+    have q := Nat.mod_lt (a + n - 1) x
+    rw [← h, mul_comm] at p
+    generalize k * n = t at *
+    omega
+  have v : k * n ≤ a + n - 1 := by
+    rw [h]
+    exact Nat.div_mul_le_self _ _
+  refine ⟨k, ?_, ?_⟩
+  · rcases Nat.eq_zero_or_pos k with h | h
+    · rw [h] at u; omega
     · exact h
-  refine ⟨k, hk, le_antisymm ?_ ?_⟩
-  · rw [Nat.primeCounting_eq_primeCounting'_succ]
-    calc Nat.primeCounting' (k * n + 1) ≤ Nat.primeCounting' y :=
-          Nat.monotone_primeCounting' h2
-      _ = i := hcy
-  · have hsucc : Nat.primeCounting' (x + 1) = Nat.primeCounting' x + 1 := by
-      show Nat.count Nat.Prime (x + 1) = Nat.count Nat.Prime x + 1
-      rw [Nat.count_succ, if_pos hxp]
-    have hx : Nat.primeCounting x = i := by
-      rw [Nat.primeCounting_eq_primeCounting'_succ, hsucc, hcx]
-      omega
-    calc i = Nat.primeCounting x := hx.symm
-      _ ≤ Nat.primeCounting (k * n) := Nat.monotone_primeCounting h1
+  · rw [Nat.primeCounting, Nat.primeCounting']
+    apply le_antisymm
+    · rw [← d]
+      exact Nat.count_monotone _ (by omega)
+    · rw [← e]
+      exact Nat.count_monotone _ (by omega)
+

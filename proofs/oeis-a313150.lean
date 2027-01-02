@@ -1,4 +1,11 @@
 import OMAStatements.S_oeis_a313150
+open Bool (and_eq_true or_eq_true)
+open SimpleGraph (fromRel_adj)
+open List (all_eq_true finRange mem_finRange)
+open Int (subNatNat)
+open Set (mem_ofPred_eq ncard)
+open Nat (add_eq beq beq_eq ble ble_eq blt blt_eq cast_sub cast_sum mod_lt mul_eq shiftRight sub_eq)
+open Finset (Icc coe_filter mem_Icc mem_filter mem_map mem_product mem_range mem_univ range sum_congr sum_product univ)
 
 namespace OMA.S_oeis_a313150
 
@@ -13,10 +20,10 @@ abbrev V := ℤ × ℤ × Fin 20
 /-- Field k of the B-bit fields packed in the natural number T, as stored. The table accessors call
 the kernel's natural number primitives directly: through the operators' type-class instances the
 kernel decisions take more memory. -/
-def tgetN (T B k : ℕ) : ℕ := Nat.mod (Nat.shiftRight T (Nat.mul B k)) (Nat.pow 2 B)
+def tgetN (T B k : ℕ) : ℕ := Nat.mod (shiftRight T (Nat.mul B k)) (Nat.pow 2 B)
 
 /-- Field k of the B-bit fields packed in T, each stored as value + off. -/
-def tget (T B off k : ℕ) : ℤ := Int.subNatNat (tgetN T B k) off
+def tget (T B off k : ℕ) : ℤ := subNatNat (tgetN T B k) off
 
 def CcT (s : ℕ) : ℕ :=
   match s with
@@ -138,7 +145,7 @@ theorem farkas (x y : ℤ) (s : Fin 20) (a1 b1 a2 b2 a3 b3 i0 : Fin 14) (t1 t2 t
 /-- The neighbor slots of potential t: slots 0 and 1 on the side of the previous potentials and
 slots 2 and 3 on the side of the next ones, nearest first; unused slots hold t itself. -/
 def nb (t : Fin 14) (k : Fin 4) : Fin 14 :=
-  ⟨(tget 21995481586786414890014448590323917770243850998369314601490870960589 4 0 (t.val * 4 + k.val)).toNat % 14, Nat.mod_lt _ (by norm_num)⟩
+  ⟨(tget 21995481586786414890014448590323917770243850998369314601490870960589 4 0 (t.val * 4 + k.val)).toNat % 14, mod_lt _ (by norm_num)⟩
 
 /-- The slot k of t holds another potential. -/
 def real (t : Fin 14) (k : Fin 4) : Bool := decide (nb t k ≠ t)
@@ -155,9 +162,9 @@ j that is not a neighbor of t, the fields k1, k2, m1, m2, m0, mj of entry t * 14
 pot k1 ≤ pot t, pot k2 ≤ pot t, R0c s + 1 ≤ pot t and pot t ≤ pot j + 1 with multipliers m1, m2, m0, mj. -/
 def fd (t j : Fin 14) (f : ℕ) : ℤ := tget 604366744233595572729060692747385348842044222966357620009950240746487246122203341337454202136472904204946023541779367526527959026936716525164107389628459807783923541981077974479327208960114401060539219922756083768649935918273053408913125522804752942385455830824429515726629842960963080034741854923717309112997219862051764376659774884361456294776502159972844421514992867135038222351656455182976610495937006563170728057112820833833554630641633658441720474470900188451179233228246555800016407370607947475032283324824130324025856655336216660032754473800149172381811952184349540440637306050196964856852685936221728864402979821773692303564967885615673281342037870353678137766433539538757204569662201219361067700968677300912620748827160541385986876838113447380431840709587744880827293661216781064362445670004903833571082063220252523595730653220169225281877078214047010161802230251015480830592079975624859902714598259800184124834879672798783668112265916201762880584907883398120362495190725694588492007410223149769562511340492776507152310992519414286691811288322252125680096077134499021738113449931033245610830734867066061684651736472507206945351255347693201581056784956968165222670090776483465349633748786400247463338065807514798373481906777114244165022449815275147132258157609325992612202681477071017876402531213197076991670960932368514969511269889576051887578551906509301552177276570570182033653296596835262596757807936063128770643256182999609251484914150313809138651274774841668908004345300102621893790885374450098834314872946844782458276143132869884159171815164129854409266466064643942862817228624050664037839957011231737407434352155495983908727452907890468209257651785486077144792325291850548039826264414517931751432232175951598751269385003318736665416188802982703121381320769945146244151710624514534120596825017896274704518270101748053420054499665691191849580195172114763792691581554137706609421951513677952020545799244308829902530787515806965597444304707148009312233863114184952754483001694351909008670218216062109977434926106034760190470067465885147675801637344595249038228849594559351883149576890444464903431672567938453632970642701809307862719513111553832300352676781966796791878583320940030978110602620955693468277335864071078694282872313235673268778673441723666108385536501026693519353024522458819849254884461504003211243179152720024999590053659655001706175512064043832171196681466691133490094684298652737321784667174662090689362520324113222363197153144875380628802868617280 7 64 ((t.val * 14 + j.val) * 6 + f)
 
-def fk1 (t j : Fin 14) : Fin 14 := ⟨(fd t j 0).toNat % 14, Nat.mod_lt _ (by norm_num)⟩
+def fk1 (t j : Fin 14) : Fin 14 := ⟨(fd t j 0).toNat % 14, mod_lt _ (by norm_num)⟩
 
-def fk2 (t j : Fin 14) : Fin 14 := ⟨(fd t j 1).toNat % 14, Nat.mod_lt _ (by norm_num)⟩
+def fk2 (t j : Fin 14) : Fin 14 := ⟨(fd t j 1).toNat % 14, mod_lt _ (by norm_num)⟩
 
 /-- The x and y parts of the far certificate of (t, j) cancel. -/
 def farXY (t j : Fin 14) : Bool :=
@@ -174,7 +181,7 @@ def farC (s : Fin 20) (t j : Fin 14) : Bool :=
 
 /-- The far certificates of the maximal potential t are valid. -/
 def farsOK (t : Fin 14) : Bool :=
-  (List.finRange 14).all fun j => !nonadj t j || (farXY t j && (List.finRange 20).all fun s => !repB s t || farC s t j)
+  (finRange 14).all fun j => !nonadj t j || (farXY t j && (finRange 20).all fun s => !repB s t || farC s t j)
 
 /-- Beyond F = R0c s, a potential that is not a neighbor of a maximal potential t has slack at least 2. -/
 theorem far (s : Fin 20) (t j : Fin 14) (hxy : farXY t j = true) (hc0 : farC s t j = true) (x y : ℤ)
@@ -191,7 +198,7 @@ slots (0, 2), (0, 3), (1, 2), (1, 3), has fields k, mk, mL, mR, m0 for the facts
 pot t ≤ pot (left slot) + 1, pot t ≤ pot (right slot) + 1 and R0c s + 1 ≤ pot t. -/
 def sd (t : Fin 14) (i f : ℕ) : ℤ := tget 27302482936694811924843156683771297352639317302937978082134473595367980861384476438269379579802348803928969038817593247122788197615264921238797920794337752554294641194716035844506844362837275843694463189173828646230699510747240105417024091769344796711352212802688478374788276546967428544461282329871008805923979635130452109823494625927284343204628938196144908840701370115196408285731803467223464313222660761295253723685437891577924628541240647987065360586101184664561081339630745295095380583828110996318240 6 32 ((t.val * 4 + i) * 5 + f)
 
-def sk (t : Fin 14) (i : ℕ) : Fin 14 := ⟨(sd t i 0).toNat % 14, Nat.mod_lt _ (by norm_num)⟩
+def sk (t : Fin 14) (i : ℕ) : Fin 14 := ⟨(sd t i 0).toNat % 14, mod_lt _ (by norm_num)⟩
 
 def sideXY (t : Fin 14) (kl kr : Fin 4) (i : ℕ) : Bool :=
   decide (0 ≤ sd t i 1 ∧ 0 ≤ sd t i 2 ∧ 0 ≤ sd t i 3 ∧ 0 ≤ sd t i 4 ∧
@@ -205,11 +212,11 @@ def sideC (s : Fin 20) (t : Fin 14) (kl kr : Fin 4) (i : ℕ) : Bool :=
     sd t i 3 * (Cc s t - Cc s (nb t kr) - 1) + sd t i 4 * (R0c s + 1 - Cc s t))
 
 def sideOK (t : Fin 14) (kl kr : Fin 4) (i : ℕ) : Bool :=
-  !(real t kl && real t kr) || (sideXY t kl kr i && (List.finRange 20).all fun s => !repB s t || sideC s t kl kr i)
+  !(real t kl && real t kr) || (sideXY t kl kr i && (finRange 20).all fun s => !repB s t || sideC s t kl kr i)
 
 /-- All side certificates are valid. -/
 def sidesOK : Bool :=
-  (List.finRange 14).all fun t =>
+  (finRange 14).all fun t =>
     !facetB t || (sideOK t 0 2 0 && sideOK t 0 3 1 && sideOK t 1 2 2 && sideOK t 1 3 3)
 
 /-- Beyond F = R0c s, a facet t has no slot on each side within 1 of it. -/
@@ -228,7 +235,7 @@ def srcv (p : ℕ) : ℕ := tgetN 1740163189068604628811107130138990975537852389
 
 def tgtv (p : ℕ) : ℕ := tgetN 1642580996493315561483996550663099287787506797950656592941927427118459935784817731642354787768129050550344311829781002039121972500641 5 p
 
-def tgtF (p : ℕ) : Fin 20 := ⟨tgtv p % 20, Nat.mod_lt _ (by norm_num)⟩
+def tgtF (p : ℕ) : Fin 20 := ⟨tgtv p % 20, mod_lt _ (by norm_num)⟩
 
 def dxv (p : ℕ) : ℤ := tget 4892797047579506554403161933733361112783275833320707042360307222072149501605042761002212362181712596797319 4 8 p
 
@@ -245,7 +252,7 @@ def dlOKl : List (Fin 20 × Fin 20 × ℤ × ℤ) → ℕ → Bool
   | [], _ => true
   | e :: l, p => decide (srcv p = e.1.val ∧ tgtv p = e.2.1.val ∧ dxv p = e.2.2.1 ∧ dyv p = e.2.2.2 ∧
         (e.2.2.1 ≠ 0 ∨ e.2.2.2 ≠ 0 ∨ e.1 ≠ e.2.1)) &&
-      ((List.finRange 14).all fun j => decide (dlv p j = dl e j ∧ dl e j ≤ 1 ∧ -dl e j ≤ 1)) && dlOKl l (p + 1)
+      ((finRange 14).all fun j => decide (dlv p j = dl e j ∧ dl e j ≤ 1 ∧ -dl e j ≤ 1)) && dlOKl l (p + 1)
 
 /-- The edge tables agree with E. -/
 def dlOK : Bool := dlOKl E 0
@@ -296,16 +303,16 @@ def rword (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : ℕ :=
     (Nat.add (Nat.add (Nat.add (Nat.add (Nat.mul t.val 81) c0) (Nat.mul 3 c1)) (Nat.mul 9 c2)) (Nat.mul 27 c3))))))
 
 /-- The field of B bits from bit o of the word w. -/
-def fld (w o B : ℕ) : ℕ := Nat.mod (Nat.shiftRight w o) (Nat.pow 2 B)
+def fld (w o B : ℕ) : ℕ := Nat.mod (shiftRight w o) (Nat.pow 2 B)
 
 def rk (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : ℕ := fld (rword s t c0 c1 c2 c3) 0 2
 
 def re (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : ℕ := fld (rword s t c0 c1 c2 c3) 2 7
 
 def rsl (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) (i : ℕ) : Fin 4 :=
-  ⟨fld (rword s t c0 c1 c2 c3) (Nat.add 9 (Nat.mul 2 i)) 2 % 4, Nat.mod_lt _ (by norm_num)⟩
+  ⟨fld (rword s t c0 c1 c2 c3) (Nat.add 9 (Nat.mul 2 i)) 2 % 4, mod_lt _ (by norm_num)⟩
 
-def rm (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) (i : ℕ) : ℤ := Int.subNatNat (fld (rword s t c0 c1 c2 c3) (Nat.add 15 (Nat.mul 4 i)) 4) 8
+def rm (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) (i : ℕ) : ℤ := subNatNat (fld (rword s t c0 c1 c2 c3) (Nat.add 15 (Nat.mul 4 i)) 4) 8
 
 def rl0 (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : ℤ := Int.ofNat (fld (rword s t c0 c1 c2 c3) 27 2)
 
@@ -322,11 +329,11 @@ def dC (s : Fin 20) (t : Fin 14) (k : Fin 4) : ℤ := Cc s t - Cc s (nb t k)
 
 /-- Kind 0: the edge at position re descends from class s for this pattern. -/
 def ok0 (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : Bool :=
-  Nat.blt (re s t c0 c1 c2 c3) 88 && Nat.beq (srcv (re s t c0 c1 c2 c3)) s.val && Nat.ble (Nat.add (dlvN (re s t c0 c1 c2 c3) t) 1) 8 &&
-    Nat.ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 0)) 1) (Nat.add c0 8) &&
-    Nat.ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 1)) 1) (Nat.add c1 8) &&
-    Nat.ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 2)) 1) (Nat.add c2 8) &&
-    Nat.ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 3)) 1) (Nat.add c3 8)
+  blt (re s t c0 c1 c2 c3) 88 && beq (srcv (re s t c0 c1 c2 c3)) s.val && ble (Nat.add (dlvN (re s t c0 c1 c2 c3) t) 1) 8 &&
+    ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 0)) 1) (Nat.add c0 8) &&
+    ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 1)) 1) (Nat.add c1 8) &&
+    ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 2)) 1) (Nat.add c2 8) &&
+    ble (Nat.add (dlvN (re s t c0 c1 c2 c3) (nb t 3)) 1) (Nat.add c3 8)
 
 /-- Kind 1: the Farkas certificate over the slot facts and the bound is valid. -/
 def ok1 (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : Bool :=
@@ -352,7 +359,7 @@ def ruleOK (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) : Bool :=
 /-- Every pattern of slack classes that can occur at the maximal potential t has a valid rule. -/
 def rulesOK (t : Fin 14) : Bool :=
   (List.range 3).all fun c0 => (List.range 3).all fun c1 => (List.range 3).all fun c2 => (List.range 3).all fun c3 =>
-    !adm t c0 c1 c2 c3 || (List.finRange 20).all fun s => !repB s t || ruleOK s t c0 c1 c2 c3
+    !adm t c0 c1 c2 c3 || (finRange 20).all fun s => !repB s t || ruleOK s t c0 c1 c2 c3
 
 /-- The side certificates and the edge tables. The kernel decisions are definitions, which the
 elaborator checks one after another, and the large ones come in pieces (one per potential or class):
@@ -458,11 +465,11 @@ theorem far_ok (s : Fin 20) (t j : Fin 14) (hrep : repB s t = true) (hjt : j ≠
     farXY t j = true ∧ farC s t j = true := by
   have h := farsOK_all t
   unfold farsOK at h
-  simp only [List.all_eq_true, List.mem_finRange, forall_const] at h
+  simp only [all_eq_true, mem_finRange, forall_const] at h
   have hn : nonadj t j = true := by simp [nonadj, hjt, hjn]
   have h' := h j
   rw [hn] at h'
-  simp only [Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true, List.mem_finRange,
+  simp only [Bool.not_true, Bool.false_or, and_eq_true, all_eq_true, mem_finRange,
     forall_const] at h'
   have h2 := h'.2 s
   rw [hrep] at h2
@@ -474,19 +481,16 @@ theorem side_ok (s : Fin 20) (t : Fin 14) (kl kr : Fin 4) (i : ℕ) (hrep : repB
     (hl : real t kl = true) (hr : real t kr = true) : sideXY t kl kr i = true ∧ sideC s t kl kr i = true := by
   have h := tables_ok.1
   unfold sidesOK at h
-  simp only [List.all_eq_true, List.mem_finRange, forall_const] at h
+  simp only [all_eq_true, mem_finRange, forall_const] at h
   have h' := h t
   rw [hsp] at h'
-  simp only [Bool.not_true, Bool.false_or, Bool.and_eq_true] at h'
+  simp only [Bool.not_true, Bool.false_or, and_eq_true] at h'
   have key : sideOK t kl kr i = true := by
     rcases hi with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-    · exact h'.1.1.1
-    · exact h'.1.1.2
-    · exact h'.1.2
-    · exact h'.2
+    exacts [h'.1.1.1, h'.1.1.2, h'.1.2, h'.2]
   unfold sideOK at key
   rw [hl, hr] at key
-  simp only [Bool.and_self, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true, List.mem_finRange,
+  simp only [Bool.and_self, Bool.not_true, Bool.false_or, and_eq_true, all_eq_true, mem_finRange,
     forall_const] at key
   have h2 := key.2 s
   rw [hrep] at h2
@@ -496,10 +500,10 @@ theorem rule_ok (s : Fin 20) (t : Fin 14) (c0 c1 c2 c3 : ℕ) (hrep : repB s t =
     (ha : adm t c0 c1 c2 c3 = true) : ruleOK s t c0 c1 c2 c3 = true := by
   have h := rulesOK_all t
   unfold rulesOK at h
-  simp only [List.all_eq_true, List.mem_range] at h
+  simp only [all_eq_true, List.mem_range] at h
   have h' := h c0 h0 c1 h1 c2 h2 c3 h3
   rw [ha] at h'
-  simp only [Bool.not_true, Bool.false_or, List.all_eq_true, List.mem_finRange, forall_const] at h'
+  simp only [Bool.not_true, Bool.false_or, all_eq_true, mem_finRange, forall_const] at h'
   have h4 := h' s
   rw [hrep] at h4
   simpa using h4
@@ -510,7 +514,7 @@ theorem dlOKl_spec : ∀ (l : List (Fin 20 × Fin 20 × ℤ × ℤ)) (p : ℕ), 
       ∀ j, dlv (p + i) j = dl l[i] j ∧ dl l[i] j ≤ 1 ∧ -dl l[i] j ≤ 1
   | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
   | e :: l, p, h, i, hi => by
-    simp only [dlOKl, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_finRange, forall_const] at h
+    simp only [dlOKl, and_eq_true, decide_eq_true_eq, all_eq_true, mem_finRange, forall_const] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
     cases i with
     | zero => exact ⟨h1, h2⟩
@@ -542,14 +546,14 @@ theorem E_move : ∀ e ∈ E, e.2.2.1 ≠ 0 ∨ e.2.2.2 ≠ 0 ∨ e.1 ≠ e.2.1 
 
 theorem adj_of_mem (e : Fin 20 × Fin 20 × ℤ × ℤ) (he : e ∈ E) (x y : ℤ) :
     G.Adj (x, y, e.1) (x + e.2.2.1, y + e.2.2.2, e.2.1) := by
-  rw [G, SimpleGraph.fromRel_adj]
+  rw [G, fromRel_adj]
   refine ⟨?_, Or.inl ⟨e, he, rfl, rfl, rfl, rfl⟩⟩
   intro h
   simp only [Prod.mk.injEq] at h
   rcases E_move e he with h' | h' | h' <;> omega
 
 theorem lip (u w : V) (h : G.Adj u w) : F w ≤ F u + 1 := by
-  rw [G, SimpleGraph.fromRel_adj] at h
+  rw [G, fromRel_adj] at h
   obtain ⟨-, h | h⟩ := h
   · obtain ⟨e, he, h1, h2, h3, h4⟩ := h
     obtain ⟨x, y, s⟩ := u
@@ -633,7 +637,7 @@ theorem far_step (s : Fin 20) (t : Fin 14) (x y : ℤ) (h : F (x, y, s) = pot (x
       simp only [real, decide_eq_true_eq, not_not] at hr
       rw [hc k, hr, sub_self]
       rfl
-    simp only [padOK, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
+    simp only [padOK, and_eq_true, or_eq_true, decide_eq_true_eq]
     exact ⟨⟨⟨hk 0, hk 1⟩, hk 2⟩, hk 3⟩
   have hadm : adm t (c 0) (c 1) (c 2) (c 3) = true := by
     unfold adm
@@ -645,8 +649,8 @@ theorem far_step (s : Fin 20) (t : Fin 14) (x y : ℤ) (h : F (x, y, s) = pot (x
     cases hr : closeR t (c 2) (c 3)
     · rfl
     exfalso
-    simp only [closeL, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hl
-    simp only [closeR, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hr
+    simp only [closeL, or_eq_true, and_eq_true, decide_eq_true_eq] at hl
+    simp only [closeR, or_eq_true, and_eq_true, decide_eq_true_eq] at hr
     rcases hl with ⟨hl, hl1⟩ | ⟨hl, hl1⟩ <;> rcases hr with ⟨hr, hr1⟩ | ⟨hr, hr1⟩
     · obtain ⟨hxy, hc0⟩ := side_ok s t 0 2 0 hrep hsp (Or.inl ⟨rfl, rfl, rfl⟩) hl hr
       exact side s t 0 2 0 hxy hc0 x y (by have := e 0 hl1; omega) (by have := e 2 hr1; omega) h hF
@@ -660,7 +664,7 @@ theorem far_step (s : Fin 20) (t : Fin 14) (x y : ℤ) (h : F (x, y, s) = pot (x
   unfold ruleOK at hv
   split_ifs at hv with k0 k1 k2
   · -- an edge that descends
-    simp only [ok0, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.ble_eq, Nat.add_eq, and_assoc] at hv
+    simp only [ok0, and_eq_true, blt_eq, beq_eq, ble_eq, add_eq, and_assoc] at hv
     obtain ⟨hlen, hsrc, hdiN, hd0, hd1, hd2, hd3⟩ := hv
     have hdi : dlv (re s t (c 0) (c 1) (c 2) (c 3)) t ≤ -1 := by
       unfold dlv
@@ -709,11 +713,6 @@ theorem far_step (s : Fin 20) (t : Fin 14) (x y : ℤ) (h : F (x, y, s) = pot (x
     simp only [pot] at e1
     exact (dvd_contra x y _ _ _ _ ha hb hcc (by simp only [dA, dB, dC]; linear_combination e1)).elim
 
-theorem far_step' (v : V) (t : Fin 14) (h : F v = pot v t) (hF : R0c v.2.2 < F v) (hrep : repB v.2.2 t = true) :
-    ∃ w, G.Adj v w ∧ F w + 1 = F v := by
-  obtain ⟨x, y, s⟩ := v
-  exact far_step s t x y h hF hrep
-
 def rep_all_dec : PLift ((∀ s t, repB s t = true) ∧ ∀ s, repC s = true) := ⟨by
   decide +kernel⟩
 
@@ -752,26 +751,26 @@ def BYn (s : Fin 20) : ℕ := tgetN 512158249386096284 3 s.val
 theorem nb_c0 : ∀ s : Fin 20, 0 < 1 * (Cc s 13 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 4 * ((BXn s : ℤ) + 1) := by
   decide +kernel
 
-theorem sb_c0 : ∀ s : Fin 20, 0 < 1 * (Cc s 13 - (4)) + 0 * (Cc s 0 - (4)) + 0 * (Cc s 0 - (4)) + 4 * (2) := by
-  decide +kernel
+theorem ckm1 (ν2 : _) (ν3 : _) (ν5 : _) (ν6 : _) (ν11 : _) (h : ∀ s : Fin 20, 0 < ν2 * (Cc s ν3 - (4)) + ν5 * (Cc s ν6 - (4)) + 0 * (Cc s 0 - (4)) + ν11 * (2) := by
+    decide +kernel) :
+    ∀ s : Fin 20, 0 < ν2 * (Cc s ν3 - (4)) + ν5 * (Cc s ν6 - (4)) + 0 * (Cc s 0 - (4)) + ν11 * (2) := h
+
+def sb_c0 := ckm1 1 13 0 0 4
 
 theorem nb_c1 : ∀ s : Fin 20, 0 < 1 * (Cc s 6 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 4 * ((BXn s : ℤ) + 1) := by
   decide +kernel
 
-theorem sb_c1 : ∀ s : Fin 20, 0 < 1 * (Cc s 6 - (4)) + 0 * (Cc s 0 - (4)) + 0 * (Cc s 0 - (4)) + 4 * (2) := by
-  decide +kernel
+def sb_c1 := ckm1 1 6 0 0 4
 
 theorem nb_c2 : ∀ s : Fin 20, 0 < 4 * (Cc s 2 - (R0c s)) + 1 * (Cc s 5 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 26 * ((BYn s : ℤ) + 1) := by
   decide +kernel
 
-theorem sb_c2 : ∀ s : Fin 20, 0 < 4 * (Cc s 4 - (4)) + 3 * (Cc s 13 - (4)) + 0 * (Cc s 0 - (4)) + 16 * (2) := by
-  decide +kernel
+def sb_c2 := ckm1 4 4 3 13 16
 
 theorem nb_c3 : ∀ s : Fin 20, 0 < 1 * (Cc s 9 - (R0c s)) + 1 * (Cc s 10 - (R0c s)) + 0 * (Cc s 0 - (R0c s)) + 12 * ((BYn s : ℤ) + 1) := by
   decide +kernel
 
-theorem sb_c3 : ∀ s : Fin 20, 0 < 4 * (Cc s 9 - (4)) + 1 * (Cc s 13 - (4)) + 0 * (Cc s 0 - (4)) + 24 * (2) := by
-  decide +kernel
+def sb_c3 := ckm1 4 9 1 13 24
 
 theorem nn_c : ∀ s : Fin 20, 0 < 4 * (Cc s 6 - (-1)) + 4 * (Cc s 13 - (-1)) + 0 * (Cc s 0 - (-1)) + 0 * (0) := by
   decide +kernel
@@ -781,20 +780,14 @@ theorem near_box (x y : ℤ) (s : Fin 20) (hF : F (x, y, s) ≤ R0c s) :
     -(BXn s : ℤ) ≤ x ∧ x ≤ BXn s ∧ -(BYn s : ℤ) ≤ y ∧ y ≤ BYn s := by
   have u := fun k => (le_F (x, y, s) k).trans hF
   refine ⟨?_, ?_, ?_, ?_⟩ <;> by_contra hc
-  · exact farkas_ub x y s 13 0 0 (R0c s) 1 0 0 (1) (0) ((BXn s : ℤ) + 1) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c0 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 6 0 0 (R0c s) 1 0 0 (-1) (0) ((BXn s : ℤ) + 1) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c1 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 2 5 0 (R0c s) 4 1 0 (0) (1) ((BYn s : ℤ) + 1) 26 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c2 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 9 10 0 (R0c s) 1 1 0 (0) (-1) ((BYn s : ℤ) + 1) 12 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c3 s⟩ (u _) (u _) (u _) (by omega)
+  exacts [farkas_ub x y s 13 0 0 (R0c s) 1 0 0 (1) (0) ((BXn s : ℤ) + 1) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c0 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 6 0 0 (R0c s) 1 0 0 (-1) (0) ((BXn s : ℤ) + 1) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c1 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 2 5 0 (R0c s) 4 1 0 (0) (1) ((BYn s : ℤ) + 1) 26 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c2 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 9 10 0 (R0c s) 1 1 0 (0) (-1) ((BYn s : ℤ) + 1) 12 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, nb_c3 s⟩ (u _) (u _) (u _) (by omega)]
 
 /-- Every vertex with F at most 4 lies in the cells |x| ≤ 1, |y| ≤ 1. -/
 theorem small_box (x y : ℤ) (s : Fin 20) (hF : F (x, y, s) ≤ 4) :
     -1 ≤ x ∧ x ≤ 1 ∧ -1 ≤ y ∧ y ≤ 1 := by
   have u := fun k => (le_F (x, y, s) k).trans hF
   refine ⟨?_, ?_, ?_, ?_⟩ <;> by_contra hc
-  · exact farkas_ub x y s 13 0 0 (4) 1 0 0 (1) (0) (2) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c0 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 6 0 0 (4) 1 0 0 (-1) (0) (2) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c1 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 4 13 0 (4) 4 3 0 (0) (1) (2) 16 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c2 s⟩ (u _) (u _) (u _) (by omega)
-  · exact farkas_ub x y s 9 13 0 (4) 4 1 0 (0) (-1) (2) 24 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c3 s⟩ (u _) (u _) (u _) (by omega)
+  exacts [farkas_ub x y s 13 0 0 (4) 1 0 0 (1) (0) (2) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c0 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 6 0 0 (4) 1 0 0 (-1) (0) (2) 4 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c1 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 4 13 0 (4) 4 3 0 (0) (1) (2) 16 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c2 s⟩ (u _) (u _) (u _) (by omega), farkas_ub x y s 9 13 0 (4) 4 1 0 (0) (-1) (2) 24 ⟨by norm_num, by norm_num, by norm_num, by norm_num, by decide +kernel, by decide +kernel, sb_c3 s⟩ (u _) (u _) (u _) (by omega)]
 
 theorem F_nonneg (v : V) : 0 ≤ F v := by
   obtain ⟨x, y, s⟩ := v
@@ -874,8 +867,8 @@ theorem O_ok : ∀ o ∈ O, F o.1 < 4 ∧ 0 ≤ fv o.1 ∧ fv o.1 < 4 ∧ ∀ e 
   change Ook i = true at h
   unfold Ook OokB at h
   rw [List.getD_eq_getElem _ _ hi] at h
-  simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not,
-    List.all_eq_true] at h
+  simp only [and_eq_true, or_eq_true, Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not,
+    all_eq_true] at h
   obtain ⟨⟨h1, h2, h3⟩, h4⟩ := h
   refine ⟨h1, h2, h3, fun e he => ⟨fun hc => ?_, fun hc => ?_⟩⟩
   · exact (h4 e he).1.resolve_left (not_not.2 hc)
@@ -884,7 +877,7 @@ theorem O_ok : ∀ o ∈ O, F o.1 < 4 ∧ 0 ≤ fv o.1 ∧ fv o.1 < 4 ∧ ∀ e 
 theorem adj_cases (u w : V) (h : G.Adj u w) : ∃ e ∈ E,
     (e.1 = u.2.2 ∧ w = (u.1 + e.2.2.1, u.2.1 + e.2.2.2, e.2.1)) ∨
     (e.2.1 = u.2.2 ∧ w = (u.1 - e.2.2.1, u.2.1 - e.2.2.2, e.1)) := by
-  rw [G, SimpleGraph.fromRel_adj] at h
+  rw [G, fromRel_adj] at h
   obtain ⟨x, y, s⟩ := u
   obtain ⟨x', y', s'⟩ := w
   obtain ⟨-, ⟨e, he, h1, h2, h3, h4⟩ | ⟨e, he, h1, h2, h3, h4⟩⟩ := h
@@ -942,8 +935,8 @@ def kpN (s : Fin 20) (i : Fin 14) : ℕ := tgetN 1867442355770137644678478422986
 def kmN (s : Fin 20) (i : Fin 14) : ℕ := tgetN 49383199338378907212142616591329262785778722368971170505505542081285721919102058032803903106373322332156564509669157241457597636166569102648330953763834246550733129306081452422464171973160031821837143581747894226631228036410882025045043609755769312744976277721247820662220646512245613271889982226550333654928514067734601374489043342740804717213197059643940572838618667964288283420025944195241509524125850089108974020740925565942161062583180547713137252316747043103469008705691024680175377504551305216 6 (Nat.add (Nat.mul s.val 14) i.val)
 
 def pqOK : Bool :=
-  (List.finRange 14).all fun i => decide ((apN i : ℤ) - amN i = Ac i ∧ (bpN i : ℤ) - bmN i = Bc i) &&
-    (List.finRange 20).all fun s => decide ((kpN s i : ℤ) - kmN s i = Cc s i - Ac i * BXn s - Bc i * BYn s)
+  (finRange 14).all fun i => decide ((apN i : ℤ) - amN i = Ac i ∧ (bpN i : ℤ) - bmN i = Bc i) &&
+    (finRange 20).all fun s => decide ((kpN s i : ℤ) - kmN s i = Cc s i - Ac i * BXn s - Bc i * BYn s)
 
 def pq_ok_dec : PLift (pqOK = true) := ⟨by
   decide +kernel⟩
@@ -960,26 +953,26 @@ theorem potPQ_val (s : Fin 20) (a b : ℕ) (i : Fin 14) :
     (potP s a b i : ℤ) - potQ s a b i = pot ((a : ℤ) - BXn s, (b : ℤ) - BYn s, s) i := by
   have h := pq_ok
   unfold pqOK at h
-  simp only [List.all_eq_true, List.mem_finRange, Bool.and_eq_true, decide_eq_true_eq, forall_const] at h
+  simp only [all_eq_true, mem_finRange, and_eq_true, decide_eq_true_eq, forall_const] at h
   obtain ⟨⟨hA, hB⟩, hK⟩ := h i
   have hK' := hK s
-  simp only [potP, potQ, pot, Nat.add_eq, Nat.mul_eq]
+  simp only [potP, potQ, pot, add_eq, mul_eq]
   push_cast
   linear_combination (a : ℤ) * hA + (b : ℤ) * hB + hK'
 
 /-- The larger of the differences p.1 - p.2 and q.1 - q.2, as a pair. -/
-def pmax (p q : ℕ × ℕ) : ℕ × ℕ := cond (Nat.ble (Nat.add p.1 q.2) (Nat.add q.1 p.2)) q p
+def pmax (p q : ℕ × ℕ) : ℕ × ℕ := cond (ble (Nat.add p.1 q.2) (Nat.add q.1 p.2)) q p
 
 theorem pmax_val (p q : ℕ × ℕ) :
     ((pmax p q).1 : ℤ) - (pmax p q).2 = max ((p.1 : ℤ) - p.2) ((q.1 : ℤ) - q.2) := by
   unfold pmax
-  cases h : Nat.ble (Nat.add p.1 q.2) (Nat.add q.1 p.2)
+  cases h : ble (Nat.add p.1 q.2) (Nat.add q.1 p.2)
   · have h' : ¬ Nat.add p.1 q.2 ≤ Nat.add q.1 p.2 := fun hc =>
       absurd (Nat.ble_eq_true_of_le hc) (by rw [h]; decide)
-    simp only [cond_false, Nat.add_eq] at h' ⊢
+    simp only [cond_false, add_eq] at h' ⊢
     omega
   · have h' := Nat.le_of_ble_eq_true h
-    simp only [cond_true, Nat.add_eq] at h' ⊢
+    simp only [cond_true, add_eq] at h' ⊢
     omega
 
 /-- F at the cell (a, b) of the near box of class s, and at the end of the edge at position p from
@@ -1007,7 +1000,7 @@ theorem FPn_val (s : Fin 20) (a b p : ℕ) (hp : p < 88) (hs : srcv p = s.val) :
     have hsh := shift ((a : ℤ) - BXn s) ((b : ℤ) - BYn s) e i
     rw [hs', ht', h3, h4] at hsh
     rw [hsh, ← potPQ_val, ← h5 i]
-    simp only [dlv, Nat.add_eq]
+    simp only [dlv, add_eq]
     push_cast
     ring
   simp only [FPn, F, pmax_val, key]
@@ -1016,12 +1009,12 @@ theorem FPn_val (s : Fin 20) (a b p : ℕ) (hp : p < 88) (hs : srcv p = s.val) :
 there: by the pairs off the cells of O. -/
 def fvN (s : Fin 20) (a b : ℕ) : ℤ :=
   if obox ((a : ℤ) - BXn s) ((b : ℤ) - BYn s) then fv ((a : ℤ) - BXn s, (b : ℤ) - BYn s, s)
-  else Int.subNatNat (FP s a b).1 (FP s a b).2
+  else subNatNat (FP s a b).1 (FP s a b).2
 
 def fvNn (s : Fin 20) (a b p : ℕ) : ℤ :=
   if obox ((a : ℤ) - BXn s + dxv p) ((b : ℤ) - BYn s + dyv p) then
     fv ((a : ℤ) - BXn s + dxv p, (b : ℤ) - BYn s + dyv p, tgtF p)
-  else Int.subNatNat (FPn s a b p).1 (FPn s a b p).2
+  else subNatNat (FPn s a b p).1 (FPn s a b p).2
 
 theorem fvN_eq (s : Fin 20) (a b : ℕ) : fvN s a b = fv ((a : ℤ) - BXn s, (b : ℤ) - BYn s, s) := by
   unfold fvN
@@ -1067,9 +1060,9 @@ def nearE (s : Fin 20) (a b : ℕ) : ℕ := tgetN (nearT s.val) 7 (a * (2 * BYn 
 /-- The near check of class s. -/
 def nearOK (s : Fin 20) : Bool :=
   !repC s || (List.range (2 * BXn s + 1)).all fun a => (List.range (2 * BYn s + 1)).all fun b =>
-    Nat.blt (Nat.add (R0N s) (FP s a b).2) (FP s a b).1 ||
-      (Nat.beq a (BXn s) && Nat.beq b (BYn s) && Nat.beq s.val 2) ||
-      (Nat.blt (nearE s a b) 88 && Nat.beq (srcv (nearE s a b)) s.val &&
+    blt (Nat.add (R0N s) (FP s a b).2) (FP s a b).1 ||
+      (beq a (BXn s) && beq b (BYn s) && beq s.val 2) ||
+      (blt (nearE s a b) 88 && beq (srcv (nearE s a b)) s.val &&
         decide (fvNn s a b (nearE s a b) + 1 = fvN s a b))
 
 def nearOK0_dec : PLift (nearOK 0 = true) := ⟨by
@@ -1147,11 +1140,11 @@ theorem near_desc_rep (v : V) (hF : F v ≤ R0c v.2.2) (hv : v ≠ v0) (hrep : r
   have h1 := nearOK_all s
   unfold nearOK at h1
   rw [hrep] at h1
-  simp only [Bool.not_true, Bool.false_or, List.all_eq_true, List.mem_range] at h1
+  simp only [Bool.not_true, Bool.false_or, all_eq_true, List.mem_range] at h1
   have h' := h1 (x + BXn s).toNat (by omega) (y + BYn s).toNat (by omega)
   have ex : (((x + BXn s).toNat : ℕ) : ℤ) - BXn s = x := by omega
   have ey : (((y + BYn s).toNat : ℕ) : ℤ) - BYn s = y := by omega
-  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Nat.blt_eq, Nat.beq_eq, Nat.add_eq] at h'
+  simp only [or_eq_true, and_eq_true, decide_eq_true_eq, blt_eq, beq_eq, add_eq] at h'
   rcases h' with (h2 | ⟨⟨h2, h3⟩, h4⟩) | ⟨⟨hlt, hs⟩, hfe⟩
   · have hv' := FP_val s (x + BXn s).toNat (y + BYn s).toNat
     rw [ex, ey] at hv'
@@ -1247,16 +1240,12 @@ theorem dist_eq (v : V) : G.dist v0 v = (fv v).toNat := by
     show (fv w).toNat + 1 = (fv v).toNat
     omega
 
-/-- Off the list O the graph distance from v0 is the largest potential. -/
-theorem dist_eq_F (v : V) (hv : ∀ o ∈ O, o.1 ≠ v) : G.dist v0 v = (F v).toNat := by
-  rw [dist_eq v, fv_of v hv]
-
 /-- From n = 4 on, the coordination sequence counts the level set F = n. -/
-theorem a_eq_F (n : ℕ) (hn : 4 ≤ n) : a n = Set.ncard {v : V | (F v).toNat = n} := by
+theorem a_eq_F (n : ℕ) (hn : 4 ≤ n) : a n = ncard {v : V | (F v).toNat = n} := by
   unfold a
   congr 1
   ext v
-  simp only [Set.mem_ofPred_eq]
+  simp only [mem_ofPred_eq]
   rw [dist_eq v]
   by_cases hv : ∃ o ∈ O, o.1 = v
   · obtain ⟨o, ho, rfl⟩ := hv
@@ -1267,13 +1256,13 @@ theorem a_eq_F (n : ℕ) (hn : 4 ≤ n) : a n = Set.ncard {v : V | (F v).toNat =
 
 /-- The cells |x| ≤ 1, |y| ≤ 1 of class s. -/
 def boxS (s : Fin 20) : Finset V :=
-  (Finset.range 3 ×ˢ Finset.range 3).map
+  (range 3 ×ˢ range 3).map
     ⟨fun p => ((p.1 : ℤ) - 1, (p.2 : ℤ) - 1, s), fun a b h => by
       simp only [Prod.mk.injEq] at h
       exact Prod.ext (by omega) (by omega)⟩
 
 theorem boxS_cls (s : Fin 20) (v : V) (h : v ∈ boxS s) : v.2.2 = s := by
-  rw [boxS, Finset.mem_map] at h
+  rw [boxS, mem_map] at h
   obtain ⟨p, -, rfl⟩ := h
   rfl
 
@@ -1290,9 +1279,9 @@ theorem mem_boxS (v : V) (h : (fv v).toNat ≤ 4) : v ∈ boxS v.2.2 := by
     have := F_nonneg (x, y, s)
     omega
   obtain ⟨h1, h2, h3, h4⟩ := small_box x y s hb
-  rw [boxS, Finset.mem_map]
+  rw [boxS, mem_map]
   refine ⟨((x + 1).toNat, (y + 1).toNat), ?_, ?_⟩
-  · simp only [Finset.mem_product, Finset.mem_range]
+  · simp only [mem_product, mem_range]
     omega
   · show ((((x + 1).toNat : ℕ) : ℤ) - 1, (((y + 1).toNat : ℕ) : ℤ) - 1, s) = (x, y, s)
     rw [Prod.mk.injEq, Prod.mk.injEq]
@@ -1300,24 +1289,24 @@ theorem mem_boxS (v : V) (h : (fv v).toNat ≤ 4) : v ∈ boxS v.2.2 := by
 
 /-- Up to n = 4, a n counts the cells of the boxes where fv = n. -/
 theorem a_small (n : ℕ) (hn : n ≤ 4) : a n = ∑ s : Fin 20, ((boxS s).filter fun v => (fv v).toNat = n).card := by
-  have hd : ((Finset.univ : Finset (Fin 20)) : Set (Fin 20)).PairwiseDisjoint
+  have hd : ((univ : Finset (Fin 20)) : Set (Fin 20)).PairwiseDisjoint
       fun s => (boxS s).filter fun v => (fv v).toNat = n := by
     intro s _ t _ hst
     show Disjoint _ _
     rw [Finset.disjoint_left]
     intro v hv hv'
-    exact hst ((boxS_cls s v (Finset.mem_filter.1 hv).1).symm.trans (boxS_cls t v (Finset.mem_filter.1 hv').1))
+    exact hst ((boxS_cls s v (mem_filter.1 hv).1).symm.trans (boxS_cls t v (mem_filter.1 hv').1))
   rw [← Finset.card_biUnion hd]
   unfold a
   rw [← Set.ncard_coe_finset]
   congr 1
   ext v
-  rw [Set.mem_ofPred_eq, Finset.mem_coe, Finset.mem_biUnion, dist_eq v]
+  rw [mem_ofPred_eq, Finset.mem_coe, Finset.mem_biUnion, dist_eq v]
   constructor
   · intro h
-    exact ⟨v.2.2, Finset.mem_univ _, Finset.mem_filter.2 ⟨mem_boxS v (by omega), h⟩⟩
+    exact ⟨v.2.2, mem_univ _, mem_filter.2 ⟨mem_boxS v (by omega), h⟩⟩
   · rintro ⟨s, -, hs⟩
-    exact (Finset.mem_filter.1 hs).2
+    exact (mem_filter.1 hs).2
 
 /-- The number of vertices of class s at distance n, for n < 4. -/
 def smallT (s : Fin 20) (n : ℕ) : ℕ := tgetN 366813851039661528841535203289867321164097979472 2 (Nat.add (Nat.mul s.val 4) n)
@@ -1396,10 +1385,10 @@ theorem small_vals : (List.range 4).map a = [1, 4, 9, 14] := by
     intro n hn
     rw [List.mem_range] at hn
     rw [a_small n (by omega)]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
+    refine sum_congr rfl (fun s _ => ?_)
     have h := smallOK_all s
     unfold smallOK at h
-    rw [List.all_eq_true] at h
+    rw [all_eq_true] at h
     exact of_decide_eq_true (h n (List.mem_range.2 hn))
   rw [List.map_congr_left hc]
   decide +kernel
@@ -1422,7 +1411,7 @@ quotients (`cnt_eq_S`), and shifting n by 420 moves every quotient by an integer
 namespace Count
 
 /-- Field k of the B-bit fields packed in T. -/
-def ctabN (T B k : ℕ) : ℕ := Nat.mod (Nat.shiftRight T (Nat.mul B k)) (Nat.pow 2 B)
+def ctabN (T B k : ℕ) : ℕ := Nat.mod (shiftRight T (Nat.mul B k)) (Nat.pow 2 B)
 
 /-- f 0 && ... && f (n - 1), by the recursor of ℕ: the kernel's cheapest loop. -/
 noncomputable def allR (n : ℕ) (f : ℕ → Bool) : Bool := Nat.rec true (fun k acc => f k && acc) n
@@ -1432,7 +1421,7 @@ theorem allR_iff (n : ℕ) (f : ℕ → Bool) : allR n f = true ↔ ∀ k, k < n
   | zero => exact ⟨fun _ k hk => absurd hk (Nat.not_lt_zero k), fun _ => rfl⟩
   | succ n ih =>
     show (f n && allR n f) = true ↔ _
-    rw [Bool.and_eq_true, ih]
+    rw [and_eq_true, ih]
     constructor
     · rintro ⟨h1, h2⟩ k hk
       rcases Nat.lt_succ_iff_lt_or_eq.1 hk with h | h
@@ -1444,24 +1433,24 @@ theorem allR_iff (n : ℕ) (f : ℕ → Bool) : allR n f = true ↔ ∀ k, k < n
 /-- f 0 + ... + f (n - 1), by the recursor of ℕ. -/
 noncomputable def sumR (n : ℕ) (f : ℕ → ℕ) : ℕ := Nat.rec 0 (fun k acc => Nat.add (f k) acc) n
 
-theorem sumR_eq (n : ℕ) (f : ℕ → ℕ) : sumR n f = ∑ k ∈ Finset.range n, f k := by
+theorem sumR_eq (n : ℕ) (f : ℕ → ℕ) : sumR n f = ∑ k ∈ range n, f k := by
   induction n with
   | zero => rfl
   | succ n ih =>
     show Nat.add (f n) (sumR n f) = _
-    rw [Finset.sum_range_succ, ← ih, Nat.add_eq, Nat.add_comm]
+    rw [Finset.sum_range_succ, ← ih, add_eq, Nat.add_comm]
 
 /-- The largest of f 0, ..., f (n - 1), and 0 for n = 0, by the recursor of ℕ. -/
 noncomputable def maxR (n : ℕ) (f : ℕ → ℕ) : ℕ :=
-  Nat.rec 0 (fun k acc => cond (Nat.ble (f k) acc) acc (f k)) n
+  Nat.rec 0 (fun k acc => cond (ble (f k) acc) acc (f k)) n
 
 theorem maxR_succ (n : ℕ) (f : ℕ → ℕ) : maxR (n + 1) f = max (f n) (maxR n f) := by
-  show cond (Nat.ble (f n) (maxR n f)) (maxR n f) (f n) = _
-  cases hb : Nat.ble (f n) (maxR n f)
+  show cond (ble (f n) (maxR n f)) (maxR n f) (f n) = _
+  cases hb : ble (f n) (maxR n f)
   · have h : ¬ f n ≤ maxR n f := fun h => by
       rw [Nat.ble_eq_true_of_le h] at hb
       exact Bool.noConfusion hb
-    exact (max_eq_left (not_le.mp h).le).symm
+    exact (max_eq_left (not_le.1 h).le).symm
   · exact (max_eq_right (Nat.le_of_ble_eq_true hb)).symm
 
 theorem maxR_le (n : ℕ) (f : ℕ → ℕ) (c : ℕ) (h : ∀ k, k < n → f k ≤ c) : maxR n f ≤ c := by
@@ -1488,10 +1477,10 @@ theorem ndiv (x y : ℕ) : Nat.div x y = x / y := rfl
 /-- f a && ... && f (a + w - 1): one piece of a kernel check. -/
 noncomputable def allI (a w : ℕ) (f : ℕ → Bool) : Bool := allR w fun t => f (Nat.add a t)
 
-theorem allI_get (a w : ℕ) (f : ℕ → Bool) (h : allI a w f = true) (k : ℕ) (h1 : a ≤ k)
-    (h2 : k < a + w) : f k = true := by
+theorem allI_get (a w : ℕ) (f : ℕ → Bool) (h : allI a w f = true) (k : ℕ) (h1 : a ≤ k := by omega)
+    (h2 : k < a + w := by omega) : f k = true := by
   have := (allR_iff _ _).1 h (k - a) (by omega)
-  rwa [Nat.add_eq, Nat.add_sub_cancel' h1] at this
+  rwa [add_eq, Nat.add_sub_cancel' h1] at this
 
 /-- The potential tables of the distance part as natural numbers. -/
 def AW (i : ℕ) : ℕ := tgetN 19236625083766612 4 i
@@ -1611,9 +1600,7 @@ theorem fi_iff (v : V) (i : Fin 14) : fi v = i ↔ pot v i = F v ∧ ∀ j, j < 
   · rintro ⟨h1, h2⟩
     obtain ⟨g1, g2⟩ := fi_spec v
     rcases lt_trichotomy (fi v) i with h | h | h
-    · exact absurd g1 (ne_of_lt (h2 _ h))
-    · exact h
-    · exact absurd h1 (ne_of_lt (g2 _ h))
+    exacts [absurd g1 (ne_of_lt (h2 _ h)), h, absurd h1 (ne_of_lt (g2 _ h))]
 
 theorem ite01 (c : Prop) [Decidable c] : (0 : ℤ) ≤ (if c then 1 else 0) ∧ (if c then 1 else 0 : ℤ) ≤ 1 := by
   split_ifs <;> norm_num
@@ -1696,18 +1683,18 @@ def certC (s : Fin 20) (i j : Fin 14) : Prop :=
     cf0 i j * (13 - Cc s i)
 
 /-- j is i or a neighbour of i around the growth polygon. -/
-def nearB (i j : ℕ) : Bool := Nat.beq j i || Nat.beq j (nextF i) || Nat.beq j (prevF i)
+def nearB (i j : ℕ) : Bool := beq j i || beq j (nextF i) || beq j (prevF i)
 
 /-- certG in natural numbers: Ac = AW - 8, Bc = BW - 8, the negative terms moved across. -/
 def certGN (i j : ℕ) : Bool :=
-  Nat.beq (Nat.add (Nat.add (Nat.add (Nat.mul (cf1V (Nat.add j (Nat.mul 14 i))) (AW (prevF i))) (Nat.mul (cf2V (Nat.add j (Nat.mul 14 i))) (AW (nextF i)))) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (AW i))) (Nat.mul (cf0V (Nat.add j (Nat.mul 14 i))) 8))
+  beq (Nat.add (Nat.add (Nat.add (Nat.mul (cf1V (Nat.add j (Nat.mul 14 i))) (AW (prevF i))) (Nat.mul (cf2V (Nat.add j (Nat.mul 14 i))) (AW (nextF i)))) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (AW i))) (Nat.mul (cf0V (Nat.add j (Nat.mul 14 i))) 8))
       (Nat.add (Nat.mul (Nat.add (Nat.add (cf1V (Nat.add j (Nat.mul 14 i))) (cf2V (Nat.add j (Nat.mul 14 i)))) (cf0V (Nat.add j (Nat.mul 14 i)))) (AW i)) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (AW j))) &&
-    Nat.beq (Nat.add (Nat.add (Nat.add (Nat.mul (cf1V (Nat.add j (Nat.mul 14 i))) (BW (prevF i))) (Nat.mul (cf2V (Nat.add j (Nat.mul 14 i))) (BW (nextF i)))) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (BW i))) (Nat.mul (cf0V (Nat.add j (Nat.mul 14 i))) 8))
+    beq (Nat.add (Nat.add (Nat.add (Nat.mul (cf1V (Nat.add j (Nat.mul 14 i))) (BW (prevF i))) (Nat.mul (cf2V (Nat.add j (Nat.mul 14 i))) (BW (nextF i)))) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (BW i))) (Nat.mul (cf0V (Nat.add j (Nat.mul 14 i))) 8))
       (Nat.add (Nat.mul (Nat.add (Nat.add (cf1V (Nat.add j (Nat.mul 14 i))) (cf2V (Nat.add j (Nat.mul 14 i)))) (cf0V (Nat.add j (Nat.mul 14 i)))) (BW i)) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (BW j)))
 
 /-- certC in natural numbers: Cc = CW - 8, the negative terms moved across. -/
 def certCN (s i j : ℕ) : Bool :=
-  Nat.blt (Nat.add (Nat.mul (Nat.add (Nat.add (cf1V (Nat.add j (Nat.mul 14 i))) (cf2V (Nat.add j (Nat.mul 14 i)))) (cf0V (Nat.add j (Nat.mul 14 i)))) (CW s i)) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (CW s j)))
+  blt (Nat.add (Nat.mul (Nat.add (Nat.add (cf1V (Nat.add j (Nat.mul 14 i))) (cf2V (Nat.add j (Nat.mul 14 i)))) (cf0V (Nat.add j (Nat.mul 14 i)))) (CW s i)) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (CW s j)))
     (Nat.add (Nat.add (Nat.add (Nat.mul (cf1V (Nat.add j (Nat.mul 14 i))) (Nat.add (CW s (prevF i)) (ehV i))) (Nat.mul (cf2V (Nat.add j (Nat.mul 14 i))) (Nat.add (CW s (nextF i)) (ekV i)))) (Nat.mul (cf3V (Nat.add j (Nat.mul 14 i))) (CW s i))) (Nat.mul (cf0V (Nat.add j (Nat.mul 14 i))) 21))
 
 def certGK : PLift ((allR 14 fun i => allR 14 fun j => nearB i j || certGN i j) = true) :=
@@ -1729,12 +1716,10 @@ def certCK2 : PLift (allI 14 6 certS = true) :=
 
 theorem cert_ok (s : ℕ) (hs : s < 20) : certS s = true := by
   rcases (show s < 7 ∨ (7 ≤ s ∧ s < 14) ∨ 14 ≤ s by omega) with h | h | h
-  · exact allI_get _ _ _ certCK0.down s (by omega) (by omega)
-  · exact allI_get _ _ _ certCK1.down s (by omega) (by omega)
-  · exact allI_get _ _ _ certCK2.down s (by omega) (by omega)
+  exacts [allI_get _ _ _ certCK0.down s, allI_get _ _ _ certCK1.down s, allI_get _ _ _ certCK2.down s]
 
-theorem beq_ff (x y : ℕ) (h : x ≠ y) : Nat.beq x y = false := by
-  cases hb : Nat.beq x y
+theorem beq_ff (x y : ℕ) (h : x ≠ y) : beq x y = false := by
+  cases hb : beq x y
   · rfl
   · exact absurd (Nat.eq_of_beq_eq_true hb) h
 
@@ -1755,7 +1740,7 @@ theorem certG_ok (i j : Fin 14) (e1 : j ≠ i - 1) (e2 : j ≠ i) (e3 : j ≠ i 
   obtain ⟨b1, -⟩ := fin_next i
   have hk := (allR_iff _ _).1 ((allR_iff _ _).1 certGK.down i.val i.isLt) j.val j.isLt
   rw [near_false i j e1 e2 e3, Bool.false_or] at hk
-  simp only [certGN, Bool.and_eq_true, Nat.beq_eq, Nat.add_eq, Nat.mul_eq] at hk
+  simp only [certGN, and_eq_true, beq_eq, add_eq, mul_eq] at hk
   obtain ⟨hA, hB⟩ := hk
   have cA := congrArg (Nat.cast : ℕ → ℤ) hA
   have cB := congrArg (Nat.cast : ℕ → ℤ) hB
@@ -1772,8 +1757,8 @@ theorem certC_ok (s : Fin 20) (i j : Fin 14) (e1 : j ≠ i - 1) (e2 : j ≠ i) (
   obtain ⟨b1, b2⟩ := fin_next i
   have hk := (allR_iff _ _).1 ((allR_iff _ _).1 (cert_ok s.val s.isLt) i.val i.isLt) j.val j.isLt
   rw [near_false i j e1 e2 e3, Bool.false_or] at hk
-  simp only [certCN, Nat.blt_eq, Nat.add_eq, Nat.mul_eq] at hk
-  have ck := (Nat.cast_lt (α := ℤ)).mpr hk
+  simp only [certCN, blt_eq, add_eq, mul_eq] at hk
+  have ck := (Nat.cast_lt (α := ℤ)).2 hk
   push_cast at ck
   simp only [certC, cf1, cf2, cf3, cf0, a2, b2, C_W, a1, b1]
   ring_nf at ck ⊢
@@ -1870,19 +1855,19 @@ theorem par_piece (s : Fin 20) (i : Fin 14) (n u : ℤ) (hn : 13 ≤ n)
     (by rw [hi']; exact hh) (by rw [hi']; exact hk) f3 (by rw [hi']; exact hn)
 
 /-- The class constants lie in [-6, 6]: a natural-number check. -/
-def cbK : PLift ((allR 20 fun s => allR 14 fun i => Nat.ble (CW s i) 14 && Nat.ble 8 (Nat.add (CW s i) 6)) = true) :=
+def cbK : PLift ((allR 20 fun s => allR 14 fun i => ble (CW s i) 14 && ble 8 (Nat.add (CW s i) 6)) = true) :=
   ⟨by decide +kernel⟩
 
 theorem Cbound (s : Fin 20) (j : Fin 14) : -6 ≤ Cc s j ∧ Cc s j ≤ 6 := by
   have h := (allR_iff _ _).1 ((allR_iff _ _).1 cbK.down s.val s.isLt) j.val j.isLt
-  simp only [Bool.and_eq_true, Nat.ble_eq, Nat.add_eq] at h
+  simp only [and_eq_true, ble_eq, add_eq] at h
   rw [C_W]
   omega
 
 /-- The box that holds the sphere F = n. -/
 noncomputable def Bx (n : ℤ) : Finset V :=
-  Finset.Icc (-(1 * n + 6)) (1 * n + 6) ×ˢ
-    (Finset.Icc (-(1 * n + 6)) (1 * n + 6) ×ˢ Finset.univ)
+  Icc (-(1 * n + 6)) (1 * n + 6) ×ˢ
+    (Icc (-(1 * n + 6)) (1 * n + 6) ×ˢ univ)
 
 /-! Weighted pairs of facets whose gradients add up to a multiple of an axis direction. -/
 
@@ -1938,7 +1923,7 @@ theorem mem_Bx (v : V) (n : ℤ) (h : F v ≤ n) : v ∈ Bx n := by
   obtain ⟨x, y, s⟩ := v
   obtain ⟨b1, b2, b3, b4⟩ := coord_le x y s
   have h0 := F_nonneg (x, y, s)
-  simp only [Bx, Finset.mem_product, Finset.mem_Icc, Finset.mem_univ, and_true]
+  simp only [Bx, mem_product, mem_Icc, mem_univ, and_true]
   omega
 
 /-- The piece of the sphere F = n with class s and first maximal facet i. -/
@@ -1947,10 +1932,10 @@ noncomputable def PF (s : Fin 20) (i : Fin 14) (n : ℤ) : Finset V :=
 
 theorem piece_eq (s : Fin 20) (i : Fin 14) (n : ℤ) (hn : 13 ≤ n) :
     PF s i n = if (n - Cc s i) % gc i = 0 then
-      (Finset.Icc (lo s i n) (hi s i n)).image (par s i (lev s i n)) else ∅ := by
+      (Icc (lo s i n) (hi s i n)).image (par s i (lev s i n)) else ∅ := by
   split_ifs with hd
   · ext v
-    simp only [PF, Finset.mem_filter, Finset.mem_image, Finset.mem_Icc]
+    simp only [PF, mem_filter, Finset.mem_image, mem_Icc]
     constructor
     · rintro ⟨-, hs, hv⟩
       obtain ⟨h1, h2⟩ := (piece_iff v i n).1 hv
@@ -1987,19 +1972,19 @@ theorem card_piece (s : Fin 20) (i : Fin 14) (n : ℤ) (hn : 13 ≤ n) :
   · rfl
 
 /-- The number of points with F = n. -/
-noncomputable def cnt (n : ℤ) : ℕ := Set.ncard {v : V | F v = n}
+noncomputable def cnt (n : ℤ) : ℕ := ncard {v : V | F v = n}
 
 theorem cnt_eq_card (n : ℤ) : cnt n = ((Bx n).filter (fun v => F v = n)).card := by
   rw [cnt, ← Set.ncard_coe_finset]
   congr 1
   ext v
-  simp only [Set.mem_ofPred_eq, Finset.coe_filter]
+  simp only [mem_ofPred_eq, coe_filter]
   exact ⟨fun h => ⟨mem_Bx v n (le_of_eq h), h⟩, fun h => h.2⟩
 
 theorem cnt_eq_sum (n : ℤ) : cnt n = ∑ p : Fin 20 × Fin 14, (PF p.1 p.2 n).card := by
   rw [cnt_eq_card, Finset.card_eq_sum_card_fiberwise (f := fun v => (v.2.2, fi v))
-    (t := Finset.univ) (fun _ _ => Finset.mem_univ _)]
-  refine Finset.sum_congr rfl (fun p _ => ?_)
+    (t := univ) (fun _ _ => mem_univ _)]
+  refine sum_congr rfl (fun p _ => ?_)
   rw [PF, Finset.filter_filter]
   congr 1
   apply Finset.filter_congr
@@ -2069,7 +2054,7 @@ theorem S_shift (n : ℤ) : S (n + 420) = S n + Gs n := by
 
 theorem Gs_periodic (x q : ℤ) : Gs (x + 420 * q) = Gs x := by
   simp only [Gs]
-  refine Finset.sum_congr rfl (fun r _ => ?_)
+  refine sum_congr rfl (fun r _ => ?_)
   have e : x + 420 * q - Cc r.1 r.2 = (x - Cc r.1 r.2) + gc r.2 * (Lq r.2 * q) := by
     linear_combination q * (shift_ok r.2).1
   rw [e, Int.add_mul_emod_self_left]
@@ -2123,11 +2108,11 @@ def WK (s i : ℕ) : ℕ := ctabN 8158204353283723138957116426136746198430917873
 /-- The constants of every piece at the window start, a natural-number check. -/
 noncomputable def pieceOK : Bool :=
   allR 20 fun s => allR 14 fun i =>
-    Nat.blt (PP s i) (gcV i) &&
-    Nat.beq 21 (Nat.add (Nat.add (Nat.mul (gcV i) (QQ s i)) (PP s i)) (CW s i)) &&
-    Nat.beq (Nat.add (Nat.add (Nat.add (Nat.add (AH s i) (Nat.mul (uhMV i) (QQ s i))) (CW s (prevF i))) (ehV i)) (Nat.mul (uhMV i) (LqV i)))
+    blt (PP s i) (gcV i) &&
+    beq 21 (Nat.add (Nat.add (Nat.mul (gcV i) (QQ s i)) (PP s i)) (CW s i)) &&
+    beq (Nat.add (Nat.add (Nat.add (Nat.add (AH s i) (Nat.mul (uhMV i) (QQ s i))) (CW s (prevF i))) (ehV i)) (Nat.mul (uhMV i) (LqV i)))
       (Nat.add (Nat.add (Nat.mul (uhPV i) (QQ s i)) (CW s i)) (Nat.mul (dhV i) (WH s i))) &&
-    Nat.beq (Nat.add (Nat.add (Nat.add (Nat.add (AK s i) (Nat.mul (ukMV i) (QQ s i))) (CW s (nextF i))) (ekV i)) (Nat.mul (ukMV i) (LqV i)))
+    beq (Nat.add (Nat.add (Nat.add (Nat.add (AK s i) (Nat.mul (ukMV i) (QQ s i))) (CW s (nextF i))) (ekV i)) (Nat.mul (ukMV i) (LqV i)))
       (Nat.add (Nat.add (Nat.mul (ukPV i) (QQ s i)) (CW s i)) (Nat.mul (dkV i) (WK s i)))
 
 def pieceOK_eqK : PLift (pieceOK = true) :=
@@ -2145,7 +2130,7 @@ theorem piece_facts (s : Fin 20) (i : Fin 14) :
       (Cc s i - Cc s (i + 1) - (if i + 1 < i then 1 else 0)) + dk i * WK s.val i.val -
       (ukMV i.val : ℤ) * LqV i.val := by
   have h := (allR_iff _ _).1 ((allR_iff _ _).1 pieceOK_eq s.val s.isLt) i.val i.isLt
-  simp only [Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.add_eq, Nat.mul_eq] at h
+  simp only [and_eq_true, blt_eq, beq_eq, add_eq, mul_eq] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   obtain ⟨a1, a2⟩ := fin_prev i
   obtain ⟨b1, b2⟩ := fin_next i
@@ -2167,7 +2152,7 @@ theorem piece_facts (s : Fin 20) (i : Fin 14) :
 shifted by WH and WK, and the length plus WH + WK. -/
 def tauN (s i r : ℕ) : ℕ := Nat.div (Nat.add (PP s i) r) (gcV i)
 
-def divN (s i r : ℕ) : Bool := Nat.beq (Nat.mod (Nat.add (PP s i) r) (gcV i)) 0
+def divN (s i r : ℕ) : Bool := beq (Nat.mod (Nat.add (PP s i) r) (gcV i)) 0
 
 def numH (s i r : ℕ) : ℕ :=
   Nat.add (Nat.add (AH s i) (Nat.mul (uhPV i) (tauN s i r))) (Nat.mul (uhMV i) (Nat.sub (LqV i) (tauN s i r)))
@@ -2193,7 +2178,7 @@ theorem div_nat (s : Fin 20) (i : Fin 14) (r : ℕ) :
   obtain ⟨-, hQ, -, -⟩ := piece_facts s i
   rw [show (13 : ℤ) + r - Cc s i = ((PP s.val i.val + r : ℕ) : ℤ) + gc i * ((QQ s.val i.val : ℤ) - 0) by
     push_cast; linear_combination hQ, Int.add_mul_emod_self_left]
-  simp only [divN, Nat.beq_eq, Nat.add_eq, nmod]
+  simp only [divN, beq_eq, add_eq, nmod]
   rw [show gc i = ((gcV i.val : ℕ) : ℤ) from rfl, ← Int.natCast_emod, Nat.cast_eq_zero]
 
 theorem inner_nat (s : Fin 20) (i : Fin 14) (r : ℕ) (hr : r < 420) :
@@ -2210,18 +2195,18 @@ theorem inner_nat (s : Fin 20) (i : Fin 14) (r : ℕ) (hr : r < 420) :
       rw [show gc i = ((gcV i.val : ℕ) : ℤ) from rfl] at this
       exact_mod_cast this
     have hd' : (PP s.val i.val + r) % gcV i.val = 0 := by
-      simpa only [divN, Nat.beq_eq, Nat.add_eq, nmod] using hd
+      simpa only [divN, beq_eq, add_eq, nmod] using hd
     have hτ : tauN s.val i.val r ≤ LqV i.val := by
       have h2 : 420 = gcV i.val * LqV i.val := by
         rw [show gc i = ((gcV i.val : ℕ) : ℤ) from rfl, show Lq i = ((LqV i.val : ℕ) : ℤ) from rfl] at hL
         exact_mod_cast hL
-      simp only [tauN, Nat.add_eq, ndiv]
+      simp only [tauN, add_eq, ndiv]
       apply Nat.lt_succ_iff.1
       rw [Nat.div_lt_iff_lt_mul hg0, Nat.succ_eq_add_one]
       nlinarith
     have hτg : ((PP s.val i.val : ℕ) : ℤ) + r = gc i * (tauN s.val i.val r : ℤ) := by
       have := Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hd')
-      simp only [tauN, Nat.add_eq, ndiv]
+      simp only [tauN, add_eq, ndiv]
       rw [show gc i = ((gcV i.val : ℕ) : ℤ) from rfl]
       exact_mod_cast this.symm
     have hl : lev s i ((13 : ℤ) + r) = ((QQ s.val i.val : ℤ) - 0) + tauN s.val i.val r := by
@@ -2231,15 +2216,15 @@ theorem inner_nat (s : Fin 20) (i : Fin 14) (r : ℕ) (hr : r < 420) :
     have hkb : ka i (i + 1) = gc i - uk i := by linarith
     have kh : Rb s i (i - 1) ((13 : ℤ) + r) + (dhV i.val : ℤ) * (WH s.val i.val : ℤ) =
         (numH s.val i.val r : ℤ) := by
-      simp only [numH, Nat.add_eq, Nat.mul_eq, Nat.sub_eq]
-      push_cast [Nat.cast_sub hτ]
+      simp only [numH, add_eq, mul_eq, sub_eq]
+      push_cast [cast_sub hτ]
       rw [Rb, hl, hka]
       simp only [uh, dh] at hAh ⊢
       linear_combination hQ + hτg - hAh
     have kk : Rb s i (i + 1) ((13 : ℤ) + r) + (dkV i.val : ℤ) * (WK s.val i.val : ℤ) =
         (numK s.val i.val r : ℤ) := by
-      simp only [numK, Nat.add_eq, Nat.mul_eq, Nat.sub_eq]
-      push_cast [Nat.cast_sub hτ]
+      simp only [numK, add_eq, mul_eq, sub_eq]
+      push_cast [cast_sub hτ]
       rw [Rb, hl, hkb]
       simp only [uk, dk] at hAk ⊢
       linear_combination hQ + hτg - hAk
@@ -2251,7 +2236,7 @@ theorem inner_nat (s : Fin 20) (i : Fin 14) (r : ℕ) (hr : r < 420) :
       exact_mod_cast this
     rw [hi, lo, ← f2, ← f4, show dh i = ((dhV i.val : ℕ) : ℤ) from rfl,
       show dk i = ((dkV i.val : ℕ) : ℤ) from rfl, ediv_shift _ _ _ _ dh0 kh, ediv_shift _ _ _ _ dk0 kk]
-    simp only [lenN, wN, Nat.add_eq, ndiv]
+    simp only [lenN, wN, add_eq, ndiv]
     push_cast
     ring
   · rw [if_neg (fun h => hd ((div_nat s i r).1 h)), if_neg hd]
@@ -2281,275 +2266,187 @@ theorem b_shift (n : ℕ) (hn : 4 ≤ n) : b (n + 420) = b n + 2 * dv (n - 4) :=
     Nat.add_mul_div_left _ _ (by norm_num : 0 < 210)]
   ring
 
-/-- b on the residue class of 4 + j mod 210. -/
-theorem b_res (k j : ℕ) (hj : j < 210) : b (210 * k + (4 + j)) = dv j * k + tblV j := by
-  rw [b, if_neg (show ¬ (210 * k + (4 + j) < 4) by omega),
-    show 210 * k + (4 + j) - 4 = j + 210 * k by omega, dv, dv, Nat.add_mul_mod_self_left,
-    Nat.add_mul_div_left _ _ (by norm_num : 0 < 210), Nat.mod_eq_of_lt hj, Nat.div_eq_of_lt hj]
-  ring
-
 /-- The window at n = 13 + r: every piece length is nonnegative, the closed form agrees with b, and
 the growth over 420 terms agrees with the steps. -/
 noncomputable def periodR (r : ℕ) : Bool :=
-  (allR 20 fun s => allR 14 fun i => !divN s i r || Nat.ble (wN s i) (lenN s i r)) &&
-    Nat.beq (sumR 20 fun s => sumR 14 fun i => cond (divN s i r) (Nat.sub (lenN s i r) (wN s i)) 0)
+  (allR 20 fun s => allR 14 fun i => !divN s i r || ble (wN s i) (lenN s i r)) &&
+    beq (sumR 20 fun s => sumR 14 fun i => cond (divN s i r) (Nat.sub (lenN s i r) (wN s i)) 0)
       (b (Nat.add 13 r)) &&
-    Nat.beq (sumR 20 fun s => sumR 14 fun i => cond (divN s i r) (mhkV i) 0)
+    beq (sumR 20 fun s => sumR 14 fun i => cond (divN s i r) (mhkV i) 0)
       (Nat.mul 2 (dv (Nat.add 9 r)))
 
 /-! The window n = 13, ..., 432, checked by the kernel in pieces of consecutive levels. -/
 
-def periodK0 : PLift (allI 0 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+private def ckp1 (ν0 : _) (h : allI ν0 5 periodR = true := by decide +kernel) :
+    PLift (allI ν0 5 periodR = true) := ⟨h⟩
 
-def periodK1 : PLift (allI 5 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK0 := ckp1 0
 
-def periodK2 : PLift (allI 10 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK1 := ckp1 5
 
-def periodK3 : PLift (allI 15 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK2 := ckp1 10
 
-def periodK4 : PLift (allI 20 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK3 := ckp1 15
 
-def periodK5 : PLift (allI 25 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK4 := ckp1 20
 
-def periodK6 : PLift (allI 30 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK5 := ckp1 25
 
-def periodK7 : PLift (allI 35 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK6 := ckp1 30
 
-def periodK8 : PLift (allI 40 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK7 := ckp1 35
 
-def periodK9 : PLift (allI 45 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK8 := ckp1 40
 
-def periodK10 : PLift (allI 50 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK9 := ckp1 45
 
-def periodK11 : PLift (allI 55 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK10 := ckp1 50
 
-def periodK12 : PLift (allI 60 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK11 := ckp1 55
 
-def periodK13 : PLift (allI 65 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK12 := ckp1 60
 
-def periodK14 : PLift (allI 70 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK13 := ckp1 65
 
-def periodK15 : PLift (allI 75 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK14 := ckp1 70
 
-def periodK16 : PLift (allI 80 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK15 := ckp1 75
 
-def periodK17 : PLift (allI 85 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK16 := ckp1 80
 
-def periodK18 : PLift (allI 90 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK17 := ckp1 85
 
-def periodK19 : PLift (allI 95 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK18 := ckp1 90
 
-def periodK20 : PLift (allI 100 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK19 := ckp1 95
 
-def periodK21 : PLift (allI 105 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK20 := ckp1 100
 
-def periodK22 : PLift (allI 110 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK21 := ckp1 105
 
-def periodK23 : PLift (allI 115 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK22 := ckp1 110
 
-def periodK24 : PLift (allI 120 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK23 := ckp1 115
 
-def periodK25 : PLift (allI 125 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK24 := ckp1 120
 
-def periodK26 : PLift (allI 130 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK25 := ckp1 125
 
-def periodK27 : PLift (allI 135 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK26 := ckp1 130
 
-def periodK28 : PLift (allI 140 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK27 := ckp1 135
 
-def periodK29 : PLift (allI 145 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK28 := ckp1 140
 
-def periodK30 : PLift (allI 150 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK29 := ckp1 145
 
-def periodK31 : PLift (allI 155 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK30 := ckp1 150
 
-def periodK32 : PLift (allI 160 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK31 := ckp1 155
 
-def periodK33 : PLift (allI 165 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK32 := ckp1 160
 
-def periodK34 : PLift (allI 170 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK33 := ckp1 165
 
-def periodK35 : PLift (allI 175 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK34 := ckp1 170
 
-def periodK36 : PLift (allI 180 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK35 := ckp1 175
 
-def periodK37 : PLift (allI 185 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK36 := ckp1 180
 
-def periodK38 : PLift (allI 190 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK37 := ckp1 185
 
-def periodK39 : PLift (allI 195 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK38 := ckp1 190
 
-def periodK40 : PLift (allI 200 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK39 := ckp1 195
 
-def periodK41 : PLift (allI 205 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK40 := ckp1 200
 
-def periodK42 : PLift (allI 210 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK41 := ckp1 205
 
-def periodK43 : PLift (allI 215 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK42 := ckp1 210
 
-def periodK44 : PLift (allI 220 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK43 := ckp1 215
 
-def periodK45 : PLift (allI 225 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK44 := ckp1 220
 
-def periodK46 : PLift (allI 230 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK45 := ckp1 225
 
-def periodK47 : PLift (allI 235 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK46 := ckp1 230
 
-def periodK48 : PLift (allI 240 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK47 := ckp1 235
 
-def periodK49 : PLift (allI 245 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK48 := ckp1 240
 
-def periodK50 : PLift (allI 250 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK49 := ckp1 245
 
-def periodK51 : PLift (allI 255 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK50 := ckp1 250
 
-def periodK52 : PLift (allI 260 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK51 := ckp1 255
 
-def periodK53 : PLift (allI 265 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK52 := ckp1 260
 
-def periodK54 : PLift (allI 270 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK53 := ckp1 265
 
-def periodK55 : PLift (allI 275 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK54 := ckp1 270
 
-def periodK56 : PLift (allI 280 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK55 := ckp1 275
 
-def periodK57 : PLift (allI 285 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK56 := ckp1 280
 
-def periodK58 : PLift (allI 290 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK57 := ckp1 285
 
-def periodK59 : PLift (allI 295 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK58 := ckp1 290
 
-def periodK60 : PLift (allI 300 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK59 := ckp1 295
 
-def periodK61 : PLift (allI 305 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK60 := ckp1 300
 
-def periodK62 : PLift (allI 310 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK61 := ckp1 305
 
-def periodK63 : PLift (allI 315 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK62 := ckp1 310
 
-def periodK64 : PLift (allI 320 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK63 := ckp1 315
 
-def periodK65 : PLift (allI 325 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK64 := ckp1 320
 
-def periodK66 : PLift (allI 330 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK65 := ckp1 325
 
-def periodK67 : PLift (allI 335 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK66 := ckp1 330
 
-def periodK68 : PLift (allI 340 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK67 := ckp1 335
 
-def periodK69 : PLift (allI 345 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK68 := ckp1 340
 
-def periodK70 : PLift (allI 350 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK69 := ckp1 345
 
-def periodK71 : PLift (allI 355 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK70 := ckp1 350
 
-def periodK72 : PLift (allI 360 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK71 := ckp1 355
 
-def periodK73 : PLift (allI 365 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK72 := ckp1 360
 
-def periodK74 : PLift (allI 370 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK73 := ckp1 365
 
-def periodK75 : PLift (allI 375 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK74 := ckp1 370
 
-def periodK76 : PLift (allI 380 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK75 := ckp1 375
 
-def periodK77 : PLift (allI 385 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK76 := ckp1 380
 
-def periodK78 : PLift (allI 390 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK77 := ckp1 385
 
-def periodK79 : PLift (allI 395 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK78 := ckp1 390
 
-def periodK80 : PLift (allI 400 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK79 := ckp1 395
 
-def periodK81 : PLift (allI 405 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK80 := ckp1 400
 
-def periodK82 : PLift (allI 410 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK81 := ckp1 405
 
-def periodK83 : PLift (allI 415 5 periodR = true) :=
-  ⟨by decide +kernel⟩
+def periodK82 := ckp1 410
+
+def periodK83 := ckp1 415
 
 theorem period_facts (r : ℕ) (hr : r < 420) :
     (∀ s, s < 20 → ∀ i, i < 14 → divN s i r = true → wN s i ≤ lenN s i r) ∧
@@ -2557,91 +2454,8 @@ theorem period_facts (r : ℕ) (hr : r < 420) :
     (sumR 20 fun s => sumR 14 fun i => cond (divN s i r) (mhkV i) 0) = 2 * dv (9 + r) := by
   have h : periodR r = true := by
     rcases (show r < 5 ∨ (5 ≤ r ∧ r < 10) ∨ (10 ≤ r ∧ r < 15) ∨ (15 ≤ r ∧ r < 20) ∨ (20 ≤ r ∧ r < 25) ∨ (25 ≤ r ∧ r < 30) ∨ (30 ≤ r ∧ r < 35) ∨ (35 ≤ r ∧ r < 40) ∨ (40 ≤ r ∧ r < 45) ∨ (45 ≤ r ∧ r < 50) ∨ (50 ≤ r ∧ r < 55) ∨ (55 ≤ r ∧ r < 60) ∨ (60 ≤ r ∧ r < 65) ∨ (65 ≤ r ∧ r < 70) ∨ (70 ≤ r ∧ r < 75) ∨ (75 ≤ r ∧ r < 80) ∨ (80 ≤ r ∧ r < 85) ∨ (85 ≤ r ∧ r < 90) ∨ (90 ≤ r ∧ r < 95) ∨ (95 ≤ r ∧ r < 100) ∨ (100 ≤ r ∧ r < 105) ∨ (105 ≤ r ∧ r < 110) ∨ (110 ≤ r ∧ r < 115) ∨ (115 ≤ r ∧ r < 120) ∨ (120 ≤ r ∧ r < 125) ∨ (125 ≤ r ∧ r < 130) ∨ (130 ≤ r ∧ r < 135) ∨ (135 ≤ r ∧ r < 140) ∨ (140 ≤ r ∧ r < 145) ∨ (145 ≤ r ∧ r < 150) ∨ (150 ≤ r ∧ r < 155) ∨ (155 ≤ r ∧ r < 160) ∨ (160 ≤ r ∧ r < 165) ∨ (165 ≤ r ∧ r < 170) ∨ (170 ≤ r ∧ r < 175) ∨ (175 ≤ r ∧ r < 180) ∨ (180 ≤ r ∧ r < 185) ∨ (185 ≤ r ∧ r < 190) ∨ (190 ≤ r ∧ r < 195) ∨ (195 ≤ r ∧ r < 200) ∨ (200 ≤ r ∧ r < 205) ∨ (205 ≤ r ∧ r < 210) ∨ (210 ≤ r ∧ r < 215) ∨ (215 ≤ r ∧ r < 220) ∨ (220 ≤ r ∧ r < 225) ∨ (225 ≤ r ∧ r < 230) ∨ (230 ≤ r ∧ r < 235) ∨ (235 ≤ r ∧ r < 240) ∨ (240 ≤ r ∧ r < 245) ∨ (245 ≤ r ∧ r < 250) ∨ (250 ≤ r ∧ r < 255) ∨ (255 ≤ r ∧ r < 260) ∨ (260 ≤ r ∧ r < 265) ∨ (265 ≤ r ∧ r < 270) ∨ (270 ≤ r ∧ r < 275) ∨ (275 ≤ r ∧ r < 280) ∨ (280 ≤ r ∧ r < 285) ∨ (285 ≤ r ∧ r < 290) ∨ (290 ≤ r ∧ r < 295) ∨ (295 ≤ r ∧ r < 300) ∨ (300 ≤ r ∧ r < 305) ∨ (305 ≤ r ∧ r < 310) ∨ (310 ≤ r ∧ r < 315) ∨ (315 ≤ r ∧ r < 320) ∨ (320 ≤ r ∧ r < 325) ∨ (325 ≤ r ∧ r < 330) ∨ (330 ≤ r ∧ r < 335) ∨ (335 ≤ r ∧ r < 340) ∨ (340 ≤ r ∧ r < 345) ∨ (345 ≤ r ∧ r < 350) ∨ (350 ≤ r ∧ r < 355) ∨ (355 ≤ r ∧ r < 360) ∨ (360 ≤ r ∧ r < 365) ∨ (365 ≤ r ∧ r < 370) ∨ (370 ≤ r ∧ r < 375) ∨ (375 ≤ r ∧ r < 380) ∨ (380 ≤ r ∧ r < 385) ∨ (385 ≤ r ∧ r < 390) ∨ (390 ≤ r ∧ r < 395) ∨ (395 ≤ r ∧ r < 400) ∨ (400 ≤ r ∧ r < 405) ∨ (405 ≤ r ∧ r < 410) ∨ (410 ≤ r ∧ r < 415) ∨ 415 ≤ r by omega) with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h
-    · exact allI_get _ _ _ periodK0.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK1.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK2.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK3.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK4.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK5.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK6.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK7.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK8.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK9.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK10.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK11.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK12.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK13.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK14.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK15.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK16.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK17.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK18.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK19.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK20.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK21.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK22.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK23.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK24.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK25.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK26.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK27.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK28.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK29.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK30.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK31.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK32.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK33.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK34.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK35.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK36.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK37.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK38.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK39.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK40.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK41.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK42.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK43.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK44.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK45.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK46.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK47.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK48.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK49.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK50.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK51.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK52.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK53.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK54.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK55.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK56.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK57.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK58.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK59.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK60.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK61.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK62.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK63.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK64.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK65.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK66.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK67.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK68.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK69.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK70.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK71.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK72.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK73.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK74.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK75.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK76.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK77.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK78.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK79.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK80.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK81.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK82.down r (by omega) (by omega)
-    · exact allI_get _ _ _ periodK83.down r (by omega) (by omega)
-  simp only [periodR, Bool.and_eq_true, Nat.beq_eq, Nat.add_eq, Nat.mul_eq, Nat.sub_eq] at h
+    exacts [allI_get _ _ _ periodK0.down r, allI_get _ _ _ periodK1.down r, allI_get _ _ _ periodK2.down r, allI_get _ _ _ periodK3.down r, allI_get _ _ _ periodK4.down r, allI_get _ _ _ periodK5.down r, allI_get _ _ _ periodK6.down r, allI_get _ _ _ periodK7.down r, allI_get _ _ _ periodK8.down r, allI_get _ _ _ periodK9.down r, allI_get _ _ _ periodK10.down r, allI_get _ _ _ periodK11.down r, allI_get _ _ _ periodK12.down r, allI_get _ _ _ periodK13.down r, allI_get _ _ _ periodK14.down r, allI_get _ _ _ periodK15.down r, allI_get _ _ _ periodK16.down r, allI_get _ _ _ periodK17.down r, allI_get _ _ _ periodK18.down r, allI_get _ _ _ periodK19.down r, allI_get _ _ _ periodK20.down r, allI_get _ _ _ periodK21.down r, allI_get _ _ _ periodK22.down r, allI_get _ _ _ periodK23.down r, allI_get _ _ _ periodK24.down r, allI_get _ _ _ periodK25.down r, allI_get _ _ _ periodK26.down r, allI_get _ _ _ periodK27.down r, allI_get _ _ _ periodK28.down r, allI_get _ _ _ periodK29.down r, allI_get _ _ _ periodK30.down r, allI_get _ _ _ periodK31.down r, allI_get _ _ _ periodK32.down r, allI_get _ _ _ periodK33.down r, allI_get _ _ _ periodK34.down r, allI_get _ _ _ periodK35.down r, allI_get _ _ _ periodK36.down r, allI_get _ _ _ periodK37.down r, allI_get _ _ _ periodK38.down r, allI_get _ _ _ periodK39.down r, allI_get _ _ _ periodK40.down r, allI_get _ _ _ periodK41.down r, allI_get _ _ _ periodK42.down r, allI_get _ _ _ periodK43.down r, allI_get _ _ _ periodK44.down r, allI_get _ _ _ periodK45.down r, allI_get _ _ _ periodK46.down r, allI_get _ _ _ periodK47.down r, allI_get _ _ _ periodK48.down r, allI_get _ _ _ periodK49.down r, allI_get _ _ _ periodK50.down r, allI_get _ _ _ periodK51.down r, allI_get _ _ _ periodK52.down r, allI_get _ _ _ periodK53.down r, allI_get _ _ _ periodK54.down r, allI_get _ _ _ periodK55.down r, allI_get _ _ _ periodK56.down r, allI_get _ _ _ periodK57.down r, allI_get _ _ _ periodK58.down r, allI_get _ _ _ periodK59.down r, allI_get _ _ _ periodK60.down r, allI_get _ _ _ periodK61.down r, allI_get _ _ _ periodK62.down r, allI_get _ _ _ periodK63.down r, allI_get _ _ _ periodK64.down r, allI_get _ _ _ periodK65.down r, allI_get _ _ _ periodK66.down r, allI_get _ _ _ periodK67.down r, allI_get _ _ _ periodK68.down r, allI_get _ _ _ periodK69.down r, allI_get _ _ _ periodK70.down r, allI_get _ _ _ periodK71.down r, allI_get _ _ _ periodK72.down r, allI_get _ _ _ periodK73.down r, allI_get _ _ _ periodK74.down r, allI_get _ _ _ periodK75.down r, allI_get _ _ _ periodK76.down r, allI_get _ _ _ periodK77.down r, allI_get _ _ _ periodK78.down r, allI_get _ _ _ periodK79.down r, allI_get _ _ _ periodK80.down r, allI_get _ _ _ periodK81.down r, allI_get _ _ _ periodK82.down r, allI_get _ _ _ periodK83.down r]
+  simp only [periodR, and_eq_true, beq_eq, add_eq, mul_eq, sub_eq] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   refine ⟨fun s hs i hi hd => ?_, h2, h3⟩
   have h4 := (allR_iff _ _).1 ((allR_iff _ _).1 h1 s hs) i hi
@@ -2653,27 +2467,27 @@ theorem innerZ_eq (s i r : ℕ) (hs : s < 20) (hi : i < 14) (hr : r < 420) :
   rw [innerZ]
   cases hd : divN s i r
   · simp
-  · rw [if_pos rfl, cond_true, Nat.cast_sub ((period_facts r hr).1 s hs i hi hd)]
+  · rw [if_pos rfl, cond_true, cast_sub ((period_facts r hr).1 s hs i hi hd)]
 
 theorem sumR2 (f : ℕ → ℕ → ℕ) :
     ((sumR 20 fun s => sumR 14 fun i => f s i : ℕ) : ℤ) = ∑ q : Fin 20 × Fin 14, (f q.1.val q.2.val : ℤ) := by
-  rw [Fintype.sum_prod_type, sumR_eq, Nat.cast_sum,
+  rw [Fintype.sum_prod_type, sumR_eq, cast_sum,
     ← Fin.sum_univ_eq_sum_range (fun s => ((sumR 14 fun i => f s i : ℕ) : ℤ)) 20]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  rw [sumR_eq, Nat.cast_sum, ← Fin.sum_univ_eq_sum_range (fun i => (f s.val i : ℤ)) 14]
+  refine sum_congr rfl (fun s _ => ?_)
+  rw [sumR_eq, cast_sum, ← Fin.sum_univ_eq_sum_range (fun i => (f s.val i : ℤ)) 14]
 
 theorem S_window (r : ℕ) (hr : r < 420) : S ((13 : ℤ) + r) = b (13 + r) := by
   have h := congrArg (Nat.cast : ℕ → ℤ) (period_facts r hr).2.1
   rw [sumR2] at h
   rw [← h, S]
-  refine Finset.sum_congr rfl (fun q _ => ?_)
+  refine sum_congr rfl (fun q _ => ?_)
   rw [inner_nat q.1 q.2 r hr, innerZ_eq _ _ _ q.1.isLt q.2.isLt hr]
 
 theorem Gs_window (r : ℕ) (hr : r < 420) : Gs ((13 : ℤ) + r) = ((2 * dv (9 + r) : ℕ) : ℤ) := by
   have h := congrArg (Nat.cast : ℕ → ℤ) (period_facts r hr).2.2
   rw [sumR2] at h
   rw [← h, Gs]
-  refine Finset.sum_congr rfl (fun q _ => ?_)
+  refine sum_congr rfl (fun q _ => ?_)
   rcases Bool.eq_false_or_eq_true (divN q.1.val q.2.val r) with hd | hd
   · rw [if_pos ((div_nat q.1 q.2 r).2 hd), hd, cond_true, (tab_facet q.2).2.2.2.2]
   · rw [if_neg (fun h' => by
@@ -2692,7 +2506,7 @@ theorem inner_nonneg (s : Fin 20) (i : Fin 14) (n : ℤ) (hn : 13 ≤ n) : 0 ≤
       exact Nat.cast_nonneg _
     · have := ih (t - 420) (by omega) (by omega)
       have e : (13 : ℤ) + t = (13 + (t - 420 : ℕ)) + 420 := by
-        push_cast [Nat.cast_sub (by omega : 420 ≤ t)]; ring
+        push_cast [cast_sub (by omega : 420 ≤ t)]; ring
       rw [e, inner_shift]
       have hpos : 0 ≤ mh i + mk i := by
         rw [← (tab_facet i).2.2.2.2]
@@ -2700,14 +2514,14 @@ theorem inner_nonneg (s : Fin 20) (i : Fin 14) (n : ℤ) (hn : 13 ≤ n) : 0 ≤
       split_ifs <;> linarith
 
 theorem cnt_eq_S (n : ℤ) (hn : 13 ≤ n) : (cnt n : ℤ) = S n := by
-  rw [cnt_eq_sum, S, Nat.cast_sum]
-  refine Finset.sum_congr rfl (fun p _ => ?_)
+  rw [cnt_eq_sum, S, cast_sum]
+  refine sum_congr rfl (fun p _ => ?_)
   rw [card_piece p.1 p.2 n hn]
   exact Int.toNat_of_nonneg (inner_nonneg p.1 p.2 n hn)
 
 /-- The growth of b over 420 terms is that of S, from the window by periodicity. -/
 theorem grow (n : ℕ) (hn : 13 ≤ n) : (2 : ℤ) * (dv (n - 4) : ℤ) = Gs n := by
-  have hr : (n - 13) % 420 < 420 := Nat.mod_lt _ (by norm_num)
+  have hr : (n - 13) % 420 < 420 := mod_lt _ (by norm_num)
   have e1 : (n : ℤ) = ((13 : ℤ) + (((n - 13) % 420 : ℕ) : ℤ)) + 420 * (((n - 13) / 420 : ℕ) : ℤ) := by
     omega
   have e2 : dv (n - 4) = dv (9 + (n - 13) % 420) := by
@@ -2753,7 +2567,7 @@ def NtN (i a b : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.mul (AW i) 4) (Nat
 
 theorem pot_box (a b : ℕ) (s : Fin 20) (i : Fin 14) :
     pot ((a : ℤ) - 4, (b : ℤ) - 3, s) i = (PtN i.val a b s.val : ℤ) - NtN i.val a b := by
-  simp only [pot, PtN, NtN, A_W, B_W, C_W, Nat.add_eq, Nat.mul_eq]
+  simp only [pot, PtN, NtN, A_W, B_W, C_W, add_eq, mul_eq]
   push_cast
   ring
 
@@ -2762,7 +2576,7 @@ noncomputable def FN (a b s : ℕ) : ℕ := maxR 14 fun i => Nat.sub (PtN i a b 
 
 theorem F_FN (a b : ℕ) (s : Fin 20) : F ((a : ℤ) - 4, (b : ℤ) - 3, s) = (FN a b s.val : ℤ) := by
   have h0 := F_nonneg ((a : ℤ) - 4, (b : ℤ) - 3, s)
-  simp only [FN, Nat.sub_eq]
+  simp only [FN, sub_eq]
   apply le_antisymm
   · obtain ⟨k, hk⟩ := F_attained ((a : ℤ) - 4, (b : ℤ) - 3, s)
     have h1 := pot_box a b s k
@@ -2780,10 +2594,10 @@ theorem F_FN (a b : ℕ) (s : Fin 20) : F ((a : ℤ) - 4, (b : ℤ) - 3, s) = (F
 
 /-- The number of box points with FN = f. -/
 noncomputable def cntB (f : ℕ) : ℕ :=
-  sumR 9 fun a => sumR 7 fun b => sumR 20 fun s => cond (Nat.beq (FN a b s) f) 1 0
+  sumR 9 fun a => sumR 7 fun b => sumR 20 fun s => cond (beq (FN a b s) f) 1 0
 
 /-- The small sphere f agrees with b. -/
-noncomputable def smallR (f : ℕ) : Bool := Nat.beq (cntB f) (b f)
+noncomputable def smallR (f : ℕ) : Bool := beq (cntB f) (b f)
 
 /-! The small spheres 4 .. 12, checked by the kernel in pieces of consecutive levels. -/
 
@@ -2792,8 +2606,8 @@ def smallK0 : PLift (allI 4 9 smallR = true) :=
 
 theorem small_eq (n : ℕ) (h1 : 4 ≤ n) (h2 : n < 13) : cntB n = b n := by
   have h : smallR n = true := by
-    exact allI_get _ _ _ smallK0.down n (by omega) (by omega)
-  simpa only [smallR, Nat.beq_eq] using h
+    exact allI_get _ _ _ smallK0.down n
+  simpa only [smallR, beq_eq] using h
 
 /-- The box points by natural-number coordinates. -/
 def ib (q : ℕ × ℕ × Fin 20) : V := ((q.1 : ℤ) - 4, (q.2.1 : ℤ) - 3, q.2.2)
@@ -2807,11 +2621,11 @@ theorem ib_inj : Function.Injective ib := by
   rw [e1, e2]
 
 theorem cnt_small (f : ℕ) (hf : f ≤ 12) : cnt f = cntB f := by
-  have hs : {v : V | F v = (f : ℤ)} = ↑(((Finset.range 9 ×ˢ (Finset.range 7 ×ˢ Finset.univ)).filter
+  have hs : {v : V | F v = (f : ℤ)} = ↑(((range 9 ×ˢ (range 7 ×ˢ univ)).filter
       (fun q : ℕ × ℕ × Fin 20 => FN q.1 q.2.1 q.2.2.val = f)).image ib) := by
     ext ⟨x, y, s⟩
-    simp only [Set.mem_ofPred_eq, Finset.coe_image, Finset.coe_filter, Set.mem_image, Finset.mem_product,
-      Finset.mem_range, Finset.mem_univ, and_true, Prod.exists]
+    simp only [mem_ofPred_eq, Finset.coe_image, coe_filter, Set.mem_image, mem_product,
+      mem_range, mem_univ, and_true, Prod.exists]
     constructor
     · intro h
       obtain ⟨hx1, hx2, hy1, hy2⟩ := small_box x y s (by omega)
@@ -2825,14 +2639,14 @@ theorem cnt_small (f : ℕ) (hf : f ≤ 12) : cnt f = cntB f := by
     · rintro ⟨a, b, s', ⟨-, hF⟩, he⟩
       rw [← he, ib, F_FN, hF]
   rw [cnt, hs, Set.ncard_coe_finset, Finset.card_image_of_injective _ ib_inj, Finset.card_filter,
-    Finset.sum_product, cntB, sumR_eq]
-  refine Finset.sum_congr rfl (fun a _ => ?_)
-  rw [Finset.sum_product, sumR_eq]
-  refine Finset.sum_congr rfl (fun b _ => ?_)
-  rw [sumR_eq, ← Fin.sum_univ_eq_sum_range (fun s => cond (Nat.beq (FN a b s) f) 1 0) 20]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
+    sum_product, cntB, sumR_eq]
+  refine sum_congr rfl (fun a _ => ?_)
+  rw [sum_product, sumR_eq]
+  refine sum_congr rfl (fun b _ => ?_)
+  rw [sumR_eq, ← Fin.sum_univ_eq_sum_range (fun s => cond (beq (FN a b s) f) 1 0) 20]
+  refine sum_congr rfl (fun s _ => ?_)
   dsimp only
-  cases h : Nat.beq (FN a b s.val) f
+  cases h : beq (FN a b s.val) f
   · rw [if_neg (Nat.ne_of_beq_eq_false h)]
     rfl
   · rw [if_pos (Nat.eq_of_beq_eq_true h)]
@@ -2850,7 +2664,7 @@ theorem a_eq_cnt (n : ℕ) (hn : 4 ≤ n) : a n = cnt n := by
   rw [a_eq_F n hn, cnt]
   congr 1
   ext v
-  simp only [Set.mem_ofPred_eq]
+  simp only [mem_ofPred_eq]
   have := F_nonneg v
   omega
 
@@ -2877,668 +2691,8 @@ theorem a_eq_b (n : ℕ) : a n = b n := by
     rw [S_eq_b n h] at h1
     exact_mod_cast h1
 
-def dconst_baseK : PLift (∀ r : ℕ, r < 210 → dtabV r = 1060) :=
-  ⟨by decide +kernel⟩
-
-theorem dconst_base : ∀ r : ℕ, r < 210 → dtabV r = 1060 := dconst_baseK.down
-
-theorem dv_const : ∀ t : ℕ, dv t = 1060 := by
-  intro t
-  rw [dv]
-  exact dconst_base _ (Nat.mod_lt _ (by norm_num))
-
-/-- The step a(n + 210) = a(n) + 1060 for n ≥ 4. -/
-theorem a_step (n : ℕ) (hn : 4 ≤ n) : a (n + 210) = a n + 1060 := by
-  rw [a_eq_b, a_eq_b, b_step n hn, dv_const]
-
 /-! The steps and the values on one period, by the kernel in pieces of 8 residues, and the closed form
 per residue on each piece. -/
-
-def closedK0 : PLift (dv 0 = 1060 ∧ tblV 0 = 20 ∧ dv 1 = 1060 ∧ tblV 1 = 26 ∧ dv 2 = 1060 ∧ tblV 2 = 30 ∧ dv 3 = 1060 ∧ tblV 3 = 35 ∧ dv 4 = 1060 ∧ tblV 4 = 41 ∧ dv 5 = 1060 ∧ tblV 5 = 45 ∧ dv 6 = 1060 ∧ tblV 6 = 51 ∧ dv 7 = 1060 ∧ tblV 7 = 57) :=
-  ⟨by decide +kernel⟩
-
-def closedK1 : PLift (dv 8 = 1060 ∧ tblV 8 = 59 ∧ dv 9 = 1060 ∧ tblV 9 = 64 ∧ dv 10 = 1060 ∧ tblV 10 = 72 ∧ dv 11 = 1060 ∧ tblV 11 = 75 ∧ dv 12 = 1060 ∧ tblV 12 = 80 ∧ dv 13 = 1060 ∧ tblV 13 = 89 ∧ dv 14 = 1060 ∧ tblV 14 = 91 ∧ dv 15 = 1060 ∧ tblV 15 = 93) :=
-  ⟨by decide +kernel⟩
-
-def closedK2 : PLift (dv 16 = 1060 ∧ tblV 16 = 102 ∧ dv 17 = 1060 ∧ tblV 17 = 107 ∧ dv 18 = 1060 ∧ tblV 18 = 109 ∧ dv 19 = 1060 ∧ tblV 19 = 117 ∧ dv 20 = 1060 ∧ tblV 20 = 123 ∧ dv 21 = 1060 ∧ tblV 21 = 124 ∧ dv 22 = 1060 ∧ tblV 22 = 130 ∧ dv 23 = 1060 ∧ tblV 23 = 138) :=
-  ⟨by decide +kernel⟩
-
-def closedK3 : PLift (dv 24 = 1060 ∧ tblV 24 = 142 ∧ dv 25 = 1060 ∧ tblV 25 = 146 ∧ dv 26 = 1060 ∧ tblV 26 = 152 ∧ dv 27 = 1060 ∧ tblV 27 = 157 ∧ dv 28 = 1060 ∧ tblV 28 = 160 ∧ dv 29 = 1060 ∧ tblV 29 = 165 ∧ dv 30 = 1060 ∧ tblV 30 = 173 ∧ dv 31 = 1060 ∧ tblV 31 = 178) :=
-  ⟨by decide +kernel⟩
-
-def closedK4 : PLift (dv 32 = 1060 ∧ tblV 32 = 180 ∧ dv 33 = 1060 ∧ tblV 33 = 187 ∧ dv 34 = 1060 ∧ tblV 34 = 194 ∧ dv 35 = 1060 ∧ tblV 35 = 195 ∧ dv 36 = 1060 ∧ tblV 36 = 201 ∧ dv 37 = 1060 ∧ tblV 37 = 210 ∧ dv 38 = 1060 ∧ tblV 38 = 211 ∧ dv 39 = 1060 ∧ tblV 39 = 214) :=
-  ⟨by decide +kernel⟩
-
-def closedK5 : PLift (dv 40 = 1060 ∧ tblV 40 = 224 ∧ dv 41 = 1060 ∧ tblV 41 = 228 ∧ dv 42 = 1060 ∧ tblV 42 = 230 ∧ dv 43 = 1060 ∧ tblV 43 = 239 ∧ dv 44 = 1060 ∧ tblV 44 = 244 ∧ dv 45 = 1060 ∧ tblV 45 = 245 ∧ dv 46 = 1060 ∧ tblV 46 = 252 ∧ dv 47 = 1060 ∧ tblV 47 = 259) :=
-  ⟨by decide +kernel⟩
-
-def closedK6 : PLift (dv 48 = 1060 ∧ tblV 48 = 262 ∧ dv 49 = 1060 ∧ tblV 49 = 267 ∧ dv 50 = 1060 ∧ tblV 50 = 273 ∧ dv 51 = 1060 ∧ tblV 51 = 277 ∧ dv 52 = 1060 ∧ tblV 52 = 282 ∧ dv 53 = 1060 ∧ tblV 53 = 288 ∧ dv 54 = 1060 ∧ tblV 54 = 294 ∧ dv 55 = 1060 ∧ tblV 55 = 299) :=
-  ⟨by decide +kernel⟩
-
-def closedK7 : PLift (dv 56 = 1060 ∧ tblV 56 = 302 ∧ dv 57 = 1060 ∧ tblV 57 = 307 ∧ dv 58 = 1060 ∧ tblV 58 = 313 ∧ dv 59 = 1060 ∧ tblV 59 = 317 ∧ dv 60 = 1060 ∧ tblV 60 = 323 ∧ dv 61 = 1060 ∧ tblV 61 = 330 ∧ dv 62 = 1060 ∧ tblV 62 = 333 ∧ dv 63 = 1060 ∧ tblV 63 = 337) :=
-  ⟨by decide +kernel⟩
-
-def closedK8 : PLift (dv 64 = 1060 ∧ tblV 64 = 344 ∧ dv 65 = 1060 ∧ tblV 65 = 348 ∧ dv 66 = 1060 ∧ tblV 66 = 353 ∧ dv 67 = 1060 ∧ tblV 67 = 360 ∧ dv 68 = 1060 ∧ tblV 68 = 363 ∧ dv 69 = 1060 ∧ tblV 69 = 367 ∧ dv 70 = 1060 ∧ tblV 70 = 374 ∧ dv 71 = 1060 ∧ tblV 71 = 378) :=
-  ⟨by decide +kernel⟩
-
-def closedK9 : PLift (dv 72 = 1060 ∧ tblV 72 = 383 ∧ dv 73 = 1060 ∧ tblV 73 = 391 ∧ dv 74 = 1060 ∧ tblV 74 = 394 ∧ dv 75 = 1060 ∧ tblV 75 = 397 ∧ dv 76 = 1060 ∧ tblV 76 = 405 ∧ dv 77 = 1060 ∧ tblV 77 = 409 ∧ dv 78 = 1060 ∧ tblV 78 = 412 ∧ dv 79 = 1060 ∧ tblV 79 = 420) :=
-  ⟨by decide +kernel⟩
-
-def closedK10 : PLift (dv 80 = 1060 ∧ tblV 80 = 425 ∧ dv 81 = 1060 ∧ tblV 81 = 427 ∧ dv 82 = 1060 ∧ tblV 82 = 434 ∧ dv 83 = 1060 ∧ tblV 83 = 441 ∧ dv 84 = 1060 ∧ tblV 84 = 444 ∧ dv 85 = 1060 ∧ tblV 85 = 449 ∧ dv 86 = 1060 ∧ tblV 86 = 455 ∧ dv 87 = 1060 ∧ tblV 87 = 459) :=
-  ⟨by decide +kernel⟩
-
-def closedK11 : PLift (dv 88 = 1060 ∧ tblV 88 = 463 ∧ dv 89 = 1060 ∧ tblV 89 = 469 ∧ dv 90 = 1060 ∧ tblV 90 = 476 ∧ dv 91 = 1060 ∧ tblV 91 = 480 ∧ dv 92 = 1060 ∧ tblV 92 = 483 ∧ dv 93 = 1060 ∧ tblV 93 = 490 ∧ dv 94 = 1060 ∧ tblV 94 = 496 ∧ dv 95 = 1060 ∧ tblV 95 = 498) :=
-  ⟨by decide +kernel⟩
-
-def closedK12 : PLift (dv 96 = 1060 ∧ tblV 96 = 505 ∧ dv 97 = 1060 ∧ tblV 97 = 513 ∧ dv 98 = 1060 ∧ tblV 98 = 513 ∧ dv 99 = 1060 ∧ tblV 99 = 517 ∧ dv 100 = 1060 ∧ tblV 100 = 527 ∧ dv 101 = 1060 ∧ tblV 101 = 530 ∧ dv 102 = 1060 ∧ tblV 102 = 533 ∧ dv 103 = 1060 ∧ tblV 103 = 543) :=
-  ⟨by decide +kernel⟩
-
-def closedK13 : PLift (dv 104 = 1060 ∧ tblV 104 = 547 ∧ dv 105 = 1060 ∧ tblV 105 = 547 ∧ dv 106 = 1060 ∧ tblV 106 = 555 ∧ dv 107 = 1060 ∧ tblV 107 = 562 ∧ dv 108 = 1060 ∧ tblV 108 = 564 ∧ dv 109 = 1060 ∧ tblV 109 = 570 ∧ dv 110 = 1060 ∧ tblV 110 = 577 ∧ dv 111 = 1060 ∧ tblV 111 = 580) :=
-  ⟨by decide +kernel⟩
-
-def closedK14 : PLift (dv 112 = 1060 ∧ tblV 112 = 584 ∧ dv 113 = 1060 ∧ tblV 113 = 591 ∧ dv 114 = 1060 ∧ tblV 114 = 597 ∧ dv 115 = 1060 ∧ tblV 115 = 601 ∧ dv 116 = 1060 ∧ tblV 116 = 605 ∧ dv 117 = 1060 ∧ tblV 117 = 611 ∧ dv 118 = 1060 ∧ tblV 118 = 616 ∧ dv 119 = 1060 ∧ tblV 119 = 619) :=
-  ⟨by decide +kernel⟩
-
-def closedK15 : PLift (dv 120 = 1060 ∧ tblV 120 = 626 ∧ dv 121 = 1060 ∧ tblV 121 = 633 ∧ dv 122 = 1060 ∧ tblV 122 = 635 ∧ dv 123 = 1060 ∧ tblV 123 = 640 ∧ dv 124 = 1060 ∧ tblV 124 = 648 ∧ dv 125 = 1060 ∧ tblV 125 = 651 ∧ dv 126 = 1060 ∧ tblV 126 = 655 ∧ dv 127 = 1060 ∧ tblV 127 = 663) :=
-  ⟨by decide +kernel⟩
-
-def closedK16 : PLift (dv 128 = 1060 ∧ tblV 128 = 666 ∧ dv 129 = 1060 ∧ tblV 129 = 669 ∧ dv 130 = 1060 ∧ tblV 130 = 677 ∧ dv 131 = 1060 ∧ tblV 131 = 682 ∧ dv 132 = 1060 ∧ tblV 132 = 686 ∧ dv 133 = 1060 ∧ tblV 133 = 693 ∧ dv 134 = 1060 ∧ tblV 134 = 697 ∧ dv 135 = 1060 ∧ tblV 135 = 700) :=
-  ⟨by decide +kernel⟩
-
-def closedK17 : PLift (dv 136 = 1060 ∧ tblV 136 = 707 ∧ dv 137 = 1060 ∧ tblV 137 = 712 ∧ dv 138 = 1060 ∧ tblV 138 = 716 ∧ dv 139 = 1060 ∧ tblV 139 = 723 ∧ dv 140 = 1060 ∧ tblV 140 = 727 ∧ dv 141 = 1060 ∧ tblV 141 = 730 ∧ dv 142 = 1060 ∧ tblV 142 = 737 ∧ dv 143 = 1060 ∧ tblV 143 = 743) :=
-  ⟨by decide +kernel⟩
-
-def closedK18 : PLift (dv 144 = 1060 ∧ tblV 144 = 747 ∧ dv 145 = 1060 ∧ tblV 145 = 753 ∧ dv 146 = 1060 ∧ tblV 146 = 758 ∧ dv 147 = 1060 ∧ tblV 147 = 761 ∧ dv 148 = 1060 ∧ tblV 148 = 766 ∧ dv 149 = 1060 ∧ tblV 149 = 772 ∧ dv 150 = 1060 ∧ tblV 150 = 778 ∧ dv 151 = 1060 ∧ tblV 151 = 783) :=
-  ⟨by decide +kernel⟩
-
-def closedK19 : PLift (dv 152 = 1060 ∧ tblV 152 = 787 ∧ dv 153 = 1060 ∧ tblV 153 = 793 ∧ dv 154 = 1060 ∧ tblV 154 = 798 ∧ dv 155 = 1060 ∧ tblV 155 = 801 ∧ dv 156 = 1060 ∧ tblV 156 = 808 ∧ dv 157 = 1060 ∧ tblV 157 = 815 ∧ dv 158 = 1060 ∧ tblV 158 = 816 ∧ dv 159 = 1060 ∧ tblV 159 = 821) :=
-  ⟨by decide +kernel⟩
-
-def closedK20 : PLift (dv 160 = 1060 ∧ tblV 160 = 830 ∧ dv 161 = 1060 ∧ tblV 161 = 832 ∧ dv 162 = 1060 ∧ tblV 162 = 836 ∧ dv 163 = 1060 ∧ tblV 163 = 846 ∧ dv 164 = 1060 ∧ tblV 164 = 849 ∧ dv 165 = 1060 ∧ tblV 165 = 850 ∧ dv 166 = 1060 ∧ tblV 166 = 859 ∧ dv 167 = 1060 ∧ tblV 167 = 865) :=
-  ⟨by decide +kernel⟩
-
-def closedK21 : PLift (dv 168 = 1060 ∧ tblV 168 = 866 ∧ dv 169 = 1060 ∧ tblV 169 = 873 ∧ dv 170 = 1060 ∧ tblV 170 = 880 ∧ dv 171 = 1060 ∧ tblV 171 = 882 ∧ dv 172 = 1060 ∧ tblV 172 = 887 ∧ dv 173 = 1060 ∧ tblV 173 = 895 ∧ dv 174 = 1060 ∧ tblV 174 = 900 ∧ dv 175 = 1060 ∧ tblV 175 = 903) :=
-  ⟨by decide +kernel⟩
-
-def closedK22 : PLift (dv 176 = 1060 ∧ tblV 176 = 908 ∧ dv 177 = 1060 ∧ tblV 177 = 914 ∧ dv 178 = 1060 ∧ tblV 178 = 918 ∧ dv 179 = 1060 ∧ tblV 179 = 922 ∧ dv 180 = 1060 ∧ tblV 180 = 930 ∧ dv 181 = 1060 ∧ tblV 181 = 936 ∧ dv 182 = 1060 ∧ tblV 182 = 937 ∧ dv 183 = 1060 ∧ tblV 183 = 943) :=
-  ⟨by decide +kernel⟩
-
-def closedK23 : PLift (dv 184 = 1060 ∧ tblV 184 = 951 ∧ dv 185 = 1060 ∧ tblV 185 = 953 ∧ dv 186 = 1060 ∧ tblV 186 = 958 ∧ dv 187 = 1060 ∧ tblV 187 = 967 ∧ dv 188 = 1060 ∧ tblV 188 = 969 ∧ dv 189 = 1060 ∧ tblV 189 = 971 ∧ dv 190 = 1060 ∧ tblV 190 = 980 ∧ dv 191 = 1060 ∧ tblV 191 = 985) :=
-  ⟨by decide +kernel⟩
-
-def closedK24 : PLift (dv 192 = 1060 ∧ tblV 192 = 988 ∧ dv 193 = 1060 ∧ tblV 193 = 996 ∧ dv 194 = 1060 ∧ tblV 194 = 1001 ∧ dv 195 = 1060 ∧ tblV 195 = 1003 ∧ dv 196 = 1060 ∧ tblV 196 = 1009 ∧ dv 197 = 1060 ∧ tblV 197 = 1015 ∧ dv 198 = 1060 ∧ tblV 198 = 1019 ∧ dv 199 = 1060 ∧ tblV 199 = 1025) :=
-  ⟨by decide +kernel⟩
-
-def closedK25 : PLift (dv 200 = 1060 ∧ tblV 200 = 1030 ∧ dv 201 = 1060 ∧ tblV 201 = 1034 ∧ dv 202 = 1060 ∧ tblV 202 = 1040 ∧ dv 203 = 1060 ∧ tblV 203 = 1045 ∧ dv 204 = 1060 ∧ tblV 204 = 1050 ∧ dv 205 = 1060 ∧ tblV 205 = 1056 ∧ dv 206 = 1060 ∧ tblV 206 = 1060 ∧ dv 207 = 1060 ∧ tblV 207 = 1064) :=
-  ⟨by decide +kernel⟩
-
-def closedK26 : PLift (dv 208 = 1060 ∧ tblV 208 = 1070 ∧ dv 209 = 1060 ∧ tblV 209 = 1075) :=
-  ⟨by decide +kernel⟩
-
-theorem a_closed0 (k : ℕ) :
-    a (210 * k + 4) = 1060 * k + 20 ∧
-    a (210 * k + 5) = 1060 * k + 26 ∧
-    a (210 * k + 6) = 1060 * k + 30 ∧
-    a (210 * k + 7) = 1060 * k + 35 ∧
-    a (210 * k + 8) = 1060 * k + 41 ∧
-    a (210 * k + 9) = 1060 * k + 45 ∧
-    a (210 * k + 10) = 1060 * k + 51 ∧
-    a (210 * k + 11) = 1060 * k + 57 := by
-  obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15⟩ := closedK0.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 4 = 210 * k + (4 + 0) from rfl, b_res k 0 (by decide), c0, c1]
-  · rw [show 210 * k + 5 = 210 * k + (4 + 1) from rfl, b_res k 1 (by decide), c2, c3]
-  · rw [show 210 * k + 6 = 210 * k + (4 + 2) from rfl, b_res k 2 (by decide), c4, c5]
-  · rw [show 210 * k + 7 = 210 * k + (4 + 3) from rfl, b_res k 3 (by decide), c6, c7]
-  · rw [show 210 * k + 8 = 210 * k + (4 + 4) from rfl, b_res k 4 (by decide), c8, c9]
-  · rw [show 210 * k + 9 = 210 * k + (4 + 5) from rfl, b_res k 5 (by decide), c10, c11]
-  · rw [show 210 * k + 10 = 210 * k + (4 + 6) from rfl, b_res k 6 (by decide), c12, c13]
-  · rw [show 210 * k + 11 = 210 * k + (4 + 7) from rfl, b_res k 7 (by decide), c14, c15]
-
-theorem a_closed1 (k : ℕ) :
-    a (210 * k + 12) = 1060 * k + 59 ∧
-    a (210 * k + 13) = 1060 * k + 64 ∧
-    a (210 * k + 14) = 1060 * k + 72 ∧
-    a (210 * k + 15) = 1060 * k + 75 ∧
-    a (210 * k + 16) = 1060 * k + 80 ∧
-    a (210 * k + 17) = 1060 * k + 89 ∧
-    a (210 * k + 18) = 1060 * k + 91 ∧
-    a (210 * k + 19) = 1060 * k + 93 := by
-  obtain ⟨c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31⟩ := closedK1.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 12 = 210 * k + (4 + 8) from rfl, b_res k 8 (by decide), c16, c17]
-  · rw [show 210 * k + 13 = 210 * k + (4 + 9) from rfl, b_res k 9 (by decide), c18, c19]
-  · rw [show 210 * k + 14 = 210 * k + (4 + 10) from rfl, b_res k 10 (by decide), c20, c21]
-  · rw [show 210 * k + 15 = 210 * k + (4 + 11) from rfl, b_res k 11 (by decide), c22, c23]
-  · rw [show 210 * k + 16 = 210 * k + (4 + 12) from rfl, b_res k 12 (by decide), c24, c25]
-  · rw [show 210 * k + 17 = 210 * k + (4 + 13) from rfl, b_res k 13 (by decide), c26, c27]
-  · rw [show 210 * k + 18 = 210 * k + (4 + 14) from rfl, b_res k 14 (by decide), c28, c29]
-  · rw [show 210 * k + 19 = 210 * k + (4 + 15) from rfl, b_res k 15 (by decide), c30, c31]
-
-theorem a_closed2 (k : ℕ) :
-    a (210 * k + 20) = 1060 * k + 102 ∧
-    a (210 * k + 21) = 1060 * k + 107 ∧
-    a (210 * k + 22) = 1060 * k + 109 ∧
-    a (210 * k + 23) = 1060 * k + 117 ∧
-    a (210 * k + 24) = 1060 * k + 123 ∧
-    a (210 * k + 25) = 1060 * k + 124 ∧
-    a (210 * k + 26) = 1060 * k + 130 ∧
-    a (210 * k + 27) = 1060 * k + 138 := by
-  obtain ⟨c32, c33, c34, c35, c36, c37, c38, c39, c40, c41, c42, c43, c44, c45, c46, c47⟩ := closedK2.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 20 = 210 * k + (4 + 16) from rfl, b_res k 16 (by decide), c32, c33]
-  · rw [show 210 * k + 21 = 210 * k + (4 + 17) from rfl, b_res k 17 (by decide), c34, c35]
-  · rw [show 210 * k + 22 = 210 * k + (4 + 18) from rfl, b_res k 18 (by decide), c36, c37]
-  · rw [show 210 * k + 23 = 210 * k + (4 + 19) from rfl, b_res k 19 (by decide), c38, c39]
-  · rw [show 210 * k + 24 = 210 * k + (4 + 20) from rfl, b_res k 20 (by decide), c40, c41]
-  · rw [show 210 * k + 25 = 210 * k + (4 + 21) from rfl, b_res k 21 (by decide), c42, c43]
-  · rw [show 210 * k + 26 = 210 * k + (4 + 22) from rfl, b_res k 22 (by decide), c44, c45]
-  · rw [show 210 * k + 27 = 210 * k + (4 + 23) from rfl, b_res k 23 (by decide), c46, c47]
-
-theorem a_closed3 (k : ℕ) :
-    a (210 * k + 28) = 1060 * k + 142 ∧
-    a (210 * k + 29) = 1060 * k + 146 ∧
-    a (210 * k + 30) = 1060 * k + 152 ∧
-    a (210 * k + 31) = 1060 * k + 157 ∧
-    a (210 * k + 32) = 1060 * k + 160 ∧
-    a (210 * k + 33) = 1060 * k + 165 ∧
-    a (210 * k + 34) = 1060 * k + 173 ∧
-    a (210 * k + 35) = 1060 * k + 178 := by
-  obtain ⟨c48, c49, c50, c51, c52, c53, c54, c55, c56, c57, c58, c59, c60, c61, c62, c63⟩ := closedK3.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 28 = 210 * k + (4 + 24) from rfl, b_res k 24 (by decide), c48, c49]
-  · rw [show 210 * k + 29 = 210 * k + (4 + 25) from rfl, b_res k 25 (by decide), c50, c51]
-  · rw [show 210 * k + 30 = 210 * k + (4 + 26) from rfl, b_res k 26 (by decide), c52, c53]
-  · rw [show 210 * k + 31 = 210 * k + (4 + 27) from rfl, b_res k 27 (by decide), c54, c55]
-  · rw [show 210 * k + 32 = 210 * k + (4 + 28) from rfl, b_res k 28 (by decide), c56, c57]
-  · rw [show 210 * k + 33 = 210 * k + (4 + 29) from rfl, b_res k 29 (by decide), c58, c59]
-  · rw [show 210 * k + 34 = 210 * k + (4 + 30) from rfl, b_res k 30 (by decide), c60, c61]
-  · rw [show 210 * k + 35 = 210 * k + (4 + 31) from rfl, b_res k 31 (by decide), c62, c63]
-
-theorem a_closed4 (k : ℕ) :
-    a (210 * k + 36) = 1060 * k + 180 ∧
-    a (210 * k + 37) = 1060 * k + 187 ∧
-    a (210 * k + 38) = 1060 * k + 194 ∧
-    a (210 * k + 39) = 1060 * k + 195 ∧
-    a (210 * k + 40) = 1060 * k + 201 ∧
-    a (210 * k + 41) = 1060 * k + 210 ∧
-    a (210 * k + 42) = 1060 * k + 211 ∧
-    a (210 * k + 43) = 1060 * k + 214 := by
-  obtain ⟨c64, c65, c66, c67, c68, c69, c70, c71, c72, c73, c74, c75, c76, c77, c78, c79⟩ := closedK4.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 36 = 210 * k + (4 + 32) from rfl, b_res k 32 (by decide), c64, c65]
-  · rw [show 210 * k + 37 = 210 * k + (4 + 33) from rfl, b_res k 33 (by decide), c66, c67]
-  · rw [show 210 * k + 38 = 210 * k + (4 + 34) from rfl, b_res k 34 (by decide), c68, c69]
-  · rw [show 210 * k + 39 = 210 * k + (4 + 35) from rfl, b_res k 35 (by decide), c70, c71]
-  · rw [show 210 * k + 40 = 210 * k + (4 + 36) from rfl, b_res k 36 (by decide), c72, c73]
-  · rw [show 210 * k + 41 = 210 * k + (4 + 37) from rfl, b_res k 37 (by decide), c74, c75]
-  · rw [show 210 * k + 42 = 210 * k + (4 + 38) from rfl, b_res k 38 (by decide), c76, c77]
-  · rw [show 210 * k + 43 = 210 * k + (4 + 39) from rfl, b_res k 39 (by decide), c78, c79]
-
-theorem a_closed5 (k : ℕ) :
-    a (210 * k + 44) = 1060 * k + 224 ∧
-    a (210 * k + 45) = 1060 * k + 228 ∧
-    a (210 * k + 46) = 1060 * k + 230 ∧
-    a (210 * k + 47) = 1060 * k + 239 ∧
-    a (210 * k + 48) = 1060 * k + 244 ∧
-    a (210 * k + 49) = 1060 * k + 245 ∧
-    a (210 * k + 50) = 1060 * k + 252 ∧
-    a (210 * k + 51) = 1060 * k + 259 := by
-  obtain ⟨c80, c81, c82, c83, c84, c85, c86, c87, c88, c89, c90, c91, c92, c93, c94, c95⟩ := closedK5.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 44 = 210 * k + (4 + 40) from rfl, b_res k 40 (by decide), c80, c81]
-  · rw [show 210 * k + 45 = 210 * k + (4 + 41) from rfl, b_res k 41 (by decide), c82, c83]
-  · rw [show 210 * k + 46 = 210 * k + (4 + 42) from rfl, b_res k 42 (by decide), c84, c85]
-  · rw [show 210 * k + 47 = 210 * k + (4 + 43) from rfl, b_res k 43 (by decide), c86, c87]
-  · rw [show 210 * k + 48 = 210 * k + (4 + 44) from rfl, b_res k 44 (by decide), c88, c89]
-  · rw [show 210 * k + 49 = 210 * k + (4 + 45) from rfl, b_res k 45 (by decide), c90, c91]
-  · rw [show 210 * k + 50 = 210 * k + (4 + 46) from rfl, b_res k 46 (by decide), c92, c93]
-  · rw [show 210 * k + 51 = 210 * k + (4 + 47) from rfl, b_res k 47 (by decide), c94, c95]
-
-theorem a_closed6 (k : ℕ) :
-    a (210 * k + 52) = 1060 * k + 262 ∧
-    a (210 * k + 53) = 1060 * k + 267 ∧
-    a (210 * k + 54) = 1060 * k + 273 ∧
-    a (210 * k + 55) = 1060 * k + 277 ∧
-    a (210 * k + 56) = 1060 * k + 282 ∧
-    a (210 * k + 57) = 1060 * k + 288 ∧
-    a (210 * k + 58) = 1060 * k + 294 ∧
-    a (210 * k + 59) = 1060 * k + 299 := by
-  obtain ⟨c96, c97, c98, c99, c100, c101, c102, c103, c104, c105, c106, c107, c108, c109, c110, c111⟩ := closedK6.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 52 = 210 * k + (4 + 48) from rfl, b_res k 48 (by decide), c96, c97]
-  · rw [show 210 * k + 53 = 210 * k + (4 + 49) from rfl, b_res k 49 (by decide), c98, c99]
-  · rw [show 210 * k + 54 = 210 * k + (4 + 50) from rfl, b_res k 50 (by decide), c100, c101]
-  · rw [show 210 * k + 55 = 210 * k + (4 + 51) from rfl, b_res k 51 (by decide), c102, c103]
-  · rw [show 210 * k + 56 = 210 * k + (4 + 52) from rfl, b_res k 52 (by decide), c104, c105]
-  · rw [show 210 * k + 57 = 210 * k + (4 + 53) from rfl, b_res k 53 (by decide), c106, c107]
-  · rw [show 210 * k + 58 = 210 * k + (4 + 54) from rfl, b_res k 54 (by decide), c108, c109]
-  · rw [show 210 * k + 59 = 210 * k + (4 + 55) from rfl, b_res k 55 (by decide), c110, c111]
-
-theorem a_closed7 (k : ℕ) :
-    a (210 * k + 60) = 1060 * k + 302 ∧
-    a (210 * k + 61) = 1060 * k + 307 ∧
-    a (210 * k + 62) = 1060 * k + 313 ∧
-    a (210 * k + 63) = 1060 * k + 317 ∧
-    a (210 * k + 64) = 1060 * k + 323 ∧
-    a (210 * k + 65) = 1060 * k + 330 ∧
-    a (210 * k + 66) = 1060 * k + 333 ∧
-    a (210 * k + 67) = 1060 * k + 337 := by
-  obtain ⟨c112, c113, c114, c115, c116, c117, c118, c119, c120, c121, c122, c123, c124, c125, c126, c127⟩ := closedK7.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 60 = 210 * k + (4 + 56) from rfl, b_res k 56 (by decide), c112, c113]
-  · rw [show 210 * k + 61 = 210 * k + (4 + 57) from rfl, b_res k 57 (by decide), c114, c115]
-  · rw [show 210 * k + 62 = 210 * k + (4 + 58) from rfl, b_res k 58 (by decide), c116, c117]
-  · rw [show 210 * k + 63 = 210 * k + (4 + 59) from rfl, b_res k 59 (by decide), c118, c119]
-  · rw [show 210 * k + 64 = 210 * k + (4 + 60) from rfl, b_res k 60 (by decide), c120, c121]
-  · rw [show 210 * k + 65 = 210 * k + (4 + 61) from rfl, b_res k 61 (by decide), c122, c123]
-  · rw [show 210 * k + 66 = 210 * k + (4 + 62) from rfl, b_res k 62 (by decide), c124, c125]
-  · rw [show 210 * k + 67 = 210 * k + (4 + 63) from rfl, b_res k 63 (by decide), c126, c127]
-
-theorem a_closed8 (k : ℕ) :
-    a (210 * k + 68) = 1060 * k + 344 ∧
-    a (210 * k + 69) = 1060 * k + 348 ∧
-    a (210 * k + 70) = 1060 * k + 353 ∧
-    a (210 * k + 71) = 1060 * k + 360 ∧
-    a (210 * k + 72) = 1060 * k + 363 ∧
-    a (210 * k + 73) = 1060 * k + 367 ∧
-    a (210 * k + 74) = 1060 * k + 374 ∧
-    a (210 * k + 75) = 1060 * k + 378 := by
-  obtain ⟨c128, c129, c130, c131, c132, c133, c134, c135, c136, c137, c138, c139, c140, c141, c142, c143⟩ := closedK8.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 68 = 210 * k + (4 + 64) from rfl, b_res k 64 (by decide), c128, c129]
-  · rw [show 210 * k + 69 = 210 * k + (4 + 65) from rfl, b_res k 65 (by decide), c130, c131]
-  · rw [show 210 * k + 70 = 210 * k + (4 + 66) from rfl, b_res k 66 (by decide), c132, c133]
-  · rw [show 210 * k + 71 = 210 * k + (4 + 67) from rfl, b_res k 67 (by decide), c134, c135]
-  · rw [show 210 * k + 72 = 210 * k + (4 + 68) from rfl, b_res k 68 (by decide), c136, c137]
-  · rw [show 210 * k + 73 = 210 * k + (4 + 69) from rfl, b_res k 69 (by decide), c138, c139]
-  · rw [show 210 * k + 74 = 210 * k + (4 + 70) from rfl, b_res k 70 (by decide), c140, c141]
-  · rw [show 210 * k + 75 = 210 * k + (4 + 71) from rfl, b_res k 71 (by decide), c142, c143]
-
-theorem a_closed9 (k : ℕ) :
-    a (210 * k + 76) = 1060 * k + 383 ∧
-    a (210 * k + 77) = 1060 * k + 391 ∧
-    a (210 * k + 78) = 1060 * k + 394 ∧
-    a (210 * k + 79) = 1060 * k + 397 ∧
-    a (210 * k + 80) = 1060 * k + 405 ∧
-    a (210 * k + 81) = 1060 * k + 409 ∧
-    a (210 * k + 82) = 1060 * k + 412 ∧
-    a (210 * k + 83) = 1060 * k + 420 := by
-  obtain ⟨c144, c145, c146, c147, c148, c149, c150, c151, c152, c153, c154, c155, c156, c157, c158, c159⟩ := closedK9.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 76 = 210 * k + (4 + 72) from rfl, b_res k 72 (by decide), c144, c145]
-  · rw [show 210 * k + 77 = 210 * k + (4 + 73) from rfl, b_res k 73 (by decide), c146, c147]
-  · rw [show 210 * k + 78 = 210 * k + (4 + 74) from rfl, b_res k 74 (by decide), c148, c149]
-  · rw [show 210 * k + 79 = 210 * k + (4 + 75) from rfl, b_res k 75 (by decide), c150, c151]
-  · rw [show 210 * k + 80 = 210 * k + (4 + 76) from rfl, b_res k 76 (by decide), c152, c153]
-  · rw [show 210 * k + 81 = 210 * k + (4 + 77) from rfl, b_res k 77 (by decide), c154, c155]
-  · rw [show 210 * k + 82 = 210 * k + (4 + 78) from rfl, b_res k 78 (by decide), c156, c157]
-  · rw [show 210 * k + 83 = 210 * k + (4 + 79) from rfl, b_res k 79 (by decide), c158, c159]
-
-theorem a_closed10 (k : ℕ) :
-    a (210 * k + 84) = 1060 * k + 425 ∧
-    a (210 * k + 85) = 1060 * k + 427 ∧
-    a (210 * k + 86) = 1060 * k + 434 ∧
-    a (210 * k + 87) = 1060 * k + 441 ∧
-    a (210 * k + 88) = 1060 * k + 444 ∧
-    a (210 * k + 89) = 1060 * k + 449 ∧
-    a (210 * k + 90) = 1060 * k + 455 ∧
-    a (210 * k + 91) = 1060 * k + 459 := by
-  obtain ⟨c160, c161, c162, c163, c164, c165, c166, c167, c168, c169, c170, c171, c172, c173, c174, c175⟩ := closedK10.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 84 = 210 * k + (4 + 80) from rfl, b_res k 80 (by decide), c160, c161]
-  · rw [show 210 * k + 85 = 210 * k + (4 + 81) from rfl, b_res k 81 (by decide), c162, c163]
-  · rw [show 210 * k + 86 = 210 * k + (4 + 82) from rfl, b_res k 82 (by decide), c164, c165]
-  · rw [show 210 * k + 87 = 210 * k + (4 + 83) from rfl, b_res k 83 (by decide), c166, c167]
-  · rw [show 210 * k + 88 = 210 * k + (4 + 84) from rfl, b_res k 84 (by decide), c168, c169]
-  · rw [show 210 * k + 89 = 210 * k + (4 + 85) from rfl, b_res k 85 (by decide), c170, c171]
-  · rw [show 210 * k + 90 = 210 * k + (4 + 86) from rfl, b_res k 86 (by decide), c172, c173]
-  · rw [show 210 * k + 91 = 210 * k + (4 + 87) from rfl, b_res k 87 (by decide), c174, c175]
-
-theorem a_closed11 (k : ℕ) :
-    a (210 * k + 92) = 1060 * k + 463 ∧
-    a (210 * k + 93) = 1060 * k + 469 ∧
-    a (210 * k + 94) = 1060 * k + 476 ∧
-    a (210 * k + 95) = 1060 * k + 480 ∧
-    a (210 * k + 96) = 1060 * k + 483 ∧
-    a (210 * k + 97) = 1060 * k + 490 ∧
-    a (210 * k + 98) = 1060 * k + 496 ∧
-    a (210 * k + 99) = 1060 * k + 498 := by
-  obtain ⟨c176, c177, c178, c179, c180, c181, c182, c183, c184, c185, c186, c187, c188, c189, c190, c191⟩ := closedK11.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 92 = 210 * k + (4 + 88) from rfl, b_res k 88 (by decide), c176, c177]
-  · rw [show 210 * k + 93 = 210 * k + (4 + 89) from rfl, b_res k 89 (by decide), c178, c179]
-  · rw [show 210 * k + 94 = 210 * k + (4 + 90) from rfl, b_res k 90 (by decide), c180, c181]
-  · rw [show 210 * k + 95 = 210 * k + (4 + 91) from rfl, b_res k 91 (by decide), c182, c183]
-  · rw [show 210 * k + 96 = 210 * k + (4 + 92) from rfl, b_res k 92 (by decide), c184, c185]
-  · rw [show 210 * k + 97 = 210 * k + (4 + 93) from rfl, b_res k 93 (by decide), c186, c187]
-  · rw [show 210 * k + 98 = 210 * k + (4 + 94) from rfl, b_res k 94 (by decide), c188, c189]
-  · rw [show 210 * k + 99 = 210 * k + (4 + 95) from rfl, b_res k 95 (by decide), c190, c191]
-
-theorem a_closed12 (k : ℕ) :
-    a (210 * k + 100) = 1060 * k + 505 ∧
-    a (210 * k + 101) = 1060 * k + 513 ∧
-    a (210 * k + 102) = 1060 * k + 513 ∧
-    a (210 * k + 103) = 1060 * k + 517 ∧
-    a (210 * k + 104) = 1060 * k + 527 ∧
-    a (210 * k + 105) = 1060 * k + 530 ∧
-    a (210 * k + 106) = 1060 * k + 533 ∧
-    a (210 * k + 107) = 1060 * k + 543 := by
-  obtain ⟨c192, c193, c194, c195, c196, c197, c198, c199, c200, c201, c202, c203, c204, c205, c206, c207⟩ := closedK12.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 100 = 210 * k + (4 + 96) from rfl, b_res k 96 (by decide), c192, c193]
-  · rw [show 210 * k + 101 = 210 * k + (4 + 97) from rfl, b_res k 97 (by decide), c194, c195]
-  · rw [show 210 * k + 102 = 210 * k + (4 + 98) from rfl, b_res k 98 (by decide), c196, c197]
-  · rw [show 210 * k + 103 = 210 * k + (4 + 99) from rfl, b_res k 99 (by decide), c198, c199]
-  · rw [show 210 * k + 104 = 210 * k + (4 + 100) from rfl, b_res k 100 (by decide), c200, c201]
-  · rw [show 210 * k + 105 = 210 * k + (4 + 101) from rfl, b_res k 101 (by decide), c202, c203]
-  · rw [show 210 * k + 106 = 210 * k + (4 + 102) from rfl, b_res k 102 (by decide), c204, c205]
-  · rw [show 210 * k + 107 = 210 * k + (4 + 103) from rfl, b_res k 103 (by decide), c206, c207]
-
-theorem a_closed13 (k : ℕ) :
-    a (210 * k + 108) = 1060 * k + 547 ∧
-    a (210 * k + 109) = 1060 * k + 547 ∧
-    a (210 * k + 110) = 1060 * k + 555 ∧
-    a (210 * k + 111) = 1060 * k + 562 ∧
-    a (210 * k + 112) = 1060 * k + 564 ∧
-    a (210 * k + 113) = 1060 * k + 570 ∧
-    a (210 * k + 114) = 1060 * k + 577 ∧
-    a (210 * k + 115) = 1060 * k + 580 := by
-  obtain ⟨c208, c209, c210, c211, c212, c213, c214, c215, c216, c217, c218, c219, c220, c221, c222, c223⟩ := closedK13.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 108 = 210 * k + (4 + 104) from rfl, b_res k 104 (by decide), c208, c209]
-  · rw [show 210 * k + 109 = 210 * k + (4 + 105) from rfl, b_res k 105 (by decide), c210, c211]
-  · rw [show 210 * k + 110 = 210 * k + (4 + 106) from rfl, b_res k 106 (by decide), c212, c213]
-  · rw [show 210 * k + 111 = 210 * k + (4 + 107) from rfl, b_res k 107 (by decide), c214, c215]
-  · rw [show 210 * k + 112 = 210 * k + (4 + 108) from rfl, b_res k 108 (by decide), c216, c217]
-  · rw [show 210 * k + 113 = 210 * k + (4 + 109) from rfl, b_res k 109 (by decide), c218, c219]
-  · rw [show 210 * k + 114 = 210 * k + (4 + 110) from rfl, b_res k 110 (by decide), c220, c221]
-  · rw [show 210 * k + 115 = 210 * k + (4 + 111) from rfl, b_res k 111 (by decide), c222, c223]
-
-theorem a_closed14 (k : ℕ) :
-    a (210 * k + 116) = 1060 * k + 584 ∧
-    a (210 * k + 117) = 1060 * k + 591 ∧
-    a (210 * k + 118) = 1060 * k + 597 ∧
-    a (210 * k + 119) = 1060 * k + 601 ∧
-    a (210 * k + 120) = 1060 * k + 605 ∧
-    a (210 * k + 121) = 1060 * k + 611 ∧
-    a (210 * k + 122) = 1060 * k + 616 ∧
-    a (210 * k + 123) = 1060 * k + 619 := by
-  obtain ⟨c224, c225, c226, c227, c228, c229, c230, c231, c232, c233, c234, c235, c236, c237, c238, c239⟩ := closedK14.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 116 = 210 * k + (4 + 112) from rfl, b_res k 112 (by decide), c224, c225]
-  · rw [show 210 * k + 117 = 210 * k + (4 + 113) from rfl, b_res k 113 (by decide), c226, c227]
-  · rw [show 210 * k + 118 = 210 * k + (4 + 114) from rfl, b_res k 114 (by decide), c228, c229]
-  · rw [show 210 * k + 119 = 210 * k + (4 + 115) from rfl, b_res k 115 (by decide), c230, c231]
-  · rw [show 210 * k + 120 = 210 * k + (4 + 116) from rfl, b_res k 116 (by decide), c232, c233]
-  · rw [show 210 * k + 121 = 210 * k + (4 + 117) from rfl, b_res k 117 (by decide), c234, c235]
-  · rw [show 210 * k + 122 = 210 * k + (4 + 118) from rfl, b_res k 118 (by decide), c236, c237]
-  · rw [show 210 * k + 123 = 210 * k + (4 + 119) from rfl, b_res k 119 (by decide), c238, c239]
-
-theorem a_closed15 (k : ℕ) :
-    a (210 * k + 124) = 1060 * k + 626 ∧
-    a (210 * k + 125) = 1060 * k + 633 ∧
-    a (210 * k + 126) = 1060 * k + 635 ∧
-    a (210 * k + 127) = 1060 * k + 640 ∧
-    a (210 * k + 128) = 1060 * k + 648 ∧
-    a (210 * k + 129) = 1060 * k + 651 ∧
-    a (210 * k + 130) = 1060 * k + 655 ∧
-    a (210 * k + 131) = 1060 * k + 663 := by
-  obtain ⟨c240, c241, c242, c243, c244, c245, c246, c247, c248, c249, c250, c251, c252, c253, c254, c255⟩ := closedK15.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 124 = 210 * k + (4 + 120) from rfl, b_res k 120 (by decide), c240, c241]
-  · rw [show 210 * k + 125 = 210 * k + (4 + 121) from rfl, b_res k 121 (by decide), c242, c243]
-  · rw [show 210 * k + 126 = 210 * k + (4 + 122) from rfl, b_res k 122 (by decide), c244, c245]
-  · rw [show 210 * k + 127 = 210 * k + (4 + 123) from rfl, b_res k 123 (by decide), c246, c247]
-  · rw [show 210 * k + 128 = 210 * k + (4 + 124) from rfl, b_res k 124 (by decide), c248, c249]
-  · rw [show 210 * k + 129 = 210 * k + (4 + 125) from rfl, b_res k 125 (by decide), c250, c251]
-  · rw [show 210 * k + 130 = 210 * k + (4 + 126) from rfl, b_res k 126 (by decide), c252, c253]
-  · rw [show 210 * k + 131 = 210 * k + (4 + 127) from rfl, b_res k 127 (by decide), c254, c255]
-
-theorem a_closed16 (k : ℕ) :
-    a (210 * k + 132) = 1060 * k + 666 ∧
-    a (210 * k + 133) = 1060 * k + 669 ∧
-    a (210 * k + 134) = 1060 * k + 677 ∧
-    a (210 * k + 135) = 1060 * k + 682 ∧
-    a (210 * k + 136) = 1060 * k + 686 ∧
-    a (210 * k + 137) = 1060 * k + 693 ∧
-    a (210 * k + 138) = 1060 * k + 697 ∧
-    a (210 * k + 139) = 1060 * k + 700 := by
-  obtain ⟨c256, c257, c258, c259, c260, c261, c262, c263, c264, c265, c266, c267, c268, c269, c270, c271⟩ := closedK16.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 132 = 210 * k + (4 + 128) from rfl, b_res k 128 (by decide), c256, c257]
-  · rw [show 210 * k + 133 = 210 * k + (4 + 129) from rfl, b_res k 129 (by decide), c258, c259]
-  · rw [show 210 * k + 134 = 210 * k + (4 + 130) from rfl, b_res k 130 (by decide), c260, c261]
-  · rw [show 210 * k + 135 = 210 * k + (4 + 131) from rfl, b_res k 131 (by decide), c262, c263]
-  · rw [show 210 * k + 136 = 210 * k + (4 + 132) from rfl, b_res k 132 (by decide), c264, c265]
-  · rw [show 210 * k + 137 = 210 * k + (4 + 133) from rfl, b_res k 133 (by decide), c266, c267]
-  · rw [show 210 * k + 138 = 210 * k + (4 + 134) from rfl, b_res k 134 (by decide), c268, c269]
-  · rw [show 210 * k + 139 = 210 * k + (4 + 135) from rfl, b_res k 135 (by decide), c270, c271]
-
-theorem a_closed17 (k : ℕ) :
-    a (210 * k + 140) = 1060 * k + 707 ∧
-    a (210 * k + 141) = 1060 * k + 712 ∧
-    a (210 * k + 142) = 1060 * k + 716 ∧
-    a (210 * k + 143) = 1060 * k + 723 ∧
-    a (210 * k + 144) = 1060 * k + 727 ∧
-    a (210 * k + 145) = 1060 * k + 730 ∧
-    a (210 * k + 146) = 1060 * k + 737 ∧
-    a (210 * k + 147) = 1060 * k + 743 := by
-  obtain ⟨c272, c273, c274, c275, c276, c277, c278, c279, c280, c281, c282, c283, c284, c285, c286, c287⟩ := closedK17.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 140 = 210 * k + (4 + 136) from rfl, b_res k 136 (by decide), c272, c273]
-  · rw [show 210 * k + 141 = 210 * k + (4 + 137) from rfl, b_res k 137 (by decide), c274, c275]
-  · rw [show 210 * k + 142 = 210 * k + (4 + 138) from rfl, b_res k 138 (by decide), c276, c277]
-  · rw [show 210 * k + 143 = 210 * k + (4 + 139) from rfl, b_res k 139 (by decide), c278, c279]
-  · rw [show 210 * k + 144 = 210 * k + (4 + 140) from rfl, b_res k 140 (by decide), c280, c281]
-  · rw [show 210 * k + 145 = 210 * k + (4 + 141) from rfl, b_res k 141 (by decide), c282, c283]
-  · rw [show 210 * k + 146 = 210 * k + (4 + 142) from rfl, b_res k 142 (by decide), c284, c285]
-  · rw [show 210 * k + 147 = 210 * k + (4 + 143) from rfl, b_res k 143 (by decide), c286, c287]
-
-theorem a_closed18 (k : ℕ) :
-    a (210 * k + 148) = 1060 * k + 747 ∧
-    a (210 * k + 149) = 1060 * k + 753 ∧
-    a (210 * k + 150) = 1060 * k + 758 ∧
-    a (210 * k + 151) = 1060 * k + 761 ∧
-    a (210 * k + 152) = 1060 * k + 766 ∧
-    a (210 * k + 153) = 1060 * k + 772 ∧
-    a (210 * k + 154) = 1060 * k + 778 ∧
-    a (210 * k + 155) = 1060 * k + 783 := by
-  obtain ⟨c288, c289, c290, c291, c292, c293, c294, c295, c296, c297, c298, c299, c300, c301, c302, c303⟩ := closedK18.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 148 = 210 * k + (4 + 144) from rfl, b_res k 144 (by decide), c288, c289]
-  · rw [show 210 * k + 149 = 210 * k + (4 + 145) from rfl, b_res k 145 (by decide), c290, c291]
-  · rw [show 210 * k + 150 = 210 * k + (4 + 146) from rfl, b_res k 146 (by decide), c292, c293]
-  · rw [show 210 * k + 151 = 210 * k + (4 + 147) from rfl, b_res k 147 (by decide), c294, c295]
-  · rw [show 210 * k + 152 = 210 * k + (4 + 148) from rfl, b_res k 148 (by decide), c296, c297]
-  · rw [show 210 * k + 153 = 210 * k + (4 + 149) from rfl, b_res k 149 (by decide), c298, c299]
-  · rw [show 210 * k + 154 = 210 * k + (4 + 150) from rfl, b_res k 150 (by decide), c300, c301]
-  · rw [show 210 * k + 155 = 210 * k + (4 + 151) from rfl, b_res k 151 (by decide), c302, c303]
-
-theorem a_closed19 (k : ℕ) :
-    a (210 * k + 156) = 1060 * k + 787 ∧
-    a (210 * k + 157) = 1060 * k + 793 ∧
-    a (210 * k + 158) = 1060 * k + 798 ∧
-    a (210 * k + 159) = 1060 * k + 801 ∧
-    a (210 * k + 160) = 1060 * k + 808 ∧
-    a (210 * k + 161) = 1060 * k + 815 ∧
-    a (210 * k + 162) = 1060 * k + 816 ∧
-    a (210 * k + 163) = 1060 * k + 821 := by
-  obtain ⟨c304, c305, c306, c307, c308, c309, c310, c311, c312, c313, c314, c315, c316, c317, c318, c319⟩ := closedK19.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 156 = 210 * k + (4 + 152) from rfl, b_res k 152 (by decide), c304, c305]
-  · rw [show 210 * k + 157 = 210 * k + (4 + 153) from rfl, b_res k 153 (by decide), c306, c307]
-  · rw [show 210 * k + 158 = 210 * k + (4 + 154) from rfl, b_res k 154 (by decide), c308, c309]
-  · rw [show 210 * k + 159 = 210 * k + (4 + 155) from rfl, b_res k 155 (by decide), c310, c311]
-  · rw [show 210 * k + 160 = 210 * k + (4 + 156) from rfl, b_res k 156 (by decide), c312, c313]
-  · rw [show 210 * k + 161 = 210 * k + (4 + 157) from rfl, b_res k 157 (by decide), c314, c315]
-  · rw [show 210 * k + 162 = 210 * k + (4 + 158) from rfl, b_res k 158 (by decide), c316, c317]
-  · rw [show 210 * k + 163 = 210 * k + (4 + 159) from rfl, b_res k 159 (by decide), c318, c319]
-
-theorem a_closed20 (k : ℕ) :
-    a (210 * k + 164) = 1060 * k + 830 ∧
-    a (210 * k + 165) = 1060 * k + 832 ∧
-    a (210 * k + 166) = 1060 * k + 836 ∧
-    a (210 * k + 167) = 1060 * k + 846 ∧
-    a (210 * k + 168) = 1060 * k + 849 ∧
-    a (210 * k + 169) = 1060 * k + 850 ∧
-    a (210 * k + 170) = 1060 * k + 859 ∧
-    a (210 * k + 171) = 1060 * k + 865 := by
-  obtain ⟨c320, c321, c322, c323, c324, c325, c326, c327, c328, c329, c330, c331, c332, c333, c334, c335⟩ := closedK20.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 164 = 210 * k + (4 + 160) from rfl, b_res k 160 (by decide), c320, c321]
-  · rw [show 210 * k + 165 = 210 * k + (4 + 161) from rfl, b_res k 161 (by decide), c322, c323]
-  · rw [show 210 * k + 166 = 210 * k + (4 + 162) from rfl, b_res k 162 (by decide), c324, c325]
-  · rw [show 210 * k + 167 = 210 * k + (4 + 163) from rfl, b_res k 163 (by decide), c326, c327]
-  · rw [show 210 * k + 168 = 210 * k + (4 + 164) from rfl, b_res k 164 (by decide), c328, c329]
-  · rw [show 210 * k + 169 = 210 * k + (4 + 165) from rfl, b_res k 165 (by decide), c330, c331]
-  · rw [show 210 * k + 170 = 210 * k + (4 + 166) from rfl, b_res k 166 (by decide), c332, c333]
-  · rw [show 210 * k + 171 = 210 * k + (4 + 167) from rfl, b_res k 167 (by decide), c334, c335]
-
-theorem a_closed21 (k : ℕ) :
-    a (210 * k + 172) = 1060 * k + 866 ∧
-    a (210 * k + 173) = 1060 * k + 873 ∧
-    a (210 * k + 174) = 1060 * k + 880 ∧
-    a (210 * k + 175) = 1060 * k + 882 ∧
-    a (210 * k + 176) = 1060 * k + 887 ∧
-    a (210 * k + 177) = 1060 * k + 895 ∧
-    a (210 * k + 178) = 1060 * k + 900 ∧
-    a (210 * k + 179) = 1060 * k + 903 := by
-  obtain ⟨c336, c337, c338, c339, c340, c341, c342, c343, c344, c345, c346, c347, c348, c349, c350, c351⟩ := closedK21.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 172 = 210 * k + (4 + 168) from rfl, b_res k 168 (by decide), c336, c337]
-  · rw [show 210 * k + 173 = 210 * k + (4 + 169) from rfl, b_res k 169 (by decide), c338, c339]
-  · rw [show 210 * k + 174 = 210 * k + (4 + 170) from rfl, b_res k 170 (by decide), c340, c341]
-  · rw [show 210 * k + 175 = 210 * k + (4 + 171) from rfl, b_res k 171 (by decide), c342, c343]
-  · rw [show 210 * k + 176 = 210 * k + (4 + 172) from rfl, b_res k 172 (by decide), c344, c345]
-  · rw [show 210 * k + 177 = 210 * k + (4 + 173) from rfl, b_res k 173 (by decide), c346, c347]
-  · rw [show 210 * k + 178 = 210 * k + (4 + 174) from rfl, b_res k 174 (by decide), c348, c349]
-  · rw [show 210 * k + 179 = 210 * k + (4 + 175) from rfl, b_res k 175 (by decide), c350, c351]
-
-theorem a_closed22 (k : ℕ) :
-    a (210 * k + 180) = 1060 * k + 908 ∧
-    a (210 * k + 181) = 1060 * k + 914 ∧
-    a (210 * k + 182) = 1060 * k + 918 ∧
-    a (210 * k + 183) = 1060 * k + 922 ∧
-    a (210 * k + 184) = 1060 * k + 930 ∧
-    a (210 * k + 185) = 1060 * k + 936 ∧
-    a (210 * k + 186) = 1060 * k + 937 ∧
-    a (210 * k + 187) = 1060 * k + 943 := by
-  obtain ⟨c352, c353, c354, c355, c356, c357, c358, c359, c360, c361, c362, c363, c364, c365, c366, c367⟩ := closedK22.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 180 = 210 * k + (4 + 176) from rfl, b_res k 176 (by decide), c352, c353]
-  · rw [show 210 * k + 181 = 210 * k + (4 + 177) from rfl, b_res k 177 (by decide), c354, c355]
-  · rw [show 210 * k + 182 = 210 * k + (4 + 178) from rfl, b_res k 178 (by decide), c356, c357]
-  · rw [show 210 * k + 183 = 210 * k + (4 + 179) from rfl, b_res k 179 (by decide), c358, c359]
-  · rw [show 210 * k + 184 = 210 * k + (4 + 180) from rfl, b_res k 180 (by decide), c360, c361]
-  · rw [show 210 * k + 185 = 210 * k + (4 + 181) from rfl, b_res k 181 (by decide), c362, c363]
-  · rw [show 210 * k + 186 = 210 * k + (4 + 182) from rfl, b_res k 182 (by decide), c364, c365]
-  · rw [show 210 * k + 187 = 210 * k + (4 + 183) from rfl, b_res k 183 (by decide), c366, c367]
-
-theorem a_closed23 (k : ℕ) :
-    a (210 * k + 188) = 1060 * k + 951 ∧
-    a (210 * k + 189) = 1060 * k + 953 ∧
-    a (210 * k + 190) = 1060 * k + 958 ∧
-    a (210 * k + 191) = 1060 * k + 967 ∧
-    a (210 * k + 192) = 1060 * k + 969 ∧
-    a (210 * k + 193) = 1060 * k + 971 ∧
-    a (210 * k + 194) = 1060 * k + 980 ∧
-    a (210 * k + 195) = 1060 * k + 985 := by
-  obtain ⟨c368, c369, c370, c371, c372, c373, c374, c375, c376, c377, c378, c379, c380, c381, c382, c383⟩ := closedK23.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 188 = 210 * k + (4 + 184) from rfl, b_res k 184 (by decide), c368, c369]
-  · rw [show 210 * k + 189 = 210 * k + (4 + 185) from rfl, b_res k 185 (by decide), c370, c371]
-  · rw [show 210 * k + 190 = 210 * k + (4 + 186) from rfl, b_res k 186 (by decide), c372, c373]
-  · rw [show 210 * k + 191 = 210 * k + (4 + 187) from rfl, b_res k 187 (by decide), c374, c375]
-  · rw [show 210 * k + 192 = 210 * k + (4 + 188) from rfl, b_res k 188 (by decide), c376, c377]
-  · rw [show 210 * k + 193 = 210 * k + (4 + 189) from rfl, b_res k 189 (by decide), c378, c379]
-  · rw [show 210 * k + 194 = 210 * k + (4 + 190) from rfl, b_res k 190 (by decide), c380, c381]
-  · rw [show 210 * k + 195 = 210 * k + (4 + 191) from rfl, b_res k 191 (by decide), c382, c383]
-
-theorem a_closed24 (k : ℕ) :
-    a (210 * k + 196) = 1060 * k + 988 ∧
-    a (210 * k + 197) = 1060 * k + 996 ∧
-    a (210 * k + 198) = 1060 * k + 1001 ∧
-    a (210 * k + 199) = 1060 * k + 1003 ∧
-    a (210 * k + 200) = 1060 * k + 1009 ∧
-    a (210 * k + 201) = 1060 * k + 1015 ∧
-    a (210 * k + 202) = 1060 * k + 1019 ∧
-    a (210 * k + 203) = 1060 * k + 1025 := by
-  obtain ⟨c384, c385, c386, c387, c388, c389, c390, c391, c392, c393, c394, c395, c396, c397, c398, c399⟩ := closedK24.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 196 = 210 * k + (4 + 192) from rfl, b_res k 192 (by decide), c384, c385]
-  · rw [show 210 * k + 197 = 210 * k + (4 + 193) from rfl, b_res k 193 (by decide), c386, c387]
-  · rw [show 210 * k + 198 = 210 * k + (4 + 194) from rfl, b_res k 194 (by decide), c388, c389]
-  · rw [show 210 * k + 199 = 210 * k + (4 + 195) from rfl, b_res k 195 (by decide), c390, c391]
-  · rw [show 210 * k + 200 = 210 * k + (4 + 196) from rfl, b_res k 196 (by decide), c392, c393]
-  · rw [show 210 * k + 201 = 210 * k + (4 + 197) from rfl, b_res k 197 (by decide), c394, c395]
-  · rw [show 210 * k + 202 = 210 * k + (4 + 198) from rfl, b_res k 198 (by decide), c396, c397]
-  · rw [show 210 * k + 203 = 210 * k + (4 + 199) from rfl, b_res k 199 (by decide), c398, c399]
-
-theorem a_closed25 (k : ℕ) :
-    a (210 * k + 204) = 1060 * k + 1030 ∧
-    a (210 * k + 205) = 1060 * k + 1034 ∧
-    a (210 * k + 206) = 1060 * k + 1040 ∧
-    a (210 * k + 207) = 1060 * k + 1045 ∧
-    a (210 * k + 208) = 1060 * k + 1050 ∧
-    a (210 * k + 209) = 1060 * k + 1056 ∧
-    a (210 * k + 210) = 1060 * k + 1060 ∧
-    a (210 * k + 211) = 1060 * k + 1064 := by
-  obtain ⟨c400, c401, c402, c403, c404, c405, c406, c407, c408, c409, c410, c411, c412, c413, c414, c415⟩ := closedK25.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [show 210 * k + 204 = 210 * k + (4 + 200) from rfl, b_res k 200 (by decide), c400, c401]
-  · rw [show 210 * k + 205 = 210 * k + (4 + 201) from rfl, b_res k 201 (by decide), c402, c403]
-  · rw [show 210 * k + 206 = 210 * k + (4 + 202) from rfl, b_res k 202 (by decide), c404, c405]
-  · rw [show 210 * k + 207 = 210 * k + (4 + 203) from rfl, b_res k 203 (by decide), c406, c407]
-  · rw [show 210 * k + 208 = 210 * k + (4 + 204) from rfl, b_res k 204 (by decide), c408, c409]
-  · rw [show 210 * k + 209 = 210 * k + (4 + 205) from rfl, b_res k 205 (by decide), c410, c411]
-  · rw [show 210 * k + 210 = 210 * k + (4 + 206) from rfl, b_res k 206 (by decide), c412, c413]
-  · rw [show 210 * k + 211 = 210 * k + (4 + 207) from rfl, b_res k 207 (by decide), c414, c415]
-
-theorem a_closed26 (k : ℕ) :
-    a (210 * k + 212) = 1060 * k + 1070 ∧
-    a (210 * k + 213) = 1060 * k + 1075 := by
-  obtain ⟨c416, c417, c418, c419⟩ := closedK26.down
-  simp only [a_eq_b]
-  refine ⟨?_, ?_⟩
-  · rw [show 210 * k + 212 = 210 * k + (4 + 208) from rfl, b_res k 208 (by decide), c416, c417]
-  · rw [show 210 * k + 213 = 210 * k + (4 + 209) from rfl, b_res k 209 (by decide), c418, c419]
-
-
-def controlsK : PLift ((List.range 50).map b = [1, 4, 9, 14, 20, 26, 30, 35, 41, 45, 51, 57, 59, 64, 72, 75, 80, 89, 91, 93, 102, 107, 109, 117, 123, 124, 130, 138, 142, 146, 152, 157, 160, 165, 173, 178, 180, 187, 194, 195, 201, 210, 211, 214, 224, 228, 230, 239, 244, 245]) :=
-  ⟨by decide +kernel⟩
-
-/-- Controls: the entry's data a(0..49). -/
-theorem controls : (List.range 50).map a =
-    [1, 4, 9, 14, 20, 26, 30, 35, 41, 45, 51, 57, 59, 64, 72, 75, 80, 89, 91, 93, 102, 107, 109, 117, 123, 124, 130, 138, 142, 146, 152, 157, 160, 165, 173, 178, 180, 187, 194, 195, 201, 210, 211, 214, 224, 228, 230, 239, 244, 245] := by
-  rw [show a = b from funext a_eq_b]
-  exact controlsK.down
 
 /-! The steps satisfy the recurrence, on one period of the residues (negative terms moved across). -/
 
@@ -3551,7 +2705,7 @@ theorem drec (t : ℕ) : (dv (t + 16) : ℤ) = 2 * (dv (t + 15) : ℤ) - 3 * (dv
   have e : ∀ o : ℕ, dv (t + o) = dv (t % 210 + o) := fun o => by
     rw [dv, dv, Nat.mod_add_mod]
   rw [e 0, e 1, e 2, e 3, e 4, e 5, e 6, e 7, e 8, e 9, e 10, e 11, e 12, e 13, e 14, e 15, e 16]
-  have h := congrArg (Nat.cast : ℕ → ℤ) (drec_base (t % 210) (Nat.mod_lt _ (by norm_num)))
+  have h := congrArg (Nat.cast : ℕ → ℤ) (drec_base (t % 210) (mod_lt _ (by norm_num)))
   push_cast at h
   linarith
 
@@ -3669,9 +2823,9 @@ theorem recur : ∀ n : ℕ, 19 < n → (a n : ℤ) = 2 * a (n - 1) - 3 * a (n -
   exact b_recur q
 
 /-- b (n - k) for k ≤ n, and [n = j]: the shapes of the coefficients of the g.f. -/
-def bk (n k : ℕ) : ℕ := cond (Nat.ble k n) (b (Nat.sub n k)) 0
+def bk (n k : ℕ) : ℕ := cond (ble k n) (b (Nat.sub n k)) 0
 
-def ind (n j : ℕ) : ℕ := cond (Nat.beq n j) 1 0
+def ind (n j : ℕ) : ℕ := cond (beq n j) 1 0
 
 theorem cast_bk (n k : ℕ) : ((bk n k : ℕ) : ℚ) = if k ≤ n then ((b (n - k) : ℕ) : ℚ) else 0 := by
   rw [bk]
@@ -3679,7 +2833,7 @@ theorem cast_bk (n k : ℕ) : ((bk n k : ℕ) : ℚ) = if k ≤ n then ((b (n - 
   · rw [if_pos h, Nat.ble_eq_true_of_le h]
     rfl
   · rw [if_neg h]
-    cases hb : Nat.ble k n
+    cases hb : ble k n
     · simp
     · exact absurd (Nat.le_of_ble_eq_true hb) h
 
@@ -3698,7 +2852,7 @@ def gfL (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add 
 
 def gfR (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.mul 2 (bk n 1)) (Nat.mul 4 (bk n 3))) (Nat.mul 5 (bk n 5))) (Nat.mul 4 (bk n 7))) (Nat.mul 4 (bk n 9))) (Nat.mul 5 (bk n 11))) (Nat.mul 4 (bk n 13))) (Nat.mul 2 (bk n 15))) (ind n 0)) (Nat.mul 2 (ind n 1))) (Nat.mul 4 (ind n 2))) (Nat.mul 4 (ind n 3))) (Nat.mul 8 (ind n 4))) (Nat.mul 7 (ind n 5))) (Nat.mul 11 (ind n 6))) (Nat.mul 10 (ind n 7))) (Nat.mul 11 (ind n 8))) (Nat.mul 10 (ind n 9))) (Nat.mul 12 (ind n 10))) (Nat.mul 6 (ind n 11))) (Nat.mul 9 (ind n 12))) (Nat.mul 4 (ind n 13))) (Nat.mul 5 (ind n 14))) (ind n 15)) (Nat.mul 2 (ind n 16))) (ind n 18)
 
-def gfK : PLift ((allR 20 fun n => Nat.beq (gfL n) (gfR n)) = true) :=
+def gfK : PLift ((allR 20 fun n => beq (gfL n) (gfR n)) = true) :=
   ⟨by decide +kernel⟩
 
 /-- The coefficient identity of the g.f. below 20, from the kernel check. -/
@@ -3706,9 +2860,9 @@ theorem gf_low (n : ℕ) (hn : n < 20) :
     1 * (b (n) : ℚ) - 2 * (if 1 ≤ n then (b (n - 1) : ℚ) else 0) + 3 * (if 2 ≤ n then (b (n - 2) : ℚ) else 0) - 4 * (if 3 ≤ n then (b (n - 3) : ℚ) else 0) + 5 * (if 4 ≤ n then (b (n - 4) : ℚ) else 0) - 5 * (if 5 ≤ n then (b (n - 5) : ℚ) else 0) + 4 * (if 6 ≤ n then (b (n - 6) : ℚ) else 0) - 4 * (if 7 ≤ n then (b (n - 7) : ℚ) else 0) + 4 * (if 8 ≤ n then (b (n - 8) : ℚ) else 0) - 4 * (if 9 ≤ n then (b (n - 9) : ℚ) else 0) + 4 * (if 10 ≤ n then (b (n - 10) : ℚ) else 0) - 5 * (if 11 ≤ n then (b (n - 11) : ℚ) else 0) + 5 * (if 12 ≤ n then (b (n - 12) : ℚ) else 0) - 4 * (if 13 ≤ n then (b (n - 13) : ℚ) else 0) + 3 * (if 14 ≤ n then (b (n - 14) : ℚ) else 0) - 2 * (if 15 ≤ n then (b (n - 15) : ℚ) else 0) + 1 * (if 16 ≤ n then (b (n - 16) : ℚ) else 0) =
       (if n = 0 then (1 : ℚ) else 0) * 1 + (if n = 1 then (1 : ℚ) else 0) * 2 + (if n = 2 then (1 : ℚ) else 0) * 4 + (if n = 3 then (1 : ℚ) else 0) * 4 + (if n = 4 then (1 : ℚ) else 0) * 8 + (if n = 5 then (1 : ℚ) else 0) * 7 + (if n = 6 then (1 : ℚ) else 0) * 11 + (if n = 7 then (1 : ℚ) else 0) * 10 + (if n = 8 then (1 : ℚ) else 0) * 11 + (if n = 9 then (1 : ℚ) else 0) * 10 + (if n = 10 then (1 : ℚ) else 0) * 12 + (if n = 11 then (1 : ℚ) else 0) * 6 + (if n = 12 then (1 : ℚ) else 0) * 9 + (if n = 13 then (1 : ℚ) else 0) * 4 + (if n = 14 then (1 : ℚ) else 0) * 5 + (if n = 15 then (1 : ℚ) else 0) * 1 + (if n = 16 then (1 : ℚ) else 0) * 2 - (if n = 17 then (1 : ℚ) else 0) * 1 + (if n = 18 then (1 : ℚ) else 0) * 1 - (if n = 19 then (1 : ℚ) else 0) * 1 := by
   have h := (allR_iff _ _).1 gfK.down n hn
-  rw [Nat.beq_eq] at h
+  rw [beq_eq] at h
   have hq := congrArg (Nat.cast : ℕ → ℚ) h
-  simp only [gfL, gfR, Nat.add_eq, Nat.mul_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
+  simp only [gfL, gfR, add_eq, mul_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
     Nat.cast_zero, cast_bk, cast_ind] at hq
   linarith
 
@@ -3757,304 +2911,6 @@ theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * ((X - 1) ^ 2 * (X ^ 2 - X +
 
 /-- The recurrence. -/
 theorem recur : ∀ n : ℕ, 19 < n → (a n : ℤ) = 2 * a (n - 1) - 3 * a (n - 2) + 4 * a (n - 3) - 5 * a (n - 4) + 5 * a (n - 5) - 4 * a (n - 6) + 4 * a (n - 7) - 4 * a (n - 8) + 4 * a (n - 9) - 4 * a (n - 10) + 5 * a (n - 11) - 5 * a (n - 12) + 4 * a (n - 13) - 3 * a (n - 14) + 2 * a (n - 15) - a (n - 16) := Count.recur
-
-/-- Controls: the entry's data a(0..49). -/
-theorem controls : (List.range 50).map a =
-    [1, 4, 9, 14, 20, 26, 30, 35, 41, 45, 51, 57, 59, 64, 72, 75, 80, 89, 91, 93, 102, 107, 109, 117, 123, 124, 130, 138, 142, 146, 152, 157, 160, 165, 173, 178, 180, 187, 194, 195, 201, 210, 211, 214, 224, 228, 230, 239, 244, 245] := Count.controls
-
-/-- The step a(n + 210) = a(n) + 1060 for n ≥ 4. -/
-theorem a_step (n : ℕ) (hn : 4 ≤ n) : a (n + 210) = a n + 1060 := Count.a_step n hn
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 0 .. 7. -/
-theorem a_closed0 (k : ℕ) :
-    a (210 * k + 4) = 1060 * k + 20 ∧
-    a (210 * k + 5) = 1060 * k + 26 ∧
-    a (210 * k + 6) = 1060 * k + 30 ∧
-    a (210 * k + 7) = 1060 * k + 35 ∧
-    a (210 * k + 8) = 1060 * k + 41 ∧
-    a (210 * k + 9) = 1060 * k + 45 ∧
-    a (210 * k + 10) = 1060 * k + 51 ∧
-    a (210 * k + 11) = 1060 * k + 57 := Count.a_closed0 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 8 .. 15. -/
-theorem a_closed1 (k : ℕ) :
-    a (210 * k + 12) = 1060 * k + 59 ∧
-    a (210 * k + 13) = 1060 * k + 64 ∧
-    a (210 * k + 14) = 1060 * k + 72 ∧
-    a (210 * k + 15) = 1060 * k + 75 ∧
-    a (210 * k + 16) = 1060 * k + 80 ∧
-    a (210 * k + 17) = 1060 * k + 89 ∧
-    a (210 * k + 18) = 1060 * k + 91 ∧
-    a (210 * k + 19) = 1060 * k + 93 := Count.a_closed1 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 16 .. 23. -/
-theorem a_closed2 (k : ℕ) :
-    a (210 * k + 20) = 1060 * k + 102 ∧
-    a (210 * k + 21) = 1060 * k + 107 ∧
-    a (210 * k + 22) = 1060 * k + 109 ∧
-    a (210 * k + 23) = 1060 * k + 117 ∧
-    a (210 * k + 24) = 1060 * k + 123 ∧
-    a (210 * k + 25) = 1060 * k + 124 ∧
-    a (210 * k + 26) = 1060 * k + 130 ∧
-    a (210 * k + 27) = 1060 * k + 138 := Count.a_closed2 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 24 .. 31. -/
-theorem a_closed3 (k : ℕ) :
-    a (210 * k + 28) = 1060 * k + 142 ∧
-    a (210 * k + 29) = 1060 * k + 146 ∧
-    a (210 * k + 30) = 1060 * k + 152 ∧
-    a (210 * k + 31) = 1060 * k + 157 ∧
-    a (210 * k + 32) = 1060 * k + 160 ∧
-    a (210 * k + 33) = 1060 * k + 165 ∧
-    a (210 * k + 34) = 1060 * k + 173 ∧
-    a (210 * k + 35) = 1060 * k + 178 := Count.a_closed3 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 32 .. 39. -/
-theorem a_closed4 (k : ℕ) :
-    a (210 * k + 36) = 1060 * k + 180 ∧
-    a (210 * k + 37) = 1060 * k + 187 ∧
-    a (210 * k + 38) = 1060 * k + 194 ∧
-    a (210 * k + 39) = 1060 * k + 195 ∧
-    a (210 * k + 40) = 1060 * k + 201 ∧
-    a (210 * k + 41) = 1060 * k + 210 ∧
-    a (210 * k + 42) = 1060 * k + 211 ∧
-    a (210 * k + 43) = 1060 * k + 214 := Count.a_closed4 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 40 .. 47. -/
-theorem a_closed5 (k : ℕ) :
-    a (210 * k + 44) = 1060 * k + 224 ∧
-    a (210 * k + 45) = 1060 * k + 228 ∧
-    a (210 * k + 46) = 1060 * k + 230 ∧
-    a (210 * k + 47) = 1060 * k + 239 ∧
-    a (210 * k + 48) = 1060 * k + 244 ∧
-    a (210 * k + 49) = 1060 * k + 245 ∧
-    a (210 * k + 50) = 1060 * k + 252 ∧
-    a (210 * k + 51) = 1060 * k + 259 := Count.a_closed5 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 48 .. 55. -/
-theorem a_closed6 (k : ℕ) :
-    a (210 * k + 52) = 1060 * k + 262 ∧
-    a (210 * k + 53) = 1060 * k + 267 ∧
-    a (210 * k + 54) = 1060 * k + 273 ∧
-    a (210 * k + 55) = 1060 * k + 277 ∧
-    a (210 * k + 56) = 1060 * k + 282 ∧
-    a (210 * k + 57) = 1060 * k + 288 ∧
-    a (210 * k + 58) = 1060 * k + 294 ∧
-    a (210 * k + 59) = 1060 * k + 299 := Count.a_closed6 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 56 .. 63. -/
-theorem a_closed7 (k : ℕ) :
-    a (210 * k + 60) = 1060 * k + 302 ∧
-    a (210 * k + 61) = 1060 * k + 307 ∧
-    a (210 * k + 62) = 1060 * k + 313 ∧
-    a (210 * k + 63) = 1060 * k + 317 ∧
-    a (210 * k + 64) = 1060 * k + 323 ∧
-    a (210 * k + 65) = 1060 * k + 330 ∧
-    a (210 * k + 66) = 1060 * k + 333 ∧
-    a (210 * k + 67) = 1060 * k + 337 := Count.a_closed7 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 64 .. 71. -/
-theorem a_closed8 (k : ℕ) :
-    a (210 * k + 68) = 1060 * k + 344 ∧
-    a (210 * k + 69) = 1060 * k + 348 ∧
-    a (210 * k + 70) = 1060 * k + 353 ∧
-    a (210 * k + 71) = 1060 * k + 360 ∧
-    a (210 * k + 72) = 1060 * k + 363 ∧
-    a (210 * k + 73) = 1060 * k + 367 ∧
-    a (210 * k + 74) = 1060 * k + 374 ∧
-    a (210 * k + 75) = 1060 * k + 378 := Count.a_closed8 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 72 .. 79. -/
-theorem a_closed9 (k : ℕ) :
-    a (210 * k + 76) = 1060 * k + 383 ∧
-    a (210 * k + 77) = 1060 * k + 391 ∧
-    a (210 * k + 78) = 1060 * k + 394 ∧
-    a (210 * k + 79) = 1060 * k + 397 ∧
-    a (210 * k + 80) = 1060 * k + 405 ∧
-    a (210 * k + 81) = 1060 * k + 409 ∧
-    a (210 * k + 82) = 1060 * k + 412 ∧
-    a (210 * k + 83) = 1060 * k + 420 := Count.a_closed9 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 80 .. 87. -/
-theorem a_closed10 (k : ℕ) :
-    a (210 * k + 84) = 1060 * k + 425 ∧
-    a (210 * k + 85) = 1060 * k + 427 ∧
-    a (210 * k + 86) = 1060 * k + 434 ∧
-    a (210 * k + 87) = 1060 * k + 441 ∧
-    a (210 * k + 88) = 1060 * k + 444 ∧
-    a (210 * k + 89) = 1060 * k + 449 ∧
-    a (210 * k + 90) = 1060 * k + 455 ∧
-    a (210 * k + 91) = 1060 * k + 459 := Count.a_closed10 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 88 .. 95. -/
-theorem a_closed11 (k : ℕ) :
-    a (210 * k + 92) = 1060 * k + 463 ∧
-    a (210 * k + 93) = 1060 * k + 469 ∧
-    a (210 * k + 94) = 1060 * k + 476 ∧
-    a (210 * k + 95) = 1060 * k + 480 ∧
-    a (210 * k + 96) = 1060 * k + 483 ∧
-    a (210 * k + 97) = 1060 * k + 490 ∧
-    a (210 * k + 98) = 1060 * k + 496 ∧
-    a (210 * k + 99) = 1060 * k + 498 := Count.a_closed11 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 96 .. 103. -/
-theorem a_closed12 (k : ℕ) :
-    a (210 * k + 100) = 1060 * k + 505 ∧
-    a (210 * k + 101) = 1060 * k + 513 ∧
-    a (210 * k + 102) = 1060 * k + 513 ∧
-    a (210 * k + 103) = 1060 * k + 517 ∧
-    a (210 * k + 104) = 1060 * k + 527 ∧
-    a (210 * k + 105) = 1060 * k + 530 ∧
-    a (210 * k + 106) = 1060 * k + 533 ∧
-    a (210 * k + 107) = 1060 * k + 543 := Count.a_closed12 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 104 .. 111. -/
-theorem a_closed13 (k : ℕ) :
-    a (210 * k + 108) = 1060 * k + 547 ∧
-    a (210 * k + 109) = 1060 * k + 547 ∧
-    a (210 * k + 110) = 1060 * k + 555 ∧
-    a (210 * k + 111) = 1060 * k + 562 ∧
-    a (210 * k + 112) = 1060 * k + 564 ∧
-    a (210 * k + 113) = 1060 * k + 570 ∧
-    a (210 * k + 114) = 1060 * k + 577 ∧
-    a (210 * k + 115) = 1060 * k + 580 := Count.a_closed13 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 112 .. 119. -/
-theorem a_closed14 (k : ℕ) :
-    a (210 * k + 116) = 1060 * k + 584 ∧
-    a (210 * k + 117) = 1060 * k + 591 ∧
-    a (210 * k + 118) = 1060 * k + 597 ∧
-    a (210 * k + 119) = 1060 * k + 601 ∧
-    a (210 * k + 120) = 1060 * k + 605 ∧
-    a (210 * k + 121) = 1060 * k + 611 ∧
-    a (210 * k + 122) = 1060 * k + 616 ∧
-    a (210 * k + 123) = 1060 * k + 619 := Count.a_closed14 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 120 .. 127. -/
-theorem a_closed15 (k : ℕ) :
-    a (210 * k + 124) = 1060 * k + 626 ∧
-    a (210 * k + 125) = 1060 * k + 633 ∧
-    a (210 * k + 126) = 1060 * k + 635 ∧
-    a (210 * k + 127) = 1060 * k + 640 ∧
-    a (210 * k + 128) = 1060 * k + 648 ∧
-    a (210 * k + 129) = 1060 * k + 651 ∧
-    a (210 * k + 130) = 1060 * k + 655 ∧
-    a (210 * k + 131) = 1060 * k + 663 := Count.a_closed15 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 128 .. 135. -/
-theorem a_closed16 (k : ℕ) :
-    a (210 * k + 132) = 1060 * k + 666 ∧
-    a (210 * k + 133) = 1060 * k + 669 ∧
-    a (210 * k + 134) = 1060 * k + 677 ∧
-    a (210 * k + 135) = 1060 * k + 682 ∧
-    a (210 * k + 136) = 1060 * k + 686 ∧
-    a (210 * k + 137) = 1060 * k + 693 ∧
-    a (210 * k + 138) = 1060 * k + 697 ∧
-    a (210 * k + 139) = 1060 * k + 700 := Count.a_closed16 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 136 .. 143. -/
-theorem a_closed17 (k : ℕ) :
-    a (210 * k + 140) = 1060 * k + 707 ∧
-    a (210 * k + 141) = 1060 * k + 712 ∧
-    a (210 * k + 142) = 1060 * k + 716 ∧
-    a (210 * k + 143) = 1060 * k + 723 ∧
-    a (210 * k + 144) = 1060 * k + 727 ∧
-    a (210 * k + 145) = 1060 * k + 730 ∧
-    a (210 * k + 146) = 1060 * k + 737 ∧
-    a (210 * k + 147) = 1060 * k + 743 := Count.a_closed17 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 144 .. 151. -/
-theorem a_closed18 (k : ℕ) :
-    a (210 * k + 148) = 1060 * k + 747 ∧
-    a (210 * k + 149) = 1060 * k + 753 ∧
-    a (210 * k + 150) = 1060 * k + 758 ∧
-    a (210 * k + 151) = 1060 * k + 761 ∧
-    a (210 * k + 152) = 1060 * k + 766 ∧
-    a (210 * k + 153) = 1060 * k + 772 ∧
-    a (210 * k + 154) = 1060 * k + 778 ∧
-    a (210 * k + 155) = 1060 * k + 783 := Count.a_closed18 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 152 .. 159. -/
-theorem a_closed19 (k : ℕ) :
-    a (210 * k + 156) = 1060 * k + 787 ∧
-    a (210 * k + 157) = 1060 * k + 793 ∧
-    a (210 * k + 158) = 1060 * k + 798 ∧
-    a (210 * k + 159) = 1060 * k + 801 ∧
-    a (210 * k + 160) = 1060 * k + 808 ∧
-    a (210 * k + 161) = 1060 * k + 815 ∧
-    a (210 * k + 162) = 1060 * k + 816 ∧
-    a (210 * k + 163) = 1060 * k + 821 := Count.a_closed19 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 160 .. 167. -/
-theorem a_closed20 (k : ℕ) :
-    a (210 * k + 164) = 1060 * k + 830 ∧
-    a (210 * k + 165) = 1060 * k + 832 ∧
-    a (210 * k + 166) = 1060 * k + 836 ∧
-    a (210 * k + 167) = 1060 * k + 846 ∧
-    a (210 * k + 168) = 1060 * k + 849 ∧
-    a (210 * k + 169) = 1060 * k + 850 ∧
-    a (210 * k + 170) = 1060 * k + 859 ∧
-    a (210 * k + 171) = 1060 * k + 865 := Count.a_closed20 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 168 .. 175. -/
-theorem a_closed21 (k : ℕ) :
-    a (210 * k + 172) = 1060 * k + 866 ∧
-    a (210 * k + 173) = 1060 * k + 873 ∧
-    a (210 * k + 174) = 1060 * k + 880 ∧
-    a (210 * k + 175) = 1060 * k + 882 ∧
-    a (210 * k + 176) = 1060 * k + 887 ∧
-    a (210 * k + 177) = 1060 * k + 895 ∧
-    a (210 * k + 178) = 1060 * k + 900 ∧
-    a (210 * k + 179) = 1060 * k + 903 := Count.a_closed21 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 176 .. 183. -/
-theorem a_closed22 (k : ℕ) :
-    a (210 * k + 180) = 1060 * k + 908 ∧
-    a (210 * k + 181) = 1060 * k + 914 ∧
-    a (210 * k + 182) = 1060 * k + 918 ∧
-    a (210 * k + 183) = 1060 * k + 922 ∧
-    a (210 * k + 184) = 1060 * k + 930 ∧
-    a (210 * k + 185) = 1060 * k + 936 ∧
-    a (210 * k + 186) = 1060 * k + 937 ∧
-    a (210 * k + 187) = 1060 * k + 943 := Count.a_closed22 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 184 .. 191. -/
-theorem a_closed23 (k : ℕ) :
-    a (210 * k + 188) = 1060 * k + 951 ∧
-    a (210 * k + 189) = 1060 * k + 953 ∧
-    a (210 * k + 190) = 1060 * k + 958 ∧
-    a (210 * k + 191) = 1060 * k + 967 ∧
-    a (210 * k + 192) = 1060 * k + 969 ∧
-    a (210 * k + 193) = 1060 * k + 971 ∧
-    a (210 * k + 194) = 1060 * k + 980 ∧
-    a (210 * k + 195) = 1060 * k + 985 := Count.a_closed23 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 192 .. 199. -/
-theorem a_closed24 (k : ℕ) :
-    a (210 * k + 196) = 1060 * k + 988 ∧
-    a (210 * k + 197) = 1060 * k + 996 ∧
-    a (210 * k + 198) = 1060 * k + 1001 ∧
-    a (210 * k + 199) = 1060 * k + 1003 ∧
-    a (210 * k + 200) = 1060 * k + 1009 ∧
-    a (210 * k + 201) = 1060 * k + 1015 ∧
-    a (210 * k + 202) = 1060 * k + 1019 ∧
-    a (210 * k + 203) = 1060 * k + 1025 := Count.a_closed24 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 200 .. 207. -/
-theorem a_closed25 (k : ℕ) :
-    a (210 * k + 204) = 1060 * k + 1030 ∧
-    a (210 * k + 205) = 1060 * k + 1034 ∧
-    a (210 * k + 206) = 1060 * k + 1040 ∧
-    a (210 * k + 207) = 1060 * k + 1045 ∧
-    a (210 * k + 208) = 1060 * k + 1050 ∧
-    a (210 * k + 209) = 1060 * k + 1056 ∧
-    a (210 * k + 210) = 1060 * k + 1060 ∧
-    a (210 * k + 211) = 1060 * k + 1064 := Count.a_closed25 k
-
-/-- The closed form for n ≥ 4 with n - 4 mod 210 in 208 .. 209. -/
-theorem a_closed26 (k : ℕ) :
-    a (210 * k + 212) = 1060 * k + 1070 ∧
-    a (210 * k + 213) = 1060 * k + 1075 := Count.a_closed26 k
 
 open PowerSeries in
 /-- main of the statement, word for word. -/

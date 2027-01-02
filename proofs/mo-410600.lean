@@ -1,165 +1,103 @@
 import OMAStatements.S_mo_410600
 
-/-!
-# mo-410600: `∏ (1 + x^3/n^3) = 1 / (Γ(1+x) Γ(1+ωx) Γ(1+ω²x))`
+open Filter Topology Finset
 
-AI-assisted (Claude). Credit @timlantin.
-
-Source: https://mathoverflow.net/questions/410600 (the factorisation
-`1 + x^3/n^3 = (1 + x/n)(1 + ωx/n)(1 + ω²x/n)` is in the question itself, by Orges Leka).
-
-Proof. With `ω = exp(2πi/3)` we have `ω^3 = 1` and `1 + ω + ω^2 = 0`, so each factor splits as
-above. Euler's limit formula (`Complex.GammaSeq_tendsto_Gamma` in Mathlib) at `s = 1 + z` reads
-`GammaSeq (1+z) n = n^z * (n/(n+1)) / ∏_{m=1}^{n+1} (1 + z/m)`. Multiplying the three instances
-`z = x, ωx, ω²x`, the powers of `n` cancel because `x + ωx + ω²x = 0`, so the partial product
-`P (n+1)` equals `(n/(n+1))^3` over the product of the three `GammaSeq`s. If the Gamma product is
-nonzero this gives the limit. Otherwise some `1 + ω^j x` is `-m` for a natural `m`, hence
-`x^3 = -(m+1)^3`, the factor `n = m+1` vanishes, and both sides are `0` (Mathlib has `0⁻¹ = 0`).
--/
-
-open Filter Topology
-
-namespace OMA.P410600
-
-lemma w_cube : Complex.exp (2 * Real.pi * Complex.I / 3) ^ 3 = 1 := by
-  rw [← Complex.exp_nat_mul]
-  have h : ((3 : ℕ) : ℂ) * (2 * Real.pi * Complex.I / 3) = 2 * Real.pi * Complex.I := by
-    push_cast; ring
-  rw [h, Complex.exp_two_pi_mul_I]
-
-lemma w_ne_one : Complex.exp (2 * Real.pi * Complex.I / 3) ≠ 1 := by
-  intro h
-  rw [Complex.exp_eq_one_iff] at h
-  obtain ⟨n, hn⟩ := h
-  have hpi : (2 * (Real.pi : ℂ) * Complex.I) ≠ 0 := Complex.two_pi_I_ne_zero
-  have h3 : ((3 * n : ℤ) : ℂ) = 1 := by
-    push_cast
-    have h4 : (2 * (Real.pi : ℂ) * Complex.I) * (3 * n) = (2 * (Real.pi : ℂ) * Complex.I) * 1 := by
-      linear_combination (-3 : ℂ) * hn
-    exact mul_left_cancel₀ hpi h4
-  have h5 : (3 * n : ℤ) = 1 := by exact_mod_cast h3
-  omega
-
-lemma w_sum (w : ℂ) (h3 : w ^ 3 = 1) (h1 : w ≠ 1) : 1 + w + w ^ 2 = 0 := by
-  have h : (w - 1) * (1 + w + w ^ 2) = 0 := by linear_combination h3
-  rcases mul_eq_zero.mp h with h | h
-  · exact absurd (sub_eq_zero.mp h) h1
-  · exact h
-
-lemma factor (x w m : ℂ) (h3 : w ^ 3 = 1) (hs : 1 + w + w ^ 2 = 0) :
-    (1 + x / m) * (1 + w * x / m) * (1 + w ^ 2 * x / m) = 1 + x ^ 3 / m ^ 3 := by
-  rw [← div_pow, mul_div_assoc, mul_div_assoc]
-  linear_combination (x / m + w * (x / m) ^ 2) * hs + (x / m) ^ 3 * h3
-
-lemma prod_shift (z : ℂ) (N : ℕ) :
-    ∏ j ∈ Finset.range N, (1 + z + (j : ℂ)) =
-      (N.factorial : ℂ) * ∏ m ∈ Finset.Icc 1 N, (1 + z / (m : ℂ)) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have hN : ((N : ℂ) + 1) ≠ 0 := Nat.cast_add_one_ne_zero N
-    rw [Finset.prod_range_succ, Finset.prod_Icc_succ_top (by omega), Nat.factorial_succ, ih]
-    push_cast
+private theorem gammaSeq_linear (y : ℂ) (hy : y ≠ 0) (N : ℕ) :
+    y * Complex.GammaSeq y N =
+      (N : ℂ) ^ y / ∏ j ∈ Icc 1 N, (1 + y / (j : ℂ)) := by
+  have hr : range (N + 1) = insert 0 (Icc 1 N) := by
+    ext j
+    simp only [mem_range, mem_insert, mem_Icc]
+    omega
+  have hf : (∏ j ∈ Icc 1 N, (j : ℂ)) = (N.factorial : ℂ) := by
+    rw [← Nat.cast_prod, ← Ico_add_one_right_eq_Icc, prod_Ico_id_eq_factorial]
+  have hd : (∏ j ∈ Icc 1 N, (y + (j : ℂ))) =
+      (N.factorial : ℂ) * ∏ j ∈ Icc 1 N, (1 + y / (j : ℂ)) := by
+    rw [← hf, ← prod_mul_distrib]
+    apply prod_congr rfl
+    intro j hj
+    have hj' : (j : ℂ) ≠ 0 := by
+      exact_mod_cast (Nat.ne_of_gt (mem_Icc.mp hj).1)
     field_simp
     ring
+  have hf' : (N.factorial : ℂ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero N
+  rw [Complex.GammaSeq, hr, prod_insert (by simp), Nat.cast_zero, add_zero, hd, mul_div_assoc']
+  rw [mul_comm y, mul_assoc, ← mul_assoc y, mul_comm (N.factorial : ℂ) y,
+    mul_comm (y * (N.factorial : ℂ)) (∏ j ∈ Icc 1 N, (1 + y / (j : ℂ))),
+    mul_div_mul_right _ _ (mul_ne_zero hy hf')]
 
-lemma alg1 (a n f Q : ℂ) (hf : f ≠ 0) (hn : n + 1 ≠ 0) :
-    n * a * f / ((n + 1) * f * Q) = a * (n / (n + 1)) / Q := by
-  by_cases hQ : Q = 0
-  · simp [hQ]
-  · field_simp
+private theorem cubic_factor (w x : ℂ) (hw : w ^ 3 = 1) (hs : w ^ 2 + w + 1 = 0)
+    (j : ℕ) :
+    (1 + x / (j : ℂ)) * (1 + w * x / (j : ℂ)) * (1 + w ^ 2 * x / (j : ℂ)) =
+      1 + x ^ 3 / (j : ℂ) ^ 3 := by
+  rw [← div_pow, mul_div_assoc, mul_div_assoc]
+  let t := x / (j : ℂ)
+  change (1 + t) * (1 + w * t) * (1 + w ^ 2 * t) = 1 + t ^ 3
+  linear_combination (t + t ^ 2) * hs + (t ^ 2 + t ^ 3) * hw
 
-lemma gammaSeq_one_add (z : ℂ) (n : ℕ) (hn : n ≠ 0) :
-    Complex.GammaSeq (1 + z) n =
-      (n : ℂ) ^ z * ((n : ℂ) / ((n : ℂ) + 1)) / ∏ m ∈ Finset.Icc 1 (n + 1), (1 + z / (m : ℂ)) := by
-  have hn' : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn
-  have hf : (n.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
-  have hn1 : ((n : ℂ) + 1) ≠ 0 := Nat.cast_add_one_ne_zero n
-  rw [Complex.GammaSeq, prod_shift z (n + 1), Complex.cpow_add _ _ hn', Complex.cpow_one,
-    Nat.factorial_succ]
-  push_cast
-  exact alg1 _ _ _ _ hf hn1
-
-lemma alg2 (a b d c Qa Qb Qc : ℂ) (h : a * b * d = 1) (hc : c ≠ 0) :
-    Qa * Qb * Qc = (a * c / Qa * (b * c / Qb) * (d * c / Qc))⁻¹ * c ^ 3 := by
-  have h1 : a * c / Qa * (b * c / Qb) * (d * c / Qc) = c ^ 3 / (Qa * Qb * Qc) := by
-    rw [div_mul_div_comm, div_mul_div_comm]
-    congr 1
-    linear_combination c ^ 3 * h
-  rw [h1, inv_div, div_mul_cancel₀ _ (pow_ne_zero 3 hc)]
-
-lemma key (x w : ℂ) (h3 : w ^ 3 = 1) (hs : 1 + w + w ^ 2 = 0) (n : ℕ) (hn : n ≠ 0) :
-    ∏ m ∈ Finset.Icc 1 (n + 1), (1 + x ^ 3 / (m : ℂ) ^ 3) =
-      (Complex.GammaSeq (1 + x) n * Complex.GammaSeq (1 + w * x) n *
-        Complex.GammaSeq (1 + w ^ 2 * x) n)⁻¹ * ((n : ℂ) / ((n : ℂ) + 1)) ^ 3 := by
-  have hn' : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr hn
-  have hn1 : ((n : ℂ) + 1) ≠ 0 := Nat.cast_add_one_ne_zero n
-  have hP : ∏ m ∈ Finset.Icc 1 (n + 1), (1 + x ^ 3 / (m : ℂ) ^ 3) =
-      (∏ m ∈ Finset.Icc 1 (n + 1), (1 + x / (m : ℂ))) *
-      (∏ m ∈ Finset.Icc 1 (n + 1), (1 + w * x / (m : ℂ))) *
-      (∏ m ∈ Finset.Icc 1 (n + 1), (1 + w ^ 2 * x / (m : ℂ))) := by
-    rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
-    exact Finset.prod_congr rfl (fun m _ => (factor x w m h3 hs).symm)
-  have hpow : (n : ℂ) ^ x * (n : ℂ) ^ (w * x) * (n : ℂ) ^ (w ^ 2 * x) = 1 := by
-    rw [← Complex.cpow_add _ _ hn', ← Complex.cpow_add _ _ hn']
-    have h0 : x + w * x + w ^ 2 * x = 0 := by linear_combination x * hs
-    rw [h0, Complex.cpow_zero]
-  rw [hP, gammaSeq_one_add x n hn, gammaSeq_one_add (w * x) n hn,
-    gammaSeq_one_add (w ^ 2 * x) n hn]
-  exact alg2 _ _ _ _ _ _ _ hpow (div_ne_zero hn' hn1)
-
-lemma gamma_zero (s : ℂ) (h : Complex.Gamma s = 0) : ∃ m : ℕ, s = -(m : ℂ) := by
-  by_contra hc
-  push_neg at hc
-  exact Complex.Gamma_ne_zero hc h
-
-lemma vanish (x u : ℂ) (m : ℕ) (hu : 1 + u = -(m : ℂ)) (hx : u ^ 3 = x ^ 3) (N : ℕ)
-    (hN : m + 1 ≤ N) : ∏ n ∈ Finset.Icc 1 N, (1 + x ^ 3 / (n : ℂ) ^ 3) = 0 := by
-  apply Finset.prod_eq_zero (i := m + 1) (Finset.mem_Icc.mpr ⟨by omega, hN⟩)
-  have hne : ((m : ℂ) + 1) ≠ 0 := Nat.cast_add_one_ne_zero m
-  have hu' : u = -((m : ℂ) + 1) := by linear_combination hu
-  have h1 : x ^ 3 = -((m : ℂ) + 1) ^ 3 := by rw [← hx, hu']; ring
-  rw [h1]
-  push_cast
-  rw [neg_div, div_self (pow_ne_zero 3 hne)]
-  ring
-
-theorem aux (x w : ℂ) (h3 : w ^ 3 = 1) (hs : 1 + w + w ^ 2 = 0) :
-    Tendsto (fun N : ℕ => ∏ n ∈ Finset.Icc 1 N, (1 + x ^ 3 / (n : ℂ) ^ 3)) atTop
-      (𝓝 (Complex.Gamma (1 + x) * Complex.Gamma (1 + w * x) *
-        Complex.Gamma (1 + w ^ 2 * x))⁻¹) := by
-  by_cases hG : Complex.Gamma (1 + x) * Complex.Gamma (1 + w * x) *
-      Complex.Gamma (1 + w ^ 2 * x) = 0
-  · rw [hG, inv_zero]
-    have hex : ∃ u : ℂ, ∃ m : ℕ, 1 + u = -(m : ℂ) ∧ u ^ 3 = x ^ 3 := by
-      rcases mul_eq_zero.mp hG with h | h
-      · rcases mul_eq_zero.mp h with h | h
-        · obtain ⟨m, hm⟩ := gamma_zero _ h
-          exact ⟨x, m, hm, rfl⟩
-        · obtain ⟨m, hm⟩ := gamma_zero _ h
-          exact ⟨w * x, m, hm, by linear_combination x ^ 3 * h3⟩
-      · obtain ⟨m, hm⟩ := gamma_zero _ h
-        exact ⟨w ^ 2 * x, m, hm, by linear_combination x ^ 3 * (w ^ 3 + 1) * h3⟩
-    obtain ⟨u, m, hu, hx⟩ := hex
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop (m + 1)] with N hN
-    exact (vanish x u m hu hx N hN).symm
-  · have hT := ((Complex.GammaSeq_tendsto_Gamma (1 + x)).mul
-      (Complex.GammaSeq_tendsto_Gamma (1 + w * x))).mul
-      (Complex.GammaSeq_tendsto_Gamma (1 + w ^ 2 * x))
-    have hinv := hT.inv₀ hG
-    have hc : Tendsto (fun n : ℕ => ((n : ℂ) / ((n : ℂ) + 1)) ^ 3) atTop (𝓝 ((1 : ℂ) ^ 3)) :=
-      (tendsto_natCast_div_add_atTop (1 : ℂ)).pow 3
-    have hlim := hinv.mul hc
-    rw [one_pow, mul_one] at hlim
-    refine (tendsto_add_atTop_iff_nat 1).mp ?_
-    refine hlim.congr' ?_
-    filter_upwards [eventually_ne_atTop 0] with n hn
-    exact (key x w h3 hs n hn).symm
-
-end OMA.P410600
+private theorem gamma_pole_factor (y : ℂ) (hy : Complex.Gamma (1 + y) = 0) :
+    ∃ j : ℕ, 1 ≤ j ∧ 1 + y / (j : ℂ) = 0 := by
+  obtain ⟨k, hk⟩ := (Complex.Gamma_eq_zero_iff _).mp hy
+  refine ⟨k + 1, by omega, ?_⟩
+  have hj : ((k + 1 : ℕ) : ℂ) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero k
+  have hy' : y = -((k + 1 : ℕ) : ℂ) := by push_cast; linear_combination hk
+  rw [hy', neg_div, div_self hj, add_neg_cancel]
 
 theorem OMA.solution : type_of% @OMA.S_mo_410600.main := by
   intro x
-  exact OMA.P410600.aux x _ OMA.P410600.w_cube
-    (OMA.P410600.w_sum _ OMA.P410600.w_cube OMA.P410600.w_ne_one)
+  let w := Complex.exp (2 * Real.pi * Complex.I / 3)
+  change Tendsto (fun N : ℕ => ∏ n ∈ Icc 1 N, (1 + x ^ 3 / (n : ℂ) ^ 3)) atTop
+    (𝓝 (Complex.Gamma (1 + x) * Complex.Gamma (1 + w * x) *
+      Complex.Gamma (1 + w ^ 2 * x))⁻¹)
+  by_cases hx : x = 0
+  · subst x
+    simp [Complex.Gamma_one]
+  have hw : IsPrimitiveRoot w 3 := by
+    simpa [w] using Complex.isPrimitiveRoot_exp 3 (by decide)
+  have hw3 : w ^ 3 = 1 := hw.pow_eq_one
+  have hw1 : w ≠ 1 := by
+    intro h
+    have hd := hw.dvd_of_pow_eq_one 1 (by simp [h])
+    omega
+  have hw0 : w ≠ 0 := by simp [w, Complex.exp_ne_zero]
+  have hs : w ^ 2 + w + 1 = 0 := by
+    apply (mul_eq_zero.mp (show (w - 1) * (w ^ 2 + w + 1) = 0 by
+      linear_combination hw3)).resolve_left
+    exact sub_ne_zero.mpr hw1
+  let G := Complex.Gamma (1 + x) * Complex.Gamma (1 + w * x) *
+    Complex.Gamma (1 + w ^ 2 * x)
+  let P := fun N : ℕ => ∏ n ∈ Icc 1 N, (1 + x ^ 3 / (n : ℂ) ^ 3)
+  change Tendsto P atTop (𝓝 G⁻¹)
+  by_cases hG : G = 0
+  · have hpole : Complex.Gamma (1 + x) = 0 ∨ Complex.Gamma (1 + w * x) = 0 ∨
+        Complex.Gamma (1 + w ^ 2 * x) = 0 := by
+      simpa [G, mul_eq_zero, or_assoc] using hG
+    have hf : ∃ j : ℕ, 1 ≤ j ∧ 1 + x ^ 3 / (j : ℂ) ^ 3 = 0 := by
+      rcases hpole with h | h | h
+      · obtain ⟨j, hj, hz⟩ := gamma_pole_factor _ h
+        exact ⟨j, hj, by rw [← cubic_factor w x hw3 hs, hz, zero_mul, zero_mul]⟩
+      · obtain ⟨j, hj, hz⟩ := gamma_pole_factor _ h
+        exact ⟨j, hj, by rw [← cubic_factor w x hw3 hs, hz, mul_zero, zero_mul]⟩
+      · obtain ⟨j, hj, hz⟩ := gamma_pole_factor _ h
+        exact ⟨j, hj, by rw [← cubic_factor w x hw3 hs, hz, mul_zero]⟩
+    obtain ⟨j, hj, hz⟩ := hf
+    rw [hG, inv_zero]
+    refine (tendsto_const_nhds (x := (0 : ℂ))).congr' ?_
+    filter_upwards [eventually_ge_atTop j] with N hN
+    exact (Finset.prod_eq_zero (mem_Icc.mpr ⟨hj, hN⟩) hz).symm
+  · have hlimit (y : ℂ) (hy : y ≠ 0) :
+        Tendsto (fun N : ℕ => y * Complex.GammaSeq y N) atTop (𝓝 (Complex.Gamma (1 + y))) := by
+      rw [add_comm, Complex.Gamma_add_one y hy]
+      exact (Complex.GammaSeq_tendsto_Gamma y).const_mul y
+    have ht := ((hlimit x hx).mul (hlimit (w * x) (mul_ne_zero hw0 hx))).mul
+      (hlimit (w ^ 2 * x) (mul_ne_zero (pow_ne_zero _ hw0) hx))
+    have hinv : Tendsto (fun N => (P N)⁻¹) atTop (𝓝 G) := by
+      refine ht.congr' ?_
+      filter_upwards [eventually_ne_atTop (0 : ℕ)] with N hN
+      have hN' : (N : ℂ) ≠ 0 := by exact_mod_cast hN
+      have he : x + w * x + w ^ 2 * x = 0 := by linear_combination x * hs
+      simp only [gammaSeq_linear x hx, gammaSeq_linear (w * x) (mul_ne_zero hw0 hx),
+        gammaSeq_linear (w ^ 2 * x) (mul_ne_zero (pow_ne_zero _ hw0) hx), ← mul_div_mul_comm,
+        ← Complex.cpow_add _ _ hN', he, Complex.cpow_zero, ← Finset.prod_mul_distrib,
+        cubic_factor w x hw3 hs, P, one_div]
+    simpa only [Function.comp_apply, inv_inv] using hinv.inv₀ hG

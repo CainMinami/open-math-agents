@@ -6,6 +6,21 @@ terms can then be grouped by their common prime-power divisibility. -/
 
 open Finset
 
+/-- Keeping multiples of p just scales the interval, both with and without zero. -/
+private lemma multiples {p : ℕ} (hp : 0 < p) (b a : ℕ) (ha : a ≤ 1) :
+    (Ico a (p*b+1)).filter (p ∣ ·) =
+      (Ico a (b+1)).map ⟨(p * ·), mul_right_injective₀ hp.ne'⟩ := by
+  ext j
+  simp only [mem_filter, mem_Ico, Nat.lt_succ_iff, mem_map, Function.Embedding.coeFn_mk]
+  constructor
+  · rintro ⟨⟨hl,hu⟩,i,rfl⟩
+    refine ⟨i, ⟨?_, Nat.le_of_mul_le_mul_left hu hp⟩, rfl⟩
+    cases i
+    · simpa using hl
+    · omega
+  · rintro ⟨i,⟨hl,hu⟩,rfl⟩
+    exact ⟨⟨hl.trans (Nat.le_mul_of_pos_left i hp), Nat.mul_le_mul_left p hu⟩, dvd_mul_right _ _⟩
+
 namespace ChooseScaling
 
 private def interval (n : ℕ) : Finset ℕ := Ico 1 (n + 1)
@@ -23,26 +38,9 @@ private lemma prod_shift (c b : ℕ) :
 private lemma prod_divisible {p : ℕ} (hp : 0 < p) (b : ℕ) (f : ℕ → ℕ) :
     (∏ i ∈ (interval (p * b)).filter (fun i => p ∣ i), f i) =
       ∏ i ∈ interval b, f (p * i) := by
-  symm
-  refine Finset.prod_bij' (fun i _ => p * i) (fun j _ => j / p) ?_ ?_ ?_ ?_ ?_
-  · intro i hi
-    rcases mem_interval.mp hi with ⟨hi0, hib⟩
-    exact mem_filter.mpr ⟨mem_interval.mpr
-      ⟨Nat.succ_le_of_lt (Nat.mul_pos hp (by omega)), Nat.mul_le_mul_left p hib⟩, dvd_mul_right _ _⟩
-  · intro j hj
-    obtain ⟨hj, k, rfl⟩ := mem_filter.mp hj
-    rw [Nat.mul_div_cancel_left _ hp]
-    rcases mem_interval.mp hj with ⟨hj0, hjb⟩
-    refine mem_interval.mpr ⟨?_, Nat.le_of_mul_le_mul_left hjb hp⟩
-    by_contra! hz
-    interval_cases k
-    simp at hj0
-  · intro i _
-    exact Nat.mul_div_cancel_left i hp
-  · intro j hj
-    simpa only [Nat.mul_comm] using (Nat.div_mul_cancel (mem_filter.mp hj).2)
-  · intro i _
-    rfl
+  unfold interval
+  rw [multiples hp b 1 le_rfl, prod_map]
+  rfl
 
 private def offMultiples (p b : ℕ) : Finset ℕ :=
   (interval (p * b)).filter (fun i => ¬ p ∣ i)
@@ -94,9 +92,8 @@ private lemma prod_pairs {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (b : ℕ) (f :
     (∏ i ∈ offMultiples p b, f i) =
       ∏ i ∈ (offMultiples p b).filter (fun i => i < p * b - i), f i * f (p * b - i) := by
   let S := offMultiples p b
-  have hreflect {i : ℕ} (hi : i ∈ S) : p * b - (p * b - i) = i := by
-    have := (mem_interval.mp (mem_filter.mp hi).1).2
-    omega
+  have hreflect {i : ℕ} (hi : i ∈ S) : p * b - (p * b - i) = i :=
+    Nat.sub_sub_self (mem_interval.mp (mem_filter.mp hi).1).2
   rw [← Finset.prod_filter_mul_prod_filter_not S (fun i => i < p * b - i)]
   rw [Finset.prod_mul_distrib]
   congr 1
@@ -110,34 +107,20 @@ private lemma prod_pairs {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (b : ℕ) (f :
   · intro i hi
     obtain ⟨hi, hn⟩ := mem_filter.mp hi
     exact mem_filter.mpr ⟨reflect_mem hi, by rw [hreflect hi]; omega⟩
-  · intro i hi
-    exact hreflect (mem_filter.mp hi).1
-  · intro i hi
-    exact hreflect (mem_filter.mp hi).1
-  · intro i hi
-    rw [hreflect (mem_filter.mp hi).1]
+  all_goals intro i hi; rw [hreflect (mem_filter.mp hi).1]
 
 private theorem paired_congruence {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (b c : ℕ) :
     (∏ i ∈ offMultiples p b, (p * c + i)) ≡
       (∏ i ∈ offMultiples p b, i) [MOD p ^ 2 * (c + b) * c] := by
   rw [prod_pairs hp hp2, prod_pairs hp hp2]
-  apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
-  push_cast
-  apply Finset.prod_congr rfl
+  apply Nat.ModEq.prod
   intro i hi
   have hib := (mem_interval.mp (mem_filter.mp (mem_filter.mp hi).1).1).2
-  have hei : i + (p * b - i) = p * b := by omega
-  have hpair : (p * c + i) * (p * c + (p * b - i)) =
-      p ^ 2 * (c + b) * c + i * (p * b - i) := by
-    calc
-      _ = (p * c) ^ 2 + p * c * (i + (p * b - i)) + i * (p * b - i) := by ring
-      _ = _ := by rw [hei]; ring
-  have hmod : (p*c+i)*(p*c+(p*b-i)) ≡ i*(p*b-i) [MOD p^2*(c+b)*c] := by
-    rw [hpair]
-    simpa only [mul_one] using (Nat.ModEq.modulus_mul_add (a := 1)
-      (m := p ^ 2 * (c + b) * c) (b := i * (p * b - i)))
-  simpa only [Nat.cast_mul, Nat.cast_add] using
-    (ZMod.natCast_eq_natCast_iff _ _ _).mpr hmod
+  have hei : i + (p * b - i) = p * b := Nat.add_sub_of_le hib
+  calc
+    _ = (p * c) ^ 2 + p * c * (i + (p * b - i)) + i * (p * b - i) := by ring
+    _ = p ^ 2 * (c + b) * c + i * (p * b - i) := by rw [hei]; ring
+    _ ≡ _ [MOD _] := by rw [Nat.modulus_add_modEq_iff]
 
 theorem scaled_choose_mod {p A B r : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hA : p ^ r ∣ A) :
     (p * A).choose (p * B) ≡ A.choose B [MOD p ^ (2 * (r + 1))] := by
@@ -186,7 +169,7 @@ namespace ConvolutionScaling
 def inner (d a b n : ℕ) : ℕ :=
   ∑ i ∈ range (b + 1), if d * i ≤ n then a.choose (n - d * i) * b.choose i else 0
 
-/-- The binomial expression for the two rational diagonals. -/
+/-- The binomial expression for the rational diagonal. -/
 def outer (d n : ℕ) : ℕ :=
   ∑ j ∈ range (n + 1), n.choose j ^ 2 * inner d (3 * n - d * j) j n
 
@@ -211,43 +194,22 @@ private lemma choose_dvd_of_index {p A j e r t : ℕ} (hp : p.Prime) (hA : p ^ r
 
 private lemma choose_dvd_unit {p A j r : ℕ} (hp : p.Prime) (hA : p ^ r ∣ A)
     (hj : ¬ p ∣ j) : p ^ r ∣ A.choose j := by
-  have hj0 : 0 < j := by
-    have : j ≠ 0 := fun h => hj (h ▸ dvd_zero _)
-    omega
-  simpa using choose_dvd_of_index (e := 0) (t := j) hp hA hj0 (by simp) hj (by omega)
+  apply ((hp.coprime_iff_not_dvd.mpr hj).pow_left r).dvd_of_dvd_mul_left
+  rw [mul_choose A j (Nat.pos_of_ne_zero (fun h => hj (h ▸ dvd_zero _)))]
+  exact hA.trans (dvd_mul_right _ _)
 
 private lemma sum_strip {p n m : ℕ} (hp : 0 < p) (f g : ℕ → ℕ)
     (hzero : ∀ j ≤ p*n, ¬p ∣ j → f j ≡ 0 [MOD m])
     (hkeep : ∀ j ≤ n, f (p*j) ≡ g j [MOD m]) :
     (∑ j ∈ range (p*n + 1), f j) ≡ (∑ j ∈ range (n + 1), g j) [MOD m] := by
-  apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
-  push_cast
   rw [← Finset.sum_filter_add_sum_filter_not _ (p ∣ ·)]
-  have hz : (∑ j ∈ (range (p*n+1)).filter (fun j => ¬p ∣ j), (f j : ZMod m)) = 0 := by
-    apply Finset.sum_eq_zero
-    intro j hj
-    obtain ⟨hj, hnd⟩ := mem_filter.mp hj
-    have hj' : j ≤ p*n := Nat.le_of_lt_succ (mem_range.mp hj)
-    simpa using (ZMod.natCast_eq_natCast_iff _ _ _).mpr (hzero j hj' hnd)
-  rw [hz, add_zero]
-  symm
-  refine Finset.sum_bij' (fun j _ => p*j) (fun j _ => j/p) ?_ ?_ ?_ ?_ ?_
-  · intro j hj
-    have hj' : j ≤ n := Nat.le_of_lt_succ (mem_range.mp hj)
-    exact mem_filter.mpr ⟨mem_range.mpr (Nat.lt_succ_of_le (Nat.mul_le_mul_left p hj')),
-      dvd_mul_right _ _⟩
-  · intro j hj
-    obtain ⟨hj, k, rfl⟩ := mem_filter.mp hj
-    rw [Nat.mul_div_cancel_left _ hp]
-    exact mem_range.mpr (Nat.lt_succ_of_le
-      (Nat.le_of_mul_le_mul_left (Nat.le_of_lt_succ (mem_range.mp hj)) hp))
-  · intro j _
-    exact Nat.mul_div_cancel_left j hp
-  · intro j hj
-    simpa only [Nat.mul_comm] using (Nat.div_mul_cancel (mem_filter.mp hj).2)
-  · intro j hj
-    exact ((ZMod.natCast_eq_natCast_iff _ _ _).mpr
-      (hkeep j (Nat.le_of_lt_succ (mem_range.mp hj)))).symm
+  have hz := Nat.ModEq.sum_zero (s := (range (p*n+1)).filter fun j => ¬p ∣ j)
+    (fun j hj => hzero j (Nat.le_of_lt_succ (mem_range.mp (mem_filter.mp hj).1))
+      (mem_filter.mp hj).2)
+  refine ((Nat.ModEq.refl _).add hz).trans ?_
+  rw [add_zero]
+  rw [← Nat.Ico_zero_eq_range, multiples hp n 0 (by decide), sum_map, Nat.Ico_zero_eq_range]
+  exact Nat.ModEq.sum fun j hj => hkeep j (Nat.le_of_lt_succ (mem_range.mp hj))
 
 private lemma inner_mod {p d A B n r : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hd : ¬p ∣ d)
     (hA : p ^ r ∣ A) (hB : p ^ r ∣ B) :
@@ -272,14 +234,10 @@ private lemma inner_mod {p d A B n r : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hd :
   · intro i _
     have hmul : d*(p*i)=p*(d*i) := by ac_rfl
     have hsub : p*n-d*(p*i)=p*(n-d*i) := by rw [hmul, Nat.mul_sub]
-    by_cases h : d*i ≤ n
-    · have h' : d*(p*i) ≤ p*n := by rw [hmul]; exact Nat.mul_le_mul_left _ h
-      simp only [if_pos h, if_pos h', hsub]
-      exact (scaled_choose_mod hp hp2 hA).mul (scaled_choose_mod hp hp2 hB)
-    · have h' : ¬ d*(p*i) ≤ p*n := by
-        rw [hmul]
-        exact fun hi => h (Nat.le_of_mul_le_mul_left hi hp.pos)
-      simp [h, h', Nat.ModEq]
+    simp only [show d*(p*i) ≤ p*n ↔ d*i ≤ n by rw [hmul, Nat.mul_le_mul_left_iff hp.pos], hsub]
+    split_ifs
+    · exact (scaled_choose_mod hp hp2 hA).mul (scaled_choose_mod hp hp2 hB)
+    · rfl
 
 private lemma index_exponent {p j r : ℕ} (hp : p.Prime) :
     ∃ e ≤ r, p ^ e ∣ j ∧
@@ -289,15 +247,11 @@ private lemma index_exponent {p j r : ℕ} (hp : p.Prime) :
   · exact ⟨r, le_rfl, h, Or.inl rfl⟩
   · have hj : j ≠ 0 := fun hj => h (hj ▸ dvd_zero _)
     let e := padicValNat p j
-    have hel : e < r := lt_of_not_ge (fun hle => h ((padicValNat_dvd_iff_le hj).2 hle))
-    have he : p^e ∣ j := pow_padicValNat_dvd
-    obtain ⟨t, ht⟩ := he
-    refine ⟨e, hel.le, ⟨t, ht⟩, Or.inr ⟨t, ht, ?_⟩⟩
-    intro hpt
+    have her : e < r := lt_of_not_ge (fun hle => h ((padicValNat_dvd_iff_le hj).2 hle))
+    obtain ⟨t, ht⟩ := (pow_padicValNat_dvd : p^e ∣ j)
+    refine ⟨e, her.le, ⟨t, ht⟩, Or.inr ⟨t, ht, fun hpt => ?_⟩⟩
     have hnext : p^(e+1) ∣ j := by rw [ht, pow_succ]; exact Nat.mul_dvd_mul_left _ hpt
-    have := (padicValNat_dvd_iff_le hj).1 hnext
-    change e + 1 ≤ e at this
-    omega
+    exact pow_succ_padicValNat_not_dvd hj hnext
 
 theorem outer_mod {p d n r : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hd : ¬p ∣ d)
     (hn : p ^ r ∣ n) :
@@ -357,34 +311,21 @@ private lemma sum_vandermonde (n k : ℕ) (hk : k ≤ n) :
   rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk] at h
   rw [show 2*n-k = n-k+n by omega, h, Finset.mul_sum]
   calc
-    _ = ∑ j ∈ (range (n+1)).filter (k ≤ ·), n.choose j ^ 2 * j.choose k := by
+    _ = ∑ j ∈ Ico k (n+1), n.choose j ^ 2 * j.choose k := by
       symm
-      apply Finset.sum_subset (Finset.filter_subset _ _)
+      apply sum_subset (fun j hj => mem_range.mpr (mem_Ico.mp hj).2)
       intro j hj hn
-      have : j < k := by simp only [mem_filter, hj, true_and] at hn; omega
-      simp [Nat.choose_eq_zero_of_lt this]
+      have hjk : j < k := lt_of_not_ge fun h => hn (mem_Ico.mpr ⟨h, mem_range.mp hj⟩)
+      simp [Nat.choose_eq_zero_of_lt hjk]
     _ = _ := by
-      refine Finset.sum_bij' (fun j _ => j-k) (fun i _ => i+k) ?_ ?_ ?_ ?_ ?_
-      · intro j hj
-        simp only [mem_filter, mem_range] at hj
-        apply mem_range.mpr
-        omega
-      · intro i hi
-        simp only [mem_range] at hi
-        simp only [mem_filter, mem_range]
-        omega
-      · intro j hj
-        have := (mem_filter.mp hj).2
-        omega
-      · intro i _
-        omega
-      · intro j hj
-        obtain ⟨hj, hkj⟩ := mem_filter.mp hj
-        have hjn : j ≤ n := Nat.le_of_lt_succ (mem_range.mp hj)
-        have hmul := Nat.choose_mul (n := n) hkj
-        rw [pow_two, mul_assoc, hmul, show n-k-(j-k)=n-j by omega,
-          Nat.choose_symm hjn]
-        ring
+      rw [sum_Ico_eq_sum_range, show n+1-k = n-k+1 by omega]
+      apply sum_congr rfl
+      intro i hi
+      have := mem_range.mp hi
+      have hki : k+i ≤ n := by omega
+      rw [pow_two, mul_assoc, Nat.choose_mul (Nat.le_add_right k i), Nat.add_sub_cancel_left,
+        ← Nat.choose_symm hki, show n-(k+i) = n-k-i by omega]
+      ring
 
 private lemma factorial_term (n k : ℕ) (hk : k ≤ n) :
     (3*n-2*k).factorial / ((n-k).factorial ^ 3 * k.factorial) =
@@ -496,18 +437,6 @@ theorem diagonal_two (n : ℕ) : diagonal 2 n = (outer 2 n : ℤ) := by
     ring
   rw [hB, inner_coeff]
 
-theorem diagonal_three (n : ℕ) : diagonal 3 n = (outer 3 n : ℤ) := by
-  rw [diagonal_coeff]
-  unfold outer
-  push_cast
-  apply Finset.sum_congr rfl
-  intro j hj
-  have hjn : j ≤ n := Nat.le_of_lt_succ (mem_range.mp hj)
-  have hB : (1+Xz) * ((1+Xz)^2 + C (-(3:ℤ))*Xz) = 1 + Xz^3 := by
-    norm_num [Polynomial.C_neg, Polynomial.C_ofNat]
-    ring
-  rw [show 3*n-2*j = (3*n-3*j)+j by omega, pow_add, mul_assoc, ← mul_pow, hB, inner_coeff]
-
 end DiagonalFormula
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a318109.main := by
@@ -516,16 +445,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a318109.main := by
     DiagonalFormula.diagonal 2 (n*p^(r-1)) [ZMOD (p:ℤ)^(2*r)]
   rw [DiagonalFormula.diagonal_two, DiagonalFormula.diagonal_two]
   have hp2 : p ≠ 2 := by omega
-  have hnd : ¬p ∣ 2 := by
-    intro hd
-    have := Nat.le_of_dvd (by decide : 0 < 2) hd
-    omega
+  have hnd : ¬p ∣ 2 := Nat.not_dvd_of_pos_of_lt (by decide) (by omega)
   have h := ConvolutionScaling.outer_mod (d := 2) (n := n*p^(r-1)) hp hp2 hnd
     (dvd_mul_left _ _)
   have hre : r - 1 + 1 = r := by omega
   have hscale : p * (n * p^(r-1)) = n * p^r := by
-    calc
-      _ = n * (p^(r-1)*p) := by ac_rfl
-      _ = n * p^r := by rw [← pow_succ, hre]
+    rw [mul_left_comm, ← pow_succ', hre]
   rw [hscale, hre] at h
   exact_mod_cast h
+

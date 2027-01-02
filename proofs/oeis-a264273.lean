@@ -1,8 +1,17 @@
 import OMAStatements.S_oeis_a264273
-import Mathlib.Tactic
+import Mathlib.GroupTheory.Perm.Finite
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Push
+import Mathlib.Data.Fintype.BigOperators
 
 /-!
 # Proof of OEIS A264273
+
+The transfer-matrix and generating-series proofs below are from the accepted
+proof in https://github.com/lefttosolve2/open-math-agents/pull/36648.
 
 We prove that the number `a n` of permutations of `Fin 3 × Fin (n + 1)` moving each cell
 by `(0, 0)`, `±(1, 0)`, or `±(1, 2)` satisfies `a n = 256 * 5 ^ (n - 3)` for `n > 2` and
@@ -20,6 +29,53 @@ has generating series `X * (9 + 3 * X + 16 * X ^ 2) / (1 - 5 * X)`.
 3. **Generating series**: substituting the closed form into the coefficient identity for
    `P * (1 - 5 * X)` finishes the proof.
 -/
+
+-- Source: https://github.com/jiyongparkphysics/open-math-agents/blob/d29456f5af63bd077ff54b4d2708e6564c2fcfc4/proofs/oeis-a264515.lean
+namespace OMA.PermBlocks
+
+variable {V W α β : Type*}
+
+def Legal (R : V → V → Prop) := {σ : Equiv.Perm V // ∀ x, R x (σ x)}
+
+def sumRel (R : α → α → Prop) (S : β → β → Prop) : α ⊕ β → α ⊕ β → Prop
+  | .inl a, .inl b => R a b
+  | .inr a, .inr b => S a b
+  | _, _ => False
+
+def transport (e : V ≃ W) (R : V → V → Prop) (S : W → W → Prop)
+    (h : ∀ x y, R x y ↔ S (e x) (e y)) : Legal R ≃ Legal S :=
+  e.permCongr.subtypeEquiv (fun σ => by
+    constructor
+    · intro hσ w
+      simpa using (h (e.symm w) (σ (e.symm w))).mp (hσ (e.symm w))
+    · intro hσ x
+      apply (h x (σ x)).mpr
+      simpa using hσ (e x))
+
+/-- A legal permutation of the disjoint union is a pair of legal permutations. -/
+noncomputable def split [Finite α] [Finite β] (R : α → α → Prop) (S : β → β → Prop) :
+    Legal (sumRel R S) ≃ (Legal R × Legal S) := by
+  let join : Legal R × Legal S → Legal (sumRel R S) := fun p =>
+    ⟨Equiv.sumCongr p.1.val p.2.val, fun x => by cases x with
+      | inl x => exact p.1.property x
+      | inr x => exact p.2.property x⟩
+  have hinj : Function.Injective join := by
+    intro p q h
+    apply Subtype.val_injective.prodMap Subtype.val_injective
+    exact Equiv.Perm.sumCongrHom_injective (congrArg Subtype.val h)
+  have hsurj : Function.Surjective join := by
+    rintro ⟨σ, hσ⟩
+    have left : Set.MapsTo σ (Set.range Sum.inl) (Set.range Sum.inl) := by
+      rintro _ ⟨a, rfl⟩
+      have h := hσ (.inl a)
+      cases hv : σ (.inl a) with
+      | inl b => exact ⟨b, rfl⟩
+      | inr b => simp [hv, sumRel] at h
+    obtain ⟨⟨l, r⟩, rfl⟩ := Equiv.Perm.mem_sumCongrHom_range_of_perm_mapsTo_inl left
+    exact ⟨(⟨l, fun a => hσ (.inl a)⟩, ⟨r, fun b => hσ (.inr b)⟩), rfl⟩
+  exact (Equiv.ofBijective join ⟨hinj, hsurj⟩).symm
+
+end OMA.PermBlocks
 
 namespace A264273
 
@@ -72,205 +128,18 @@ private lemma splitCell_symm_inl (n : ℕ) (u : Cell1 (n / 2 + 1)) :
 private lemma splitCell_symm_inr (n : ℕ) (u : Cell1 ((n + 1) / 2)) :
     (splitCell n).symm (Sum.inr u) = (u.1, ⟨2 * u.2.val + 1, by omega⟩) := rfl
 
-private lemma allowed_inl_inl {n : ℕ} (u v : Cell1 (n / 2 + 1)) :
-    allowed ((splitCell n).symm (Sum.inl u)) ((splitCell n).symm (Sum.inl v)) ↔ allowed1 u v := by
-  rcases u with ⟨r1, c1⟩
-  rcases v with ⟨r2, c2⟩
-  simp only [splitCell_symm_inl, allowed, allowed1, Prod.mk.injEq, Fin.ext_iff]
-  omega
-
-private lemma allowed_inr_inr {n : ℕ} (u v : Cell1 ((n + 1) / 2)) :
-    allowed ((splitCell n).symm (Sum.inr u)) ((splitCell n).symm (Sum.inr v)) ↔ allowed1 u v := by
-  rcases u with ⟨r1, c1⟩
-  rcases v with ⟨r2, c2⟩
-  simp only [splitCell_symm_inr, allowed, allowed1, Prod.mk.injEq, Fin.ext_iff]
-  omega
-
-private lemma not_allowed_inl_inr {n : ℕ} (u : Cell1 (n / 2 + 1)) (v : Cell1 ((n + 1) / 2)) :
-    ¬ allowed ((splitCell n).symm (Sum.inl u)) ((splitCell n).symm (Sum.inr v)) := by
-  rcases u with ⟨r1, c1⟩
-  rcases v with ⟨r2, c2⟩
-  simp only [splitCell_symm_inl, splitCell_symm_inr, allowed, Prod.mk.injEq, Fin.ext_iff]
-  omega
-
-private lemma not_allowed_inr_inl {n : ℕ} (u : Cell1 ((n + 1) / 2)) (v : Cell1 (n / 2 + 1)) :
-    ¬ allowed ((splitCell n).symm (Sum.inr u)) ((splitCell n).symm (Sum.inl v)) := by
-  rcases u with ⟨r1, c1⟩
-  rcases v with ⟨r2, c2⟩
-  simp only [splitCell_symm_inl, splitCell_symm_inr, allowed, Prod.mk.injEq, Fin.ext_iff]
-  omega
-
-private lemma conj_inl {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 (n / 2 + 1)) :
-    ∃ v, ((splitCell n).symm.trans (p.trans (splitCell n))) (Sum.inl u) = Sum.inl v := by
-  cases h : ((splitCell n).symm.trans (p.trans (splitCell n))) (Sum.inl u) with
-  | inl v => exact ⟨v, rfl⟩
-  | inr v =>
-    have h1 := hp ((splitCell n).symm (Sum.inl u))
-    have h2 : p ((splitCell n).symm (Sum.inl u)) = (splitCell n).symm (Sum.inr v) := by
-      have := congrArg (splitCell n).symm h
-      simpa using this
-    rw [h2] at h1
-    exact absurd h1 (not_allowed_inl_inr u v)
-
-private lemma conj_inr {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 ((n + 1) / 2)) :
-    ∃ v, ((splitCell n).symm.trans (p.trans (splitCell n))) (Sum.inr u) = Sum.inr v := by
-  cases h : ((splitCell n).symm.trans (p.trans (splitCell n))) (Sum.inr u) with
-  | inr v => exact ⟨v, rfl⟩
-  | inl v =>
-    have h1 := hp ((splitCell n).symm (Sum.inr u))
-    have h2 : p ((splitCell n).symm (Sum.inr u)) = (splitCell n).symm (Sum.inl v) := by
-      have := congrArg (splitCell n).symm h
-      simpa using this
-    rw [h2] at h1
-    exact absurd h1 (not_allowed_inr_inl u v)
-
-private lemma conj_symm_inl {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 (n / 2 + 1)) :
-    ∃ v, ((splitCell n).symm.trans (p.trans (splitCell n))).symm (Sum.inl u) = Sum.inl v := by
-  set q := (splitCell n).symm.trans (p.trans (splitCell n))
-  cases h : q.symm (Sum.inl u) with
-  | inl v => exact ⟨v, rfl⟩
-  | inr v =>
-    obtain ⟨w, hw⟩ := conj_inr hp v
-    have h1 := congrArg q h
-    rw [Equiv.apply_symm_apply] at h1
-    rw [hw] at h1
-    exact absurd h1 (by simp)
-
-private lemma conj_symm_inr {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 ((n + 1) / 2)) :
-    ∃ v, ((splitCell n).symm.trans (p.trans (splitCell n))).symm (Sum.inr u) = Sum.inr v := by
-  set q := (splitCell n).symm.trans (p.trans (splitCell n))
-  cases h : q.symm (Sum.inr u) with
-  | inr v => exact ⟨v, rfl⟩
-  | inl v =>
-    obtain ⟨w, hw⟩ := conj_inl hp v
-    have h1 := congrArg q h
-    rw [Equiv.apply_symm_apply] at h1
-    rw [hw] at h1
-    exact absurd h1 (by simp)
-
-private noncomputable def splitPermEven {n : ℕ} (p : Equiv.Perm (Cell n))
-    (hp : ∀ u, allowed u (p u)) : Equiv.Perm (Cell1 (n / 2 + 1)) where
-  toFun u := (conj_inl hp u).choose
-  invFun u := (conj_symm_inl hp u).choose
-  left_inv u := by
-    set q := (splitCell n).symm.trans (p.trans (splitCell n))
-    have h1 := (conj_inl hp u).choose_spec
-    have h2 := (conj_symm_inl hp (conj_inl hp u).choose).choose_spec
-    have h3 : q.symm (q (Sum.inl u)) = Sum.inl u := q.symm_apply_apply _
-    rw [h1, h2] at h3
-    exact Sum.inl.inj h3
-  right_inv u := by
-    set q := (splitCell n).symm.trans (p.trans (splitCell n))
-    have h1 := (conj_symm_inl hp u).choose_spec
-    have h2 := (conj_inl hp (conj_symm_inl hp u).choose).choose_spec
-    have h3 : q (q.symm (Sum.inl u)) = Sum.inl u := q.apply_symm_apply _
-    rw [h1, h2] at h3
-    exact Sum.inl.inj h3
-
-private noncomputable def splitPermOdd {n : ℕ} (p : Equiv.Perm (Cell n))
-    (hp : ∀ u, allowed u (p u)) : Equiv.Perm (Cell1 ((n + 1) / 2)) where
-  toFun u := (conj_inr hp u).choose
-  invFun u := (conj_symm_inr hp u).choose
-  left_inv u := by
-    set q := (splitCell n).symm.trans (p.trans (splitCell n))
-    have h1 := (conj_inr hp u).choose_spec
-    have h2 := (conj_symm_inr hp (conj_inr hp u).choose).choose_spec
-    have h3 : q.symm (q (Sum.inr u)) = Sum.inr u := q.symm_apply_apply _
-    rw [h1, h2] at h3
-    exact Sum.inr.inj h3
-  right_inv u := by
-    set q := (splitCell n).symm.trans (p.trans (splitCell n))
-    have h1 := (conj_symm_inr hp u).choose_spec
-    have h2 := (conj_inr hp (conj_symm_inr hp u).choose).choose_spec
-    have h3 : q (q.symm (Sum.inr u)) = Sum.inr u := q.apply_symm_apply _
-    rw [h1, h2] at h3
-    exact Sum.inr.inj h3
-
-private lemma splitPermEven_spec {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 (n / 2 + 1)) :
-    p ((splitCell n).symm (Sum.inl u)) = (splitCell n).symm (Sum.inl (splitPermEven p hp u)) := by
-  have h := congrArg (splitCell n).symm (conj_inl hp u).choose_spec
-  simpa [splitPermEven] using h
-
-private lemma splitPermOdd_spec {n : ℕ} {p : Equiv.Perm (Cell n)} (hp : ∀ u, allowed u (p u))
-    (u : Cell1 ((n + 1) / 2)) :
-    p ((splitCell n).symm (Sum.inr u)) = (splitCell n).symm (Sum.inr (splitPermOdd p hp u)) := by
-  have h := congrArg (splitCell n).symm (conj_inr hp u).choose_spec
-  simpa [splitPermOdd] using h
-
-private noncomputable def splitPerm (n : ℕ) :
-    {p : Equiv.Perm (Cell n) // ∀ u, allowed u (p u)} ≃
-      {p : Equiv.Perm (Cell1 (n / 2 + 1)) // ∀ u, allowed1 u (p u)} ×
-      {p : Equiv.Perm (Cell1 ((n + 1) / 2)) // ∀ u, allowed1 u (p u)} where
-  toFun := fun ⟨p, hp⟩ =>
-    (⟨splitPermEven p hp, fun u => by
-        have h1 := hp ((splitCell n).symm (Sum.inl u))
-        rw [splitPermEven_spec hp u] at h1
-        exact (allowed_inl_inl u _).mp h1⟩,
-     ⟨splitPermOdd p hp, fun u => by
-        have h1 := hp ((splitCell n).symm (Sum.inr u))
-        rw [splitPermOdd_spec hp u] at h1
-        exact (allowed_inr_inr u _).mp h1⟩)
-  invFun := fun ⟨⟨pE, hpE⟩, ⟨pO, hpO⟩⟩ =>
-    ⟨(splitCell n).trans ((Equiv.sumCongr pE pO).trans (splitCell n).symm), fun u => by
-      cases h : splitCell n u with
-      | inl x =>
-        have hu : u = (splitCell n).symm (Sum.inl x) := by rw [← h, Equiv.symm_apply_apply]
-        rw [hu]
-        simpa using (allowed_inl_inl x (pE x)).mpr (hpE x)
-      | inr x =>
-        have hu : u = (splitCell n).symm (Sum.inr x) := by rw [← h, Equiv.symm_apply_apply]
-        rw [hu]
-        simpa using (allowed_inr_inr x (pO x)).mpr (hpO x)⟩
-  left_inv := fun ⟨p, hp⟩ => by
-    apply Subtype.ext
-    apply Equiv.ext
-    intro u
-    cases h : splitCell n u with
-    | inl x =>
-      have hu : u = (splitCell n).symm (Sum.inl x) := by rw [← h, Equiv.symm_apply_apply]
-      rw [hu]
-      simp only [Equiv.trans_apply, Equiv.apply_symm_apply, Equiv.sumCongr_apply, Sum.map_inl]
-      exact (splitPermEven_spec hp x).symm
-    | inr x =>
-      have hu : u = (splitCell n).symm (Sum.inr x) := by rw [← h, Equiv.symm_apply_apply]
-      rw [hu]
-      simp only [Equiv.trans_apply, Equiv.apply_symm_apply, Equiv.sumCongr_apply, Sum.map_inr]
-      exact (splitPermOdd_spec hp x).symm
-  right_inv := fun ⟨⟨pE, hpE⟩, ⟨pO, hpO⟩⟩ => by
-    refine Prod.ext (Subtype.ext (Equiv.ext fun u => ?_)) (Subtype.ext (Equiv.ext fun u => ?_))
-    · have hspec := splitPermEven_spec
-        (p := (splitCell n).trans ((Equiv.sumCongr pE pO).trans (splitCell n).symm))
-        (fun w => by
-          cases h : splitCell n w with
-          | inl x =>
-            have hw : w = (splitCell n).symm (Sum.inl x) := by rw [← h, Equiv.symm_apply_apply]
-            rw [hw]; simpa using (allowed_inl_inl x (pE x)).mpr (hpE x)
-          | inr x =>
-            have hw : w = (splitCell n).symm (Sum.inr x) := by rw [← h, Equiv.symm_apply_apply]
-            rw [hw]; simpa using (allowed_inr_inr x (pO x)).mpr (hpO x)) u
-      simp only [Equiv.trans_apply, Equiv.apply_symm_apply, Equiv.sumCongr_apply, Sum.map_inl] at hspec
-      exact Sum.inl.inj ((splitCell n).symm.injective hspec).symm
-    · have hspec := splitPermOdd_spec
-        (p := (splitCell n).trans ((Equiv.sumCongr pE pO).trans (splitCell n).symm))
-        (fun w => by
-          cases h : splitCell n w with
-          | inl x =>
-            have hw : w = (splitCell n).symm (Sum.inl x) := by rw [← h, Equiv.symm_apply_apply]
-            rw [hw]; simpa using (allowed_inl_inl x (pE x)).mpr (hpE x)
-          | inr x =>
-            have hw : w = (splitCell n).symm (Sum.inr x) := by rw [← h, Equiv.symm_apply_apply]
-            rw [hw]; simpa using (allowed_inr_inr x (pO x)).mpr (hpO x)) u
-      simp only [Equiv.trans_apply, Equiv.apply_symm_apply, Equiv.sumCongr_apply, Sum.map_inr] at hspec
-      exact Sum.inr.inj ((splitCell n).symm.injective hspec).symm
-
+open OMA.PermBlocks in
 lemma a_eq_mul (n : ℕ) : a n = F (n / 2 + 1) * F ((n + 1) / 2) := by
-  unfold a F
-  rw [Nat.card_congr (splitPerm n), Nat.card_prod]
+  have moves (u v : Cell n) :
+      allowed u v ↔ sumRel allowed1 allowed1 (splitCell n u) (splitCell n v) := by
+    obtain ⟨u, rfl⟩ := (splitCell n).symm.surjective u
+    obtain ⟨v, rfl⟩ := (splitCell n).symm.surjective v
+    simp only [Equiv.apply_symm_apply]
+    rcases u with ⟨r, i⟩ | ⟨r, i⟩ <;> rcases v with ⟨s, j⟩ | ⟨s, j⟩ <;>
+      simp only [sumRel, splitCell_symm_inl, splitCell_symm_inr, allowed, allowed1,
+        Prod.mk.injEq, Fin.ext_iff, iff_false] <;> omega
+  exact (Nat.card_congr ((transport (splitCell n) allowed _ moves).trans
+    (split allowed1 allowed1))).trans (Nat.card_prod _ _)
 
 /-! ### Part 2: Column-by-column transfer matrix for `F m` -/
 
@@ -636,6 +505,43 @@ private lemma g_col_lt {m : ℕ} {g : Cell1 (m + 1) → Cell1 (m + 2)}
   simp only [Fin.val_castSucc] at h
   omega
 
+-- An image in the penultimate column comes from the old domain or one of its three new cells.
+private lemma hits_column {m : ℕ} {g : Cell1 (m + 1) → Cell1 (m + 2)}
+    {i0 : Fin 3} {i1 : Fin 5} {i2 : Fin 3}
+    (hi0 : absCell m (target0 i0) = g (0, Fin.last m))
+    (hi1 : absCell m (target1 i1) = g (1, Fin.last m))
+    (hi2 : absCell m (target2 i2) = g (2, Fin.last m))
+    (hi1_pos : target1 i1 = (0, 0) → 0 < m)
+    (hi2_pos : target2 i2 = (1, 0) → 0 < m) : ∀ r : Fin 3,
+      (∃ w : Cell1 (m + 1), g w = (r, (Fin.last m).castSucc)) ↔
+      (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (r, (Fin.last m).castSucc)) ∨
+        target0 i0 = (r, 1) ∨ target1 i1 = (r, 1) ∨ target2 i2 = (r, 1) := by
+    intro r
+    constructor
+    · rintro ⟨⟨wr, wc⟩, hw⟩
+      by_cases hwm : wc.val < m
+      · left
+        exact ⟨(wr, ⟨wc.val, hwm⟩), hw⟩
+      · right
+        have hwc : wc = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
+        subst hwc
+        fin_cases wr <;> dsimp only at hw
+        · left
+          exact absCell_inj (fun hr => False.elim ((target_col0_iff (i0, i1, i2)).1 hr))
+            (by simp) ((hi0.trans hw).trans (absCell_one m r).symm)
+        · right; left
+          exact absCell_inj (fun hr => hi1_pos ((target_col0_iff (i0, i1, i2)).2.1 hr))
+            (by simp) ((hi1.trans hw).trans (absCell_one m r).symm)
+        · right; right
+          exact absCell_inj (fun hr => hi2_pos ((target_col0_iff (i0, i1, i2)).2.2 hr))
+            (by simp) ((hi2.trans hw).trans (absCell_one m r).symm)
+    · intro h
+      rcases h with ⟨u, hu⟩ | h0 | h1 | h2
+      · exact ⟨(u.1, u.2.castSucc), hu⟩
+      · exact ⟨(0, Fin.last m), by rw [← hi0, h0, absCell_one]⟩
+      · exact ⟨(1, Fin.last m), by rw [← hi1, h1, absCell_one]⟩
+      · exact ⟨(2, Fin.last m), by rw [← hi2, h2, absCell_one]⟩
+
 private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m + 1)}
     (hf : ValidPred m s f) {x : Fin 3 × Fin 5 × Fin 3} (hst : stepValid s ns x = true) :
     ValidPred (m + 1) ns (combineFun m f x) := by
@@ -668,11 +574,7 @@ private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m +
     rcases Prod.mk.inj heq with ⟨hr, hc'⟩
     have hc : (f u).2.val = m + (d r).2.val - 1 := by simpa [absCell] using congrArg Fin.val hc'
     have hlt : (f u).2.val < m + 1 := (f u).2.isLt
-    have hcases : (d r).2.val = 0 ∨ (d r).2.val = 1 ∨ (d r).2.val = 2 := by
-      fin_cases r
-      · fin_cases i0 <;> simp [d, targetOf, target0]
-      · fin_cases i1 <;> simp [d, targetOf, target1]
-      · fin_cases i2 <;> simp [d, targetOf, target2]
+    have hcases : (d r).2.val = 0 ∨ (d r).2.val = 1 ∨ (d r).2.val = 2 := by omega
     rcases hcases with h0 | h1 | h2
     · have hm : 0 < m := hd_pos r h0
       have hfm : (f u).2.val + 1 = m := by omega
@@ -827,68 +729,26 @@ private lemma combine_valid {m : ℕ} {s ns : State} {f : Cell1 m → Cell1 (m +
           omega
     · have hcm : c = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
       subst hcm
-      have hr_cases : r = 0 ∨ r = 1 ∨ r = 2 := by fin_cases r <;> simp
-      rcases hr_cases with rfl | rfl | rfl
-      · have hhit0 : (∃ u : Cell1 (m + 1), combineFun m f (i0, i1, i2) u = (0, (Fin.last m).castSucc)) ↔
-            (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) := by
-          constructor
-          · rintro ⟨⟨ru, cu⟩, hu⟩
-            by_cases h : cu.val < m
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              rcases Prod.mk.inj hu with ⟨hr', hc'⟩
-              have hfu : f (ru, ⟨cu.val, h⟩) = (0, Fin.last m) :=
-                Prod.ext hr' (Fin.castSucc_inj.mp hc')
-              exact False.elim (allowed1_not_zero_last _ (hfu ▸ hfall _))
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              have hdu : d ru = (0, 1) := absCell_inj (hd_pos ru) (by simp)
-                (hu.trans (absCell_one m 0).symm)
-              fin_cases ru
-              · left; exact hdu
-              · right; left; exact hdu
-              · right; right; exact hdu
-          · intro h
-            rcases h with h0 | h1 | h2
-            · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-            · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-            · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
-        rw [hhit0, h_nin0]
+      have hits := hits_column (m := m) (g := combineFun m f (i0, i1, i2))
+        (i0 := i0) (i1 := i1) (i2 := i2)
+        (by rw [combineFun_last, targetOf]) (by rw [combineFun_last, targetOf])
+        (by rw [combineFun_last, targetOf]) ht1_pos ht2_pos r
+      have he (u : Cell1 m) : combineFun m f (i0, i1, i2) (u.1, u.2.castSucc) =
+          (r, (Fin.last m).castSucc) ↔ f u = (r, Fin.last m) := by
+        rw [combineFun_old, Prod.mk.injEq, Fin.castSucc_inj, Prod.ext_iff]
+      simp only [hits, he]
+      have hno : ¬ ∃ u, f u = (0, Fin.last m) :=
+        fun ⟨u, hu⟩ => allowed1_not_zero_last u (hu ▸ hfall u)
+      rcases (show r = 0 ∨ r = 1 ∨ r = 2 by fin_cases r <;> simp) with rfl | rfl | rfl
+      · rw [iff_false_intro hno, h_nin0]
         by_cases h0 : target0 i0 = (0, 1) <;> by_cases h1 : target1 i1 = (0, 1) <;>
           by_cases h2 : target2 i2 = (0, 1) <;> simp [h0, h1, h2]
-      · have hhit1 : (∃ u : Cell1 (m + 1), combineFun m f (i0, i1, i2) u = (1, (Fin.last m).castSucc)) ↔
-            (out0 = true ∨ target0 i0 = (1, 1) ∨ target1 i1 = (1, 1) ∨ target2 i2 = (1, 1)) := by
-          constructor
-          · rintro ⟨⟨ru, cu⟩, hu⟩
-            by_cases h : cu.val < m
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              rcases Prod.mk.inj hu with ⟨hr', hc'⟩
-              exact Or.inl (hfout0.mpr ⟨(ru, ⟨cu.val, h⟩), Prod.ext hr' (Fin.castSucc_inj.mp hc')⟩)
-            · simp only [combineFun, h, ↓reduceDIte] at hu
-              have hdu : d ru = (1, 1) := absCell_inj (hd_pos ru) (by simp)
-                (hu.trans (absCell_one m 1).symm)
-              fin_cases ru
-              · right; left; exact hdu
-              · right; right; left; exact hdu
-              · right; right; right; exact hdu
-          · intro h
-            rcases h with hout | h0 | h1 | h2
-            · obtain ⟨u, hu⟩ := hfout0.mp hout
-              exact ⟨(u.1, u.2.castSucc), by rw [combineFun_old, hu]⟩
-            · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-            · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-            · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
-        rw [hhit1, h_nin1]
+      · rw [← hfout0, h_nin1]
         cases out0 <;> by_cases h0 : target0 i0 = (1, 1) <;> by_cases h1 : target1 i1 = (1, 1) <;>
           by_cases h2 : target2 i2 = (1, 1) <;> simp [h0, h1, h2]
-      · have hnot2 : ¬ ((nin0 = true ∧ (2 : Fin 3) = 0 ∧ (Fin.last m).val + 1 = m + 1) ∨
-            (nin1 = true ∧ (2 : Fin 3) = 1 ∧ (Fin.last m).val + 1 = m + 1)) := by
-          rintro (⟨_, h, _⟩ | ⟨_, h, _⟩) <;> exact absurd h (by decide)
-        rw [iff_true_intro hnot2, iff_true]
-        rcases h_hit2 with ((hout | h0) | h1) | h2
-        · obtain ⟨u, hu⟩ := hfout1.mp hout
-          exact ⟨(u.1, u.2.castSucc), by rw [combineFun_old, hu]⟩
-        · exact ⟨(0, Fin.last m), by rw [combineFun_last, targetOf, h0, absCell_one]⟩
-        · exact ⟨(1, Fin.last m), by rw [combineFun_last, targetOf, h1, absCell_one]⟩
-        · exact ⟨(2, Fin.last m), by rw [combineFun_last, targetOf, h2, absCell_one]⟩
+      · rw [← hfout1]
+        simp [or_assoc] at h_hit2 ⊢
+        exact h_hit2
 
 def splitState (m : ℕ) (g : Cell1 (m + 1) → Cell1 (m + 2)) : State :=
   (decide (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)),
@@ -1084,35 +944,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
             (by simp) ((hi2.trans hw).trans (absCell_two m 2).symm)) (target2_ne_22 i2)
     · intro h
       exact ⟨(1, Fin.last m), by rw [← hi1, h, absCell_two]⟩
-  have hhit_last : ∀ r : Fin 3,
-      (∃ w : Cell1 (m + 1), g w = (r, (Fin.last m).castSucc)) ↔
-      (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (r, (Fin.last m).castSucc)) ∨
-        target0 i0 = (r, 1) ∨ target1 i1 = (r, 1) ∨ target2 i2 = (r, 1) := by
-    intro r
-    constructor
-    · rintro ⟨⟨wr, wc⟩, hw⟩
-      by_cases hwm : wc.val < m
-      · left
-        exact ⟨(wr, ⟨wc.val, hwm⟩), hw⟩
-      · right
-        have hwc : wc = Fin.last m := Fin.ext (by simp only [Fin.val_last]; omega)
-        subst hwc
-        fin_cases wr <;> dsimp only at hw
-        · left
-          exact absCell_inj (fun hr => False.elim ((target_col0_iff (i0, i1, i2)).1 hr))
-            (by simp) ((hi0.trans hw).trans (absCell_one m r).symm)
-        · right; left
-          exact absCell_inj (fun hr => hi1_pos ((target_col0_iff (i0, i1, i2)).2.1 hr))
-            (by simp) ((hi1.trans hw).trans (absCell_one m r).symm)
-        · right; right
-          exact absCell_inj (fun hr => hi2_pos ((target_col0_iff (i0, i1, i2)).2.2 hr))
-            (by simp) ((hi2.trans hw).trans (absCell_one m r).symm)
-    · intro h
-      rcases h with ⟨u, hu⟩ | h0 | h1 | h2
-      · exact ⟨(u.1, u.2.castSucc), hu⟩
-      · exact ⟨(0, Fin.last m), by rw [← hi0, h0, absCell_one]⟩
-      · exact ⟨(1, Fin.last m), by rw [← hi1, h1, absCell_one]⟩
-      · exact ⟨(2, Fin.last m), by rw [← hi2, h2, absCell_one]⟩
+  have hhit_last := hits_column hi0 hi1 hi2 hi1_pos hi2_pos
   have h_hit2 : (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (2, (Fin.last m).castSucc)) ∨
       target0 i0 = (2, 1) ∨ target1 i1 = (2, 1) ∨ target2 i2 = (2, 1) := by
     have h2 := (hgcov (2, Fin.last m)).mpr (by simp)
@@ -1129,15 +961,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
     have h0' : (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) ↔ ¬ (nin0 = true) := by
       simpa [hno0] using h0
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    constructor
-    · intro hnin
-      have hnot : ¬ (target0 i0 = (0, 1) ∨ target1 i1 = (0, 1) ∨ target2 i2 = (0, 1)) :=
-        fun h => h0'.mp h hnin
-      exact ⟨⟨fun h => hnot (Or.inl h), fun h => hnot (Or.inr (Or.inl h))⟩,
-        fun h => hnot (Or.inr (Or.inr h))⟩
-    · intro ⟨⟨ha, hb⟩, hc⟩
-      by_contra hnin
-      rcases h0'.mpr hnin with h | h | h <;> contradiction
+    simpa only [not_or, not_not, and_assoc] using (not_congr h0').symm
   have h_nin1 : nin1 = !(decide (∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)) ||
       (target0 i0 == (1, 1)) || (target1 i1 == (1, 1)) || (target2 i2 == (1, 1))) := by
     apply Bool.eq_iff_iff.mpr
@@ -1148,16 +972,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
       simpa using h1
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not,
       beq_eq_false_iff_ne]
-    constructor
-    · intro hnin
-      have hnot : ¬ ((∃ u : Cell1 m, g (u.1, u.2.castSucc) = (1, (Fin.last m).castSucc)) ∨
-          target0 i0 = (1, 1) ∨ target1 i1 = (1, 1) ∨ target2 i2 = (1, 1)) :=
-        fun h => h1'.mp h hnin
-      exact ⟨⟨⟨fun h => hnot (Or.inl h), fun h => hnot (Or.inr (Or.inl h))⟩,
-        fun h => hnot (Or.inr (Or.inr (Or.inl h)))⟩, fun h => hnot (Or.inr (Or.inr (Or.inr h)))⟩
-    · intro ⟨⟨⟨ho, ha⟩, hb⟩, hc⟩
-      by_contra hnin
-      rcases h1'.mpr hnin with h | h | h | h <;> contradiction
+    simpa only [not_or, not_not, and_assoc] using (not_congr h1').symm
   simp only [stepValid, splitState, splitTriple, Bool.and_eq_true, Bool.or_eq_true,
     Bool.not_eq_true', bne_iff_ne, beq_iff_eq]
   refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd01, hd02⟩, hd12⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
@@ -1171,12 +986,7 @@ private lemma split_valid_step {m : ℕ} {ns : State} {g : Cell1 (m + 1) → Cel
     · left; simp [ho]
   · exact h_nout0
   · exact h_nout1
-  · simp only [decide_eq_true_eq]
-    rcases h_hit2 with h | h | h | h
-    · exact Or.inl (Or.inl (Or.inl h))
-    · exact Or.inl (Or.inl (Or.inr h))
-    · exact Or.inl (Or.inr h)
-    · exact Or.inr h
+  · simpa only [decide_eq_true_eq, or_assoc] using h_hit2
   · exact h_nin0
   · exact h_nin1
 
@@ -1279,63 +1089,17 @@ def v2 : State → ℕ
   | (true, true, true, true) => 4
   | _ => 0
 
-private lemma sum_state_eq (g : State → ℕ)
-    (h0 : ∀ s : State, v1 s = 0 → g s = 0) :
-    (∑ s : State, g s) =
-      g (false, false, false, false) +
-      g (false, false, true, true) +
-      g (false, true, true, false) +
-      g (true, false, false, true) +
-      g (true, true, false, false) +
-      g (true, true, true, true) := by
-  have huniv : (Finset.univ : Finset State) =
-      {(false, false, false, false), (false, false, false, true),
-       (false, false, true, false), (false, false, true, true),
-       (false, true, false, false), (false, true, false, true),
-       (false, true, true, false), (false, true, true, true),
-       (true, false, false, false), (true, false, false, true),
-       (true, false, true, false), (true, false, true, true),
-       (true, true, false, false), (true, true, false, true),
-       (true, true, true, false), (true, true, true, true)} := by decide
-  rw [huniv]
-  simp only [Finset.sum_insert, Finset.mem_insert, Finset.mem_singleton, Finset.sum_singleton,
-    Prod.mk.injEq, Bool.false_eq_true, Bool.true_eq_false, and_self, and_false, false_and,
-    or_self, not_false_eq_true]
-  rw [h0 (false, false, false, true) rfl,
-      h0 (false, false, true, false) rfl,
-      h0 (false, true, false, false) rfl,
-      h0 (false, true, false, true) rfl,
-      h0 (false, true, true, true) rfl,
-      h0 (true, false, false, false) rfl,
-      h0 (true, false, true, false) rfl,
-      h0 (true, false, true, true) rfl,
-      h0 (true, true, false, true) rfl,
-      h0 (true, true, true, false) rfl]
-  omega
-
 private lemma stepCard_zero :
     ∀ ns : State, stepCard (false, false, false, false) ns = v1 ns := by
   decide
 
 private lemma sum_v1_stepCard :
-    ∀ ns : State,
-      v1 (false, false, false, false) * stepCard (false, false, false, false) ns +
-      v1 (false, false, true, true) * stepCard (false, false, true, true) ns +
-      v1 (false, true, true, false) * stepCard (false, true, true, false) ns +
-      v1 (true, false, false, true) * stepCard (true, false, false, true) ns +
-      v1 (true, true, false, false) * stepCard (true, true, false, false) ns +
-      v1 (true, true, true, true) * stepCard (true, true, true, true) ns = v2 ns := by
-  decide
+    ∀ ns : State, ∑ s, v1 s * stepCard s ns = v2 ns := by
+  decide +kernel
 
 private lemma sum_v2_stepCard :
-    ∀ ns : State,
-      v2 (false, false, false, false) * stepCard (false, false, false, false) ns +
-      v2 (false, false, true, true) * stepCard (false, false, true, true) ns +
-      v2 (false, true, true, false) * stepCard (false, true, true, false) ns +
-      v2 (true, false, false, true) * stepCard (true, false, false, true) ns +
-      v2 (true, true, false, false) * stepCard (true, true, false, false) ns +
-      v2 (true, true, true, true) * stepCard (true, true, true, true) ns = 5 * v2 ns := by
-  decide
+    ∀ ns : State, ∑ s, v2 s * stepCard s ns = 5 * v2 ns := by
+  decide +kernel
 
 lemma cnt_one (ns : State) : cnt 1 ns = v1 ns := by
   rw [cnt_succ 0 ns]
@@ -1350,10 +1114,7 @@ lemma cnt_one (ns : State) : cnt 1 ns = v1 ns := by
 
 lemma cnt_two (ns : State) : cnt 2 ns = v2 ns := by
   rw [cnt_succ 1 ns]
-  have h1 : (∑ s : State, cnt 1 s * stepCard s ns) =
-      ∑ s : State, v1 s * stepCard s ns :=
-    Finset.sum_congr rfl fun s _ => by rw [cnt_one]
-  rw [h1, sum_state_eq _ (fun s hs => by simp [hs])]
+  simp_rw [cnt_one]
   exact sum_v1_stepCard ns
 
 lemma cnt_ge_two (k : ℕ) (ns : State) : cnt (k + 2) ns = v2 ns * 5 ^ k := by
@@ -1367,12 +1128,7 @@ lemma cnt_ge_two (k : ℕ) (ns : State) : cnt (k + 2) ns = v2 ns * 5 ^ k := by
       refine Finset.sum_congr rfl fun s _ => ?_
       rw [ih s]
       ring
-    rw [h1, sum_state_eq _ (fun s hs => by
-      have hv2 : v2 s = 0 := by
-        rcases s with ⟨a, b, c, d⟩
-        cases a <;> cases b <;> cases c <;> cases d <;> simp [v1, v2] at hs ⊢
-      simp [hv2])]
-    rw [sum_v2_stepCard ns]
+    rw [h1,sum_v2_stepCard]
     ring
 
 lemma F_one : F 1 = 3 := by
@@ -1399,10 +1155,8 @@ lemma a_three : a 3 = 256 := by
 
 lemma a_formula {n : ℕ} (hn : 2 < n) : a n = 256 * 5 ^ (n - 3) := by
   rw [a_eq_mul, F_ge_two (by omega), F_ge_two (by omega)]
-  calc 16 * 5 ^ (n / 2 + 1 - 2) * (16 * 5 ^ ((n + 1) / 2 - 2))
-      = 256 * (5 ^ (n / 2 + 1 - 2) * 5 ^ ((n + 1) / 2 - 2)) := by ring
-    _ = 256 * 5 ^ ((n / 2 + 1 - 2) + ((n + 1) / 2 - 2)) := by rw [← pow_add]
-    _ = 256 * 5 ^ (n - 3) := by congr 2; omega
+  rw [show n-3 = (n/2+1-2) + ((n+1)/2-2) by omega,pow_add]
+  ring
 
 open PowerSeries in
 lemma gen_series :
@@ -1417,32 +1171,12 @@ lemma gen_series :
     simp only [zsmul_eq_mul]; norm_num; ring
   rw [hL, hR]
   ext k
-  match k with
-  | 0 =>
-    simp only [P, map_sub, map_add, map_zsmul, coeff_zero_mul_X, coeff_X_pow, coeff_mk]
-    norm_num
-  | 1 =>
-    simp only [P, map_sub, map_add, map_zsmul, coeff_succ_mul_X, coeff_X_pow, coeff_mk]
-    norm_num [a_one]
-  | 2 =>
-    simp only [P, map_sub, map_add, map_zsmul, coeff_succ_mul_X, coeff_X_pow, coeff_mk]
-    norm_num [a_one, a_two]
-  | 3 =>
-    simp only [P, map_sub, map_add, map_zsmul, coeff_succ_mul_X, coeff_X_pow, coeff_mk]
-    norm_num [a_two, a_three]
-  | m + 4 =>
-    have h4 : a (m + 4) = 256 * 5 ^ (m + 1) := by simpa using a_formula (n := m + 4) (by omega)
-    have h3 : a (m + 3) = 256 * 5 ^ m := by simpa using a_formula (n := m + 3) (by omega)
-    simp only [P, map_sub, map_add, map_zsmul, coeff_succ_mul_X, coeff_X_pow, coeff_mk]
-    have hne0 : m + 4 ≠ 0 := by omega
-    have hne0' : m + 3 ≠ 0 := by omega
-    have hne1 : m + 4 ≠ 1 := by omega
-    have hne2 : m + 4 ≠ 2 := by omega
-    have hne3 : m + 4 ≠ 3 := by omega
-    simp only [hne0, hne0', hne1, hne2, hne3, ↓reduceIte, smul_zero, add_zero, zsmul_eq_mul]
-    rw [h4, h3]
-    push_cast
-    ring
+  rcases k with _|_|_|_|k
+  all_goals simp only [P,map_sub,map_add,map_zsmul,coeff_zero_mul_X,coeff_succ_mul_X,coeff_X_pow,coeff_mk]
+  all_goals try (norm_num [a_one,a_two,a_three]; done)
+  rw [a_formula (n:=k+4) (by omega),a_formula (n:=k+3) (by omega)]
+  simp [pow_succ]
+  ring
 
 end A264273
 

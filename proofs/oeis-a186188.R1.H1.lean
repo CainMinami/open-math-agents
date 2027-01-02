@@ -1,5 +1,6 @@
 import OMAReductions.R_oeis_a186188_R1
 
+-- Credit: @albenweeks
 open OMA.S_oeis_a186188
 
 namespace OMA.Sol186188

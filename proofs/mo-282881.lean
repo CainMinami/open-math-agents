@@ -4,17 +4,16 @@ import Mathlib
 namespace MO282881
 
 open Matrix OMA.S_mo_282881
+open scoped Matrix.Norms.Frobenius
 
 lemma card_lt (n m : ℕ) (h : m ≤ n) :
     (Finset.univ.filter (fun j : Fin n => j.val < m)).card = m := by
-  have e : (Finset.univ.filter (fun j : Fin n => j.val < m)) =
-      (Finset.univ : Finset (Fin m)).map (Fin.castLEEmb h) := by
-    ext j
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map, Fin.castLEEmb_apply]
-    constructor
-    · intro hj; exact ⟨⟨j.val, hj⟩, rfl⟩
-    · rintro ⟨a, rfl⟩; simp [a.isLt]
-  rw [e, Finset.card_map, Finset.card_univ, Fintype.card_fin]
+  by_cases hm : m < n
+  · change (Finset.univ.filter (fun j : Fin n => j < ⟨m, hm⟩)).card = m
+    rw [Finset.filter_gt_eq_Iio, Fin.card_Iio]
+  · have : m = n := by omega
+    subst m
+    simp
 
 lemma sum_eq_numOnes {n : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (h01 : ∀ i j, A i j = 0 ∨ A i j = 1) :
     ∑ i, ∑ j, A i j = (numOnes A : ℝ) := by
@@ -27,46 +26,24 @@ lemma sum_eq_numOnes {n : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (h01 : ∀ i j, 
 theorem part1 (n k : ℕ) (A : Matrix (Fin n) (Fin n) ℝ) (h01 : ∀ i j, A i j = 0 ∨ A i j = 1)
     (hk : numOnes A = k) (z : ℂ) (hz : IsEigenvalue A z) : ‖z‖ ≤ Real.sqrt k := by
   set B : Matrix (Fin n) (Fin n) ℂ := A.map (fun x : ℝ => (x : ℂ)) with hB
-  have hnn : ∀ i j, 0 ≤ A i j := fun i j => by rcases h01 i j with h | h <;> simp [h]
-  have hsq : ∀ i j, A i j ^ 2 = A i j := fun i j => by rcases h01 i j with h | h <;> simp [h]
   rw [IsEigenvalue, eval_charpoly] at hz
   obtain ⟨v, hv0, hv⟩ := exists_mulVec_eq_zero_iff.mpr hz
-  have hBv : ∀ i, (B *ᵥ v) i = z * v i := by
-    intro i
+  have hBv : B *ᵥ v = z • v := by
     rw [sub_mulVec] at hv
-    have := congrFun hv i
-    simp only [Pi.sub_apply, scalar_apply, mulVec_diagonal, Pi.zero_apply] at this
-    linear_combination -this
-  have hrow : ∀ i, ‖(B *ᵥ v) i‖ ≤ ∑ j, A i j * ‖v j‖ := by
-    intro i
-    calc ‖(B *ᵥ v) i‖ = ‖∑ j, (A i j : ℂ) * v j‖ := by simp [hB, mulVec, dotProduct]
-      _ ≤ ∑ j, ‖(A i j : ℂ) * v j‖ := norm_sum_le _ _
-      _ = ∑ j, A i j * ‖v j‖ := by
-          refine Finset.sum_congr rfl fun j _ => ?_
-          rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (hnn i j)]
-  set S := ∑ j, ‖v j‖ ^ 2 with hS
-  have hSpos : 0 < S := by
-    obtain ⟨j, hj⟩ := Function.ne_iff.mp hv0
-    have : 0 < ‖v j‖ ^ 2 := by positivity
-    exact lt_of_lt_of_le this (Finset.single_le_sum (f := fun j => ‖v j‖ ^ 2)
-      (fun j _ => by positivity) (Finset.mem_univ j))
-  have key : ‖z‖ ^ 2 * S ≤ (k : ℝ) * S := by
-    calc ‖z‖ ^ 2 * S = ∑ i, ‖(B *ᵥ v) i‖ ^ 2 := by
-          rw [hS, Finset.mul_sum]
-          refine Finset.sum_congr rfl fun i _ => ?_
-          rw [hBv i, norm_mul, mul_pow]
-      _ ≤ ∑ i, (∑ j, A i j * ‖v j‖) ^ 2 := by
-          refine Finset.sum_le_sum fun i _ => ?_
-          exact pow_le_pow_left₀ (norm_nonneg _) (hrow i) 2
-      _ ≤ ∑ i, (∑ j, A i j ^ 2) * S := by
-          refine Finset.sum_le_sum fun i _ => ?_
-          exact Finset.sum_mul_sq_le_sq_mul_sq _ _ _
-      _ = (k : ℝ) * S := by
-          simp_rw [hsq]
-          rw [← Finset.sum_mul, sum_eq_numOnes A h01, hk]
-  have h2 : ‖z‖ ^ 2 ≤ (k : ℝ) := le_of_mul_le_mul_right key hSpos
-  have := Real.abs_le_sqrt h2
-  rwa [abs_of_nonneg (norm_nonneg _)] at this
+    simpa [mulVec_diagonal] using (sub_eq_zero.mp hv).symm
+  have hnorm : ‖B‖ = Real.sqrt k := by
+    rw [frobenius_norm_def, ← Real.sqrt_eq_rpow]
+    congr 1
+    calc (∑ i, ∑ j, ‖B i j‖ ^ (2 : ℝ)) = ∑ i, ∑ j, A i j := by
+           apply Finset.sum_congr rfl
+           intro i _
+           apply Finset.sum_congr rfl
+           intro j _
+           rcases h01 i j with h | h <;> simp [hB, h]
+         _ = k := by rw [sum_eq_numOnes A h01, hk]
+  have h := frobenius_norm_mul B (replicateCol Unit v)
+  rw [← replicateCol_mulVec, hBv, replicateCol_smul, norm_smul, hnorm] at h
+  exact le_of_mul_le_mul_right h (norm_pos_iff.mpr (by simpa using hv0))
 
 theorem part2 (n k m : ℕ) (hm0 : 0 < m) (hmn : m ≤ n) (hk : k = m ^ 2) :
     ∃ A : Matrix (Fin n) (Fin n) ℝ, (∀ i j, A i j = 0 ∨ A i j = 1) ∧ numOnes A = k ∧
@@ -74,10 +51,7 @@ theorem part2 (n k m : ℕ) (hm0 : 0 < m) (hmn : m ≤ n) (hk : k = m ^ 2) :
   obtain ⟨A, hA⟩ : ∃ A : Matrix (Fin n) (Fin n) ℝ,
       ∀ i j, A i j = if i.val < m ∧ j.val < m then 1 else 0 :=
     ⟨Matrix.of fun i j => if i.val < m ∧ j.val < m then 1 else 0, fun i j => rfl⟩
-  have h01 : ∀ i j, A i j = 0 ∨ A i j = 1 := by
-    intro i j
-    rw [hA]
-    by_cases h : i.val < m ∧ j.val < m <;> simp [h]
+  have h01 : ∀ i j, A i j = 0 ∨ A i j = 1 := by grind
   have hrowsum : ∀ i : Fin n, ∑ j : Fin n, (if j.val < m then (1 : ℝ) else 0) = m := by
     intro i
     rw [← Finset.sum_filter, Finset.sum_const, card_lt n m hmn]
@@ -85,12 +59,7 @@ theorem part2 (n k m : ℕ) (hm0 : 0 < m) (hmn : m ≤ n) (hk : k = m ^ 2) :
   refine ⟨A, h01, ?_, ?_⟩
   · have h := sum_eq_numOnes A h01
     have : ∑ i, ∑ j, A i j = ((m : ℝ) * m) := by
-      have e : ∀ i : Fin n, ∑ j, A i j = if i.val < m then (m : ℝ) else 0 := by
-        intro i
-        by_cases hi : i.val < m
-        · simp only [hA, hi, true_and, if_true]
-          exact hrowsum i
-        · simp [hA, hi]
+      have e : ∀ i : Fin n, ∑ j, A i j = if i.val < m then (m : ℝ) else 0 := by aesop
       simp_rw [e]
       rw [← Finset.sum_filter, Finset.sum_const, card_lt n m hmn]
       simp
@@ -110,8 +79,7 @@ theorem part2 (n k m : ℕ) (hm0 : 0 < m) (hmn : m ≤ n) (hk : k = m ^ 2) :
       funext i
       simp only [mulVec, dotProduct, map_apply, hA, Pi.smul_apply, smul_eq_mul, hv]
       by_cases hi : i.val < m
-      · simp only [hi, true_and, ↓reduceIte, mul_one]
-        rw [Finset.sum_congr rfl (fun j _ => e' j), hrowC]
+      · grind
       · simp [hi]
     refine ⟨v, ?_, ?_⟩
     · intro h

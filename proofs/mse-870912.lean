@@ -8,7 +8,7 @@ We prove the Hausdorff measure coarea inequality (Eilenberg inequality) for any 
 `k, m >= 0`, without requiring bounded compactness of `Y` or sigma-finiteness of the fiber
 support.
 
-The proof follows the elementary, self-contained approach of Esmayli and Hajlasz using
+The proof follows the approach of Esmayli and Hajlasz using
 Nazarov weighted covering theorem (avoiding Davies Increasing Sets Lemma):
 1. Monotone convergence for the upper integral via Fatou lemma.
 2. A general 5r Vitali covering lemma for uniformly bounded families of sets, outer regularity
@@ -278,144 +278,28 @@ lemma ediam_fiveFold_le {X : Type*} [MetricSpace X] (ℱ : Set (Set X)) (F' : Se
     _ ≤ 2 * ediam F' + (ediam F' + 2 * ediam F') := by gcongr
     _ = 5 * ediam F' := by ring
 
-lemma exists_maximal_pairwiseDisjoint {X : Type*} (𝒜 : Set (Set X)) :
-    ∃ 𝒢 ⊆ 𝒜, 𝒢.PairwiseDisjoint id ∧
-      ∀ F ∈ 𝒜, ∃ F' ∈ 𝒢, ¬ Disjoint F F' ∨ F = F' := by
-  let S : Set (Set (Set X)) := {𝒢 | 𝒢 ⊆ 𝒜 ∧ 𝒢.PairwiseDisjoint id}
-  have hchain : ∀ c ⊆ S, IsChain (· ⊆ ·) c → ∃ ub ∈ S, ∀ s ∈ c, s ⊆ ub := by
-    intro c hc hch
-    refine ⟨⋃₀ c, ⟨?_, ?_⟩, fun s hs => subset_sUnion_of_mem hs⟩
-    · exact sUnion_subset fun s hs => (hc hs).1
-    · intro A hA B hB hne
-      rcases mem_sUnion.mp hA with ⟨s₁, hs₁, hAs₁⟩
-      rcases mem_sUnion.mp hB with ⟨s₂, hs₂, hBs₂⟩
-      rcases hch.total hs₁ hs₂ with h12 | h21
-      · exact (hc hs₂).2 (h12 hAs₁) hBs₂ hne
-      · exact (hc hs₁).2 hAs₁ (h21 hBs₂) hne
-  obtain ⟨𝒢, h𝒢S, hmax⟩ := zorn_subset S hchain
-  refine ⟨𝒢, h𝒢S.1, h𝒢S.2, fun F hF => ?_⟩
-  by_contra hnone
-  push Not at hnone
-  have hins : insert F 𝒢 ∈ S := by
-    refine ⟨insert_subset hF h𝒢S.1, ?_⟩
-    intro A hA B hB hne
-    rcases mem_insert_iff.mp hA with rfl | hA' <;> rcases mem_insert_iff.mp hB with rfl | hB'
-    · exact absurd rfl hne
-    · exact (hnone B hB').1
-    · exact (hnone A hA').1.symm
-    · exact h𝒢S.2 hA' hB' hne
-  have hF𝒢 : F ∈ 𝒢 := hmax hins (subset_insert F 𝒢) (mem_insert F 𝒢)
-  exact (hnone F hF𝒢).2 rfl
-
 lemma vitali_5r {X : Type*} [MetricSpace X] (ℱ : Set (Set X)) (R : ℝ≥0)
     (hR : ∀ F ∈ ℱ, ediam F ≤ (R : ℝ≥0∞)) :
     ∃ ℱ' ⊆ ℱ, ℱ'.PairwiseDisjoint id ∧
       ∀ F ∈ ℱ, F.Nonempty → ∃ F' ∈ ℱ', (F ∩ F').Nonempty ∧ ediam F ≤ 2 * ediam F' := by
-  by_cases hR0 : R = 0
-  · refine ⟨{F ∈ ℱ | F.Nonempty}, fun F hF => hF.1, ?_, fun F hF hne =>
-      ⟨F, ⟨hF, hne⟩, by simp [hne], le_mul_of_one_le_left zero_le (by norm_num)⟩⟩
-    intro A hA B hB hne
-    change Disjoint A B
-    rw [Set.disjoint_left]
-    intro x hxA hxB
-    have hdA : ediam A = 0 := nonpos_iff_eq_zero.mp (by simpa [hR0] using hR A hA.1)
-    have hdB : ediam B = 0 := nonpos_iff_eq_zero.mp (by simpa [hR0] using hR B hB.1)
-    have hAs : A = {x} := (ediam_eq_zero_iff.mp hdA).eq_singleton_of_mem hxA
-    have hBs : B = {x} := (ediam_eq_zero_iff.mp hdB).eq_singleton_of_mem hxB
-    exact hne (hAs.trans hBs.symm)
-  have hRpos : (0 : ℝ≥0∞) < (R : ℝ≥0∞) := by exact_mod_cast pos_iff_ne_zero.mpr hR0
-  let L : ℕ → Set (Set X) := fun j =>
-    {F ∈ ℱ | (R : ℝ≥0∞) / 2 ^ (j + 1) < ediam F ∧ ediam F ≤ (R : ℝ≥0∞) / 2 ^ j}
-  -- Strong recursion to build G j ⊆ L j
-  let step : ∀ j : ℕ, (∀ k < j, Set (Set X)) → Set (Set X) := fun j prev =>
-    (exists_maximal_pairwiseDisjoint
-      {F ∈ L j | ∀ k (hk : k < j), ∀ F' ∈ prev k hk, Disjoint F F'}).choose
-  let G : ℕ → Set (Set X) := Nat.strongRec step
-  have hG_def : ∀ j, G j = step j (fun k _ => G k) := fun j => Nat.strongRec_eq step j
-  have hG_spec : ∀ j, G j ⊆ {F ∈ L j | ∀ k < j, ∀ F' ∈ G k, Disjoint F F'} ∧
-      (G j).PairwiseDisjoint id ∧
-      ∀ F ∈ {F ∈ L j | ∀ k < j, ∀ F' ∈ G k, Disjoint F F'},
-        ∃ F' ∈ G j, ¬ Disjoint F F' ∨ F = F' := by
-    intro j
-    rw [hG_def j]
-    exact (exists_maximal_pairwiseDisjoint
-      {F ∈ L j | ∀ k (_ : k < j), ∀ F' ∈ G k, Disjoint F F'}).choose_spec
-  let G₀ : Set (Set X) := {F ∈ ℱ | F.Nonempty ∧ ediam F = 0 ∧ ∀ j, ∀ F' ∈ G j, Disjoint F F'}
-  let ℱ' : Set (Set X) := G₀ ∪ ⋃ j, G j
-  refine ⟨ℱ', ?_, ?_, ?_⟩
-  · refine union_subset (fun F hF => hF.1) (iUnion_subset fun j F hF => ((hG_spec j).1 hF).1.1)
-  · intro A hA B hB hne
-    rcases hA with hA0 | hAU <;> rcases hB with hB0 | hBU
-    · change Disjoint A B
-      rw [Set.disjoint_left]
-      intro x hxA hxB
-      exact hne (((ediam_eq_zero_iff.mp hA0.2.2.1).eq_singleton_of_mem hxA).trans
-        ((ediam_eq_zero_iff.mp hB0.2.2.1).eq_singleton_of_mem hxB).symm)
-    · rcases mem_iUnion.mp hBU with ⟨j, hj⟩
-      exact hA0.2.2.2 j B hj
-    · rcases mem_iUnion.mp hAU with ⟨j, hj⟩
-      exact (hB0.2.2.2 j A hj).symm
-    · rcases mem_iUnion.mp hAU with ⟨i, hi⟩
-      rcases mem_iUnion.mp hBU with ⟨j, hj⟩
-      rcases lt_trichotomy i j with hij | rfl | hji
-      · exact (((hG_spec j).1 hj).2 i hij A hi).symm
-      · exact (hG_spec i).2.1 hi hj hne
-      · exact ((hG_spec i).1 hi).2 j hji B hj
-  · intro F hF hne
-    by_cases hd0 : ediam F = 0
-    · by_cases hall : ∀ j, ∀ F' ∈ G j, Disjoint F F'
-      · exact ⟨F, Or.inl ⟨hF, hne, hd0, hall⟩, by simp [hne], by simp [hd0]⟩
-      · push Not at hall
-        rcases hall with ⟨j, F', hF', hnd⟩
-        exact ⟨F', Or.inr (mem_iUnion.mpr ⟨j, hF'⟩), not_disjoint_iff_nonempty_inter.mp hnd, by simp [hd0]⟩
-    · have hdpos : 0 < ediam F := pos_iff_ne_zero.mpr hd0
-      have hdR : ediam F ≤ (R : ℝ≥0∞) := hR F hF
-      have hexj : ∃ j : ℕ, (R : ℝ≥0∞) / 2 ^ (j + 1) < ediam F := by
-        have ht : Tendsto (fun j : ℕ => (R : ℝ≥0∞) * (2⁻¹ : ℝ≥0∞) ^ (j + 1)) atTop (𝓝 ((R : ℝ≥0∞) * 0)) := by
-          refine ENNReal.Tendsto.const_mul ?_ (Or.inr ENNReal.coe_ne_top)
-          exact (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)).comp (tendsto_add_atTop_nat 1)
-        rw [mul_zero] at ht
-        obtain ⟨j, hj⟩ := (ht.eventually (gt_mem_nhds hdpos)).exists
-        refine ⟨j, ?_⟩
-        convert hj using 1
-        rw [div_eq_mul_inv, ENNReal.inv_pow]
-      let j := Nat.find hexj
-      have hj_gt : (R : ℝ≥0∞) / 2 ^ (j + 1) < ediam F := Nat.find_spec hexj
-      have hj_le : ediam F ≤ (R : ℝ≥0∞) / 2 ^ j := by
-        cases hj0 : j with
-        | zero => simpa using hdR
-        | succ k =>
-          have := Nat.find_min hexj (show k < j by omega)
-          push Not at this
-          exact this
-      have hFL : F ∈ L j := ⟨hF, hj_gt, hj_le⟩
-      by_cases hprev : ∀ k < j, ∀ F' ∈ G k, Disjoint F F'
-      · obtain ⟨F', hF', hnd⟩ := (hG_spec j).2.2 F ⟨hFL, hprev⟩
-        have hF'L : F' ∈ L j := ((hG_spec j).1 hF').1
-        have hinter : (F ∩ F').Nonempty := by
-          rcases hnd with h1 | rfl
-          · exact not_disjoint_iff_nonempty_inter.mp h1
-          · simpa using hne
-        refine ⟨F', Or.inr (mem_iUnion.mpr ⟨j, hF'⟩), hinter, ?_⟩
-        have h2eq : (R : ℝ≥0∞) / 2 ^ j = 2 * ((R : ℝ≥0∞) / 2 ^ (j + 1)) := by
-          rw [pow_succ, div_eq_mul_inv, div_eq_mul_inv,
-            ENNReal.mul_inv (Or.inl (by positivity)) (Or.inl (by norm_num))]
-          calc (R : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ j)⁻¹
-              = (2 * 2⁻¹) * ((R : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ j)⁻¹) := by rw [enn_two_mul_inv_two, one_mul]
-            _ = 2 * ((R : ℝ≥0∞) * (((2 : ℝ≥0∞) ^ j)⁻¹ * 2⁻¹)) := by ring
-        calc ediam F ≤ (R : ℝ≥0∞) / 2 ^ j := hj_le
-          _ = 2 * ((R : ℝ≥0∞) / 2 ^ (j + 1)) := h2eq
-          _ ≤ 2 * ediam F' := by gcongr; exact hF'L.2.1.le
-      · push Not at hprev
-        rcases hprev with ⟨k, hkj, F', hF', hnd⟩
-        have hF'L : F' ∈ L k := ((hG_spec k).1 hF').1
-        refine ⟨F', Or.inr (mem_iUnion.mpr ⟨k, hF'⟩), not_disjoint_iff_nonempty_inter.mp hnd, ?_⟩
-        have hpow : (2 : ℝ≥0∞) ^ (k + 1) ≤ (2 : ℝ≥0∞) ^ j :=
-          pow_le_pow_right₀ (by norm_num) hkj
-        calc ediam F ≤ (R : ℝ≥0∞) / 2 ^ j := hj_le
-          _ ≤ (R : ℝ≥0∞) / 2 ^ (k + 1) := ENNReal.div_le_div_left hpow _
-          _ ≤ ediam F' := hF'L.2.1.le
-          _ ≤ 2 * ediam F' := le_mul_of_one_le_left zero_le (by norm_num)
+  -- Mathlib's Vitali selection works for arbitrary nonempty sets,
+  -- including singletons. The uniform bound makes the real diameter exact.
+  let family := {F ∈ ℱ | F.Nonempty}
+  have finite (F : Set X) (hF : F ∈ ℱ) : ediam F ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.coe_ne_top (hR F hF)
+  obtain ⟨selected, hsub, hdisj, hcover⟩ :=
+    Vitali.exists_disjoint_subfamily_covering_enlargement id family
+      (fun F => (ediam F).toReal) 2 (by norm_num)
+      (fun _ _ => ENNReal.toReal_nonneg) (R : ℝ≥0∞).toReal
+      (fun F hF => ENNReal.toReal_mono ENNReal.coe_ne_top (hR F hF.1))
+      (fun _ hF => hF.2)
+  refine ⟨selected, fun _ h => (hsub h).1, hdisj, ?_⟩
+  intro F hF hne
+  obtain ⟨G, hG, hinter, hsize⟩ := hcover F ⟨hF, hne⟩
+  refine ⟨G, hG, hinter, ?_⟩
+  apply (ENNReal.toReal_le_toReal (finite F hF)
+    (ENNReal.mul_ne_top (by norm_num : (2 : ℝ≥0∞) ≠ ⊤) (finite G (hsub hG).1))).mp
+  simpa [ENNReal.toReal_mul] using hsize
 
 /-! ### Part 3: Outer Regularity and Local Diameter Domination (Lemma T6) -/
 
@@ -553,30 +437,12 @@ lemma countable_of_pairwiseDisjoint_pos_measure {X : Type*} [MeasurableSpace X]
     {ℱ' : Set (Set X)} (hsub : ∀ F ∈ ℱ', F ⊆ U) (hm : ∀ F ∈ ℱ', MeasurableSet F)
     (hdisj : ℱ'.PairwiseDisjoint id) (hpos : ∀ F ∈ ℱ', 0 < μ F) :
     ℱ'.Countable := by
-  have hcov : ℱ' ⊆ ⋃ n : ℕ, {F ∈ ℱ' | ((n + 1 : ℝ≥0∞)⁻¹) ≤ μ F} := by
-    intro F hF
-    obtain ⟨n, hn⟩ := ENNReal.exists_inv_nat_lt (hpos F hF).ne'
-    refine mem_iUnion.mpr ⟨n, hF, le_trans ?_ hn.le⟩
-    gcongr; norm_cast; omega
-  refine (Set.countable_iUnion fun n => Set.Finite.countable ?_).mono hcov
-  by_contra hinf
-  have hsub_fin : ∀ N : ℕ, ∃ s : Finset (Set X), (s : Set (Set X)) ⊆ {F ∈ ℱ' | ((n + 1 : ℝ≥0∞)⁻¹) ≤ μ F} ∧
-      s.card = N := fun N => Set.Infinite.exists_subset_card_eq hinf N
-  obtain ⟨N, hN⟩ := ENNReal.exists_nat_gt (ENNReal.mul_ne_top hU (by exact_mod_cast ENNReal.natCast_ne_top (n + 1)))
-  obtain ⟨s, hs, hscard⟩ := hsub_fin N
-  have hsum : (N : ℝ≥0∞) * ((n + 1 : ℝ≥0∞)⁻¹) ≤ μ U := by
-    calc (N : ℝ≥0∞) * ((n + 1 : ℝ≥0∞)⁻¹)
-        = ∑ _ ∈ s, ((n + 1 : ℝ≥0∞)⁻¹) := by simp [hscard]
-      _ ≤ ∑ F ∈ s, μ F := Finset.sum_le_sum fun F hF => (hs hF).2
-      _ = μ (⋃ F ∈ s, F) := (measure_biUnion_finset (hdisj.subset fun F hF => (hs hF).1)
-            (fun F hF => hm F (hs hF).1)).symm
-      _ ≤ μ U := measure_mono (iUnion₂_subset fun F hF => hsub F (hs hF).1)
-  have hlt : μ U < (N : ℝ≥0∞) * ((n + 1 : ℝ≥0∞)⁻¹) := by
-    have h1 : (n + 1 : ℝ≥0∞) ≠ 0 := by positivity
-    have h2 : (n + 1 : ℝ≥0∞) ≠ ⊤ := by exact_mod_cast ENNReal.natCast_ne_top (n + 1)
-    rw [← ENNReal.mul_lt_mul_iff_left h1 h2, mul_assoc, ENNReal.inv_mul_cancel h1 h2, mul_one]
-    simpa using hN
-  exact hlt.not_ge hsum
+  have hc := Measure.countable_meas_pos_of_disjoint_of_meas_iUnion_ne_top μ
+    (As := fun F : ℱ' => F.val) (fun F => hm _ F.property)
+    (fun F G hFG => hdisj F.property G.property (fun e => hFG (Subtype.ext e)))
+    (ne_top_of_le_ne_top hU (measure_mono (iUnion_subset fun F => hsub _ F.property)))
+  exact Set.countable_coe_iff.mp
+    (Set.countable_univ_iff.mp (hc.mono fun F _ => hpos _ F.property))
 
 lemma hausdorff_density_bound {X : Type*} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
     {d : ℝ} (hd : 0 ≤ d) (hfin : μH[d] (Set.univ : Set X) ≠ ⊤)

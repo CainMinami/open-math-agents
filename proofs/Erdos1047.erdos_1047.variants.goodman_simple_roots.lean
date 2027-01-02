@@ -50,40 +50,22 @@ theorem OMA.solution : type_of% @Erdos1047.erdos_1047.variants.goodman_simple_ro
   let zone (z : ℂ) : Fin 4 := if z.re < 0 then if z.im < 0 then 0 else 1 else if z.re < 5 then 2 else 3
   have hzc {U : Set ℂ} (hU : IsPreconnected U) (hsub : U ⊆ S) {z w : ℂ} (hz : z ∈ U) (hw : w ∈ U) :
       zone z = zone w := by
-    have hre := Complex.continuous_re.continuousOn (s := U)
-    have hl : z.re < 0 ↔ w.re < 0 :=
-      ⟨fun h => hU.gt_of_ne hre (fun v hv => (hbar v (hsub hv)).1) ⟨z, hz, h⟩ hw,
-       fun h => hU.gt_of_ne hre (fun v hv => (hbar v (hsub hv)).1) ⟨w, hw, h⟩ hz⟩
-    have hr : z.re < 5 ↔ w.re < 5 :=
-      ⟨fun h => hU.gt_of_ne hre (fun v hv => (hbar v (hsub hv)).2.1) ⟨z, hz, h⟩ hw,
-       fun h => hU.gt_of_ne hre (fun v hv => (hbar v (hsub hv)).2.1) ⟨w, hw, h⟩ hz⟩
+    have same {f : ℂ → ℝ} {a : ℝ} (hf : Continuous f) (hne : ∀ v ∈ U, f v ≠ a) :
+        f z < a ↔ f w < a :=
+      ⟨fun h => hU.gt_of_ne hf.continuousOn hne ⟨z, hz, h⟩ hw,
+       fun h => hU.gt_of_ne hf.continuousOn hne ⟨w, hw, h⟩ hz⟩
+    have hne (v : ℂ) (hv : v ∈ U) : v.re ≠ 0 := (hbar v (hsub hv)).1
+    have hl := same Complex.continuous_re hne
+    have hr := same (a := 5) Complex.continuous_re fun v hv => (hbar v (hsub hv)).2.1
     by_cases h0 : z.re < 0
-    · have hne (v : ℂ) (hv : v ∈ U) : v.im ≠ 0 :=
-        (hbar v (hsub hv)).2.2 (hU.gt_of_ne hre (fun y hy => (hbar y (hsub hy)).1) ⟨z, hz, h0⟩ hv)
-      have hi : z.im < 0 ↔ w.im < 0 :=
-        ⟨fun h => hU.gt_of_ne Complex.continuous_im.continuousOn hne ⟨z, hz, h⟩ hw,
-         fun h => hU.gt_of_ne Complex.continuous_im.continuousOn hne ⟨w, hw, h⟩ hz⟩
+    · have hi := same (a := 0) Complex.continuous_im fun v hv =>
+        (hbar v (hsub hv)).2.2 (hU.gt_of_ne Complex.continuous_re.continuousOn hne ⟨z, hz, h0⟩ hv)
       simp [zone, h0, hl.mp h0, hi]
     · simp [zone, h0, mt hl.mpr h0, hr]
   have hScomp : IsCompact S := by
-    refine Metric.isCompact_of_isClosed_isBounded (isClosed_le q.continuous.norm continuous_const)
-      (Metric.isBounded_ball.subset (t := Metric.ball (0 : ℂ) (c + 100)) fun z hz => ?_)
-    rw [Metric.mem_ball, dist_zero_right]; by_contra! h
-    have h4 : z ^ 4 = q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3 - 2 * z ^ 2 + 20 * z - 101 := by
-      simp only [q, eval_add, eval_sub, eval_neg, eval_mul, eval_pow, eval_X, eval_C]; ring
-    have hn : ‖z‖ ^ 4 ≤ ‖q.eval z‖ + 20 / 3 * ‖z‖ ^ 3 + 2 * ‖z‖ ^ 2 + 20 * ‖z‖ + 101 := by
-      calc ‖z‖ ^ 4 = ‖z ^ 4‖ := (norm_pow z 4).symm
-        _ ≤ ‖q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3 - 2 * z ^ 2 + 20 * z‖ + ‖(101 : ℂ)‖ := by rw [h4]; exact norm_sub_le _ _
-        _ ≤ ‖q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3 - 2 * z ^ 2‖ + ‖(20 : ℂ) * z‖ + 101 := by
-            have := norm_add_le (q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3 - 2 * z ^ 2) (20 * z); norm_num at *; linarith
-        _ ≤ ‖q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3‖ + ‖(2 : ℂ) * z ^ 2‖ + 20 * ‖z‖ + 101 := by
-            have := norm_sub_le (q.eval z + ((20 / 3 : ℝ) : ℂ) * z ^ 3) (2 * z ^ 2); simp only [norm_mul, Complex.norm_ofNat] at *; linarith
-        _ ≤ ‖q.eval z‖ + ‖((20 / 3 : ℝ) : ℂ) * z ^ 3‖ + 2 * ‖z‖ ^ 2 + 20 * ‖z‖ + 101 := by
-            have := norm_add_le (q.eval z) (((20 / 3 : ℝ) : ℂ) * z ^ 3); simp only [norm_mul, norm_pow, Complex.norm_ofNat] at *; linarith
-        _ = _ := by simp [norm_mul, norm_pow, Complex.norm_real]
-    have : 100 ≤ ‖z‖ := by linarith
-    change ‖q.eval z‖ ≤ c at hz
-    nlinarith [sq_nonneg ‖z‖, sq_nonneg (‖z‖ ^ 2)]
+    have hq := q.isProperMap_eval (natDegree_pos_iff_degree_pos.mp (by omega))
+    simpa [S, Erdos1047.sublevelSet, Set.preimage, Metric.closedBall] using
+      hq.isCompact_preimage (isCompact_closedBall (0 : ℂ) c)
   have hroot {z : ℂ} (hz : z ∈ S) : ∃ r ∈ connectedComponentIn S z, q.eval r = 0 := by
     let : CompactSpace S := isCompact_iff_compactSpace.mp hScomp
     let x : S := ⟨z, hz⟩; let F : S → ℂ := fun y => q.eval y.1; let Z := F ⁻¹' {0}

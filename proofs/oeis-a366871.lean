@@ -35,28 +35,18 @@ lemma L1 (a : ℕ → ℕ) (h0 : a 0 = 0)
       have hsK : √(k:ℝ) ≤ √((k:ℝ)+1) := Real.sqrt_le_sqrt (by linarith)
       have sm := Real.sq_sqrt (Nat.cast_nonneg m : 0 ≤ (m:ℝ))
       have sk := Real.sq_sqrt (show 0 ≤ (k:ℝ)+1 by positivity)
-      have hlow : 1 ≤ √((k:ℝ)+1) := by
-        calc
-          1 = √1 := by norm_num
-          _ ≤ _ := Real.sqrt_le_sqrt (by linarith [Nat.cast_nonneg (α := ℝ) k])
+      have hlow : 1 ≤ √((k:ℝ)+1) := Real.one_le_sqrt.mpr (by simp)
       have hsm : 2*√(m:ℝ) ≤ √((k:ℝ)+1) := by
         have hmR : 5*(m:ℝ) ≤ k := by exact_mod_cast hm
         nlinarith [Real.sqrt_nonneg (m:ℝ), Real.sqrt_nonneg ((k:ℝ)+1),
           Nat.cast_nonneg (α := ℝ) m]
-      have hu : c*((a k:ℝ)-c*k) ≤ 10*√((k:ℝ)+1) := by
-        calc
-          _ ≤ c*(10*√(k:ℝ)) := mul_le_mul_of_nonneg_left hd.2 hc
-          _ ≤ 1*(10*√(k:ℝ)) := mul_le_mul_of_nonneg_right hc1 (by positivity)
-          _ ≤ _ := by linarith
-      have hl : -(10*√((k:ℝ)+1)) ≤ c*((a k:ℝ)-c*k) := by
-        have h := mul_le_mul_of_nonneg_left hd.1 hc
-        have hh := mul_le_mul_of_nonneg_right hc1 (show 0 ≤ 10*√(k:ℝ) by positivity)
-        linarith
+      have hcd : |c*((a k:ℝ)-c*k)| ≤ 10*√((k:ℝ)+1) := calc
+        _ = c*|(a k:ℝ)-c*k| := by simp_all
+        _ ≤ |(a k:ℝ)-c*k| := mul_le_of_le_one_left (abs_nonneg _) hc1
+        _ ≤ _ := (abs_le.mpr hd).trans (by gcongr)
+      obtain ⟨hl, hu⟩ := abs_le.mp hcd
       have hrR : (r:ℝ) ≤ 4 := by exact_mod_cast hr
-      have hcr : c*(r:ℝ) ≤ 4 := by
-        calc
-          _ ≤ 1*(r:ℝ) := mul_le_mul_of_nonneg_right hc1 (by positivity)
-          _ ≤ _ := by linarith
+      have hcr : c*(r:ℝ) ≤ 4 := by nlinarith
       have hi : (a k:ℝ) = 5*(m:ℝ)+r := by exact_mod_cast hdiv
       have he : 5*((a (k+1):ℝ)-c*((k:ℝ)+1)) =
           -5*((a m:ℝ)-c*m) - c*((a k:ℝ)-c*k) + c*r + c^2 := by
@@ -66,7 +56,7 @@ lemma L1 (a : ℕ → ℕ) (h0 : a 0 = 0)
       apply abs_le.mpr
       constructor
       · linarith only [he, hb.2, hu, hsm, hlow, mul_nonneg hc (Nat.cast_nonneg (α := ℝ) r), sq_nonneg c]
-      · nlinarith only [he, hb.1, hl, hsm, hlow, hcr, hc1, mul_nonneg hc (sub_nonneg.mpr hc1)]
+      · grind
 
 end OMA.L0
 
@@ -91,4 +81,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a366871.main := by
     _ ≤ 10*√(n:ℝ) := OMA.L0.L1 a h0 hrec c hc.le hc1 hq n
     _ ≤ (ε*√(n:ℝ))*√(n:ℝ) :=
       mul_le_mul_of_nonneg_right hεn (Real.sqrt_nonneg _)
-    _ = ε*(n:ℝ) := by rw [mul_assoc, Real.mul_self_sqrt (Nat.cast_nonneg n)]
+    _ = ε*(n:ℝ) := by grind

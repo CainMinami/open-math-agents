@@ -150,46 +150,23 @@ private theorem count (n : ℕ) : a (n+2) = 8 * (n+1)*n + 4*n^2 := by
   rw [←eq,Fintype.card_sigma]
   simp only [Fintype.card_prod, Fintype.card_fin]
   simp only [Fin.sum_univ_succ, Finset.univ_unique, Finset.sum_singleton]
-  simp [shapes, slots, Fin.isValue, Matrix.cons_val] <;> ring
-
-private theorem quad (n : ℕ) (hn : 1 < n) :
-    (a n : ℤ) = 12*(n:ℤ)^2 - 40*n + 32 := by
-  obtain ⟨m,rfl⟩ : ∃ m, n=m+2 := ⟨n-2, by omega⟩
-  rw [count]
-  push_cast
+  simp [shapes, slots, Fin.isValue, Matrix.cons_val]
   ring
-
-private theorem rec (n : ℕ) (hn : 4<n) :
-    (a n : ℤ) = 3 * a (n-1) - 3*a (n-2) + a (n-3) := by
-  rw [quad n (by omega),quad (n-1) (by omega),quad (n-2) (by omega),quad (n-3) (by omega)]
-  push_cast [show 1≤n by omega, show 2≤n by omega, show 3≤n by omega]
-  ring
-
-open PowerSeries in
-private theorem series :
-    mk (fun n => (a n : ℤ)) * (1-X)^3 = 4*X^3*(5+X) := by
-  let A : ℤ⟦X⟧ := mk fun n => (a n : ℤ)
-  change A * _ = _
-  have den : A*(1-X)^3 = A - C (3:ℤ)*(A*X^1) + C (3:ℤ)*(A*X^2) - A*X^3 := by
-    simp only [map_ofNat]
-    ring
-  have num : 4*(X : ℤ⟦X⟧)^3*(5+X) = C (20:ℤ)*X^3 + C (4:ℤ)*X^4 := by
-    simp only [map_ofNat]
-    ring
-  rw [den,num]
-  ext n
-  simp only [map_sub,map_add,coeff_C_mul_X_pow]
-  simp only [coeff_C_mul,coeff_mul_X_pow',A,coeff_mk]
-  by_cases small : n≤4
-  · have a0 : a 0 = 0 := by decide
-    have a1 : a 1 = 0 := by decide
-    interval_cases n <;> norm_num [a0,a1,count]
-  · have h := rec n (by omega)
-    simp only [show 1≤n by omega, show 2≤n by omega, show 3≤n by omega,
-      show n≠3 by omega,show n≠4 by omega,if_true,if_false]
-    linarith
 
 end BishopTwoMoves
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a187156.main :=
-  ⟨BishopTwoMoves.quad, BishopTwoMoves.rec, BishopTwoMoves.series⟩
+open BishopTwoMoves OMA.S_oeis_a187156 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a187156.main := by
+  refine ⟨?_,?_,?_⟩
+  · rintro (_|_|n) h <;> try omega
+    simp [count]
+    ring
+  · rintro (_|_|_|_|_|n) h <;> try omega
+    simp [count]
+    ring
+  · have a0 : a 0 = 0 := by decide
+    have a1 : a 1 = 0 := by decide
+    ext (_|_|_|_|_|n) <;>
+      simp [a0,a1,count,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
+        coeff_succ_mul_X, coeff_X, coeff_mul_C, ← map_ofNat (C : ℤ →+* _), -eq_intCast]
+    ring

@@ -83,17 +83,10 @@ noncomputable def weighted (n : ℕ) (q : ℚ) : Series :=
 lemma coeff_weighted (n : ℕ) (q : ℚ) :
     coeff n (weighted n q) =
       ∑ m : Multiplicities n, if size m = n then q ^ colour m else 0 := by
-  unfold weighted
-  simp_rw [Fintype.prod_sum]
-  rw [map_sum]
-  apply sum_congr rfl
-  intro m _
-  simp only [base, mul_pow, ← map_pow C, ← pow_mul, prod_mul_distrib, ← map_prod C,
-    prod_pow_eq_pow_sum, coeff_C_mul, coeff_X_pow]
-  change q ^ colour m * (if n = size m then 1 else 0) = _
-  by_cases h : size m = n
-  · rw [if_pos h.symm, if_pos h, mul_one]
-  · rw [if_neg (Ne.symm h), if_neg h, mul_zero]
+  simp only [weighted, Fintype.prod_sum, map_sum]
+  refine sum_congr rfl fun m _ => ?_
+  simp only [base, size, colour, mul_pow, ← map_pow, ← pow_mul, prod_mul_distrib,
+    ← map_prod, prod_pow_eq_pow_sum, coeff_C_mul_X_pow, eq_comm]
 
 lemma coefficient_count (n : ℕ) :
     coeff n (weighted n 1) - coeff n (weighted n (-1)) =
@@ -111,52 +104,33 @@ lemma coefficient_count (n : ℕ) :
       · simp [h]
     _ = _ := by rw [← count_odd, count_one]; ring
 
-lemma trunc_prod_congr {ι : Type} (s : Finset ι) (k : ℕ) (f g : ι → Series)
-    (h : ∀ i ∈ s, trunc k (f i) = trunc k (g i)) :
-    trunc k (∏ i ∈ s, f i) = trunc k (∏ i ∈ s, g i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih =>
-    have htail := ih (fun j hj => h j (mem_insert_of_mem hj))
-    rw [prod_insert hi, prod_insert hi, ← trunc_trunc_mul_trunc, h i (mem_insert_self i s),
-      htail, trunc_trunc_mul_trunc]
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a390217.lean (geometric factors and product congruence)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/4b85fd0737474990d43daa318e473060b764126b/proofs/oeis-a389343.lean (geometric factors and coefficient extraction)
+/-- Truncation of a geometric factor. -/
+lemma geom (n j : ℕ) (z : ℚ) : (X : Series) ^ (n + 1) ∣
+    (∑ k : Fin (n + 1), (C z * X ^ (j + 1) : Series) ^ k.val) - (1 - C z * X ^ (j + 1))⁻¹ := by
+  let y : Series := C z * X ^ (j + 1)
+  change _ ∣ (∑ k : Fin (n + 1), y ^ k.val) - (1 - y)⁻¹
+  rw [Fin.sum_univ_eq_sum_range]
+  have hc : constantCoeff (1 - y) ≠ 0 := by simp [y, pow_succ]
+  have e := (eq_mul_inv_iff_mul_eq hc).2 (geom_sum_mul_neg y (n + 1))
+  rw [e, sub_mul, one_mul, sub_sub_cancel_left, dvd_neg]
+  apply Dvd.dvd.mul_right
+  exact pow_dvd_pow_of_dvd (X_dvd_iff.mpr (by simp [y, pow_succ])) _
 
-lemma trunc_geometric (n j : ℕ) (q : ℚ) (c : Fin 4) :
-    trunc (n + 1) (∑ k : Fin (n + 1), base q j c ^ k.val) =
-      trunc (n + 1) ((1 - base q j c)⁻¹) := by
-  let y := base q j c
-  change trunc (n + 1) (∑ k : Fin (n + 1), y ^ k.val) =
-    trunc (n + 1) ((1 - y)⁻¹)
-  have hy : constantCoeff (1 - y) ≠ 0 := by
-    simp [y, base, map_pow, zero_pow (Nat.succ_ne_zero j)]
-  have hgeom :
-      (∑ k : Fin (n + 1), y ^ k.val) = (1 - y ^ (n + 1)) * (1 - y)⁻¹ := by
-    rw [Fin.sum_univ_eq_sum_range, eq_mul_inv_iff_mul_eq hy]
-    exact geom_sum_mul_neg y (n + 1)
-  have hp : y ^ (n + 1) = (X : Series) ^ (n + 1) *
-      (C (q ^ c.val) ^ (n + 1) * X ^ (j * (n + 1))) := by
-    change (C (q ^ c.val) * X ^ (j + 1) : Series) ^ (n + 1) = _
-    rw [mul_pow, ← pow_mul (X : Series),
-      show (j + 1) * (n + 1) = (n + 1) + j * (n + 1) by ring, pow_add]
-    ring
-  have hhigh : trunc (n + 1) (y ^ (n + 1) * (1 - y)⁻¹) = 0 := by
-    rw [hp, mul_assoc, trunc_X_pow_self_mul]
-  rw [hgeom, sub_mul, one_mul, map_sub, hhigh, sub_zero]
+/-- Transport the product through the quotient by the truncation ideal. -/
+lemma prod_dvd {ι : Type*} [Fintype ι] (r : Series) (f g : ι → Series) (h : ∀ i, r ∣ f i - g i) :
+    r ∣ (∏ i, f i) - ∏ i, g i := by
+  simp only [← Ideal.mem_span_singleton, ← Ideal.Quotient.eq] at *
+  simpa only [map_prod] using prod_congr rfl (fun i _ => h i)
 
 lemma coeff_geometric (n : ℕ) (q : ℚ) :
     coeff n (weighted n q) =
       coeff n (∏ j : Fin n, ∏ c : Fin 4, (1 - base q j.val c)⁻¹) := by
-  have h : trunc (n + 1) (weighted n q) =
-      trunc (n + 1) (∏ j : Fin n, ∏ c : Fin 4, (1 - base q j.val c)⁻¹) := by
-    unfold weighted
-    apply trunc_prod_congr
-    intro j _
-    apply trunc_prod_congr
-    intro c _
-    exact trunc_geometric n j.val q c
-  simpa only [coeff_trunc, if_pos (Nat.lt_succ_self n)] using
-    congrArg (fun p : Polynomial ℚ => p.coeff n) h
+  have hd : (X : Series) ^ (n + 1) ∣ weighted n q -
+      ∏ j : Fin n, ∏ c : Fin 4, (1 - base q j.val c)⁻¹ :=
+    prod_dvd _ _ _ fun j => prod_dvd _ _ _ fun c => geom n j.val (q ^ c.val)
+  simpa only [map_sub, sub_eq_zero] using X_pow_dvd_iff.mp hd n (Nat.lt_succ_self n)
 
 lemma unsigned_factor (j : ℕ) :
     (∏ c : Fin 4, (1 - base 1 j c)⁻¹) = ((1 - (X : Series) ^ (j + 1))⁻¹) ^ 4 := by
@@ -165,31 +139,21 @@ lemma unsigned_factor (j : ℕ) :
 lemma signed_factor (j : ℕ) :
     (∏ c : Fin 4, (1 - base (-1) j c)⁻¹) =
       ((1 - (X : Series) ^ (2 * (j + 1)))⁻¹) ^ 2 := by
-  let y := (X : Series) ^ (j + 1)
-  have h : (1 - y)⁻¹ * (1 + y)⁻¹ = (1 - y ^ 2)⁻¹ := by
-    rw [← PowerSeries.mul_inv_rev, show (1 + y) * (1 - y) = 1 - y ^ 2 by ring]
-  have hy2 : y ^ 2 = (X : Series) ^ (2 * (j + 1)) := by
-    dsimp [y]
-    rw [← pow_mul, Nat.mul_comm (j + 1) 2]
-  rw [Fin.prod_univ_four]
-  have hf (c : Fin 4) : base (-1) j c = C ((-1 : ℚ) ^ c.val) * y := rfl
-  simp only [hf]
-  norm_num [show (0 : Fin 4).val = 0 by decide, show (1 : Fin 4).val = 1 by decide,
-    show (2 : Fin 4).val = 2 by decide, show (3 : Fin 4).val = 3 by decide, map_neg,
-    map_one, one_mul, neg_mul]
-  calc
-    _ = ((1 - y)⁻¹ * (1 + y)⁻¹) ^ 2 := by ring
-    _ = _ := by rw [h, hy2]
+  unfold base
+  rw [Fin.prod_univ_four, Nat.mul_comm 2, pow_mul]
+  norm_num
+  rw [← PowerSeries.mul_inv_rev, ← PowerSeries.mul_inv_rev, ← PowerSeries.mul_inv_rev]
+  rw [sq ((1 - ((X : Series)^(j+1))^2)⁻¹), ← PowerSeries.mul_inv_rev]
+  congr 1
+  ring
 
 end A387957Proof
 
-open A387957Proof PowerSeries in
+open A387957Proof PowerSeries Finset in
 theorem OMA.solution : type_of% @OMA.S_oeis_a387957.main := by
   intro n
   have h := coefficient_count n
   rw [coeff_geometric, coeff_geometric] at h
   simp_rw [unsigned_factor, signed_factor] at h
-  rw [Fin.prod_univ_eq_prod_range (fun j => ((1 - (X : Series) ^ (j + 1))⁻¹) ^ 4) n,
-    Fin.prod_univ_eq_prod_range (fun j => ((1 - (X : Series) ^ (2 * (j + 1)))⁻¹) ^ 2) n] at h
-  rw [map_sub]
+  rw [prod_range, prod_range, map_sub]
   linarith

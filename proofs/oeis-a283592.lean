@@ -9,174 +9,91 @@ namespace A283592Proof
 
 open OMA.S_oeis_a283592 PowerSeries
 
-private def hole (p : ℤ × ℤ) : Bool := decide (p ≠ (0, 0))
+def picture (i : ℕ) (p : ℤ × ℤ) : Bool :=
+  let x := p.1.natAbs
+  let y := p.2.natAbs
+  let d := x + y
+  if i = 0 then decide (p = (0, 0))
+  else if i = 1 then decide (1 < d)
+  else if i = 2 then decide (1 < x ∨ 1 < y ∨ d = 0)
+  else decide (d ≠ 0)
 
-private def outside (n : ℕ) (x y : ℤ) : Prop :=
-  (n : ℤ) < x ∨ x < -(n : ℤ) ∨ (n : ℤ) < y ∨ y < -(n : ℤ)
+def ix (t : ℕ) : ℕ := if t < 3 then t else 3
 
-private theorem background (n : ℕ) (x y : ℤ) (h : outside n x y) :
-    state n (x, y) = decide (0 < n) := by
-  induction n generalizing x y with
-  | zero =>
-      have hp : (x, y) ≠ ((0, 0) : ℤ × ℤ) := by
-        simp only [outside, Nat.cast_zero, neg_zero] at h
-        intro hp
-        obtain ⟨hx, hy⟩ := Prod.mk.inj hp
-        omega
-      simp [state, hp]
-  | succ n ih =>
-      have hc : outside n x y := by unfold outside at *; omega
-      have h₁ : outside n (x + 1) y := by unfold outside at *; omega
-      have h₂ : outside n (x - 1) y := by unfold outside at *; omega
-      have h₃ : outside n x (y + 1) := by unfold outside at *; omega
-      have h₄ : outside n x (y - 1) := by unfold outside at *; omega
-      simp only [state, nbrs, List.countP_cons, List.countP_nil, ih _ _ hc, ih _ _ h₁,
-        ih _ _ h₂, ih _ _ h₃, ih _ _ h₄]
-      have hn' : 0 < n + 1 := Nat.zero_lt_succ n
-      by_cases hn : 0 < n
-      · simpa [hn, hn'] using (show rule true 4 = true by decide)
-      · simpa [hn, hn'] using (show rule false 0 = true by decide)
+lemma advance (k : ℕ) (hk : k ≤ 3) (x y : ℤ) :
+    rule (picture k (x, y)) ((nbrs (x, y)).countP (picture k)) =
+      picture (ix (k + 1)) (x, y) := by
+  by_cases h : (-2 ≤ x ∧ x ≤ 2) ∧ -2 ≤ y ∧ y ≤ 2
+  · have central : ∀ t ∈ Finset.range 4, ∀ u ∈ Finset.Icc (-2 : ℤ) 2, ∀ v ∈ Finset.Icc (-2 : ℤ) 2,
+        rule (picture t (u, v)) ((nbrs (u, v)).countP (picture t)) =
+          picture (ix (t + 1)) (u, v) := by decide +kernel
+    exact central k (Finset.mem_range.mpr (by omega)) x (Finset.mem_Icc.mpr h.1) y (Finset.mem_Icc.mpr h.2)
+  · have far (i : ℕ) (u v : ℤ) (hu : 1 < u.natAbs ∨ 1 < v.natAbs) :
+        picture i (u, v) = decide (i ≠ 0) := by
+      apply Bool.eq_iff_iff.mpr
+      simp only [picture]
+      split_ifs <;> simp only [decide_eq_true_eq, Prod.mk.injEq] <;> omega
+    simp (disch := omega) only [nbrs, List.countP_cons, List.countP_nil, far]
+    interval_cases k <;> decide
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 800000 in
-private theorem third_grid : ∀ i j : Fin 7,
-    state 3 ((i.val : ℤ) - 3, (j.val : ℤ) - 3) =
-      hole ((i.val : ℤ) - 3, (j.val : ℤ) - 3) := by decide
+lemma key (t : ℕ) : state t = picture (ix t) := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    funext ⟨x, y⟩
+    have e : ix (t + 1) = ix (ix t + 1) := by unfold ix; split_ifs <;> omega
+    rw [state, ih, e]
+    exact advance _ (by unfold ix; split_ifs <;> omega) x y
 
-private theorem third_stage (p : ℤ × ℤ) : state 3 p = hole p := by
-  obtain ⟨x, y⟩ := p
-  by_cases h : outside 3 x y
-  · have hp : (x, y) ≠ ((0, 0) : ℤ × ℤ) := by
-      unfold outside at h
-      intro hp
-      obtain ⟨hx, hy⟩ := Prod.mk.inj hp
-      omega
-    simp [background _ _ _ h, hole, hp]
-  · unfold outside at h
-    let i : Fin 7 := ⟨(x + 3).toNat, by omega⟩
-    let j : Fin 7 := ⟨(y + 3).toNat, by omega⟩
-    have hi : (i.val : ℤ) - 3 = x := by dsimp [i]; omega
-    have hj : (j.val : ℤ) - 3 = y := by dsimp [j]; omega
-    simpa only [hi, hj] using third_grid i j
-
-private theorem hole_fixed (p : ℤ × ℤ) :
-    rule (hole p) ((nbrs p).countP hole) = hole p := by
-  obtain ⟨x, y⟩ := p
-  by_cases h : (x, y) = ((0, 0) : ℤ × ℤ)
-  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-    decide
-  by_cases h₁ : (x + 1, y) = ((0, 0) : ℤ × ℤ) <;>
-    by_cases h₂ : (x - 1, y) = ((0, 0) : ℤ × ℤ) <;>
-    by_cases h₃ : (x, y + 1) = ((0, 0) : ℤ × ℤ) <;>
-    by_cases h₄ : (x, y - 1) = ((0, 0) : ℤ × ℤ) <;>
-    simp [hole, nbrs, h, h₁, h₂, h₃, h₄, rule] <;>
-    simp_all only [Prod.mk.injEq] <;> first | decide | omega
-
-private theorem stable (k : ℕ) : state (3 + k) = hole := by
-  induction k with
-  | zero => exact funext third_stage
-  | succ k ih =>
-      funext p
-      rw [show 3 + (k + 1) = (3 + k) + 1 by omega, state, ih]
-      exact hole_fixed p
+-- The origin is the only dark cell after the third step.
+lemma row (n : ℕ) (h : 3 ≤ n) : a n = ∑ i ∈ Finset.range n, 2 ^ i := by
+  have phase : ix n = 3 := by simp [ix, not_lt_of_ge h]
+  have lit (k : ℕ) : state n (((k + 1 : ℕ) : ℤ), 0) = true := by
+    rw [key, phase]
+    change decide (((k + 1 : ℕ) : ℤ).natAbs + (0 : ℤ).natAbs ≠ 0) = true
+    exact decide_eq_true (by omega)
+  have dark : state n (0, 0) = false := by simp [key, phase, picture]
+  rw [a, Finset.sum_range_succ']
+  simp only [lit, Nat.cast_zero, dark, if_true, Bool.false_eq_true, if_false, add_zero]
+  rw [← Finset.sum_range_reflect (fun i => (2 : ℕ) ^ i) n]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  congr 1
+  omega
 
 private theorem digit_formula (n : ℕ) (hn : 2 < n) : a n = b n := by
-  obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le (show 3 ≤ n by omega)
-  have hs : state n = hole := by
-    rw [hk]
-    exact stable k
-  have digit (i : ℕ) : state n ((i : ℤ), 0) = decide (i ≠ 0) := by
-    rw [hs]
-    simp [hole, Prod.mk.injEq]
-  have hsuc (i : ℕ) : state n (((i + 1 : ℕ) : ℤ), 0) = true := by
-    exact (digit (i + 1)).trans (by simp)
-  have hzero : state n (((0 : ℕ) : ℤ), 0) = false := by simpa using digit 0
-  unfold a b
-  rw [Finset.sum_range_succ']
-  simp only [hsuc, hzero, Bool.false_eq_true, if_false, if_true, add_zero]
-  have hreflect : (∑ i ∈ Finset.range n, (2 : ℕ) ^ (n - (i + 1))) =
-      ∑ i ∈ Finset.range n, (2 : ℕ) ^ i := by
-    calc
-      _ = ∑ i ∈ Finset.range n, (2 : ℕ) ^ (n - 1 - i) := by
-        apply Finset.sum_congr rfl
-        intro i _
-        congr 1
-        omega
-      _ = _ := Finset.sum_range_reflect (fun i => (2 : ℕ) ^ i) n
-  rw [hreflect]
-  have hgeom := geom_sum_mul_add (1 : ℕ) n
-  norm_num at hgeom
+  rw [row n hn, b]
+  have h := geom_sum_mul_add (1 : ℕ) n
+  norm_num at h
   omega
 
 private theorem closed_rat (n : ℕ) (hn : 2 < n) : (a n : ℚ) = 2 ^ n - 1 := by
-  have hpow : 1 ≤ (2 : ℕ) ^ n := by
-    have h : 0 < (2 : ℕ) ^ n := by positivity
-    omega
-  rw [digit_formula n hn, b, Nat.cast_sub hpow, Nat.cast_pow, Nat.cast_one]
-  norm_num
+  rw [digit_formula n hn, b, Nat.cast_sub Nat.one_le_two_pow]
+  push_cast
+  ring
 
 private theorem recurrence_rat (n : ℕ) (hn : 4 < n) :
     (a n : ℚ) = 3 * a (n - 1) - 2 * a (n - 2) := by
-  rw [closed_rat n (by omega), closed_rat (n - 1) (by omega), closed_rat (n - 2) (by omega)]
-  have h₁ : (2 : ℚ) ^ (n - 1) = 2 ^ (n - 2) * 2 ^ 1 := by
-    rw [← pow_add]
-    congr 1
-    omega
-  have h₂ : (2 : ℚ) ^ n = 2 ^ (n - 2) * 2 ^ 2 := by
-    rw [← pow_add]
-    congr 1
-    omega
-  rw [h₂, h₁]
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  simp (disch := omega) [closed_rat, pow_add]
   ring
 
-private theorem generating_function :
-    A = (1 - 3 * X + 7 * X ^ 2 - 8 * X ^ 3 + 4 * X ^ 4) * ((1 - X) * (1 - 2 * X))⁻¹ := by
-  let D : ℚ⟦X⟧ := (1 - X) * (1 - 2 * X)
-  let N : ℚ⟦X⟧ := 1 - 3 * X + 7 * X ^ 2 - 8 * X ^ 3 + 4 * X ^ 4
-  change A = N * D⁻¹
-  suffices h : A * D = N by
-    rw [← h, mul_assoc, PowerSeries.mul_inv_cancel _ (by simp [D]), mul_one]
-  have hC (k : ℕ) : C (k : ℚ) = (k : ℚ⟦X⟧) := map_natCast C k
-  have h₂ : C (2 : ℚ) = (2 : ℚ⟦X⟧) := hC 2
-  have h₃ : C (3 : ℚ) = (3 : ℚ⟦X⟧) := hC 3
-  have h₄ : C (4 : ℚ) = (4 : ℚ⟦X⟧) := hC 4
-  have h₇ : C (7 : ℚ) = (7 : ℚ⟦X⟧) := hC 7
-  have h₈ : C (8 : ℚ) = (8 : ℚ⟦X⟧) := hC 8
-  have hleft : A * D = A - C 3 * (X * A) + C 2 * (X ^ 2 * A) := by
-    rw [h₂, h₃]
-    dsimp [D]
-    ring
-  have hright : N = 1 - C 3 * X + C 7 * X ^ 2 - C 8 * X ^ 3 + C 4 * X ^ 4 := by
-    rw [h₃, h₄, h₇, h₈]
-  rw [hleft, hright]
+end A283592Proof
+
+open OMA.S_oeis_a283592 A283592Proof PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a283592.main := by
+  refine ⟨?_, closed_rat, digit_formula, fun n hn => by exact_mod_cast recurrence_rat n hn⟩
+  rw [eq_mul_inv_iff_mul_eq (by simp), show ((1 - X) * (1 - 2 * X) : ℚ⟦X⟧) = 1 - 3 * X ^ 1 + 2 * X ^ 2 by ring]
   ext n
-  by_cases hn : 4 < n
-  · have h₁ : 1 ≤ n := by omega
-    have h₂ : 2 ≤ n := by omega
-    have hn₀ : n ≠ 0 := by omega
-    have hn₁ : n ≠ 1 := by omega
-    have hn₂ : n ≠ 2 := by omega
-    have hn₃ : n ≠ 3 := by omega
-    have hn₄ : n ≠ 4 := by omega
-    have hshift : coeff n (X * A) = coeff (n - 1) A := by
-      simpa using (coeff_X_pow_mul' A 1 n).trans (if_pos h₁)
-    simp only [map_add, map_sub, coeff_C_mul, hshift, coeff_X_pow_mul', if_pos h₂,
-      coeff_X, coeff_one, coeff_X_pow, if_neg hn₀, if_neg hn₁, if_neg hn₂, if_neg hn₃,
-      if_neg hn₄, mul_zero, add_zero, sub_zero]
-    simp only [A, coeff_mk]
-    linarith [recurrence_rat n hn]
+  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
+    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_C, coeff_one, A, coeff_mk]
+  rcases Nat.lt_or_ge n 5 with hn | hn
   · have a₀ : a 0 = 1 := by decide
     have a₁ : a 1 = 0 := by decide
     have a₂ : a 2 = 5 := by decide
     have a₃ := closed_rat 3 (by decide)
     have a₄ := closed_rat 4 (by decide)
-    interval_cases n <;> norm_num [coeff_C_mul, coeff_X_pow_mul', coeff_X, coeff_X_pow,
-      coeff_one, coeff_succ_X_mul, A, a₀, a₁, a₂, a₃, a₄]
-
-end A283592Proof
-
-open OMA.S_oeis_a283592 A283592Proof in
-theorem OMA.solution : type_of% @OMA.S_oeis_a283592.main := by
-  refine ⟨generating_function, closed_rat, digit_formula, ?_⟩
-  intro n hn
-  exact_mod_cast recurrence_rat n hn
+    interval_cases n <;> norm_num [a₀, a₁, a₂, a₃, a₄]
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
+    have h := recurrence_rat (m + 5) (by omega)
+    simp (disch := omega) only [Nat.reduceSubDiff, if_pos, if_neg] at h ⊢
+    linear_combination h

@@ -1,295 +1,106 @@
 import OMAStatements.S_oeis_a396102
-import Mathlib
-
-namespace OMA.Helpers
-
+import Mathlib.Algebra.BigOperators.ModEq
+import Mathlib.Algebra.BigOperators.Ring.Finset
 open OMA.S_oeis_a396102 Finset
 
-section Gen
+variable {g a : ℕ → ℤ}
 
-variable {R : Type*} [CommRing R]
-
-theorem powSeq_map {S : Type*} [CommRing S] (φ : R →+* S) (g : ℕ → R) (k n : ℕ) :
-    powSeq (fun i => φ (g i)) k n = φ (powSeq g k n) := by
+lemma high (z : g 0 = 0) (k n : ℕ) (h : n < k) : powSeq g k n = 0 := by
   induction k generalizing n with
-  | zero => simp only [powSeq]; split_ifs <;> simp
-  | succ k ih => simp only [powSeq, map_sum, map_mul, ih]
+  | zero => omega
+  | succ k ih =>
+    rw [powSeq]
+    refine sum_eq_zero fun i hi => ?_
+    rw [mem_range] at hi
+    by_cases e : i=0
+    · simp [e,z]
+    rw [ih _ (by omega),mul_zero]
 
-theorem comp_map {S : Type*} [CommRing S] (φ : R →+* S) (f g : ℕ → R) (n : ℕ) :
-    comp (fun i => φ (f i)) (fun i => φ (g i)) n = φ (comp f g n) := by
-  simp only [comp, map_sum, map_mul, powSeq_map]
+-- For a geometric inner series, multiplying a power by 1-rx
+-- leaves the preceding power times x.
+lemma nextP (z : g 0 = 0) (r : ℤ) (m k : ℕ)
+    (h : ∀ i ≤ m, (i=m → k=0) → g (i+1) ≡ r*g i + (if i=0 then 1 else 0) [ZMOD 3]) :
+    powSeq g (k+1) (m+1) ≡ r*powSeq g (k+1) m + powSeq g k m [ZMOD 3] := by
+  have step (i) (hi : i ∈ range (m+1)) :
+      g (i+1)*powSeq g k (m-i) ≡ (r*g i+(if i=0 then 1 else 0))*powSeq g k (m-i) [ZMOD 3] := by
+    rw [mem_range] at hi
+    by_cases p : i=m → k=0
+    · exact (h i (by omega) p).mul_right _
+    rw [high z _ _ (by omega),mul_zero,mul_zero]
+  have e := Int.ModEq.sum step
+  rw [powSeq,powSeq,sum_range_succ',z,zero_mul,add_zero]
+  simpa [add_mul,ite_mul,sum_add_distrib,mul_assoc,← mul_sum] using e
 
-theorem iterComp_map {S : Type*} [CommRing S] (φ : R →+* S) (f : ℕ → R) (r n : ℕ) :
-    iterComp (fun i => φ (f i)) r n = φ (iterComp f r n) := by
-  induction r generalizing n with
-  | zero => simp only [iterComp]; split_ifs <;> simp
-  | succ r ih =>
-    simp only [iterComp]
-    rw [show iterComp (fun i => φ (f i)) r = fun i => φ (iterComp f r i) from funext ih]
-    exact comp_map φ f _ n
-
-theorem powSeq_eq_zero (g : ℕ → R) (h0 : g 0 = 0) (k : ℕ) :
-    ∀ m, m < k → powSeq g k m = 0 := by
+lemma geo (z : a 0 = 0) (n) (h : ∀ i, 1 ≤ i → i ≤ n → a i ≡ 1 [ZMOD 3]) (k) :
+    iterComp a k 0 = 0 ∧ ∀ m < n, iterComp a k (m+1) ≡
+      (k:ℤ)*iterComp a k m + (if m=0 then 1 else 0) [ZMOD 3] := by
   induction k with
-  | zero => intro m hm; omega
-  | succ k ih =>
-    intro m hm
-    simp only [powSeq]
-    refine Finset.sum_eq_zero ?_
-    intro i hi
-    simp only [Finset.mem_range] at hi
-    rcases Nat.eq_zero_or_pos i with h | h
-    · subst h; simp [h0]
-    · rw [ih (m - i) (by omega), mul_zero]
-
-theorem powSeq_one (g : ℕ → R) (n : ℕ) : powSeq g 1 n = g n := by
-  simp only [powSeq]
-  rw [Finset.sum_eq_single n]
-  · simp
-  · intro b hb hne
-    have : n - b ≠ 0 := by simp at hb; omega
-    simp [this]
-  · intro h; simp at h
-
-theorem powSeq_self (g : ℕ → R) (h0 : g 0 = 0) (h1 : g 1 = 1) (k : ℕ) : powSeq g k k = 1 := by
-  induction k with
-  | zero => simp [powSeq]
-  | succ k ih =>
-    simp only [powSeq]
-    rw [Finset.sum_eq_single 1]
-    · simp [h1, ih]
-    · intro b hb hne
-      rcases Nat.eq_zero_or_pos b with h | h
-      · subst h; simp [h0]
-      · rw [powSeq_eq_zero g h0 k (k + 1 - b) (by simp at hb; omega), mul_zero]
-    · intro h; simp at h
-
-theorem powSeq_congr (g g' : ℕ → R) (m : ℕ) (h : ∀ i ≤ m, g i = g' i) (k : ℕ) :
-    ∀ n ≤ m, powSeq g k n = powSeq g' k n := by
-  induction k with
-  | zero => intro n _; rfl
-  | succ k ih =>
-    intro n hn
-    simp only [powSeq]
-    refine Finset.sum_congr rfl ?_
-    intro i hi
-    simp at hi
-    rw [h i (by omega), ih (n - i) (by omega)]
-
-theorem powSeq_top (g g' : ℕ → R) (h0 : g 0 = 0) (h0' : g' 0 = 0) (n : ℕ)
-    (h : ∀ i < n, g i = g' i) (k : ℕ) (hk : 2 ≤ k) : powSeq g k n = powSeq g' k n := by
-  obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  simp only [powSeq]
-  refine Finset.sum_congr rfl ?_
-  intro i hi
-  simp at hi
-  rcases Nat.eq_zero_or_pos i with hi0 | hi0
-  · subst hi0; simp [h0, h0']
-  · rcases Nat.lt_or_ge i n with hin | hin
-    · rw [h i hin, powSeq_congr g g' (n - 1) (fun l hl => h l (by omega)) j (n - i) (by omega)]
-    · have : n - i = 0 := by omega
-      rw [this, powSeq_eq_zero g h0 j 0 (by omega), powSeq_eq_zero g' h0' j 0 (by omega),
-        mul_zero, mul_zero]
-
-theorem comp_zero (f g : ℕ → R) (hf0 : f 0 = 0) : comp f g 0 = 0 := by
-  simp [comp, hf0]
-
-theorem comp_one' (f g : ℕ → R) (hf0 : f 0 = 0) (hf1 : f 1 = 1) (hg1 : g 1 = 1) :
-    comp f g 1 = 1 := by
-  simp [comp, Finset.sum_range_succ, hf0, hf1, powSeq_one, hg1]
-
-theorem comp_low (f f' g g' : ℕ → R) (n : ℕ) (hf : ∀ i < n, f i = f' i) (hg : ∀ i < n, g i = g' i)
-    (m : ℕ) (hm : m < n) : comp f g m = comp f' g' m := by
-  simp only [comp]
-  refine Finset.sum_congr rfl ?_
-  intro k hk
-  simp at hk
-  rw [hf k (by omega), powSeq_congr g g' m (fun i hi => hg i (by omega)) k m le_rfl]
-
-theorem comp_diff (f f' g g' : ℕ → R) (hf0 : f 0 = 0) (hf0' : f' 0 = 0) (hf1 : f 1 = 1)
-    (hf1' : f' 1 = 1) (hg0 : g 0 = 0) (hg0' : g' 0 = 0) (hg1 : g 1 = 1) (hg1' : g' 1 = 1)
-    (n : ℕ) (hn : 2 ≤ n) (hf : ∀ i < n, f i = f' i) (hg : ∀ i < n, g i = g' i) :
-    comp f g n - comp f' g' n = (f n - f' n) + (g n - g' n) := by
-  simp only [comp]
-  rw [← Finset.sum_sub_distrib]
-  have key : ∀ k ∈ range (n + 1), f k * powSeq g k n - f' k * powSeq g' k n =
-      (if k = n then f n - f' n else 0) + (if k = 1 then g n - g' n else 0) := by
-    intro k hk
-    simp at hk
-    rcases Nat.lt_or_ge k 2 with hk2 | hk2
-    · interval_cases k
-      · simp [hf0, hf0']; omega
-      · have : (1 : ℕ) ≠ n := by omega
-        simp [hf1, hf1', powSeq_one, this]
-    · rcases Nat.lt_or_ge k n with hkn | hkn
-      · have h1 : k ≠ n := by omega
-        have h2 : k ≠ 1 := by omega
-        simp only [h1, h2, if_false, add_zero]
-        rw [hf k hkn, powSeq_top g g' hg0 hg0' n hg k hk2, sub_self]
-      · have h1 : k = n := by omega
-        have h2 : k ≠ 1 := by omega
-        subst h1
-        simp only [h2, if_true, if_false, add_zero]
-        rw [powSeq_self g hg0 hg1, powSeq_self g' hg0' hg1']
-        ring
-  rw [Finset.sum_congr rfl key, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']
-  simp
-  omega
-
-theorem iterComp_zero (f : ℕ → R) (hf0 : f 0 = 0) (r : ℕ) : iterComp f r 0 = 0 := by
-  cases r with
   | zero => simp [iterComp]
-  | succ r => exact comp_zero _ _ hf0
-
-theorem iterComp_one (f : ℕ → R) (hf0 : f 0 = 0) (hf1 : f 1 = 1) (r : ℕ) :
-    iterComp f r 1 = 1 := by
-  induction r with
-  | zero => simp [iterComp]
-  | succ r ih => exact comp_one' _ _ hf0 hf1 ih
-
-theorem iterComp_diff (a b : ℕ → R) (ha0 : a 0 = 0) (hb0 : b 0 = 0) (ha1 : a 1 = 1)
-    (hb1 : b 1 = 1) (n : ℕ) (hn : 2 ≤ n) (hab : ∀ i < n, a i = b i) (r : ℕ) :
-    (∀ m < n, iterComp a r m = iterComp b r m) ∧
-      iterComp a r n - iterComp b r n = (r : R) * (a n - b n) := by
-  induction r with
-  | zero => simp [iterComp]
-  | succ r ih =>
-    refine ⟨fun m hm => comp_low a b _ _ n hab ih.1 m hm, ?_⟩
-    simp only [iterComp]
-    rw [comp_diff a b (iterComp a r) (iterComp b r) ha0 hb0 ha1 hb1 (iterComp_zero a ha0 r)
-      (iterComp_zero b hb0 r) (iterComp_one a ha0 ha1 r) (iterComp_one b hb0 hb1 r) n hn hab ih.1,
-      ih.2]
-    push_cast
-    ring
-
-/-- The series `x / (1 - x)`. -/
-def cS : ℕ → R := fun n => if n = 0 then 0 else 1
-
-/-- The series `x / (1 - t x)`. -/
-def hS (t : R) : ℕ → R := fun n => if n = 0 then 0 else t ^ (n - 1)
-
-theorem powSeq_coeff (g : ℕ → R) (k n : ℕ) :
-    powSeq g k n = PowerSeries.coeff n ((PowerSeries.mk g) ^ k) := by
-  induction k generalizing n with
-  | zero => simp [powSeq, PowerSeries.coeff_one]
   | succ k ih =>
-    rw [pow_succ', PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
-      (fun i j => PowerSeries.coeff i (PowerSeries.mk g) * PowerSeries.coeff j (PowerSeries.mk g ^ k))]
-    simp only [powSeq, PowerSeries.coeff_mk, ih]
+    let u := iterComp a k
+    have c (m) (l : m ≤ n) :
+        comp a u m ≡ ∑ i ∈ range m, powSeq u (i+1) m [ZMOD 3] := by
+      rw [comp,sum_range_succ',z,zero_mul,add_zero]
+      refine Int.ModEq.sum fun i hi => ?_
+      rw [mem_range] at hi
+      simpa using (h (i+1) (by omega) (by omega)).mul_right (powSeq u (i+1) m)
+    refine ⟨by simp [iterComp,comp,z],fun m hm => ?_⟩
+    have e := Int.ModEq.sum (s:=range (m+1)) fun i _ =>
+      nextP (g:=u) ih.1 k m i (fun j l _ => ih.2 j (by omega))
+    rw [sum_add_distrib,← mul_sum,sum_range_succ (fun i => powSeq u (i+1) m) m,high (g:=u) ih.1 (m+1) m (by omega),add_zero,
+      sum_range_succ' (fun i => powSeq u i m),powSeq] at e
+    rw [iterComp,iterComp]
+    refine ((c _ hm).trans e).trans ?_
+    simpa [add_mul,add_assoc] using
+      (((c m hm.le).symm.mul_left ((k:ℤ)+1)).add_right (if m=0 then 1 else 0))
 
-theorem comp_cS_hS (t : R) (n : ℕ) : comp cS (hS t) n = hS (t + 1) n := by
-  set G : PowerSeries R := PowerSeries.mk (hS t) with hGdef
-  have hG : G * (1 - PowerSeries.C t * PowerSeries.X) = PowerSeries.X := by
-    ext m
-    rw [mul_sub, mul_one, map_sub]
-    rcases m with _ | m
-    · simp [hGdef, hS]
-    · rw [show G * (PowerSeries.C t * PowerSeries.X) = PowerSeries.C t * (G * PowerSeries.X) by ring,
-        PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_mul_X, PowerSeries.coeff_X]
-      simp only [hGdef, PowerSeries.coeff_mk, hS]
-      rcases m with _ | m
-      · simp
-      · simp [pow_succ]; ring
-  set Gs : PowerSeries R := ∑ k ∈ range n, G ^ k with hGs
-  set S : PowerSeries R := G * Gs with hS'
-  have hgeom : Gs * (1 - G) = 1 - G ^ n := geom_sum_mul_neg G n
-  have hid : S - PowerSeries.C (t + 1) * (S * PowerSeries.X) = PowerSeries.X * (1 - G ^ n) := by
-    rw [map_add, map_one, hS']
-    linear_combination (G * (1 - PowerSeries.C t * PowerSeries.X)) * hgeom +
-      (G * Gs + 1 - G ^ n) * hG
-  have hGn : ∀ m < n, PowerSeries.coeff m (G ^ n) = 0 := by
-    intro m hm
-    rw [← powSeq_coeff]
-    exact powSeq_eq_zero _ (by simp [hS]) n m hm
-  have hu0 : PowerSeries.coeff 0 S = 0 := by
-    have := congrArg (PowerSeries.coeff 0) hid
-    rw [map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_zero_mul_X,
-      PowerSeries.coeff_zero_X_mul] at this
-    simpa using this
-  have hus : ∀ m < n, PowerSeries.coeff (m + 1) S =
-      (t + 1) * PowerSeries.coeff m S + (if m = 0 then 1 else 0) := by
-    intro m hm
-    have := congrArg (PowerSeries.coeff (m + 1)) hid
-    rw [map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_mul_X,
-      PowerSeries.coeff_succ_X_mul, map_sub, PowerSeries.coeff_one, hGn m hm] at this
-    linear_combination this
-  have hu : ∀ m ≤ n, PowerSeries.coeff m S = hS (t + 1) m := by
-    intro m
-    induction m with
-    | zero => intro _; simp [hu0, hS]
-    | succ m ih =>
-      intro hm
-      rw [hus m (by omega), ih (by omega)]
-      rcases m with _ | m
-      · simp [hS]
-      · simp [hS, pow_succ]; ring
-  rw [← hu n le_rfl]
-  simp only [comp, powSeq_coeff]
-  rw [hS', hGs, Finset.mul_sum, map_sum, Finset.sum_range_succ']
-  simp only [cS, if_pos, Nat.add_one_ne_zero, if_false, one_mul, zero_mul, add_zero]
-  refine Finset.sum_congr rfl ?_
-  intro k _
-  rw [pow_succ']
+lemma diag (z : g 0 = 0) (o : g 1 = 1) (m : ℕ) : powSeq g m m = 1 := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    rw [powSeq,sum_eq_single_of_mem 1 (by simp),o,one_mul,Nat.add_sub_cancel,ih]
+    intro i hi e
+    rw [mem_range] at hi
+    by_cases t : i=0
+    · simp [t,z]
+    rw [high z m _ (by omega),mul_zero]
 
-theorem iterComp_cS (r n : ℕ) : iterComp (cS : ℕ → R) r n = hS (r : R) n := by
-  induction r generalizing n with
-  | zero =>
-    simp only [iterComp, hS, Nat.cast_zero]
-    rcases n with _ | _ | n <;> simp
-  | succ r ih =>
-    simp only [iterComp]
-    rw [show iterComp (cS : ℕ → R) r = hS (r : R) from funext ih, comp_cS_hS]
-    push_cast
-    rfl
-
-end Gen
-
-theorem cS_eq (n : ℕ) :
-    iterComp (cS : ℕ → ZMod 3) 3 (n + 1) =
-      iterComp (cS : ℕ → ZMod 3) 2 (n + 1) + iterComp (cS : ℕ → ZMod 3) 2 n := by
-  rw [iterComp_cS, iterComp_cS, iterComp_cS]
-  have h3 : ((3 : ℕ) : ZMod 3) = 0 := by decide
-  rcases n with _ | m
-  · simp [hS]
-  · simp only [hS, Nat.add_one_ne_zero, if_false, Nat.add_sub_cancel, h3]
-    have : ((2 : ℕ) : ZMod 3) ^ (m + 1) + ((2 : ℕ) : ZMod 3) ^ m =
-        ((2 : ℕ) : ZMod 3) ^ m * ((3 : ℕ) : ZMod 3) := by push_cast; ring
-    rw [this, h3]
-    simp
-
-end OMA.Helpers
+lemma first (m : ℕ) : powSeq g 1 m = g m := by
+  rw [powSeq,sum_eq_single_of_mem m (by simp)]
+  · simp [powSeq]
+  intro i hi t
+  rw [mem_range] at hi
+  simp [powSeq,show m-i≠0 by omega]
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a396102.main := by
-  intro a ha0 ha1 heq
-  set b : ℕ → ZMod 3 := fun n => (Int.castRingHom (ZMod 3)) (a n) with hb
-  have hbeq : ∀ n, OMA.S_oeis_a396102.iterComp b 3 (n + 1) =
-      OMA.S_oeis_a396102.iterComp b 2 (n + 1) + OMA.S_oeis_a396102.iterComp b 2 n := by
-    intro n
-    simp only [hb, OMA.Helpers.iterComp_map, heq n, map_add]
-  have hb0 : b 0 = 0 := by simp [hb, ha0]
-  have hb1 : b 1 = 1 := by simp [hb, ha1]
-  have hc0 : (OMA.Helpers.cS : ℕ → ZMod 3) 0 = 0 := by simp [OMA.Helpers.cS]
-  have hc1 : (OMA.Helpers.cS : ℕ → ZMod 3) 1 = 1 := by simp [OMA.Helpers.cS]
-  have hall : ∀ n, b n = OMA.Helpers.cS n := by
-    intro n
-    induction n using Nat.strong_induction_on with
-    | _ n ih =>
-      rcases Nat.lt_or_ge n 2 with hn | hn
-      · interval_cases n
-        · rw [hb0, hc0]
-        · rw [hb1, hc1]
-      · have d3 := (OMA.Helpers.iterComp_diff b OMA.Helpers.cS hb0 hc0 hb1 hc1 n hn ih 3)
-        have d2 := (OMA.Helpers.iterComp_diff b OMA.Helpers.cS hb0 hc0 hb1 hc1 n hn ih 2)
-        obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-        have e1 := hbeq m
-        have e2 := OMA.Helpers.cS_eq m
-        have e3 := d2.1 m (by omega)
-        have := d3.2
-        have := d2.2
-        push_cast at d3 d2
-        linear_combination (-1 : ZMod 3) * d3.2 + d2.2 + e1 - e2 + e3
-  intro n hn
-  have h := hall n
-  simp only [hb, OMA.Helpers.cS, show n ≠ 0 by omega, if_false] at h
-  have h2 : ((a n : ℤ) : ZMod 3) = ((1 : ℤ) : ZMod 3) := by simpa using h
-  exact (ZMod.intCast_eq_intCast_iff (a n) 1 3).1 h2
+  intro a z o h n
+  let u := iterComp a 2
+  have o' : u 1=1 := by simp [u,iterComp,comp,sum_range_succ,powSeq,z,o]
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+  intro l
+  rcases n with _|_|j
+  · omega
+  · rw [o]
+  have b (i) (p : 1 ≤ i) (v : i ≤ j+1) := ih i (by omega) p
+  obtain ⟨t,r⟩ := geo z (j+1) b 2
+  -- u behaves like x/(1+x) to degree j+1. For powers ≥ 2,
+  -- this already determines the coefficient one degree further.
+  have d (k : ℕ) (hk : k < j) : a (k+2)*powSeq u (k+2) (j+2) ≡
+      powSeq u (k+1) (j+1) - powSeq u (k+2) (j+1) [ZMOD 3] := by
+    have c := nextP (g:=u) t 2 (j+1) (k+1)
+      (fun i hi w => r i (by omega))
+    refine ((b (k+2) (by omega) (by omega)).mul_right _).trans ?_
+    rw [one_mul]
+    simp only [Nat.add_assoc,Nat.reduceAdd] at c
+    unfold Int.ModEq at *
+    omega
+  have f := Int.ModEq.sum (s:=range j) fun k hk => d k (mem_range.mp hk)
+  rw [sum_range_sub' (fun k => powSeq u (k+1) (j+1)),diag t o',first] at f
+  have e : comp a u (j+2) = u (j+2)+u (j+1) := h (j+1)
+  rw [comp,sum_range_succ,diag t o',mul_one,sum_range_succ',z,zero_mul,add_zero,
+      sum_range_succ' _ j,o,one_mul,first] at e
+  simp only [Nat.add_assoc,Nat.reduceAdd] at e
+  calc
+    a (j+2) = u (j+1) - ∑ k ∈ range j, a (k+2)*powSeq u (k+2) (j+2) := by omega
+    _ ≡ 1 [ZMOD 3] := by simpa only [sub_sub_cancel] using f.sub_left (u (j+1))

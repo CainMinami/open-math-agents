@@ -152,29 +152,10 @@ def L : ℕ → List ℕ
 
 lemma mem_L (n k : ℕ) : k ∈ L n ↔ 1 ≤ k ∧ k ≤ n ∧ u k < 4 / 3 := by
   induction n with
-  | zero =>
-    simp only [L, List.not_mem_nil, false_iff]
-    rintro ⟨hk, hk0, _⟩
-    omega
+  | zero => simp [L]; omega
   | succ n ih =>
-    by_cases h : u (n + 1) < 4 / 3
-    · rw [L, if_pos h]
-      simp only [List.mem_append, List.mem_singleton, ih]
-      constructor
-      · rintro (⟨hk, hkn, hu⟩ | rfl)
-        · exact ⟨hk, by omega, hu⟩
-        · exact ⟨by omega, le_rfl, h⟩
-      · rintro ⟨hk, hkn, hu⟩
-        by_cases he : k = n + 1
-        · exact Or.inr he
-        · exact Or.inl ⟨hk, by omega, hu⟩
-    · rw [L, if_neg h, ih]
-      constructor
-      · rintro ⟨hk, hkn, hu⟩
-        exact ⟨hk, by omega, hu⟩
-      · rintro ⟨hk, hkn, hu⟩
-        have he : k ≠ n + 1 := by intro he; subst k; exact h hu
-        exact ⟨hk, by omega, hu⟩
+    rw [L]
+    split <;> simp only [List.mem_append, List.mem_singleton, ih] <;> grind
 
 lemma sum_L (n : ℕ) : ((L n).map fun j => x ^ j).sum = 1 - R n := by
   induction n with
@@ -220,47 +201,32 @@ lemma next_scan (m e : ℕ)
     (he : IsLeast {k : ℕ | 1 ≤ k ∧
       ((L m).map fun j => x ^ j).sum + x ^ k ≤ 1} e) :
     L e = L m ++ [e] := by
-  have he1 : 1 ≤ e := he.1.1
-  have hef : x ^ e ≤ R m := by
+  obtain _ | e := e
+  · have := he.1.1
+    omega
+  have hef : x ^ (e+1) ≤ R m := by
     have h := he.1.2
     rw [sum_L] at h
     linarith
-  have hme : m < e := fit_gt m e he1 hef
-  have hmin : ∀ k : ℕ, 1 ≤ k → x ^ k ≤ R m → e ≤ k := by
-    intro k hk hf
-    apply he.2
-    change 1 ≤ k ∧ ((L m).map fun j => x ^ j).sum + x ^ k ≤ 1
-    rw [sum_L]
-    exact ⟨hk, by linarith⟩
-  have hs : ∀ j : ℕ, m + j < e → R (m + j) = R m ∧ L (m + j) = L m := by
-    intro j
-    induction j with
-    | zero => intro _; simp
-    | succ j ih =>
-      intro hj
-      have hi := ih (by omega)
-      have hp : ¬ u (m + j + 1) < 4 / 3 := by
-        intro hp
-        have hf := (R_fit (m + j)).mpr hp
-        rw [hi.1] at hf
-        have := hmin (m + j + 1) (by omega) hf
+  have hme : m ≤ e := Nat.lt_succ_iff.mp (fit_gt m (e+1) (by omega) hef)
+  -- No earlier exponent can fit, so the list is unchanged through e.
+  have stable (j : ℕ) (hj : m ≤ j) (hje : j ≤ e) : L j = L m ∧ R j = R m := by
+    induction j, hj using Nat.le_induction with
+    | base => exact ⟨rfl, rfl⟩
+    | succ j hj ih =>
+      obtain ⟨hl, hr⟩ := ih (by omega)
+      have skip : ¬ u (j+1) < 4/3 := by
+        intro h
+        have fit := (R_fit j).mpr h
+        have low : e+1 ≤ j+1 := he.2 (by
+          refine ⟨by omega, ?_⟩
+          rw [sum_L]
+          linarith)
         omega
-      constructor
-      · rw [Nat.add_succ, R_step, if_neg hp, hi.1]
-      · rw [Nat.add_succ, L, if_neg hp, hi.2]
-  have hidx : m + (e - 1 - m) = e - 1 := by omega
-  have hstable : R (e - 1) = R m ∧ L (e - 1) = L m := by
-    have h := hs (e - 1 - m) (by omega)
-    simpa only [hidx] using h
-  have heq : e - 1 + 1 = e := by omega
-  have hp : u (e - 1 + 1) < 4 / 3 := by
-    apply (R_fit (e - 1)).mp
-    rw [heq, hstable.1]
-    exact hef
-  calc
-    L e = L (e - 1 + 1) := by rw [heq]
-    _ = L (e - 1) ++ [e - 1 + 1] := by rw [L, if_pos hp]
-    _ = L m ++ [e] := by rw [hstable.2, heq]
+      rw [L, R_step, if_neg skip, if_neg skip, hl, hr]
+      exact ⟨rfl, rfl⟩
+  obtain ⟨hl, hr⟩ := stable e hme le_rfl
+  rw [L, if_pos ((R_fit e).mp (by rwa [hr])), hl]
 
 lemma greedy_is_scan {l : List ℕ} (h : Greedy l) : ∃ m, l = L m := by
   induction h with

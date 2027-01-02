@@ -4,8 +4,6 @@ import OMAReductions.R_FeitThompsonPrimeConjecture_feit_thompson_primes_R1_H3_R1
 -- Credit: @sebastianbachmaier
 -- H1 := ∀ (p q : ℕ), p.Prime → q.Prime → p < q → q % p ≠ 1 → ¬ (p % 4 = 3 ∧ q % 4 = 1) →     (∃ r : ℕ, r.Prime ∧ r ∣ (q ^ p - 1) / (q - 1) ∧ ¬ q ∣ r - 1) →     ¬ (q ^ p - 1) / (q - 1) ∣ (p ^ q - 1) / (p - 1)  /-- The rest: every prime factor r of N has q | r - 1. -/
 
-namespace OMAStepFT
-
 open Finset
 
 lemma geom_mod_base (p n : ℕ) :
@@ -14,15 +12,13 @@ lemma geom_mod_base (p n : ℕ) :
   push_cast
   simp [pow_succ]
 
-theorem H31 : ∀ (p q : ℕ), p.Prime → q.Prime → p < q → q % p ≠ 1 → ¬ (p % 4 = 3 ∧ q % 4 = 1) →
-    (∃ r : ℕ, r.Prime ∧ r ∣ (q ^ p - 1) / (q - 1) ∧ ¬ q ∣ r - 1) →
-    ¬ (q ^ p - 1) / (q - 1) ∣ (p ^ q - 1) / (p - 1) := by
+theorem OMA.solution : OMA.R_FeitThompsonPrimeConjecture_feit_thompson_primes_R1_H3_R1.H1 := by
   rintro p q hp hq hpq - - ⟨r, hr, hrN, hqr⟩ hdvd
   rw [← Nat.geomSum_eq hq.two_le, ← Nat.geomSum_eq hp.two_le] at hdvd
   rw [← Nat.geomSum_eq hq.two_le] at hrN
   have : Fact r.Prime := ⟨hr⟩
-  have hrM := hrN.trans hdvd
-  have hM0 : ((∑ k ∈ range q, p ^ k : ℕ) : ZMod r) = 0 := (ZMod.natCast_eq_zero_iff _ _).mpr hrM
+  have hM := hrN.trans hdvd
+  have hM0 : ((∑ k ∈ range q, p ^ k : ℕ) : ZMod r) = 0 := (ZMod.natCast_eq_zero_iff _ _).mpr hM
   have hpow : (p : ZMod r) ^ q = 1 := by
     have hg := geom_sum_mul (p : ZMod r) q
     push_cast at hM0
@@ -48,9 +44,3 @@ theorem H31 : ∀ (p q : ℕ), p.Prime → q.Prime → p < q → q % p ≠ 1 →
     have := ZMod.orderOf_dvd_card_sub_one hp0
     rw [hq'] at this
     exact hqr this
-
-end OMAStepFT
-
-theorem OMA.solution : OMA.R_FeitThompsonPrimeConjecture_feit_thompson_primes_R1_H3_R1.H1 := by
-  unfold OMA.R_FeitThompsonPrimeConjecture_feit_thompson_primes_R1_H3_R1.H1
-  exact OMAStepFT.H31

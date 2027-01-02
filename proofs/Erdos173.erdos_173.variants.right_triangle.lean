@@ -4,7 +4,10 @@ import Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle
 /-!
 Shader's theorem on monochromatic right triangles. The odd-scale obstruction
 follows Shader (1976), and the triangle configuration and ladder follow
-Erdős et al., "Euclidean Ramsey Theorems III".
+Erdős et al., Euclidean Ramsey Theorems III.
+Original Lean proof by Genbox, with earlier refinements by jes5199 and
+hafidh561. This version checks the finite color-transfer lemma by enumeration
+and infers the three vertices of each triangle in the lattice certificate.
 -/
 
 open scoped Congruent EuclideanGeometry
@@ -12,46 +15,16 @@ open Affine
 
 private def sameColor (a b d : Fin 2) : Prop := a = b ∧ a = d
 
-private theorem equal_off_color {a b d : Fin 2} (hb : b ≠ a) (hd : d ≠ a) : b = d := by
-  fin_cases a <;> fin_cases b <;> fin_cases d <;>
-    first | rfl | exact (hb rfl).elim | exact (hd rfl).elim
-
-private theorem transferColors (h b a c d e f g : Fin 2) :
+private theorem transferColors : ∀ h b a c d e f g : Fin 2,
     (sameColor h b a →
       sameColor h b c ∨ sameColor a b d ∨ sameColor e d c ∨
       sameColor e f h ∨ sameColor d f g ∨ sameColor a h g) ∧
     (sameColor h b c →
       sameColor h b a ∨ sameColor b c d ∨ sameColor h c e ∨
       sameColor d e f ∨ sameColor a d g ∨ sameColor f g h) := by
-  constructor
-  · intro hs
-    by_contra hno
-    push Not at hno
-    obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆⟩ := hno
-    have hc : c ≠ h := fun he => n₁ ⟨hs.1, he.symm⟩
-    have hd : d ≠ h := fun he => n₂ ⟨hs.2.symm.trans hs.1, hs.2.symm.trans he.symm⟩
-    have hg : g ≠ h := fun he => n₆ ⟨hs.2.symm, hs.2.symm.trans he.symm⟩
-    have he : e = h := by
-      by_contra he
-      exact n₃ ⟨equal_off_color he hd, equal_off_color he hc⟩
-    have hf : f = h := by
-      by_contra hf
-      exact n₅ ⟨equal_off_color hd hf, equal_off_color hd hg⟩
-    exact n₄ ⟨he.trans hf.symm, he⟩
-  · intro hs
-    by_contra hno
-    push Not at hno
-    obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆⟩ := hno
-    have ha : a ≠ h := fun he => n₁ ⟨hs.1, he.symm⟩
-    have hd : d ≠ h := fun he => n₂ ⟨hs.1.symm.trans hs.2, hs.1.symm.trans he.symm⟩
-    have he : e ≠ h := fun he => n₃ ⟨hs.2, he.symm⟩
-    have hf : f = h := by
-      by_contra hf
-      exact n₄ ⟨equal_off_color hd he, equal_off_color hd hf⟩
-    have hg : g = h := by
-      by_contra hg
-      exact n₅ ⟨equal_off_color ha hd, equal_off_color ha hg⟩
-    exact n₆ ⟨hf.trans hg.symm, hf⟩
+  intro h b a c d e f g
+  unfold sameColor
+  omega
 
 private def monoShape (col : ℂ → Fin 2) (a b d : ℝ) : Prop :=
   ∃ x y z : ℂ, ‖y - x‖ = a ∧ ‖z - y‖ = b ∧ ‖z - x‖ = d ∧
@@ -342,185 +315,188 @@ lemma OMA.shaderLatticeForced {a b c : Fin 2} (h : ¬ (a = b ∧ a = c)) (hab : 
   · decide
   · exact (hac rfl).elim
 
-lemma OMA.F {a b c v : Fin 2} (h : ¬ (a = b ∧ a = c)) (ha : a = v) (hb : b = v) : c = v + 1 := by
+lemma F {a b c v : Fin 2} (h : ¬ (a = b ∧ a = c)) (ha : a = v) (hb : b = v) : c = v + 1 := by
   subst ha; exact OMA.shaderLatticeForced h hb.symm
 
 lemma OMA.shaderLatticeNormalized (c : ℤ × ℤ → Fin 2)
-    (h_0_0 : c (0, 0) = 0) (h_8_0 : c (8, 0) = 0) (h_0_8 : c (0, 8) = 1)
-    (hNo : ∀ a b d, OMA.shaderLatticeAllowed a b d →
+    (q0 : c (0, 0) = 0) (q1 : c (8, 0) = 0) (q2 : c (0, 8) = 1)
+    (H : ∀ a b d, OMA.shaderLatticeAllowed a b d →
       ¬ (c a = c b ∧ c a = c d)) : False := by
+  have forceColor (d : ℤ × ℤ) {a b : ℤ × ℤ} {v : Fin 2} (ha : c a = v) (hb : c b = v)
+      (allowed : OMA.shaderLatticeAllowed a b d) : c d = v + 1 :=
+    F (H a b d allowed) ha hb
   by_cases hzero : c (0, 3) = 0
-  · have h_0_3 := hzero
-    have h_m5_0 : c (-5, 0) = 1 := OMA.F (hNo (0, 0) (0, 3) (-5, 0) (by decide)) h_0_0 h_0_3
-    have h_m5_8 : c (-5, 8) = 1 := OMA.F (hNo (0, 0) (0, 3) (-5, 8) (by decide)) h_0_0 h_0_3
-    have h_m3_3 : c (-3, 3) = 1 := OMA.F (hNo (0, 0) (0, 3) (-3, 3) (by decide)) h_0_0 h_0_3
-    have h_5_m5 : c (5, -5) = 1 := OMA.F (hNo (0, 0) (0, 3) (5, -5) (by decide)) h_0_0 h_0_3
-    have h_m5_5 : c (-5, 5) = 0 := OMA.F (hNo (-5, 8) (0, 8) (-5, 5) (by decide)) h_m5_8 h_0_8
-    have h_3_5 : c (3, 5) = 0 := OMA.F (hNo (-5, 8) (0, 8) (3, 5) (by decide)) h_m5_8 h_0_8
-    have h_m3_8 : c (-3, 8) = 0 := OMA.F (hNo (-3, 3) (0, 8) (-3, 8) (by decide)) h_m3_3 h_0_8
-    have h_5_0 : c (5, 0) = 0 := OMA.F (hNo (-3, 3) (0, 8) (5, 0) (by decide)) h_m3_3 h_0_8
-    have h_8_m3 : c (8, -3) = 1 := OMA.F (hNo (3, 5) (8, 0) (8, -3) (by decide)) h_3_5 h_8_0
-    have h_0_m3 : c (0, -3) = 1 := OMA.F (hNo (-5, 5) (0, 0) (0, -3) (by decide)) h_m5_5 h_0_0
+  · have q3 := hzero
+    have q4 := forceColor (-5, 0) q0 q3 (by decide)
+    have q5 := forceColor (-5, 8) q0 q3 (by decide)
+    have q6 := forceColor (-3, 3) q0 q3 (by decide)
+    have q7 := forceColor (5, -5) q0 q3 (by decide)
+    have q8 := forceColor (-5, 5) q5 q2 (by decide)
+    have q9 := forceColor (3, 5) q5 q2 (by decide)
+    have q10 := forceColor (-3, 8) q6 q2 (by decide)
+    have q11 := forceColor (5, 0) q6 q2 (by decide)
+    have q12 := forceColor (8, -3) q9 q1 (by decide)
+    have q13 := forceColor (0, -3) q8 q0 (by decide)
     by_cases hzero : c (0, 2) = 0
-    · have h_0_2 := hzero
-      have h_m1_3 : c (-1, 3) = 1 := OMA.F (hNo (0, 2) (0, 3) (-1, 3) (by decide)) h_0_2 h_0_3
+    · have q14 := hzero
+      have q15 := forceColor (-1, 3) q14 q3 (by decide)
       by_cases hzero : c (2, 3) = 0
-      · have h_2_3 := hzero
-        have h_2_0 : c (2, 0) = 1 := OMA.F (hNo (-3, 8) (2, 3) (2, 0) (by decide)) h_m3_8 h_2_3
-        have h_7_0 : c (7, 0) = 0 := OMA.F (hNo (-1, 3) (2, 0) (7, 0) (by decide)) h_m1_3 h_2_0
-        have h_0_7 : c (0, 7) = 1 := OMA.F (hNo (0, 0) (7, 0) (0, 7) (by decide)) h_0_0 h_7_0
-        have h_1_7 : c (1, 7) = 0 := OMA.F (hNo (0, 7) (0, 8) (1, 7) (by decide)) h_0_7 h_0_8
-        have h_1_0 : c (1, 0) = 1 := OMA.F (hNo (1, 7) (8, 0) (1, 0) (by decide)) h_1_7 h_8_0
-        have h_7_1 : c (7, 1) = 1 := OMA.F (hNo (7, 0) (8, 0) (7, 1) (by decide)) h_7_0 h_8_0
-        have h_1_1 : c (1, 1) = 0 := OMA.F (hNo (1, 0) (2, 0) (1, 1) (by decide)) h_1_0 h_2_0
-        have h_0_1 : c (0, 1) = 0 := OMA.F (hNo (0, 8) (7, 1) (0, 1) (by decide)) h_0_8 h_7_1
-        exact hNo (0, 1) (0, 2) (1, 1) (by decide)
-          ⟨h_0_1.trans h_0_2.symm, h_0_1.trans h_1_1.symm⟩
-      · have h_2_3 := OMA.shaderLatticeOther hzero
-        have h_m6_6 : c (-6, 6) = 0 := OMA.F (hNo (-3, 3) (2, 3) (-6, 6) (by decide)) h_m3_3 h_2_3
-        have h_2_6 : c (2, 6) = 0 := OMA.F (hNo (-3, 3) (2, 3) (2, 6) (by decide)) h_m3_3 h_2_3
-        have h_m1_6 : c (-1, 6) = 0 := OMA.F (hNo (-1, 3) (2, 3) (-1, 6) (by decide)) h_m1_3 h_2_3
-        have h_2_0 : c (2, 0) = 0 := OMA.F (hNo (-1, 3) (2, 3) (2, 0) (by decide)) h_m1_3 h_2_3
-        have h_2_5 : c (2, 5) = 1 := OMA.F (hNo (2, 6) (3, 5) (2, 5) (by decide)) h_2_6 h_3_5
-        have h_m3_5 : c (-3, 5) = 1 := OMA.F (hNo (2, 0) (5, 0) (-3, 5) (by decide)) h_2_0 h_5_0
-        have h_5_m3 : c (5, -3) = 1 := OMA.F (hNo (2, 0) (5, 0) (5, -3) (by decide)) h_2_0 h_5_0
-        have h_8_2 : c (8, 2) = 0 := OMA.F (hNo (5, -3) (8, -3) (8, 2) (by decide)) h_5_m3 h_8_m3
-        have h_m1_9 : c (-1, 9) = 1 := OMA.F (hNo (-6, 6) (-1, 6) (-1, 9) (by decide)) h_m6_6 h_m1_6
-        have h_5_2 : c (5, 2) = 0 := OMA.F (hNo (-3, 5) (2, 5) (5, 2) (by decide)) h_m3_5 h_2_5
-        have h_0_7 : c (0, 7) = 1 := OMA.F (hNo (5, 2) (8, 2) (0, 7) (by decide)) h_5_2 h_8_2
-        have h_0_9 : c (0, 9) = 0 := OMA.F (hNo (-1, 9) (0, 8) (0, 9) (by decide)) h_m1_9 h_0_8
-        have h_1_7 : c (1, 7) = 0 := OMA.F (hNo (0, 7) (0, 8) (1, 7) (by decide)) h_0_7 h_0_8
-        have h_7_2 : c (7, 2) = 1 := OMA.F (hNo (0, 2) (0, 9) (7, 2) (by decide)) h_0_2 h_0_9
-        have h_1_6 : c (1, 6) = 1 := OMA.F (hNo (1, 7) (2, 6) (1, 6) (by decide)) h_1_7 h_2_6
-        have h_2_7 : c (2, 7) = 1 := OMA.F (hNo (1, 7) (2, 6) (2, 7) (by decide)) h_1_7 h_2_6
-        have h_m1_7 : c (-1, 7) = 0 := OMA.F (hNo (2, 7) (7, 2) (-1, 7) (by decide)) h_2_7 h_7_2
-        have h_0_6 : c (0, 6) = 0 := OMA.F (hNo (0, 7) (1, 6) (0, 6) (by decide)) h_0_7 h_1_6
-        exact hNo (-1, 6) (-1, 7) (0, 6) (by decide)
-          ⟨h_m1_6.trans h_m1_7.symm, h_m1_6.trans h_0_6.symm⟩
-    · have h_0_2 := OMA.shaderLatticeOther hzero
-      have h_m5_2 : c (-5, 2) = 0 := OMA.F (hNo (0, -3) (0, 2) (-5, 2) (by decide)) h_0_m3 h_0_2
-      have h_m3_5 : c (-3, 5) = 0 := OMA.F (hNo (0, -3) (0, 2) (-3, 5) (by decide)) h_0_m3 h_0_2
-      have h_3_2 : c (3, 2) = 0 := OMA.F (hNo (0, -3) (0, 2) (3, 2) (by decide)) h_0_m3 h_0_2
-      have h_m2_2 : c (-2, 2) = 1 := OMA.F (hNo (3, 2) (3, 5) (-2, 2) (by decide)) h_3_2 h_3_5
-      have h_5_2 : c (5, 2) = 0 := OMA.F (hNo (-2, 2) (5, -5) (5, 2) (by decide)) h_m2_2 h_5_m5
-      have h_2_0 : c (2, 0) = 1 := OMA.F (hNo (-3, 5) (5, 0) (2, 0) (by decide)) h_m3_5 h_5_0
-      have h_2_m3 : c (2, -3) = 1 := OMA.F (hNo (-3, 5) (5, 2) (2, -3) (by decide)) h_m3_5 h_5_2
-      have h_m5_7 : c (-5, 7) = 0 := OMA.F (hNo (-5, 0) (2, 0) (-5, 7) (by decide)) h_m5_0 h_2_0
-      have h_m1_0 : c (-1, 0) = 0 := OMA.F (hNo (2, -3) (2, 0) (-1, 0) (by decide)) h_2_m3 h_2_0
-      have h_m2_m1 : c (-2, -1) = 1 := OMA.F (hNo (-5, 2) (-5, 7) (-2, -1) (by decide)) h_m5_2 h_m5_7
-      have h_m1_1 : c (-1, 1) = 1 := OMA.F (hNo (-1, 0) (0, 0) (-1, 1) (by decide)) h_m1_0 h_0_0
-      have h_1_m1 : c (1, -1) = 0 := OMA.F (hNo (-2, -1) (-2, 2) (1, -1) (by decide)) h_m2_m1 h_m2_2
-      have h_m2_1 : c (-2, 1) = 0 := OMA.F (hNo (-2, 2) (-1, 1) (-2, 1) (by decide)) h_m2_2 h_m1_1
-      have h_m1_2 : c (-1, 2) = 0 := OMA.F (hNo (-2, 2) (-1, 1) (-1, 2) (by decide)) h_m2_2 h_m1_1
-      have h_1_0 : c (1, 0) = 1 := OMA.F (hNo (0, 0) (1, -1) (1, 0) (by decide)) h_0_0 h_1_m1
-      have h_m2_0 : c (-2, 0) = 1 := OMA.F (hNo (-2, 1) (-1, 0) (-2, 0) (by decide)) h_m2_1 h_m1_0
-      have h_2_m1 : c (2, -1) = 0 := OMA.F (hNo (1, 0) (2, 0) (2, -1) (by decide)) h_1_0 h_2_0
-      have h_m1_m1 : c (-1, -1) = 0 := OMA.F (hNo (-2, -1) (-2, 0) (-1, -1) (by decide)) h_m2_m1 h_m2_0
-      exact hNo (-1, -1) (-1, 2) (2, -1) (by decide)
-        ⟨h_m1_m1.trans h_m1_2.symm, h_m1_m1.trans h_2_m1.symm⟩
-  · have h_0_3 := OMA.shaderLatticeOther hzero
-    have h_m5_8 : c (-5, 8) = 0 := OMA.F (hNo (0, 3) (0, 8) (-5, 8) (by decide)) h_0_3 h_0_8
-    have h_m3_3 : c (-3, 3) = 0 := OMA.F (hNo (0, 3) (0, 8) (-3, 3) (by decide)) h_0_3 h_0_8
-    have h_3_0 : c (3, 0) = 0 := OMA.F (hNo (0, 3) (0, 8) (3, 0) (by decide)) h_0_3 h_0_8
-    have h_5_3 : c (5, 3) = 0 := OMA.F (hNo (0, 3) (0, 8) (5, 3) (by decide)) h_0_3 h_0_8
-    have h_3_m3 : c (3, -3) = 1 := OMA.F (hNo (3, 0) (8, 0) (3, -3) (by decide)) h_3_0 h_8_0
-    have h_3_5 : c (3, 5) = 1 := OMA.F (hNo (3, 0) (8, 0) (3, 5) (by decide)) h_3_0 h_8_0
-    have h_8_3 : c (8, 3) = 1 := OMA.F (hNo (3, 0) (8, 0) (8, 3) (by decide)) h_3_0 h_8_0
-    have h_5_0 : c (5, 0) = 1 := OMA.F (hNo (5, 3) (8, 0) (5, 0) (by decide)) h_5_3 h_8_0
-    have h_m5_5 : c (-5, 5) = 1 := OMA.F (hNo (-5, 8) (0, 0) (-5, 5) (by decide)) h_m5_8 h_0_0
-    have h_m3_0 : c (-3, 0) = 1 := OMA.F (hNo (-3, 3) (0, 0) (-3, 0) (by decide)) h_m3_3 h_0_0
-    have h_m3_8 : c (-3, 8) = 1 := OMA.F (hNo (-3, 3) (0, 0) (-3, 8) (by decide)) h_m3_3 h_0_0
-    have h_0_5 : c (0, 5) = 0 := OMA.F (hNo (0, 8) (3, 5) (0, 5) (by decide)) h_0_8 h_3_5
+      · have q16 := hzero
+        have q17 := forceColor (2, 0) q10 q16 (by decide)
+        have q18 := forceColor (7, 0) q15 q17 (by decide)
+        have q19 := forceColor (0, 7) q0 q18 (by decide)
+        have q20 := forceColor (1, 7) q19 q2 (by decide)
+        have q21 := forceColor (1, 0) q20 q1 (by decide)
+        have q22 := forceColor (7, 1) q18 q1 (by decide)
+        have q23 := forceColor (1, 1) q21 q17 (by decide)
+        have q24 := forceColor (0, 1) q2 q22 (by decide)
+        exact H (0, 1) (0, 2) (1, 1) (by decide)
+          ⟨q24.trans q14.symm, q24.trans q23.symm⟩
+      · have q16 := OMA.shaderLatticeOther hzero
+        have q25 := forceColor (-6, 6) q6 q16 (by decide)
+        have q26 := forceColor (2, 6) q6 q16 (by decide)
+        have q27 := forceColor (-1, 6) q15 q16 (by decide)
+        have q17 := forceColor (2, 0) q15 q16 (by decide)
+        have q28 := forceColor (2, 5) q26 q9 (by decide)
+        have q29 := forceColor (-3, 5) q17 q11 (by decide)
+        have q30 := forceColor (5, -3) q17 q11 (by decide)
+        have q31 := forceColor (8, 2) q30 q12 (by decide)
+        have q32 := forceColor (-1, 9) q25 q27 (by decide)
+        have q33 := forceColor (5, 2) q29 q28 (by decide)
+        have q19 := forceColor (0, 7) q33 q31 (by decide)
+        have q34 := forceColor (0, 9) q32 q2 (by decide)
+        have q20 := forceColor (1, 7) q19 q2 (by decide)
+        have q35 := forceColor (7, 2) q14 q34 (by decide)
+        have q36 := forceColor (1, 6) q20 q26 (by decide)
+        have q37 := forceColor (2, 7) q20 q26 (by decide)
+        have q38 := forceColor (-1, 7) q37 q35 (by decide)
+        have q39 := forceColor (0, 6) q19 q36 (by decide)
+        exact H (-1, 6) (-1, 7) (0, 6) (by decide)
+          ⟨q27.trans q38.symm, q27.trans q39.symm⟩
+    · have q14 := OMA.shaderLatticeOther hzero
+      have q40 := forceColor (-5, 2) q13 q14 (by decide)
+      have q29 := forceColor (-3, 5) q13 q14 (by decide)
+      have q41 := forceColor (3, 2) q13 q14 (by decide)
+      have q42 := forceColor (-2, 2) q41 q9 (by decide)
+      have q33 := forceColor (5, 2) q42 q7 (by decide)
+      have q17 := forceColor (2, 0) q29 q11 (by decide)
+      have q43 := forceColor (2, -3) q29 q33 (by decide)
+      have q44 := forceColor (-5, 7) q4 q17 (by decide)
+      have q45 := forceColor (-1, 0) q43 q17 (by decide)
+      have q46 := forceColor (-2, -1) q40 q44 (by decide)
+      have q47 := forceColor (-1, 1) q45 q0 (by decide)
+      have q48 := forceColor (1, -1) q46 q42 (by decide)
+      have q49 := forceColor (-2, 1) q42 q47 (by decide)
+      have q50 := forceColor (-1, 2) q42 q47 (by decide)
+      have q21 := forceColor (1, 0) q0 q48 (by decide)
+      have q51 := forceColor (-2, 0) q49 q45 (by decide)
+      have q52 := forceColor (2, -1) q21 q17 (by decide)
+      have q53 := forceColor (-1, -1) q46 q51 (by decide)
+      exact H (-1, -1) (-1, 2) (2, -1) (by decide)
+        ⟨q53.trans q50.symm, q53.trans q52.symm⟩
+  · have q3 := OMA.shaderLatticeOther hzero
+    have q5 := forceColor (-5, 8) q3 q2 (by decide)
+    have q6 := forceColor (-3, 3) q3 q2 (by decide)
+    have q54 := forceColor (3, 0) q3 q2 (by decide)
+    have q55 := forceColor (5, 3) q3 q2 (by decide)
+    have q56 := forceColor (3, -3) q54 q1 (by decide)
+    have q9 := forceColor (3, 5) q54 q1 (by decide)
+    have q57 := forceColor (8, 3) q54 q1 (by decide)
+    have q11 := forceColor (5, 0) q55 q1 (by decide)
+    have q8 := forceColor (-5, 5) q5 q0 (by decide)
+    have q58 := forceColor (-3, 0) q6 q0 (by decide)
+    have q10 := forceColor (-3, 8) q6 q0 (by decide)
+    have q59 := forceColor (0, 5) q2 q9 (by decide)
     by_cases hzero : c (2, 0) = 0
-    · have h_2_0 := hzero
-      have h_2_1 : c (2, 1) = 1 := OMA.F (hNo (2, 0) (3, 0) (2, 1) (by decide)) h_2_0 h_3_0
+    · have q17 := hzero
+      have q60 := forceColor (2, 1) q17 q54 (by decide)
       by_cases hzero : c (2, -2) = 0
-      · have h_2_m2 := hzero
-        have h_m6_3 : c (-6, 3) = 1 := OMA.F (hNo (-3, 3) (2, -2) (-6, 3) (by decide)) h_m3_3 h_2_m2
-        have h_m3_6 : c (-3, 6) = 1 := OMA.F (hNo (-3, 3) (2, -2) (-3, 6) (by decide)) h_m3_3 h_2_m2
-        have h_m6_8 : c (-6, 8) = 0 := OMA.F (hNo (-6, 3) (-3, 8) (-6, 8) (by decide)) h_m6_3 h_m3_8
-        have h_0_6 : c (0, 6) = 0 := OMA.F (hNo (-3, 6) (0, 3) (0, 6) (by decide)) h_m3_6 h_0_3
-        have h_m1_6 : c (-1, 6) = 1 := OMA.F (hNo (0, 5) (0, 6) (-1, 6) (by decide)) h_0_5 h_0_6
-        have h_m3_9 : c (-3, 9) = 0 := OMA.F (hNo (-3, 6) (2, 1) (-3, 9) (by decide)) h_m3_6 h_2_1
-        have h_m1_3 : c (-1, 3) = 0 := OMA.F (hNo (-6, 3) (-1, 6) (-1, 3) (by decide)) h_m6_3 h_m1_6
-        have h_m1_8 : c (-1, 8) = 1 := OMA.F (hNo (-6, 8) (-1, 3) (-1, 8) (by decide)) h_m6_8 h_m1_3
-        have h_0_9 : c (0, 9) = 1 := OMA.F (hNo (-3, 9) (0, 6) (0, 9) (by decide)) h_m3_9 h_0_6
-        have h_0_7 : c (0, 7) = 0 := OMA.F (hNo (-1, 8) (0, 8) (0, 7) (by decide)) h_m1_8 h_0_8
-        have h_1_8 : c (1, 8) = 0 := OMA.F (hNo (0, 8) (0, 9) (1, 8) (by decide)) h_0_8 h_0_9
-        have h_m1_7 : c (-1, 7) = 1 := OMA.F (hNo (0, 6) (0, 7) (-1, 7) (by decide)) h_0_6 h_0_7
-        have h_1_6 : c (1, 6) = 1 := OMA.F (hNo (0, 6) (0, 7) (1, 6) (by decide)) h_0_6 h_0_7
-        have h_1_1 : c (1, 1) = 1 := OMA.F (hNo (-6, 8) (1, 8) (1, 1) (by decide)) h_m6_8 h_1_8
-        have h_m2_8 : c (-2, 8) = 0 := OMA.F (hNo (-1, 7) (-1, 8) (-2, 8) (by decide)) h_m1_7 h_m1_8
-        have h_m2_9 : c (-2, 9) = 0 := OMA.F (hNo (1, 1) (1, 6) (-2, 9) (by decide)) h_1_1 h_1_6
-        exact hNo (-3, 9) (-2, 8) (-2, 9) (by decide)
-          ⟨h_m3_9.trans h_m2_8.symm, h_m3_9.trans h_m2_9.symm⟩
-      · have h_2_m2 := OMA.shaderLatticeOther hzero
-        have h_2_5 : c (2, 5) = 0 := OMA.F (hNo (-5, 5) (2, -2) (2, 5) (by decide)) h_m5_5 h_2_m2
-        have h_m3_m2 : c (-3, -2) = 0 := OMA.F (hNo (2, -2) (2, 1) (-3, -2) (by decide)) h_2_m2 h_2_1
-        have h_m3_6 : c (-3, 6) = 0 := OMA.F (hNo (2, -2) (2, 1) (-3, 6) (by decide)) h_2_m2 h_2_1
-        have h_m1_1 : c (-1, 1) = 0 := OMA.F (hNo (2, -2) (2, 1) (-1, 1) (by decide)) h_2_m2 h_2_1
-        have h_2_m3 : c (2, -3) = 0 := OMA.F (hNo (2, -2) (3, -3) (2, -3) (by decide)) h_2_m2 h_3_m3
-        have h_5_m2 : c (5, -2) = 0 := OMA.F (hNo (2, -2) (2, 1) (5, -2) (by decide)) h_2_m2 h_2_1
-        have h_m1_0 : c (-1, 0) = 1 := OMA.F (hNo (2, -3) (2, 0) (-1, 0) (by decide)) h_2_m3 h_2_0
-        have h_m1_8 : c (-1, 8) = 1 := OMA.F (hNo (2, 0) (2, 5) (-1, 8) (by decide)) h_2_0 h_2_5
-        have h_2_6 : c (2, 6) = 1 := OMA.F (hNo (-3, 6) (5, 3) (2, 6) (by decide)) h_m3_6 h_5_3
-        have h_m6_6 : c (-6, 6) = 1 := OMA.F (hNo (-3, -2) (-3, 3) (-6, 6) (by decide)) h_m3_m2 h_m3_3
-        have h_0_1 : c (0, 1) = 1 := OMA.F (hNo (-1, 1) (0, 0) (0, 1) (by decide)) h_m1_1 h_0_0
-        have h_0_7 : c (0, 7) = 0 := OMA.F (hNo (-1, 8) (0, 8) (0, 7) (by decide)) h_m1_8 h_0_8
+      · have q61 := hzero
+        have q62 := forceColor (-6, 3) q6 q61 (by decide)
+        have q63 := forceColor (-3, 6) q6 q61 (by decide)
+        have q64 := forceColor (-6, 8) q62 q10 (by decide)
+        have q39 := forceColor (0, 6) q63 q3 (by decide)
+        have q27 := forceColor (-1, 6) q59 q39 (by decide)
+        have q65 := forceColor (-3, 9) q63 q60 (by decide)
+        have q15 := forceColor (-1, 3) q62 q27 (by decide)
+        have q66 := forceColor (-1, 8) q64 q15 (by decide)
+        have q34 := forceColor (0, 9) q65 q39 (by decide)
+        have q19 := forceColor (0, 7) q66 q2 (by decide)
+        have q67 := forceColor (1, 8) q2 q34 (by decide)
+        have q38 := forceColor (-1, 7) q39 q19 (by decide)
+        have q36 := forceColor (1, 6) q39 q19 (by decide)
+        have q23 := forceColor (1, 1) q64 q67 (by decide)
+        have q68 := forceColor (-2, 8) q38 q66 (by decide)
+        have q69 := forceColor (-2, 9) q23 q36 (by decide)
+        exact H (-3, 9) (-2, 8) (-2, 9) (by decide)
+          ⟨q65.trans q68.symm, q65.trans q69.symm⟩
+      · have q61 := OMA.shaderLatticeOther hzero
+        have q28 := forceColor (2, 5) q8 q61 (by decide)
+        have q70 := forceColor (-3, -2) q61 q60 (by decide)
+        have q63 := forceColor (-3, 6) q61 q60 (by decide)
+        have q47 := forceColor (-1, 1) q61 q60 (by decide)
+        have q43 := forceColor (2, -3) q61 q56 (by decide)
+        have q71 := forceColor (5, -2) q61 q60 (by decide)
+        have q45 := forceColor (-1, 0) q43 q17 (by decide)
+        have q66 := forceColor (-1, 8) q17 q28 (by decide)
+        have q26 := forceColor (2, 6) q63 q55 (by decide)
+        have q25 := forceColor (-6, 6) q70 q6 (by decide)
+        have q24 := forceColor (0, 1) q47 q0 (by decide)
+        have q19 := forceColor (0, 7) q66 q2 (by decide)
         by_cases hzero : c (3, 3) = 0
-        · have h_3_3 := hzero
-          have h_m2_0 : c (-2, 0) = 1 := OMA.F (hNo (-5, 8) (3, 3) (-2, 0) (by decide)) h_m5_8 h_3_3
-          have h_m2_m1 : c (-2, -1) = 0 := OMA.F (hNo (-3, 0) (-2, 0) (-2, -1) (by decide)) h_m3_0 h_m2_0
-          have h_m2_1 : c (-2, 1) = 0 := OMA.F (hNo (-2, 0) (-1, 0) (-2, 1) (by decide)) h_m2_0 h_m1_0
-          have h_m1_m1 : c (-1, -1) = 0 := OMA.F (hNo (-2, 0) (-1, 0) (-1, -1) (by decide)) h_m2_0 h_m1_0
-          have h_m2_2 : c (-2, 2) = 1 := OMA.F (hNo (-2, 1) (-1, 1) (-2, 2) (by decide)) h_m2_1 h_m1_1
-          have h_3_2 : c (3, 2) = 0 := OMA.F (hNo (-2, 2) (3, -3) (3, 2) (by decide)) h_m2_2 h_3_m3
-          have h_2_3 : c (2, 3) = 1 := OMA.F (hNo (3, 2) (3, 3) (2, 3) (by decide)) h_3_2 h_3_3
-          have h_m1_m2 : c (-1, -2) = 1 := OMA.F (hNo (-2, -1) (-1, -1) (-1, -2) (by decide)) h_m2_m1 h_m1_m1
-          exact hNo (-6, 6) (-1, -2) (2, 3) (by decide)
-            ⟨h_m6_6.trans h_m1_m2.symm, h_m6_6.trans h_2_3.symm⟩
-        · have h_3_3 := OMA.shaderLatticeOther hzero
-          have h_0_m2 : c (0, -2) = 0 := OMA.F (hNo (0, 3) (3, 3) (0, -2) (by decide)) h_0_3 h_3_3
-          have h_0_6 : c (0, 6) = 0 := OMA.F (hNo (0, 3) (3, 3) (0, 6) (by decide)) h_0_3 h_3_3
-          have h_m1_6 : c (-1, 6) = 1 := OMA.F (hNo (0, 5) (0, 6) (-1, 6) (by decide)) h_0_5 h_0_6
-          have h_1_6 : c (1, 6) = 1 := OMA.F (hNo (0, 6) (0, 7) (1, 6) (by decide)) h_0_6 h_0_7
-          have h_m6_3 : c (-6, 3) = 0 := OMA.F (hNo (-1, 6) (2, -2) (-6, 3) (by decide)) h_m1_6 h_2_m2
-          have h_m1_3 : c (-1, 3) = 1 := OMA.F (hNo (-6, 3) (2, 0) (-1, 3) (by decide)) h_m6_3 h_2_0
-          have h_1_7 : c (1, 7) = 0 := OMA.F (hNo (1, 6) (2, 6) (1, 7) (by decide)) h_1_6 h_2_6
-          have h_5_1 : c (5, 1) = 1 := OMA.F (hNo (0, -2) (5, -2) (5, 1) (by decide)) h_0_m2 h_5_m2
-          have h_4_1 : c (4, 1) = 0 := OMA.F (hNo (5, 0) (5, 1) (4, 1) (by decide)) h_5_0 h_5_1
-          have h_1_0 : c (1, 0) = 1 := OMA.F (hNo (1, 7) (8, 0) (1, 0) (by decide)) h_1_7 h_8_0
-          have h_m4_6 : c (-4, 6) = 0 := OMA.F (hNo (-1, 3) (-1, 6) (-4, 6) (by decide)) h_m1_3 h_m1_6
-          have h_1_1 : c (1, 1) = 1 := OMA.F (hNo (-4, 6) (4, 1) (1, 1) (by decide)) h_m4_6 h_4_1
-          exact hNo (0, 1) (1, 0) (1, 1) (by decide)
-            ⟨h_0_1.trans h_1_0.symm, h_0_1.trans h_1_1.symm⟩
-    · have h_2_0 := OMA.shaderLatticeOther hzero
-      have h_m6_3 : c (-6, 3) = 0 := OMA.F (hNo (-3, 0) (2, 0) (-6, 3) (by decide)) h_m3_0 h_2_0
-      have h_m3_m3 : c (-3, -3) = 0 := OMA.F (hNo (-3, 0) (2, 0) (-3, -3) (by decide)) h_m3_0 h_2_0
-      have h_m3_5 : c (-3, 5) = 0 := OMA.F (hNo (-3, 0) (2, 0) (-3, 5) (by decide)) h_m3_0 h_2_0
-      have h_2_3 : c (2, 3) = 0 := OMA.F (hNo (-3, 0) (2, 0) (2, 3) (by decide)) h_m3_0 h_2_0
-      have h_5_m3 : c (5, -3) = 0 := OMA.F (hNo (-3, 0) (2, 0) (5, -3) (by decide)) h_m3_0 h_2_0
-      have h_m6_6 : c (-6, 6) = 1 := OMA.F (hNo (-6, 3) (-3, 3) (-6, 6) (by decide)) h_m6_3 h_m3_3
-      have h_2_m2 : c (2, -2) = 1 := OMA.F (hNo (-6, 3) (-3, 3) (2, -2) (by decide)) h_m6_3 h_m3_3
-      have h_0_2 : c (0, 2) = 1 := OMA.F (hNo (-3, 5) (0, 5) (0, 2) (by decide)) h_m3_5 h_0_5
-      have h_8_2 : c (8, 2) = 1 := OMA.F (hNo (0, 5) (5, -3) (8, 2) (by decide)) h_0_5 h_5_m3
-      have h_2_m3 : c (2, -3) = 0 := OMA.F (hNo (2, -2) (3, -3) (2, -3) (by decide)) h_2_m2 h_3_m3
-      have h_7_3 : c (7, 3) = 0 := OMA.F (hNo (8, 2) (8, 3) (7, 3) (by decide)) h_8_2 h_8_3
-      have h_m3_2 : c (-3, 2) = 1 := OMA.F (hNo (-3, -3) (2, -3) (-3, 2) (by decide)) h_m3_m3 h_2_m3
-      have h_m1_6 : c (-1, 6) = 1 := OMA.F (hNo (2, 3) (7, 3) (-1, 6) (by decide)) h_2_3 h_7_3
-      have h_m1_1 : c (-1, 1) = 0 := OMA.F (hNo (-6, 6) (-1, 6) (-1, 1) (by decide)) h_m6_6 h_m1_6
-      have h_0_m1 : c (0, -1) = 0 := OMA.F (hNo (-3, 2) (0, 2) (0, -1) (by decide)) h_m3_2 h_0_2
-      have h_m1_3 : c (-1, 3) = 0 := OMA.F (hNo (0, 2) (0, 3) (-1, 3) (by decide)) h_0_2 h_0_3
-      have h_0_1 : c (0, 1) = 1 := OMA.F (hNo (-1, 1) (0, 0) (0, 1) (by decide)) h_m1_1 h_0_0
-      have h_1_m1 : c (1, -1) = 1 := OMA.F (hNo (0, -1) (0, 0) (1, -1) (by decide)) h_0_m1 h_0_0
-      have h_m1_m2 : c (-1, -2) = 1 := OMA.F (hNo (-6, 3) (-1, 3) (-1, -2) (by decide)) h_m6_3 h_m1_3
-      have h_m1_2 : c (-1, 2) = 0 := OMA.F (hNo (0, 1) (0, 2) (-1, 2) (by decide)) h_0_1 h_0_2
-      have h_m6_m1 : c (-6, -1) = 0 := OMA.F (hNo (-6, 6) (1, -1) (-6, -1) (by decide)) h_m6_6 h_1_m1
-      have h_1_m2 : c (1, -2) = 0 := OMA.F (hNo (1, -1) (2, -2) (1, -2) (by decide)) h_1_m1 h_2_m2
-      have h_m1_m1 : c (-1, -1) = 1 := OMA.F (hNo (-6, -1) (-1, 2) (-1, -1) (by decide)) h_m6_m1 h_m1_2
-      have h_0_m2 : c (0, -2) = 1 := OMA.F (hNo (0, -1) (1, -2) (0, -2) (by decide)) h_0_m1 h_1_m2
-      exact hNo (-1, -2) (-1, -1) (0, -2) (by decide)
-        ⟨h_m1_m2.trans h_m1_m1.symm, h_m1_m2.trans h_0_m2.symm⟩
+        · have q72 := hzero
+          have q51 := forceColor (-2, 0) q5 q72 (by decide)
+          have q46 := forceColor (-2, -1) q58 q51 (by decide)
+          have q49 := forceColor (-2, 1) q51 q45 (by decide)
+          have q53 := forceColor (-1, -1) q51 q45 (by decide)
+          have q42 := forceColor (-2, 2) q49 q47 (by decide)
+          have q41 := forceColor (3, 2) q42 q56 (by decide)
+          have q16 := forceColor (2, 3) q41 q72 (by decide)
+          have q73 := forceColor (-1, -2) q46 q53 (by decide)
+          exact H (-6, 6) (-1, -2) (2, 3) (by decide)
+            ⟨q25.trans q73.symm, q25.trans q16.symm⟩
+        · have q72 := OMA.shaderLatticeOther hzero
+          have q74 := forceColor (0, -2) q3 q72 (by decide)
+          have q39 := forceColor (0, 6) q3 q72 (by decide)
+          have q27 := forceColor (-1, 6) q59 q39 (by decide)
+          have q36 := forceColor (1, 6) q39 q19 (by decide)
+          have q62 := forceColor (-6, 3) q27 q61 (by decide)
+          have q15 := forceColor (-1, 3) q62 q17 (by decide)
+          have q20 := forceColor (1, 7) q36 q26 (by decide)
+          have q75 := forceColor (5, 1) q74 q71 (by decide)
+          have q76 := forceColor (4, 1) q11 q75 (by decide)
+          have q21 := forceColor (1, 0) q20 q1 (by decide)
+          have q77 := forceColor (-4, 6) q15 q27 (by decide)
+          have q23 := forceColor (1, 1) q77 q76 (by decide)
+          exact H (0, 1) (1, 0) (1, 1) (by decide)
+            ⟨q24.trans q21.symm, q24.trans q23.symm⟩
+    · have q17 := OMA.shaderLatticeOther hzero
+      have q62 := forceColor (-6, 3) q58 q17 (by decide)
+      have q78 := forceColor (-3, -3) q58 q17 (by decide)
+      have q29 := forceColor (-3, 5) q58 q17 (by decide)
+      have q16 := forceColor (2, 3) q58 q17 (by decide)
+      have q30 := forceColor (5, -3) q58 q17 (by decide)
+      have q25 := forceColor (-6, 6) q62 q6 (by decide)
+      have q61 := forceColor (2, -2) q62 q6 (by decide)
+      have q14 := forceColor (0, 2) q29 q59 (by decide)
+      have q31 := forceColor (8, 2) q59 q30 (by decide)
+      have q43 := forceColor (2, -3) q61 q56 (by decide)
+      have q79 := forceColor (7, 3) q31 q57 (by decide)
+      have q80 := forceColor (-3, 2) q78 q43 (by decide)
+      have q27 := forceColor (-1, 6) q16 q79 (by decide)
+      have q47 := forceColor (-1, 1) q25 q27 (by decide)
+      have q81 := forceColor (0, -1) q80 q14 (by decide)
+      have q15 := forceColor (-1, 3) q14 q3 (by decide)
+      have q24 := forceColor (0, 1) q47 q0 (by decide)
+      have q48 := forceColor (1, -1) q81 q0 (by decide)
+      have q73 := forceColor (-1, -2) q62 q15 (by decide)
+      have q50 := forceColor (-1, 2) q24 q14 (by decide)
+      have q82 := forceColor (-6, -1) q25 q48 (by decide)
+      have q83 := forceColor (1, -2) q48 q61 (by decide)
+      have q53 := forceColor (-1, -1) q82 q50 (by decide)
+      have q74 := forceColor (0, -2) q81 q83 (by decide)
+      exact H (-1, -2) (-1, -1) (0, -2) (by decide)
+        ⟨q73.trans q53.symm, q73.trans q74.symm⟩
 
 theorem OMA.shaderLatticeCertificate (c : ℤ × ℤ → Fin 2)
     (hEq : c (0, 0) = c (8, 0)) (hNe : c (0, 0) ≠ c (0, 8))

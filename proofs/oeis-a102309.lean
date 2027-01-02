@@ -13,24 +13,12 @@ private lemma T_card (q : ℕ) : (T q).card = q.choose 2 := by
   | succ q ih =>
     have hEq : T (q + 1) = T q ∪ (Icc 1 q).image (fun i => (i, q)) := by
       ext ⟨i, j⟩
-      simp only [T, mem_filter, mem_product, mem_Icc,
-        mem_union, mem_image, Nat.add_sub_cancel]
-      constructor
-      · rintro ⟨⟨⟨hi1, hiq⟩, ⟨hj1, hjq⟩⟩, hij⟩
-        by_cases hj : j = q
-        · right; exact ⟨i, ⟨hi1, by omega⟩, by simp [hj]⟩
-        · left; refine ⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩⟩, hij⟩
-      · rintro (⟨⟨⟨hi1, hiq⟩, ⟨hj1, hjq⟩⟩, hij⟩ | ⟨i', ⟨hi1, hiq⟩, hpair⟩)
-        · refine ⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩⟩, hij⟩
-        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpair
-          refine ⟨⟨⟨hi1, hiq⟩, ⟨by omega, le_rfl⟩⟩, hiq⟩
+      simp [T]
+      omega
     have hdisj : Disjoint (T q) ((Icc 1 q).image (fun i => (i, q))) := by
       rw [disjoint_left]
-      intro ⟨i, j⟩ h1 h2
-      simp only [T, mem_filter, mem_product, mem_Icc] at h1
-      simp only [mem_image, mem_Icc] at h2
-      rcases h2 with ⟨i', _, hpair⟩
-      have hjq : j = q := (Prod.mk.inj hpair).2.symm
+      rintro ⟨i, j⟩ h1 h2
+      simp [T] at h1 h2
       omega
     have hinj : Function.Injective (fun i : ℕ => (i, q)) := fun a b h => (Prod.mk.inj h).1
     rw [hEq, card_union_of_disjoint hdisj, card_image_of_injective _ hinj,
@@ -47,35 +35,23 @@ private lemma diff_A100448 {n : ℕ} (hn : 1 ≤ n) :
     ((T n).filter (fun p => Nat.gcd p.1 (Nat.gcd p.2 n) = 1)).image (fun p => (p.1, p.2, n))
   have hEq : S n = S (n - 1) ∪ R := by
     ext ⟨i, j, k⟩
-    simp only [S, R, T, mem_union, mem_image, mem_filter,
-      mem_product, mem_Icc]
+    simp only [S, R, T, mem_union, mem_image, mem_filter, mem_product, mem_Icc, Prod.mk.injEq]
     constructor
-    · rintro ⟨⟨⟨hi1, hin⟩, ⟨hj1, hjn⟩, ⟨hk1, hkn⟩⟩, hij, hjk, hgcd⟩
-      by_cases hkn1 : k ≤ n - 1
-      · left; refine ⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩, ⟨hk1, hkn1⟩⟩, hij, hjk, hgcd⟩
-      · right
-        have hkn_eq : k = n := by omega
-        subst hkn_eq
-        exact ⟨(i, j), ⟨⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩⟩, hij⟩, hgcd⟩, rfl⟩
-    · rintro (⟨⟨⟨hi1, hin⟩, ⟨hj1, hjn⟩, ⟨hk1, hkn⟩⟩, hij, hjk, hgcd⟩ | ⟨⟨i', j'⟩, ⟨⟨⟨⟨hi1, hin⟩, ⟨hj1, hjn⟩⟩, hij⟩, hgcd⟩, htrip⟩)
-      · refine ⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩, ⟨hk1, by omega⟩⟩, hij, hjk, hgcd⟩
-      · have h1 : i' = i := congrArg Prod.fst htrip
-        have h2 : j' = j := congrArg (fun x => x.2.1) htrip
-        have h3 : n = k := congrArg (fun x => x.2.2) htrip
-        subst h1 h2 h3
-        refine ⟨⟨⟨hi1, by omega⟩, ⟨hj1, by omega⟩, ⟨hn, le_rfl⟩⟩, hij, by omega, hgcd⟩
+    · intro h
+      by_cases hk : k ≤ n - 1
+      · left; omega
+      · obtain rfl : k = n := by omega
+        right; exact ⟨(i, j), by refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩ <;> first | omega | exact h.2.2.2, rfl, rfl, rfl⟩
+    · grind
   have hdisj : Disjoint (S (n - 1)) R := by
     rw [disjoint_left]
-    intro ⟨i, j, k⟩ h1 h2
-    simp only [S, mem_filter, mem_product, mem_Icc] at h1
-    simp only [R, mem_image] at h2
-    rcases h2 with ⟨p, _, hp⟩
-    have hk : n = k := congrArg (fun x => x.2.2) hp
+    rintro ⟨i, j, k⟩ h1 h2
+    simp [S, R] at h1 h2
     omega
   have hinj : Function.Injective (fun p : ℕ × ℕ => (p.1, p.2, n)) := by
     intro ⟨a1, a2⟩ ⟨b1, b2⟩ h
     dsimp at h
-    exact Prod.ext (Prod.mk.inj h).1 (Prod.mk.inj (Prod.mk.inj h).2).1
+    grind
   have hcard : OMA.S_oeis_a102309.A100448 n =
       OMA.S_oeis_a102309.A100448 (n - 1) +
         ((T n).filter (fun p => Nat.gcd p.1 (Nat.gcd p.2 n) = 1)).card := by
@@ -96,11 +72,7 @@ private lemma T_filter_dvd_card {n d : ℕ} (hn : 1 ≤ n) (hd : d ∈ n.divisor
     · rintro ⟨⟨a, b⟩, ⟨⟨⟨ha1, haq⟩, ⟨hb1, hbq⟩⟩, hab⟩, hxy⟩
       obtain ⟨hx, hy⟩ := Prod.mk.inj hxy
       subst hx hy
-      have hq1 : 1 ≤ n / d := by
-        by_contra hq0
-        have : n / d = 0 := by omega
-        rw [this, mul_zero] at hmul
-        omega
+      have hq1 : 1 ≤ n / d := by omega
       have hbx : d * b ≤ n - 1 := by
         have hb1q : b + 1 ≤ n / d := by omega
         have h1 : d * (b + 1) ≤ d * (n / d) := Nat.mul_le_mul_left d hb1q
@@ -117,21 +89,18 @@ private lemma T_filter_dvd_card {n d : ℕ} (hn : 1 ≤ n) (hd : d ∈ n.divisor
       have hyb : d * (y / d) = y := Nat.mul_div_cancel' hdy
       have ha1 : 1 ≤ x / d := Nat.div_pos (Nat.le_of_dvd hx1 hdx) hd_pos
       have hb1 : 1 ≤ y / d := Nat.div_pos (Nat.le_of_dvd hy1 hdy) hd_pos
-      have hab : x / d ≤ y / d := by
-        apply Nat.le_of_mul_le_mul_left _ hd_pos
-        rw [hxa, hyb]
-        exact hxy
+      have hab : x / d ≤ y / d := by nlinarith
       have hbq : y / d ≤ n / d - 1 := by
         by_contra hbq'
         have hqb : n / d ≤ y / d := by omega
         have h1 : d * (n / d) ≤ d * (y / d) := Nat.mul_le_mul_left d hqb
         rw [hmul, hyb] at h1
         omega
-      exact ⟨⟨⟨ha1, by omega⟩, ⟨hb1, hbq⟩⟩, hab⟩
+      omega
   have hinj : Function.Injective (fun p : ℕ × ℕ => (d * p.1, d * p.2)) := by
     intro ⟨a1, a2⟩ ⟨b1, b2⟩ h
     obtain ⟨h1, h2⟩ := Prod.mk.inj h
-    exact Prod.ext (Nat.mul_left_cancel hd_pos h1) (Nat.mul_left_cancel hd_pos h2)
+    aesop
   rw [← hEq, card_image_of_injective _ hinj, T_card]
 
 private lemma sum_moebius_divisors (g : ℕ) :
@@ -167,11 +136,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a102309.main := by
       ext d
       simp only [mem_filter, Nat.mem_divisors]
       constructor
-      · rintro ⟨⟨_, hn0⟩, hdg⟩
-        refine ⟨hdg, ?_⟩
-        intro hg0
-        rw [hg0, zero_dvd_iff] at hgn
-        exact hn0 hgn
+      · grind
       · rintro ⟨hdg, _⟩
         exact ⟨⟨dvd_trans hdg hgn, by omega⟩, hdg⟩
     rw [← sum_filter, hfilt]

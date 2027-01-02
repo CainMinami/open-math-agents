@@ -14,463 +14,191 @@ import OMAStatements.S_arxiv_2012_05075
 -- ordinary), and a non-ordinary semigroup is quasi-ordinary exactly when no non-zero non-gap is
 -- at most g - 1. Iterating gives Lemma 4. For Lemma 5, if L is the largest non-zero non-gap at
 -- most g - 1, the q elements L + a are new non-gaps in [1, 2 g - 1], which holds only g - 1
--- non-gaps, so 2 q <= g - 1; the semigroup <2, 2 g + 1> attains the bound.
+-- non-gaps, so 2 q <= g - 1; the complement of {1, 3, ..., 2 g - 1} attains the bound.
 
 namespace OMA.P_arxiv_2012_05075
 open OMA.S_arxiv_2012_05075
-open Classical
 
 /-- Non-zero non-gaps that are at most `g - 1`. -/
-noncomputable def small (S : Set ℕ) : Finset ℕ :=
-  (Finset.Icc 1 (genus S - 1)).filter (· ∈ S)
+def small (S : Set ℕ) : Set ℕ := {s | s ∈ S ∧ 0 < s ∧ s ≤ genus S - 1}
 
-lemma small_eq (S : Set ℕ) :
-    {s | s ∈ S ∧ 0 < s ∧ s ≤ genus S - 1}.ncard = (small S).card := by
-  rw [← Set.ncard_coe_finset]
-  congr 1
-  ext x
-  simp only [small, Finset.coe_filter, Finset.mem_Icc, Set.mem_setOf_eq]
-  constructor
-  · rintro ⟨h1, h2, h3⟩; exact ⟨⟨h2, h3⟩, h1⟩
-  · rintro ⟨⟨h2, h3⟩, h1⟩; exact ⟨h1, h2, h3⟩
+lemma small_fin (S : Set ℕ) : (small S).Finite :=
+  (Set.finite_Iic (genus S - 1)).subset fun _ h => h.2.2
 
 section basic
 variable {S : Set ℕ} (hS : IsNumericalSemigroup S)
 include hS
 
-lemma exists_pos : ∃ s, s ∈ S ∧ 0 < s := by
-  obtain ⟨N, hN⟩ := hS.2.2.bddAbove
-  refine ⟨N + 1, ?_, by omega⟩
-  by_contra h
-  have := hN (show N + 1 ∈ Sᶜ from h)
-  omega
-
 lemma mult_mem : multiplicity S ∈ S ∧ 0 < multiplicity S :=
-  Nat.sInf_mem (exists_pos hS)
+  Nat.sInf_mem (compl_compl S ▸ hS.2.2.infinite_compl.exists_gt 0 : ∃ s, s ∈ S ∧ 0 < s)
 
 lemma mult_le {s : ℕ} (hs : s ∈ S) (hpos : 0 < s) : multiplicity S ≤ s :=
   Nat.sInf_le ⟨hs, hpos⟩
 
-lemma not_mem_of_lt_mult {x : ℕ} (h0 : 0 < x) (hx : x < multiplicity S) : x ∉ S := by
-  intro h
-  have := mult_le hS h h0
+lemma Icc_subset_gaps : Set.Icc 1 (multiplicity S - 1) ⊆ Sᶜ := fun _ ⟨h1, _⟩ h => by
+  have := mult_le hS h h1
   omega
-
-lemma Icc_subset_gaps : Set.Icc 1 (multiplicity S - 1) ⊆ Sᶜ := by
-  intro x hx
-  simp only [Set.mem_Icc] at hx
-  have := (mult_mem hS).2
-  exact not_mem_of_lt_mult hS (by omega) (by omega)
 
 lemma mult_le_genus_succ : multiplicity S ≤ genus S + 1 := by
   have h := Set.ncard_le_ncard (Icc_subset_gaps hS) hS.2.2
-  rw [Set.ncard_Icc_nat] at h
-  unfold genus
+  simp [genus] at h ⊢
   omega
 
-lemma le_frob {x : ℕ} (hx : x ∉ S) : x ≤ frobenius S :=
-  le_csSup hS.2.2.bddAbove hx
+lemma frob_mem (hg : 1 ≤ genus S) : frobenius S ∉ S :=
+  Nat.sSup_mem (Set.nonempty_of_ncard_ne_zero (show genus S ≠ 0 by omega)) hS.2.2.bddAbove
 
-lemma frob_mem (hg : 1 ≤ genus S) : frobenius S ∉ S := by
-  have hne : (Sᶜ).Nonempty := Set.nonempty_of_ncard_ne_zero (by unfold genus at hg; omega)
-  exact Nat.sSup_mem hne hS.2.2.bddAbove
+lemma gaps_subset_Icc : Sᶜ ⊆ Set.Icc 1 (frobenius S) := fun x hx =>
+  ⟨Nat.pos_of_ne_zero fun h => hx (h ▸ hS.1), le_csSup hS.2.2.bddAbove hx⟩
 
-lemma zero_mem : (0 : ℕ) ∈ S := hS.1
+lemma not_ordinary_of_gap {x : ℕ} (hx : x ∉ S) (hlt : genus S < x) : ¬ IsOrdinary S :=
+  fun ho : _ = _ => by
+    have h := Set.eq_of_subset_of_ncard_le (Icc_subset_gaps hS) (by simp [ho, genus]) hS.2.2
+    have := (h.symm.subset hx).2
+    omega
 
-lemma gaps_subset_Icc : Sᶜ ⊆ Set.Icc 1 (frobenius S) := by
-  intro x hx
-  refine ⟨?_, le_frob hS hx⟩
-  rcases Nat.eq_zero_or_pos x with h | h
-  · subst h; exact absurd hS.1 hx
-  · exact h
-
-lemma genus_le_frob : genus S ≤ frobenius S := by
-  have h := Set.ncard_le_ncard (gaps_subset_Icc hS) (Set.finite_Icc _ _)
-  rw [Set.ncard_Icc_nat] at h
-  unfold genus
-  omega
-
-lemma frob_le (hg : 1 ≤ genus S) : frobenius S + 1 ≤ 2 * genus S := by
-  set F := frobenius S
-  set T := Finset.range (F + 1)
-  have hgap : Sᶜ = ↑(T.filter (· ∉ S)) := by
-    ext x
-    simp only [Set.mem_compl_iff, Finset.coe_filter, Finset.mem_range, Set.mem_setOf_eq, T]
-    constructor
-    · intro hx; exact ⟨by have := le_frob hS hx; omega, hx⟩
-    · rintro ⟨_, hx⟩; exact hx
-  have hg' : genus S = (T.filter (· ∉ S)).card := by
-    unfold genus; rw [hgap, Set.ncard_coe_finset]
-  have hinj : (T.filter (· ∈ S)).card ≤ (T.filter (· ∉ S)).card := by
-    apply Finset.card_le_card_of_injOn (fun x => F - x)
-    · intro x hx
-      simp only [Finset.coe_filter, Finset.mem_range, Set.mem_setOf_eq, T] at hx ⊢
-      refine ⟨by omega, ?_⟩
-      intro h
-      have := hS.2.1 _ hx.2 _ h
-      rw [show x + (F - x) = F by omega] at this
-      exact frob_mem hS hg this
-    · intro x hx y hy hxy
-      simp only [Finset.coe_filter, Finset.mem_range, Set.mem_setOf_eq, T] at hx hy
-      simp only at hxy
-      omega
-  have := Finset.card_filter_add_card_filter_not (s := T) (· ∈ S)
-  simp only [T, Finset.card_range] at this hinj hg'
-  omega
-
-lemma not_ordinary_of_gap {x : ℕ} (hx : x ∉ S) (hlt : genus S < x) : ¬ IsOrdinary S := by
-  intro ho
-  unfold IsOrdinary at ho
-  have hsub := Icc_subset_gaps hS
-  rw [ho, Nat.add_sub_cancel] at hsub
-  have hc : (Sᶜ).ncard ≤ (Set.Icc 1 (genus S)).ncard := by
-    rw [Set.ncard_Icc_nat]; unfold genus; omega
-  have heq := Set.eq_of_subset_of_ncard_le hsub hc hS.2.2
-  have : x ∈ Set.Icc 1 (genus S) := heq ▸ hx
-  exact absurd this.2 (by omega)
-
-lemma qo_iff (hno : ¬ IsOrdinary S) : IsQuasiOrdinary S ↔ (small S).card = 0 := by
+lemma qo_iff (hno : ¬ IsOrdinary S) : IsQuasiOrdinary S ↔ (small S).ncard = 0 := by
   have h1 := mult_le_genus_succ hS
   have h2 := mult_mem hS
-  unfold IsOrdinary at hno
-  unfold IsQuasiOrdinary
-  rw [Finset.card_eq_zero, small, Finset.filter_eq_empty_iff]
-  constructor
-  · intro hq x hx hxS
-    simp only [Finset.mem_Icc] at hx
-    have := mult_le hS hxS (by omega)
-    omega
-  · intro h
-    by_contra hne
-    have := h (x := multiplicity S) (by simp only [Finset.mem_Icc]; omega)
-    exact this h2.1
+  unfold IsOrdinary IsQuasiOrdinary at *
+  rw [Set.ncard_eq_zero (small_fin S), Set.eq_empty_iff_forall_notMem]
+  refine ⟨fun hq x ⟨hx, h0, _⟩ => ?_, fun h => of_not_not fun _ => h _ ⟨h2.1, h2.2, by omega⟩⟩
+  have := mult_le hS hx h0
+  omega
 
 end basic
 
-section step
-variable {S : Set ℕ} (hS : IsNumericalSemigroup S) (hno : ¬ IsOrdinary S)
-  (hnq : ¬ IsQuasiOrdinary S)
-include hS hno hnq
-
-lemma mult_lt : multiplicity S < genus S := by
-  have := mult_le_genus_succ hS
-  unfold IsOrdinary at hno; unfold IsQuasiOrdinary at hnq
-  omega
-
-lemma subFrob_spec :
-    subFrobenius S ∉ S ∧ subFrobenius S ≠ frobenius S ∧
-      (∀ x, x ∉ S → x ≠ frobenius S → x ≤ subFrobenius S) := by
-  have hm := mult_lt hS hno hnq
-  have hm0 := (mult_mem hS).2
-  have hg : 1 ≤ genus S := by omega
-  have hc : (insert (frobenius S) S)ᶜ = Sᶜ \ {frobenius S} := by
-    ext x; simp [not_or, and_comm]
-  have hfin : ((insert (frobenius S) S)ᶜ).Finite := by
-    rw [hc]; exact hS.2.2.diff
-  have hcard : ((insert (frobenius S) S)ᶜ).ncard = genus S - 1 := by
-    rw [hc, Set.ncard_sdiff_singleton_of_mem (frob_mem hS hg)]; rfl
-  have hne : ((insert (frobenius S) S)ᶜ).Nonempty :=
-    Set.nonempty_of_ncard_ne_zero (by omega)
-  have hmem := Nat.sSup_mem hne hfin.bddAbove
-  have hmem' : subFrobenius S ∈ (insert (frobenius S) S)ᶜ := hmem
-  rw [hc] at hmem'
-  refine ⟨hmem'.1, hmem'.2, fun x hx hxF => ?_⟩
-  have : x ∈ (insert (frobenius S) S)ᶜ := by rw [hc]; exact ⟨hx, hxF⟩
-  exact le_csSup hfin.bddAbove this
-
-lemma subFrob_ge : genus S ≤ subFrobenius S := by
-  obtain ⟨hf1, hf2, hf3⟩ := subFrob_spec hS hno hnq
-  have hm := mult_lt hS hno hnq
-  have hm0 := (mult_mem hS).2
-  have hg : 1 ≤ genus S := by omega
-  have hsub : Sᶜ \ {frobenius S} ⊆ Set.Icc 1 (subFrobenius S) := by
-    intro x ⟨hx, hxF⟩
-    exact ⟨((gaps_subset_Icc hS) hx).1, hf3 x hx hxF⟩
-  have hc := Set.ncard_le_ncard hsub (Set.finite_Icc _ _)
-  rw [Set.ncard_Icc_nat, Set.ncard_sdiff_singleton_of_mem (frob_mem hS hg)] at hc
-  have hc' : genus S - 1 ≤ subFrobenius S := by unfold genus; omega
-  -- m ≤ f, and m is not a gap, so the bound improves by one
-  have hmf : multiplicity S ≤ subFrobenius S := by omega
-  have hsub2 : Sᶜ \ {frobenius S} ⊆ Set.Icc 1 (subFrobenius S) \ {multiplicity S} := by
-    intro x hx
-    refine ⟨hsub hx, ?_⟩
-    rintro rfl
-    exact hx.1 (mult_mem hS).1
-  have hc2 := Set.ncard_le_ncard hsub2 ((Set.finite_Icc _ _).diff)
-  rw [Set.ncard_sdiff_singleton_of_mem (show multiplicity S ∈ Set.Icc 1 (subFrobenius S) from
-      ⟨by omega, hmf⟩), Set.ncard_Icc_nat, Set.ncard_sdiff_singleton_of_mem (frob_mem hS hg)]
-    at hc2
-  have : genus S = Sᶜ.ncard := rfl
-  omega
-
-lemma frob_le_subFrob_add_mult : frobenius S ≤ subFrobenius S + multiplicity S := by
-  obtain ⟨hf1, hf2, hf3⟩ := subFrob_spec hS hno hnq
-  have hm := mult_lt hS hno hnq
-  have hm0 := (mult_mem hS).2
-  have hgF := genus_le_frob hS
-  have hg : 1 ≤ genus S := by omega
-  have : frobenius S - multiplicity S ∉ S := by
-    intro h
-    have := hS.2.1 _ h _ (mult_mem hS).1
-    rw [show frobenius S - multiplicity S + multiplicity S = frobenius S by omega] at this
-    exact frob_mem hS hg this
-  have := hf3 _ this (by omega)
-  omega
-
-lemma step :
-    IsNumericalSemigroup (insert (subFrobenius S) (S \ {multiplicity S})) ∧
-      genus (insert (subFrobenius S) (S \ {multiplicity S})) = genus S ∧
-      ¬ IsOrdinary (insert (subFrobenius S) (S \ {multiplicity S})) ∧
-      (small (insert (subFrobenius S) (S \ {multiplicity S}))).card + 1 = (small S).card := by
-  obtain ⟨hf1, hf2, hf3⟩ := subFrob_spec hS hno hnq
-  have hfg := subFrob_ge hS hno hnq
-  have hFm := frob_le_subFrob_add_mult hS hno hnq
-  have hm := mult_lt hS hno hnq
-  have hmS := (mult_mem hS).1
-  have hm0 := (mult_mem hS).2
-  have hg : 1 ≤ genus S := by omega
-  have hF2 := frob_le hS hg
-  have hFS := frob_mem hS hg
-  set f := subFrobenius S
+lemma step {S : Set ℕ} (hS : IsNumericalSemigroup S) (hno : ¬ IsOrdinary S)
+    (hnq : ¬ IsQuasiOrdinary S) (T : Set ℕ)
+    (hT : T = insert (subFrobenius S) (S \ {multiplicity S})) :
+    IsNumericalSemigroup T ∧ genus T = genus S ∧ ¬ IsOrdinary T ∧
+      (small T).ncard + 1 = (small S).ncard := by
+  have hm : multiplicity S < genus S := by
+    have := mult_le_genus_succ hS
+    unfold IsOrdinary IsQuasiOrdinary at *
+    omega
+  have ⟨hmS, hm0⟩ := mult_mem hS
+  have hFS := frob_mem hS (show 1 ≤ genus S by omega)
+  have hf : IsGreatest (Sᶜ \ {frobenius S}) (subFrobenius S) := by
+    rw [show subFrobenius S = sSup (Sᶜ \ {frobenius S}) from
+      congrArg sSup (by ext; simp [and_comm])]
+    exact ⟨Nat.sSup_mem (Set.exists_ne_of_one_lt_ncard (show 1 < genus S by omega) _)
+      hS.2.2.sdiff.bddAbove, fun x => le_csSup hS.2.2.sdiff.bddAbove⟩
   set m := multiplicity S
   set F := frobenius S
-  set S' := insert f (S \ {m}) with hS'
-  have hfF : f < F := lt_of_le_of_ne (le_frob hS hf1) hf2
-  have hbig : ∀ x, F < x → x ∈ S := by
-    intro x hx; by_contra h; have := le_frob hS h; omega
-  -- membership in S' away from f
-  have hmemS' : ∀ x, x ≠ f → (x ∈ S' ↔ x ∈ S ∧ x ≠ m) := by
-    intro x hx
-    simp [hS', hx]
-  have hcompl : S'ᶜ = insert m (Sᶜ \ {f}) := by
-    ext x
-    by_cases hx : x = f
-    · subst hx
-      simp only [Set.mem_compl_iff, Set.mem_insert_iff, Set.mem_diff, Set.mem_singleton_iff]
-      constructor
-      · intro h; exact absurd (Set.mem_insert _ _) h
-      · rintro (h | ⟨_, h⟩)
-        · exact absurd (h ▸ hmS) hf1
-        · exact absurd trivial h
-    · simp only [Set.mem_compl_iff, Set.mem_insert_iff, Set.mem_diff, Set.mem_singleton_iff,
-        hmemS' x hx]
-      constructor
-      · intro h
-        by_cases hxm : x = m
-        · exact Or.inl hxm
-        · exact Or.inr ⟨fun h' => h ⟨h', hxm⟩, hx⟩
-      · rintro (h | ⟨h, _⟩)
-        · exact fun h' => h'.2 h
-        · exact fun h' => h h'.1
-  have hnum : IsNumericalSemigroup S' := by
-    refine ⟨?_, ?_, ?_⟩
-    · rw [hmemS' 0 (by omega)]; exact ⟨hS.1, by omega⟩
-    · intro a ha b hb
-      have key : ∀ a b, a ∈ S' → b ∈ S' → a ≠ f → a + b ∈ S' := by
-        intro a b ha hb haf
-        rw [hmemS' a haf] at ha
-        by_cases hbf : b = f
-        · subst hbf
-          rcases Nat.eq_zero_or_pos a with h0 | h0
-          · subst h0; simpa using hb
-          · have : m < a := lt_of_le_of_ne (mult_le hS ha.1 h0) (Ne.symm ha.2)
-            rw [hmemS' _ (by omega)]
-            exact ⟨hbig _ (by omega), by omega⟩
-        · rw [hmemS' b hbf] at hb
-          rcases Nat.eq_zero_or_pos a with h0 | h0
-          · subst h0; rw [zero_add, hmemS' b hbf]; exact hb
-          · have : m < a := lt_of_le_of_ne (mult_le hS ha.1 h0) (Ne.symm ha.2)
-            by_cases hab : a + b = f
-            · rw [hab]; exact Set.mem_insert _ _
-            · rw [hmemS' _ hab]; exact ⟨hS.2.1 _ ha.1 _ hb.1, by omega⟩
-      by_cases haf : a = f
-      · by_cases hbf : b = f
-        · subst haf; subst hbf
-          rw [hmemS' _ (by omega)]
-          exact ⟨hbig _ (by omega), by omega⟩
-        · rw [add_comm]; exact key b a hb ha hbf
-      · exact key a b ha hb haf
-    · rw [hcompl]; exact (hS.2.2.diff).insert m
-  have hgen : genus S' = genus S := by
-    unfold genus
-    rw [hcompl, Set.ncard_insert_of_notMem (fun h => h.1 hmS) (hS.2.2.diff),
-      Set.ncard_sdiff_singleton_of_mem hf1]
-    unfold genus at hg
-    omega
-  refine ⟨hnum, hgen, ?_, ?_⟩
-  · apply not_ordinary_of_gap hnum (x := F)
-    · rw [hmemS' F (by omega)]; exact fun h => hFS h.1
-    · rw [hgen]; omega
-  · have : small S' = (small S).erase m := by
-      ext x
-      simp only [small, hgen, Finset.mem_filter, Finset.mem_Icc, Finset.mem_erase]
-      constructor
-      · rintro ⟨hx, hxS⟩
-        rw [hmemS' x (by omega)] at hxS
-        exact ⟨hxS.2, hx, hxS.1⟩
-      · rintro ⟨hxm, hx, hxS⟩
-        rw [hmemS' x (by omega)]
-        exact ⟨hx, hxS, hxm⟩
-    rw [this, Finset.card_erase_of_mem]
-    · have : m ∈ small S := by
-        simp only [small, Finset.mem_filter, Finset.mem_Icc]; exact ⟨⟨by omega, by omega⟩, hmS⟩
-      have := Finset.card_pos.mpr ⟨m, this⟩
-      omega
-    · simp only [small, Finset.mem_filter, Finset.mem_Icc]; exact ⟨⟨by omega, by omega⟩, hmS⟩
-
-end step
-
-lemma iter {S : Set ℕ} (hS : IsNumericalSemigroup S) (hno : ¬ IsOrdinary S) :
-    ∀ k, k ≤ (small S).card →
-      IsNumericalSemigroup (quasiOrdinarization^[k] S) ∧ ¬ IsOrdinary (quasiOrdinarization^[k] S) ∧
-        (small (quasiOrdinarization^[k] S)).card + k = (small S).card := by
-  intro k
-  induction k with
-  | zero => intro _; exact ⟨hS, hno, by simp⟩
-  | succ k ih =>
-    intro hk
-    obtain ⟨h1, h2, h3⟩ := ih (by omega)
-    have hnq : ¬ IsQuasiOrdinary (quasiOrdinarization^[k] S) := by
-      rw [qo_iff h1 h2]; omega
-    rw [Function.iterate_succ_apply', quasiOrdinarization, if_pos ⟨h2, hnq⟩]
-    obtain ⟨s1, -, s3, s4⟩ := step h1 h2 hnq
-    exact ⟨s1, s3, by omega⟩
+  set f := subFrobenius S
+  obtain ⟨⟨hf1, hf2⟩, hf3⟩ := hf
+  have hsub : Sᶜ \ {F} ⊆ Set.Icc 1 f := fun x hx => ⟨(gaps_subset_Icc hS hx.1).1, hf3 hx⟩
+  have h1 := Set.ncard_le_ncard hsub
+  simp [hFS] at h1
+  have h2 := Set.ncard_lt_ncard ((Set.ssubset_iff_of_subset hsub).2
+    ⟨m, ⟨hm0, show m ≤ f by unfold genus at hm; omega⟩, fun h => h.1 hmS⟩)
+  simp [hFS] at h2
+  have hfg : genus S ≤ f := by unfold genus; omega
+  have hfF : f < F := (gaps_subset_Icc hS hf1).2.lt_of_ne hf2
+  have hFm : F - m ≤ f := hf3 ⟨fun h => hFS (by
+    have := hS.2.1 _ h _ hmS
+    rwa [Nat.sub_add_cancel (by omega)] at this), by simp; omega⟩
+  have hbig : ∀ x, F < x → x ∈ S := fun x hx =>
+    of_not_not fun h => (gaps_subset_Icc hS h).2.not_gt hx
+  have hlt : ∀ x ∈ T, x ≠ 0 → m < x := by
+    rw [hT]
+    rintro x (rfl | ⟨hx, hxm⟩) h0
+    · omega
+    · exact (mult_le hS hx (Nat.pos_of_ne_zero h0)).lt_of_ne' hxm
+  have hc : Tᶜ = insert m (Sᶜ \ {f}) := by
+    ext; simp [hT]; grind
+  have hgen : genus T = genus S := by
+    rw [genus, hc]; exact Set.ncard_exchange (not_not_intro hmS) hf1
+  have hnum : IsNumericalSemigroup T := by
+    refine ⟨hT ▸ .inr ⟨hS.1, hm0.ne⟩, fun a ha b hb => ?_, hc ▸ hS.2.2.sdiff.insert _⟩
+    rcases eq_or_ne a 0 with rfl | ha0
+    · rwa [zero_add]
+    rcases eq_or_ne b 0 with rfl | hb0
+    · rwa [add_zero]
+    have := hlt a ha ha0
+    have := hlt b hb hb0
+    rw [hT] at ha hb ⊢
+    refine .inr ⟨?_, by simp; omega⟩
+    rcases ha with rfl | ha
+    · exact hbig _ (by omega)
+    rcases hb with rfl | hb
+    · exact hbig _ (by omega)
+    exact hS.2.1 _ ha.1 _ hb.1
+  refine ⟨hnum, hgen, not_ordinary_of_gap hnum (x := F)
+    (hT ▸ fun h => h.elim hfF.ne' fun h => hFS h.1) (by omega), ?_⟩
+  have h : small T = small S \ {m} := by
+    rw [small, hgen, hT]; ext; simp [small]; grind
+  rw [h]
+  exact Set.ncard_sdiff_singleton_add_one ⟨hmS, hm0, by omega⟩ (small_fin S)
 
 lemma qnum_eq {S : Set ℕ} (hS : IsNumericalSemigroup S) (hno : ¬ IsOrdinary S) :
-    quasiOrdinarizationNumber S = (small S).card := by
-  unfold quasiOrdinarizationNumber
-  have hmem : (small S).card ∈ {k | IsQuasiOrdinary (quasiOrdinarization^[k] S)} := by
-    obtain ⟨h1, h2, h3⟩ := iter hS hno _ le_rfl
-    show IsQuasiOrdinary _
-    rw [qo_iff h1 h2]; omega
-  apply le_antisymm (Nat.sInf_le hmem)
-  by_contra hlt
-  push Not at hlt
-  have hin := Nat.sInf_mem ⟨_, hmem⟩
-  obtain ⟨h1, h2, h3⟩ := iter hS hno _ hlt.le
-  have hq : IsQuasiOrdinary
-      (quasiOrdinarization^[sInf {k | IsQuasiOrdinary (quasiOrdinarization^[k] S)}] S) := hin
-  rw [qo_iff h1 h2] at hq
-  omega
+    quasiOrdinarizationNumber S = (small S).ncard := by
+  refine IsLeast.csInf_eq ?_
+  generalize h : (small S).ncard = n
+  induction n generalizing S with
+  | zero => exact ⟨(qo_iff hS hno).2 h, fun _ _ => Nat.zero_le _⟩
+  | succ n ih =>
+    have hnq : ¬ IsQuasiOrdinary S := by rw [qo_iff hS hno]; omega
+    obtain ⟨h1, -, h2, h3⟩ := step hS hno hnq (quasiOrdinarization S) (if_pos ⟨hno, hnq⟩)
+    have := ih h1 h2 (by omega)
+    refine ⟨this.1, fun k hk => ?_⟩
+    rcases k with _ | k
+    exacts [absurd hk hnq, Nat.succ_le_succ (this.2 hk)]
 
 lemma small_le {S : Set ℕ} (hS : IsNumericalSemigroup S) :
-    (small S).card ≤ (genus S - 1) / 2 := by
-  rcases Nat.eq_zero_or_pos (small S).card with h0 | hpos
-  · omega
-  have hne : (small S).Nonempty := Finset.card_pos.mp hpos
-  have hg : 1 ≤ genus S := by
-    obtain ⟨x, hx⟩ := hne
-    simp only [small, Finset.mem_filter, Finset.mem_Icc] at hx
+    (small S).ncard ≤ (genus S - 1) / 2 := by
+  rcases (small S).eq_empty_or_nonempty with h0 | hne
+  · simp [h0]
+  obtain ⟨L, ⟨hL, _, _⟩, hmax⟩ := Set.exists_max_image _ id (small_fin S) hne
+  have hg : 1 ≤ genus S := by omega
+  have hFS := frob_mem hS hg
+  have hF : frobenius S < 2 * genus S := by
+    have h1 : (Set.Iic (frobenius S) ∩ S).ncard ≤ Sᶜ.ncard :=
+      Set.ncard_le_ncard_of_injOn (frobenius S - ·) (fun x hx h => hFS (by
+          have := hS.2.1 x hx.2 _ h
+          rwa [Nat.add_sub_cancel' (show x ≤ _ from hx.1)] at this))
+        (fun a ha b hb => (tsub_right_inj ha.1 hb.1).1) hS.2.2
+    have h2 := Set.ncard_le_ncard_sdiff_add_ncard (Set.Iic (frobenius S)) Sᶜ hS.2.2
+    simp at h2
+    unfold genus
     omega
-  have hF := frob_le hS hg
-  set L := (small S).max' hne
-  have hL : L ∈ small S := Finset.max'_mem _ _
-  have hLS : L ∈ S := (Finset.mem_filter.mp hL).2
-  have hLle : L ≤ genus S - 1 := (Finset.mem_Icc.mp (Finset.mem_filter.mp hL).1).2
-  set B := (small S).image (L + ·)
-  have hBcard : B.card = (small S).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simpa using h)
-  have hdisj : Disjoint (small S) B := by
-    rw [Finset.disjoint_left]
-    intro x hx hxB
-    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hxB
-    have h1 := Finset.le_max' _ _ hx
-    have h2 : 1 ≤ a := (Finset.mem_Icc.mp (Finset.mem_filter.mp ha).1).1
+  have hsub : Sᶜ ⊆ Set.Icc 1 (2 * genus S - 1) :=
+    (gaps_subset_Icc hS).trans (Set.Icc_subset_Icc_right (by omega))
+  have h : small S ∪ (L + ·) '' small S ⊆ Set.Icc 1 (2 * genus S - 1) \ Sᶜ := by
+    rintro x (⟨h1, h2, _⟩ | ⟨a, ⟨h1, _, _⟩, rfl⟩)
+    · exact ⟨⟨h2, by omega⟩, not_not_intro h1⟩
+    · dsimp only
+      exact ⟨⟨by omega, by omega⟩, not_not_intro (hS.2.1 _ hL _ h1)⟩
+  have h1 := Set.ncard_le_ncard h
+  rw [Set.ncard_union_eq ?_ (small_fin S) ((small_fin S).image (L + ·)),
+    Set.ncard_image_of_injective _ (add_right_injective L), Set.ncard_sdiff hsub hS.2.2] at h1
+  · simp [genus] at h1 ⊢
     omega
-  have hsub : small S ∪ B ⊆ (Finset.Icc 1 (2 * genus S - 1)).filter (· ∈ S) := by
-    intro x hx
-    rcases Finset.mem_union.mp hx with hx | hx
-    · obtain ⟨h1, h2⟩ := Finset.mem_filter.mp hx
-      rw [Finset.mem_Icc] at h1
-      exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨by omega, by omega⟩, h2⟩
-    · obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hx
-      obtain ⟨h1, h2⟩ := Finset.mem_filter.mp ha
-      rw [Finset.mem_Icc] at h1
-      exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨by omega, by omega⟩, hS.2.1 _ hLS _ h2⟩
-  have hgap : Sᶜ = ↑((Finset.Icc 1 (2 * genus S - 1)).filter (· ∉ S)) := by
-    ext x
-    simp only [Set.mem_compl_iff, Finset.coe_filter, Finset.mem_Icc, Set.mem_setOf_eq]
-    constructor
-    · intro hx
-      have := (gaps_subset_Icc hS) hx
-      exact ⟨⟨this.1, by have := this.2; omega⟩, hx⟩
-    · rintro ⟨_, hx⟩; exact hx
-  have hgc0 := congrArg Set.ncard hgap
-  rw [Set.ncard_coe_finset] at hgc0
-  have hgc : genus S = ((Finset.Icc 1 (2 * genus S - 1)).filter (· ∉ S)).card := hgc0
-  have htot := Finset.card_filter_add_card_filter_not (s := Finset.Icc 1 (2 * genus S - 1)) (· ∈ S)
-  rw [Nat.card_Icc] at htot
-  have h1 := Finset.card_le_card hsub
-  rw [Finset.card_union_of_disjoint hdisj, hBcard] at h1
-  omega
+  rw [Set.disjoint_right]
+  rintro _ ⟨a, ha, rfl⟩ hx
+  exact (Nat.lt_add_of_pos_right ha.2.1).not_ge (hmax _ hx)
 
-/-- The hyperelliptic semigroup `⟨2, 2 g + 1⟩`. -/
-def hyp (g : ℕ) : Set ℕ := {n | Even n ∨ 2 * g ≤ n}
-
-lemma hyp_num (g : ℕ) : IsNumericalSemigroup (hyp g) := by
-  refine ⟨Or.inl ⟨0, rfl⟩, ?_, ?_⟩
-  · rintro a (ha | ha) b (hb | hb)
-    · exact Or.inl (ha.add hb)
-    · exact Or.inr (by omega)
-    · exact Or.inr (by omega)
-    · exact Or.inr (by omega)
-  · apply (Set.finite_Iio (2 * g)).subset
-    intro x hx
-    simp only [hyp, Set.mem_compl_iff, Set.mem_setOf_eq, not_or] at hx
-    simp only [Set.mem_Iio]; omega
-
-lemma hyp_genus (g : ℕ) : genus (hyp g) = g := by
-  have : (hyp g)ᶜ = ↑((Finset.range g).image (fun k => 2 * k + 1)) := by
-    ext x
-    simp only [hyp, Set.mem_compl_iff, Set.mem_setOf_eq, not_or, Finset.coe_image,
-      Finset.coe_range, Set.mem_image, Set.mem_Iio, Nat.not_even_iff_odd]
-    constructor
-    · rintro ⟨⟨k, rfl⟩, h⟩; exact ⟨k, by omega, rfl⟩
-    · rintro ⟨k, hk, rfl⟩; exact ⟨⟨k, rfl⟩, by omega⟩
-  unfold genus
-  rw [this, Set.ncard_coe_finset, Finset.card_image_of_injective _ (fun a b h => by
-    omega), Finset.card_range]
-
-lemma hyp_small (g : ℕ) : (small (hyp g)).card = (g - 1) / 2 := by
-  have : small (hyp g) = (Finset.range ((g - 1) / 2)).image (fun k => 2 * k + 2) := by
-    ext x
-    rw [small, hyp_genus]
-    simp only [hyp, Finset.mem_filter, Finset.mem_Icc, Set.mem_setOf_eq,
-      Finset.mem_image, Finset.mem_range]
-    constructor
-    · rintro ⟨⟨h1, h2⟩, ⟨r, hr⟩ | h⟩
-      · exact ⟨r - 1, by omega, by omega⟩
-      · omega
-    · rintro ⟨k, hk, rfl⟩
-      exact ⟨⟨by omega, by omega⟩, Or.inl ⟨k + 1, by ring⟩⟩
-  rw [this, Finset.card_image_of_injective _ (fun a b h => by omega),
-    Finset.card_range]
-
-theorem main_proof : type_of% @OMA.S_arxiv_2012_05075.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro S hS hno hnq
-    obtain ⟨h1, h2, -, -⟩ := step hS hno hnq
-    exact ⟨h1, h2⟩
-  · intro S hS hno
-    rw [qnum_eq hS hno, small_eq]
-  · intro S hS hno
-    rw [qnum_eq hS hno]
-    exact small_le hS
-  · intro g hg
-    refine ⟨hyp g, hyp_num g, ?_, hyp_genus g, ?_⟩
-    · apply not_ordinary_of_gap (hyp_num g) (x := 2 * g - 1)
-      · simp only [hyp, Set.mem_setOf_eq, not_or]
-        refine ⟨?_, by omega⟩
-        rw [Nat.not_even_iff_odd]
-        exact ⟨g - 1, by omega⟩
-      · rw [hyp_genus]; omega
-    · rw [qnum_eq (hyp_num g) ?_, hyp_small]
-      apply not_ordinary_of_gap (hyp_num g) (x := 2 * g - 1)
-      · simp only [hyp, Set.mem_setOf_eq, not_or]
-        refine ⟨?_, by omega⟩
-        rw [Nat.not_even_iff_odd]
-        exact ⟨g - 1, by omega⟩
-      · rw [hyp_genus]; omega
+theorem main_proof : type_of% @OMA.S_arxiv_2012_05075.main :=
+  ⟨fun _ hS hno hnq => have h := step hS hno hnq _ rfl; ⟨h.1, h.2.1⟩, fun _ => qnum_eq,
+    fun _ hS hno => (qnum_eq hS hno).trans_le (small_le hS), fun g hg => by
+      let S : Set ℕ := ((2 * · + 1) '' Set.Iio g)ᶜ
+      have hg' : genus S = g := by
+        rw [genus, compl_compl, Set.ncard_image_of_injective _ fun a b h => by simpa using h,
+          Set.ncard_Iio_nat]
+      have hS : IsNumericalSemigroup S := by
+        refine ⟨fun ⟨k, _, h⟩ => by simp at h, fun a ha b hb ⟨k, (hk : k < g), h⟩ => ?_,
+          by simpa [S] using (Set.finite_Iio g).image _⟩
+        dsimp at h
+        rcases Nat.even_or_odd' a with ⟨i, rfl | rfl⟩
+        · exact hb ⟨k - i, show _ < g by omega, by dsimp; omega⟩
+        · exact ha ⟨i, show _ < g by omega, rfl⟩
+      have h : ¬ IsOrdinary S := not_ordinary_of_gap hS (x := 2 * g - 1)
+        (not_not_intro ⟨g - 1, show _ < g by omega, by dsimp; omega⟩) (by omega)
+      refine ⟨S, hS, h, hg', (qnum_eq hS h).trans (le_antisymm (hg' ▸ small_le hS) ?_)⟩
+      have := Set.ncard_le_ncard_of_injOn (s := Set.Iio ((g - 1) / 2)) (t := small S) (2 * · + 2)
+        (fun k (hk : k < _) => ⟨fun ⟨j, _, h⟩ => by simp at h; omega, by omega, by omega⟩)
+        (fun a _ b _ h => by simpa using h) (small_fin S)
+      simpa using this⟩
 
 end OMA.P_arxiv_2012_05075
 

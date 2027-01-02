@@ -403,51 +403,24 @@ lemma values : a 1 = 111 ∧ a 2 = 2026 ∧ a 3 = 16104 ∧ a 4 = 81664 ∧ a 5 
 theorem recurrence (n : ℕ) (hn : 9 < n) :
     (a n : ℤ) = 9 * a (n - 1) - 36 * a (n - 2) + 84 * a (n - 3) - 126 * a (n - 4) + 126 * a (n - 5) - 84 * a (n - 6) + 36 * a (n - 7) - 9 * a (n - 8) + a (n - 9) := by
   obtain ⟨q, rfl⟩ : ∃ q, n = q + 10 := ⟨n - 10, by omega⟩
-  simp only [show q + 10 - 1 = q + 9 by omega, show q + 10 - 2 = q + 8 by omega, show q + 10 - 3 =
-    q + 7 by omega, show q + 10 - 4 = q + 6 by omega, show q + 10 - 5 = q + 5 by omega, show q +
-    10 - 6 = q + 4 by omega, show q + 10 - 7 = q + 3 by omega, show q + 10 - 8 = q + 2 by omega,
-    show q + 10 - 9 = q + 1 by omega]
-  have h : (a (q + 10) : ℚ) = 9 * a (q + 9) - 36 * a (q + 8) + 84 * a (q + 7) - 126 * a (q + 6) + 126 * a (q + 5) - 84 * a (q + 4) + 36 * a (q + 3) - 9 * a (q + 2) + a (q + 1) := by
-    rw [a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq]
-    push_cast
-    ring
-  exact_mod_cast h
+  simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
+  qify
+  simp only [a_eq]
+  push_cast
+  ring
 
 /-- Barker's g.f., as A(x) (1 - x)^9 = N(x) in Z[[x]]. -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 9 =
     X * (111 + 1027 * X + 1866 * X ^ 2 + 340 * X ^ 3 + 68 * X ^ 4 - 80 * X ^ 5 + 36 * X ^ 6 - 9 * X ^ 7 + X ^ 8) := by
-  set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
-  have e1 : A * (1 - X) ^ 9 =
-      A - C 9 * (A * X ^ 1) + C 36 * (A * X ^ 2) - C 84 * (A * X ^ 3) + C 126 * (A * X ^ 4) - C
-        126 * (A * X ^ 5) + C 84 * (A * X ^ 6) - C 36 * (A * X ^ 7) + C 9 * (A * X ^ 8) - A * X ^ 9
-        := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (111 + 1027 * X + 1866 * X ^ 2 + 340 * X ^ 3 + 68 * X ^ 4 - 80 * X ^ 5 + 36 * X ^ 6 - 9 * X ^ 7 + X ^ 8) : ℤ⟦X⟧) =
-      X ^ 1 * C 111 + X ^ 2 * C 1027 + X ^ 3 * C 1866 + X ^ 4 * C 340 + X ^ 5 * C 68 - X ^ 6 * C
-        80 + X ^ 7 * C 36 - X ^ 8 * C 9 + X ^ 9 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
+  ring_nf
   ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℤ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  have v := values
+  simp only [← map_ofNat C, map_add, map_sub, map_neg, coeff_mul_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow']
   rcases Nat.lt_or_ge n 10 with hn | hn
-  · interval_cases n <;> simp_all
+  · have v := values
+    interval_cases n <;> simp_all [coeff_X, coeff_succ_mul_X]
   · obtain ⟨q, rfl⟩ : ∃ q, n = q + 10 := ⟨n - 10, by omega⟩
     have h := recurrence (q + 10) (by omega)
-    simp only [show q + 10 - 1 = q + 9 by omega, show q + 10 - 2 = q + 8 by omega, show q + 10 - 3 =
-      q + 7 by omega, show q + 10 - 4 = q + 6 by omega, show q + 10 - 5 = q + 5 by omega, show q +
-      10 - 6 = q + 4 by omega, show q + 10 - 7 = q + 3 by omega, show q + 10 - 8 = q + 2 by omega,
-      show q + 10 - 9 = q + 1 by omega] at h ⊢
-    simp only [show ¬ q + 10 = 0 by omega, show ¬ q + 9 = 0 by omega, show ¬ q + 8 = 0 by omega,
-      show ¬ q + 7 = 0 by omega, show ¬ q + 6 = 0 by omega, show ¬ q + 5 = 0 by omega, show ¬ q +
-      4 = 0 by omega, show ¬ q + 3 = 0 by omega, show ¬ q + 2 = 0 by omega, show ¬ q + 1 = 0 by
-      omega, show 1 ≤ q + 10 by omega, show 2 ≤ q + 10 by omega, show 3 ≤ q + 10 by omega, show 4 ≤
-      q + 10 by omega, show 5 ≤ q + 10 by omega, show 6 ≤ q + 10 by omega, show 7 ≤ q + 10 by omega,
-      show 8 ≤ q + 10 by omega, show 9 ≤ q + 10 by omega, show ¬ q + 10 = 1 by omega, show ¬ q +
-      10 = 2 by omega, show ¬ q + 10 = 3 by omega, show ¬ q + 10 = 4 by omega, show ¬ q + 10 = 5 by
-      omega, show ¬ q + 10 = 6 by omega, show ¬ q + 10 = 7 by omega, show ¬ q + 10 = 8 by omega,
-      show ¬ q + 10 = 9 by omega, if_true, if_false]
+    simp [coeff_X, coeff_succ_mul_X] at h ⊢
     rw [h]
     ring
 

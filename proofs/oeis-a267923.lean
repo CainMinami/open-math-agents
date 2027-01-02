@@ -4,9 +4,6 @@ namespace OMA.S_oeis_a267923
 
 open PowerSeries
 
-
-
-
 lemma rule245 (l c x : Bool) : rule 245 l c x = (l || !x) := by
   cases l <;> cases c <;> cases x <;> decide
 
@@ -60,39 +57,22 @@ theorem recurrence (n : ℕ) (hn : 2 < n) :
   have h0 := nine_a (m + 3) (by omega)
   have h1 := nine_a (m + 2) (by omega)
   have h2 := nine_a (m + 1) (by omega)
-  have : 9 * (a (m + 3) : ℤ) = 9 * (101 * a (m + 2) - 100 * a (m + 1)) := by
-    rw [h0, mul_sub, mul_left_comm, h1, mul_left_comm, h2]; ring
+  simp only [pow_succ] at h0 h1 h2
   linarith
 
 lemma a0 : a 0 = 1 := by decide
-
-/-- Control: the definition reproduces the listed a(3) and a(4) directly. -/
-example : a 3 = 1111011 ∧ a 4 = 111111011 := by decide +kernel
-lemma a1 : a 1 = 11 := by
-  have := nine_a 1 le_rfl; norm_num at this; omega
-lemma a2 : a 2 = 11011 := by
-  have := nine_a 2 (by norm_num); norm_num at this; omega
+lemma a1 : a 1 = 11 := by decide
+lemma a2 : a 2 = 11011 := by decide
 
 /-- Barker's generating function, as an identity of formal power series. -/
 theorem gf : PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - X) * (1 - 100 * X)) =
     1 - 90 * X + 10000 * X ^ 2 := by
-  have hD : ((1 - X) * (1 - 100 * X) : ℤ⟦X⟧) = 1 - (C 101) * X ^ 1 + (C 100) * X ^ 2 := by
-    simp only [map_ofNat, pow_one]; ring
-  have hN : (1 - 90 * X + 10000 * X ^ 2 : ℤ⟦X⟧) = C 1 - C 90 * X ^ 1 + C 10000 * X ^ 2 := by
-    simp only [map_ofNat, map_one, pow_one]
-  rw [hD, hN]
-  ext n
-  simp only [mul_sub, mul_add, mul_one, map_sub, map_add, mul_comm (C _), ← mul_assoc,
-    coeff_mul_X_pow', coeff_mul_C, coeff_mk, coeff_C_mul, coeff_X_pow, coeff_C]
-  rcases Nat.lt_or_ge n 3 with hn | hn
-  · interval_cases n <;> simp [a0, a1, a2]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-    have := recurrence (m + 3) (by omega)
-    rw [if_pos (show 1 ≤ m + 3 by omega), if_pos (show 2 ≤ m + 3 by omega),
-      show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega] at *
-    rw [if_neg (show ¬ (m + 3 = 0) by omega), if_neg (show ¬ (m + 3 = 1) by omega),
-      if_neg (show ¬ (m + 3 = 2) by omega)]
-    linarith
+  ring_nf
+  ext (_|_|_|k) <;>
+    simp [-eq_intCast,←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',a0,a1,a2,Nat.add_assoc]
+  have h := recurrence (k+3) (by omega)
+  simp at h
+  omega
 
 end OMA.S_oeis_a267923
 

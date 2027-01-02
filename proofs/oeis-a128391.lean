@@ -29,11 +29,8 @@ lemma stepL_getD {l : List ℤ} (k : ℕ) (hl : l.length = L) {j : ℕ} (hj : j 
   rw [List.getD_eq_getElem _ _ (by rw [stepL_length k hl]; exact hj), List.getD_eq_getElem _ _ h1]
   simp only [stepL, List.getElem_zipWith, List.getElem_take]
   split_ifs with hk
-  · rw [List.getElem_append_right (by simpa using hk)]
-    rw [List.getD_eq_getElem _ _ (by omega)]
-    simp
-  · rw [List.getElem_append_left (by simpa using hk)]
-    simp
+  · grind
+  · grind
 
 lemma agree_step {F : PowerSeries ℤ} {l : List ℤ} (k : ℕ) (h : Agree F l) :
     Agree (F * (1 - PowerSeries.X ^ k)) (stepL k l) := by
@@ -57,8 +54,7 @@ lemma agree_prod : ∀ M, Agree (∏ m ∈ Finset.range M, (1 - (PowerSeries.X :
     simp only [Finset.range_zero, Finset.prod_empty, PowerSeries.coeff_one, prodL]
     rcases j with _ | j
     · rfl
-    · have hj1 : j < L - 1 := by omega
-      simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, hj1]
+    · simp
   | M + 1 => by
     rw [Finset.prod_range_succ]
     exact agree_pow (M + 1) (agree_prod M) 24
@@ -76,21 +72,8 @@ lemma app1 (g : ℕ → ℤ) : app g 1 = g 1 := by
   simp [app, T]
 
 lemma app59 (g : ℕ → ℤ) : app g 59 = 58 * g 1 + g 59 := by
-  have hp : Nat.Prime 59 := by norm_num
-  have hs : Finset.Icc 1 59 = insert 59 (insert 1 ((Finset.Icc 1 59).filter fun j => j ≠ 1 ∧ j ≠ 59)) := by
-    ext j; simp only [Finset.mem_insert, Finset.mem_filter, Finset.mem_Icc]; omega
-  unfold app
-  rw [hs, Finset.sum_insert (by simp), Finset.sum_insert (by simp)]
-  rw [Finset.sum_eq_zero]
-  · simp only [T, dvd_refl, if_true, Nat.div_self (by norm_num : 0 < 59), Nat.totient_one,
-      Nat.one_dvd, Nat.div_one, Nat.totient_prime hp]
-    push_cast; ring
-  · intro j hj
-    simp only [Finset.mem_filter, Finset.mem_Icc] at hj
-    have : ¬ j ∣ 59 := by
-      intro hd
-      rcases (Nat.dvd_prime hp).mp hd with h | h <;> omega
-    simp [T, this]
+  have : Nat.totient 59 = 58 := Nat.totient_prime (by norm_num)
+  simp [app, T, Finset.sum_Icc_succ_top, this]
 
 lemma iter (k : ℕ) : (app^[k] tau) 1 = 1 ∧ (app^[k] tau) 59 = 58 * k + tau 59 := by
   induction k with

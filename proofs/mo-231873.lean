@@ -3,264 +3,105 @@ import Mathlib
 
 namespace OMA.P_mo_231873
 
-open Polynomial OMA.S_mo_231873
-
-variable {F : Type} [Field F] [Fintype F]
-
-theorem mem_monicDivisors {f : F[X]} (hf : f ≠ 0) (d : F[X]) :
-    d ∈ monicDivisors f ↔ d.Monic ∧ d ∣ f := by
-  classical
-  unfold monicDivisors
-  simp only [Finset.mem_filter, Finset.mem_image, Finset.mem_univ, true_and]
-  constructor
-  · exact fun h => h.2
-  · rintro ⟨hm, hd⟩
-    refine ⟨⟨fun i => d.coeff i, ?_⟩, hm, hd⟩
-    have hdeg : d.natDegree < f.natDegree + 1 := Nat.lt_succ_of_le (natDegree_le_of_dvd hd hf)
-    rw [Fin.sum_univ_eq_sum_range (fun i => C (d.coeff i) * X ^ i)]
-    exact (as_sum_range_C_mul_X_pow' d hdeg).symm
-
-theorem card_quot {d : F[X]} (hd : d ≠ 0) :
-    Nat.card (F[X] ⧸ Ideal.span {d}) = Fintype.card F ^ d.natDegree := by
-  have : Module.Finite F (F[X] ⧸ Ideal.span {d}) := (AdjoinRoot.powerBasis hd).finite
-  have : Finite (F[X] ⧸ Ideal.span {d}) := Module.finite_of_finite F
-  let := Fintype.ofFinite (F[X] ⧸ Ideal.span {d})
-  rw [Nat.card_eq_fintype_card, Module.card_eq_pow_finrank (K := F),
-    finrank_quotient_span_eq_natDegree]
-
-theorem dvd_pow_card_sub {P : F[X]} (hP : Irreducible P) (a : F[X]) :
-    P ∣ a ^ (Fintype.card F ^ P.natDegree) - a := by
-  have := Fact.mk hP
-  have : Module.Finite F (AdjoinRoot P) := (AdjoinRoot.powerBasis hP.ne_zero).finite
-  have : Finite (AdjoinRoot P) := Module.finite_of_finite F
-  let := Fintype.ofFinite (AdjoinRoot P)
-  have hc : Fintype.card (AdjoinRoot P) = Fintype.card F ^ P.natDegree := by
-    rw [Fintype.card_eq_nat_card]
-    exact card_quot hP.ne_zero
-  have h := FiniteField.pow_card (AdjoinRoot.mk P a)
-  rw [hc, ← map_pow] at h
-  exact AdjoinRoot.mk_eq_mk.1 h
-
-theorem key {P : F[X]} (hP : Irreducible P) (a : F[X]) (E n : ℕ)
-    (hn : P.natDegree * (E - 1) ≤ n) :
-    P ^ E ∣ a ^ (Fintype.card F ^ (n + P.natDegree)) - a ^ (Fintype.card F ^ n) := by
-  obtain ⟨p, hchar⟩ := CharP.exists F
-  have hp : Fact p.Prime := ⟨CharP.char_is_prime F p⟩
-  obtain ⟨r, -, hr⟩ := FiniteField.card F p
-  have h1 : a ^ (Fintype.card F ^ (n + P.natDegree)) - a ^ (Fintype.card F ^ n) =
-      (a ^ (Fintype.card F ^ P.natDegree) - a) ^ (p ^ ((r : ℕ) * n)) := by
-    rw [sub_pow_char_pow, pow_mul, ← hr, ← pow_mul, ← pow_add, add_comm]
-  rw [h1]
-  have hk : 0 < P.natDegree := hP.natDegree_pos
-  have hq : 2 ≤ Fintype.card F := Fintype.one_lt_card
-  have hE : E ≤ p ^ ((r : ℕ) * n) := by
-    rw [pow_mul, ← hr]
-    have h2 : E - 1 ≤ n := by nlinarith
-    have h3 : E ≤ 2 ^ (E - 1) := by
-      rcases Nat.eq_zero_or_pos E with h | h
-      · simp [h]
-      · have := Nat.lt_two_pow_self (n := E - 1)
-        omega
-    calc E ≤ 2 ^ (E - 1) := h3
-      _ ≤ Fintype.card F ^ (E - 1) := Nat.pow_le_pow_left hq _
-      _ ≤ Fintype.card F ^ n := Nat.pow_le_pow_right (by omega) h2
-  exact (pow_dvd_pow P hE).trans (pow_dvd_pow_of_dvd (dvd_pow_card_sub hP a) _)
-
-omit [Fintype F] in
-theorem mu_mul {P g : F[X]} (hP : Irreducible P) (hg : g ≠ 0) (hPg : ¬ P ∣ g) :
-    mu (P * g) = - mu g := by
-  have hsq : Squarefree (P * g) ↔ Squarefree g := by
-    rw [squarefree_mul_iff]
-    exact ⟨fun h => h.2.2, fun h => ⟨(hP.coprime_iff_not_dvd.2 hPg).isRelPrime, hP.squarefree, h⟩⟩
-  classical
-  unfold mu
-  rw [UniqueFactorizationMonoid.normalizedFactors_mul hP.ne_zero hg,
-    UniqueFactorizationMonoid.normalizedFactors_irreducible hP]
-  by_cases h : Squarefree g
-  · rw [if_pos (hsq.2 h), if_pos h, Multiset.card_add, Multiset.card_singleton, pow_add]
-    ring
-  · rw [if_neg (fun h' => h (hsq.1 h')), if_neg h]
-    ring
-
-omit [Fintype F] in
-theorem mu_eq_zero {P g : F[X]} (hP : ¬ IsUnit P) (h : P * P ∣ g) : mu g = 0 := by
-  classical
-  unfold mu
-  rw [if_neg]
-  intro hs
-  exact hP (hs P h)
-
-theorem core {f P : F[X]} (a : F[X]) (hf : f ≠ 0) (hP : Irreducible P) (hPm : P.Monic) {E : ℕ}
-    (hE0 : 0 < E) (hE : P ^ E ∣ f) (hE1 : ¬ P ^ (E + 1) ∣ f) :
-    P ^ E ∣ ∑ d ∈ monicDivisors f, (mu (f / d) : F[X]) * a ^ (Fintype.card F ^ d.natDegree) := by
-  classical
-  have hP0 : P ≠ 0 := hP.ne_zero
-  have hPu : ¬ IsUnit P := hP.not_isUnit
-  have hmem := mem_monicDivisors hf
-  have hne : ∀ d, d ∣ f → d ≠ 0 := fun d hd h => hf (by rw [h] at hd; exact zero_dvd_iff.1 hd)
-  have hfd : ∀ d, d ∣ f → d * (f / d) = f := fun d hd => EuclideanDomain.mul_div_cancel' (hne d hd) hd
-  have F3 : ∀ d, d ∣ f → P ^ E ∣ d → ¬ P ∣ f / d := by
-    intro d hd hPd hc
-    apply hE1
-    rw [← hfd d hd, pow_succ]
-    exact mul_dvd_mul hPd hc
-  have F4 : ∀ d, d ∣ f → ¬ P ^ E ∣ d → P ∣ f / d := by
-    intro d hd hPd
-    by_contra hc
-    apply hPd
-    have hcop : IsCoprime (P ^ E) (f / d) := ((hP.coprime_iff_not_dvd).2 hc).pow_left
-    have : P ^ E ∣ d * (f / d) := by rwa [hfd d hd]
-    exact hcop.dvd_of_dvd_mul_right this
-  have F5 : ∀ d, d ∣ f → ¬ P ^ E ∣ d * P → P * P ∣ f / d := by
-    intro d hd hPd
-    have hnd : ¬ P ^ E ∣ d := fun h => hPd (h.mul_right P)
-    obtain ⟨h, hh⟩ := F4 d hd hnd
-    have : P ∣ h := by
-      by_contra hc
-      apply hPd
-      have hcop : IsCoprime (P ^ E) h := ((hP.coprime_iff_not_dvd).2 hc).pow_left
-      apply hcop.dvd_of_dvd_mul_right
-      have : P ^ E ∣ d * (f / d) := by rwa [hfd d hd]
-      rwa [hh, ← mul_assoc] at this
-    rw [hh]
-    exact mul_dvd_mul_left P this
-  have hdPf : ∀ d, d ∣ f → ¬ P ^ E ∣ d → d * P ∣ f := by
-    intro d hd hnd
-    obtain ⟨h, hh⟩ := F4 d hd hnd
-    exact ⟨h, by rw [mul_assoc, ← hh, hfd d hd]⟩
-  set q := Fintype.card F with hq
-  set t : F[X] → F[X] := fun d => (mu (f / d) : F[X]) * a ^ (q ^ d.natDegree) with ht
-  have pair : ∀ d', d' * P ∣ f → P ^ E ∣ d' * P →
-      Ideal.Quotient.mk (Ideal.span {P ^ E}) (t (d' * P)) +
-        Ideal.Quotient.mk (Ideal.span {P ^ E}) (t d') = 0 := by
-    intro d' hd hPd
-    have hd'0 : d' ≠ 0 := fun h => hne _ hd (by rw [h, zero_mul])
-    have hdiv : f / d' = P * (f / (d' * P)) := by
-      obtain ⟨c, hc⟩ := hd
-      rw [hc, mul_assoc, mul_div_cancel_left₀ _ hd'0, ← mul_assoc,
-        mul_div_cancel_left₀ _ (mul_ne_zero hd'0 hP0)]
-    have hc0 : f / (d' * P) ≠ 0 := by
-      intro h
-      have := hfd _ hd
-      rw [h, mul_zero] at this
-      exact hf this.symm
-    have hmu : mu (f / d') = - mu (f / (d' * P)) := by
-      rw [hdiv]
-      exact mu_mul hP hc0 (F3 _ hd hPd)
-    have hdeg : (d' * P).natDegree = d'.natDegree + P.natDegree := natDegree_mul hd'0 hP0
-    have hlow : P.natDegree * (E - 1) ≤ d'.natDegree := by
-      have h1 : P ^ (E - 1) ∣ d' := by
-        have : P ^ (E - 1) * P ∣ d' * P := by rwa [← pow_succ, Nat.sub_add_cancel hE0]
-        exact (mul_dvd_mul_iff_right hP0).1 this
-      have := natDegree_le_of_dvd h1 hd'0
-      rw [natDegree_pow] at this
-      linarith [mul_comm (E - 1) P.natDegree]
-    have K := key hP a E d'.natDegree hlow
-    have heq : t (d' * P) + t d' = (mu (f / (d' * P)) : F[X]) *
-        (a ^ (q ^ (d'.natDegree + P.natDegree)) - a ^ (q ^ d'.natDegree)) := by
-      simp only [ht, hmu, hdeg]
-      push_cast
-      ring
-    rw [← map_add, heq, Ideal.Quotient.eq_zero_iff_dvd]
-    exact dvd_mul_of_dvd_right K _
-  rw [← Ideal.Quotient.eq_zero_iff_dvd, map_sum]
-  show ∑ d ∈ monicDivisors f, Ideal.Quotient.mk (Ideal.span {P ^ E}) (t d) = 0
-  have hPdvd : ∀ d, P ^ E ∣ d → P ∣ d := fun d h => (dvd_pow_self P hE0.ne').trans h
-  have hdP : ∀ d, P ^ E ∣ d → d / P * P = d := fun d h => by
-    rw [mul_comm]; exact EuclideanDomain.mul_div_cancel' hP0 (hPdvd d h)
-  have hnot : ∀ d, d ∣ f → P ^ E ∣ d → ¬ P ^ E ∣ d / P := by
-    intro d hd h1 h2
-    apply hE1
-    rw [pow_succ]
-    exact (mul_dvd_mul_right h2 P).trans ((hdP d h1).symm ▸ hd)
-  have ht0 : ∀ d, d ∣ f → ¬ P ^ E ∣ d * P → t d = 0 := by
-    intro d hd h2
-    simp only [ht, mu_eq_zero hPu (F5 d hd h2), Int.cast_zero, zero_mul]
-  refine Finset.sum_involution
-    (fun d _ => if P ^ E ∣ d then d / P else if P ^ E ∣ d * P then d * P else d) ?_ ?_ ?_ ?_
-  · intro d hd
-    obtain ⟨hdm, hdf⟩ := (hmem d).1 hd
-    by_cases h1 : P ^ E ∣ d
-    · simp only [if_pos h1]
-      have := pair (d / P) (by rwa [hdP d h1]) (by rwa [hdP d h1])
-      rw [hdP d h1] at this
-      exact this
-    · by_cases h2 : P ^ E ∣ d * P
-      · simp only [if_neg h1, if_pos h2]
-        rw [add_comm]
-        exact pair d (hdPf d hdf h1) h2
-      · simp only [if_neg h1, if_neg h2, ht0 d hdf h2, map_zero, add_zero]
-  · intro d hd hnz
-    obtain ⟨hdm, hdf⟩ := (hmem d).1 hd
-    have hd0 := hne d hdf
-    by_cases h1 : P ^ E ∣ d
-    · simp only [if_pos h1]
-      intro h
-      have := hdP d h1
-      rw [h] at this
-      exact hPu (by rw [(mul_eq_left₀ hd0).1 this]; exact isUnit_one)
-    · by_cases h2 : P ^ E ∣ d * P
-      · simp only [if_neg h1, if_pos h2]
-        intro h
-        exact hPu (by rw [(mul_eq_left₀ hd0).1 h]; exact isUnit_one)
-      · exact absurd (by rw [ht0 d hdf h2, map_zero]) hnz
-  · intro d hd
-    obtain ⟨hdm, hdf⟩ := (hmem d).1 hd
-    rw [hmem]
-    by_cases h1 : P ^ E ∣ d
-    · simp only [if_pos h1]
-      refine ⟨hPm.of_mul_monic_right (by rw [hdP d h1]; exact hdm), ?_⟩
-      exact (Dvd.intro _ (hdP d h1)).trans hdf
-    · by_cases h2 : P ^ E ∣ d * P
-      · simp only [if_neg h1, if_pos h2]
-        exact ⟨hdm.mul hPm, hdPf d hdf h1⟩
-      · simp only [if_neg h1, if_neg h2]
-        exact ⟨hdm, hdf⟩
-  · intro d hd
-    obtain ⟨hdm, hdf⟩ := (hmem d).1 hd
-    by_cases h1 : P ^ E ∣ d
-    · simp only [if_pos h1]
-      rw [if_neg (hnot d hdf h1), if_pos (by rw [hdP d h1]; exact h1)]
-      exact hdP d h1
-    · by_cases h2 : P ^ E ∣ d * P
-      · simp only [if_neg h1, if_pos h2]
-        exact mul_div_cancel_right₀ d hP0
-      · simp only [if_neg h1, if_neg h2]
+open Polynomial OMA.S_mo_231873 UniqueFactorizationMonoid
 
 theorem solution' : ∀ (F : Type) [Field F] [Fintype F] (f a : F[X]), f ≠ 0 →
     f ∣ ∑ d ∈ monicDivisors f,
       (mu (f / d) : F[X]) * a ^ Nat.card (F[X] ⧸ Ideal.span {d}) := by
   intro F _ _ f a hf
   classical
-  rw [Finset.sum_congr rfl (fun d hd => by
-    rw [card_quot ((mem_monicDivisors hf d).1 hd).1.ne_zero])]
-  set N := UniqueFactorizationMonoid.normalizedFactors f with hN
-  have hirr : ∀ x ∈ N, Irreducible x := fun x hx =>
-    UniqueFactorizationMonoid.irreducible_of_normalized_factor x hx
-  have hmon : ∀ x ∈ N, x.Monic := fun x hx => by
-    rw [← UniqueFactorizationMonoid.normalize_normalized_factor x hx]
-    exact monic_normalize (hirr x hx).ne_zero
-  refine (UniqueFactorizationMonoid.prod_normalizedFactors hf).symm.dvd.trans ?_
+  have hmem : ∀ d, d ∈ monicDivisors f ↔ d.Monic ∧ d ∣ f := fun d => by
+    simp only [monicDivisors, Finset.mem_filter, Finset.mem_image, Finset.mem_univ, true_and,
+      and_iff_right_iff_imp]
+    refine fun h => ⟨fun i => d.coeff i, ?_⟩
+    rw [Fin.sum_univ_eq_sum_range fun i => C (d.coeff i) * X ^ i]
+    exact (as_sum_range_C_mul_X_pow' d (Nat.lt_succ_of_le (natDegree_le_of_dvd h.2 hf))).symm
+  set q := Fintype.card F with hq
+  have hc : ∀ g : F[X], g ≠ 0 → Nat.card (F[X] ⧸ Ideal.span {g}) = q ^ g.natDegree := fun g hg => by
+    have : Module.Finite F (F[X] ⧸ Ideal.span {g}) := (AdjoinRoot.powerBasis hg).finite
+    rw [Module.natCard_eq_pow_finrank (K := F), finrank_quotient_span_eq_natDegree,
+      Nat.card_eq_fintype_card]
+  rw [Finset.sum_congr rfl fun d hd => by rw [hc d ((hmem d).1 hd).1.ne_zero]]
+  refine (prod_normalizedFactors hf).symm.dvd.trans ?_
   rw [Finset.prod_multiset_count]
-  apply Finset.prod_dvd_of_coprime
-  · intro P hP Q hQ hPQ
-    rw [Finset.mem_coe, Multiset.mem_toFinset] at hP hQ
-    apply IsCoprime.pow
-    refine ((hirr P hP).coprime_iff_not_dvd).2 (fun h => hPQ ?_)
-    exact eq_of_monic_of_associated (hmon P hP) (hmon Q hQ)
-      ((hirr P hP).associated_of_dvd (hirr Q hQ) h)
-  · intro P hP
-    rw [Multiset.mem_toFinset] at hP
-    have hpos : 0 < N.count P := Multiset.count_pos.2 hP
-    have hm := UniqueFactorizationMonoid.emultiplicity_eq_count_normalizedFactors (hirr P hP) hf
-    rw [UniqueFactorizationMonoid.normalize_normalized_factor P hP] at hm
-    refine core a hf (hirr P hP) (hmon P hP) hpos ?_ ?_
-    · rw [pow_dvd_iff_le_emultiplicity, hm]
-    · have hlt : ¬ ((N.count P + 1 : ℕ) : ℕ∞) ≤ (N.count P : ℕ∞) := by
-        norm_cast
-        omega
-      rw [pow_dvd_iff_le_emultiplicity, hm]
-      exact hlt
+  have hN : ∀ x ∈ (normalizedFactors f).toFinset, Irreducible x ∧ x.Monic := fun x hx => by
+    rw [Multiset.mem_toFinset] at hx
+    have h := irreducible_of_normalized_factor x hx
+    exact ⟨h, normalize_normalized_factor x hx ▸ monic_normalize h.ne_zero⟩
+  refine Finset.prod_dvd_of_coprime (fun P hP Q hQ hPQ => ?_) fun P hP => ?_
+  · exact ((hN P hP).1.coprime_iff_not_dvd.2 fun h => hPQ <|
+      eq_of_monic_of_associated (hN P hP).2 (hN Q hQ).2 <|
+      (hN P hP).1.associated_of_dvd (hN Q hQ).1 h).pow
+  obtain ⟨hPi, hPm⟩ := hN P hP
+  rw [Multiset.mem_toFinset] at hP
+  have hP0 := hPi.ne_zero
+  have hm := emultiplicity_eq_count_normalizedFactors hPi hf
+  rw [normalize_normalized_factor P hP] at hm
+  obtain ⟨hE, hE1⟩ := emultiplicity_eq_coe.1 hm
+  have hE0 := Multiset.count_pos.2 hP
+  generalize Multiset.count P (normalizedFactors f) = E at hE hE1 hE0 ⊢
+  have hfd : ∀ d, d ∣ f → d * (f / d) = f := fun d hd =>
+    EuclideanDomain.mul_div_cancel' (ne_zero_of_dvd_ne_zero hf hd) hd
+  have F4 : ∀ d, d ∣ f → ¬ P ^ E ∣ d → P ∣ f / d := fun d hd h => by
+    by_contra hc
+    exact h (hPi.prime.pow_dvd_of_dvd_mul_right E hc ((hfd d hd).symm ▸ hE))
+  have hmul : ∀ d, d ∣ f → ¬ P ^ E ∣ d → P * d ∣ f := fun d hd h => by
+    rw [mul_comm, ← hfd d hd]
+    exact mul_dvd_mul_left d (F4 d hd h)
+  set B := (monicDivisors f).filter fun d => ¬ P ^ E ∣ d ∧ P ^ E ∣ P * d
+  rw [← Finset.sum_subset (s₁ := B.image (P * ·) ∪ B), Finset.sum_union,
+    Finset.sum_image (mul_right_injective₀ hP0).injOn, ← Finset.sum_add_distrib]
+  · refine Finset.dvd_sum fun d hd => ?_
+    obtain ⟨hdS, hnd, hdP⟩ := Finset.mem_filter.1 hd
+    obtain ⟨hdm, hdf⟩ := (hmem d).1 hdS
+    have hd0 := hdm.ne_zero
+    obtain ⟨h, hh⟩ := F4 d hdf hnd
+    have hf' : P * d * h = f := by rw [mul_comm P, mul_assoc, ← hh, hfd d hdf]
+    have h2 : f / (P * d) = h := by rw [← hf', mul_div_cancel_left₀ _ (mul_ne_zero hP0 hd0)]
+    have hh0 : h ≠ 0 := right_ne_zero_of_mul (hf' ▸ hf)
+    have hPh : ¬ P ∣ h := fun hc => hE1 (hf' ▸ pow_succ P E ▸ mul_dvd_mul hdP hc)
+    have hmu : mu (P * h) = -mu h := by
+      simp only [mu, squarefree_mul_iff, (hPi.coprime_iff_not_dvd.2 hPh).isRelPrime, hPi.squarefree, true_and,
+        normalizedFactors_mul hP0 hh0, normalizedFactors_irreducible hPi,
+        Multiset.card_add, Multiset.card_singleton, pow_add]
+      split_ifs <;> ring
+    have hPa : P ∣ a ^ q ^ P.natDegree - a := by
+      have := Fact.mk hPi
+      have := (AdjoinRoot.powerBasis hP0).finite
+      have := Module.finite_of_finite F (M := AdjoinRoot P)
+      let := Fintype.ofFinite (AdjoinRoot P)
+      rw [← AdjoinRoot.mk_eq_mk, map_pow, ← show Fintype.card (AdjoinRoot P) = q ^ P.natDegree from
+        Fintype.card_eq_nat_card.trans (hc P hP0), FiniteField.pow_card]
+    have h3 := natDegree_le_of_dvd hdP (mul_ne_zero hP0 hd0)
+    rw [natDegree_pow, natDegree_mul hP0 hd0] at h3
+    have h4 : d.natDegree < q ^ d.natDegree := Nat.lt_pow_self Fintype.one_lt_card
+    have h5 : E ≤ q ^ d.natDegree := by nlinarith [hPi.natDegree_pos]
+    have h1 := map_sub (FiniteField.frobeniusAlgHom F F[X] ^ d.natDegree) (a ^ q ^ P.natDegree) a
+    simp only [AlgHom.coe_pow, FiniteField.coe_frobeniusAlgHom, pow_iterate, ← hq, ← pow_mul,
+      ← pow_add] at h1
+    rw [h2, hh, natDegree_mul hP0 hd0, hmu, Int.cast_neg, neg_mul, ← sub_eq_add_neg, ← mul_sub, ← h1]
+    exact dvd_mul_of_dvd_right ((pow_dvd_pow P h5).trans (pow_dvd_pow_of_dvd hPa _)) _
+  · exact Finset.disjoint_left.2 fun x hx h => by
+      obtain ⟨y, hy, rfl⟩ := Finset.mem_image.1 hx
+      exact (Finset.mem_filter.1 h).2.1 (Finset.mem_filter.1 hy).2.2
+  · refine Finset.union_subset (Finset.image_subset_iff.2 fun d hd => ?_) (Finset.filter_subset _ _)
+    obtain ⟨hdS, hnd, -⟩ := Finset.mem_filter.1 hd
+    obtain ⟨hdm, hdf⟩ := (hmem d).1 hdS
+    exact (hmem _).2 ⟨hPm.mul hdm, hmul d hdf hnd⟩
+  · intro x hx hxB
+    obtain ⟨hxm, hxf⟩ := (hmem x).1 hx
+    have hxP : ¬ P ^ E ∣ P * x := fun h => hxB <| by
+      rw [Finset.mem_union, Finset.mem_image]
+      by_cases h1 : P ^ E ∣ x
+      · obtain ⟨y, rfl⟩ := (dvd_pow_self P hE0.ne').trans h1
+        exact .inl ⟨y, Finset.mem_filter.2 ⟨(hmem y).2 ⟨hPm.of_mul_monic_left hxm,
+          (dvd_mul_left y P).trans hxf⟩,
+          fun h2 => hE1 (pow_succ' P E ▸ (mul_dvd_mul_left P h2).trans hxf), h1⟩, rfl⟩
+      · exact .inr (Finset.mem_filter.2 ⟨hx, h1, h⟩)
+    obtain ⟨h, hh⟩ := F4 x hxf fun h => hxP (h.mul_left P)
+    have : P ∣ h := by_contra fun hc => hxP <| hPi.prime.pow_dvd_of_dvd_mul_right E hc <| by
+      rwa [mul_comm P, mul_assoc, ← hh, hfd x hxf]
+    simp [show mu (f / x) = 0 from if_neg fun hs => hPi.not_isUnit (hs P (hh ▸ mul_dvd_mul_left P this))]
 
 end OMA.P_mo_231873
 
