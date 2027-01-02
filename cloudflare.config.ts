@@ -220,6 +220,10 @@ export default defineConfig({
       // copy, and "0" would leave the site without a stored list. One log line as before: { event: "lean_solved", ... }, its `why`
       // "ok", or "parts_only" once the one copy is no longer stored.
       LIST_PARTS: bindings.text("1"),
+      // An answer about one problem (its page, its brief, /api/problems/<id>, MCP) reads its rows of the steps, the solved list and the stats
+      // from slices cut in each data centre out of the copies it holds (lib/nearslices.ts, 2 Jan 2027), not about 39 MB of text each time:
+      // the same rows of the same copies, never older. Nothing is stored in KV, and the desk does not read them. "0": as before.
+      NEAR_SLICES: bindings.text("1"),
       // The minute job without the full merges (lib/db.ts leanAlone, 2 Jan 2027). They read both lists whole and then the whole ledger,
       // about 480 MB where an isolate has 128, so every run ended out of memory right after the lean step, and the list was up to 12
       // minutes old. "1", and only with LEAN_STATS, LEAN_SOLVED, LIST_PARTS, LIVE_COPY, PROFILE_COPIES and PROFILE_SLICES_LATE on (the
