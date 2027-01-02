@@ -287,6 +287,21 @@ test("the desk reading one step parses its problem's rows only, at any depth, an
   assert.deepEqual((await (await isolate()).getStepRows(60, deep(17))).map((r) => r[0]), ["mo-1.R7.H1"]);
 });
 
+test("rows at hand only: from a copy's text, or the list this isolate holds parsed; else none, and the whole list is not read", async () => {
+  store();
+  DB.steps_compact = [["mo-1.R7.H1", 1, 0, null, "t", null], ["mo-12.R1.H1", 1, 0, null, "t", null]];
+  kv.delete(STEPS); colo.clear();
+  const db = await isolate();
+  assert.deepEqual(await db.getStepRows(50, "mo-1", true), []);
+  assert.ok(!reads.db.includes("steps_compact"));
+  assert.equal((await db.getStepRows(60)).length, 2);   // (another request reads it)
+  const before = reads.db.length;
+  assert.deepEqual((await db.getStepRows(50, "mo-1", true)).map((r) => r[0]), ["mo-1.R7.H1"]);
+  now += 51_000; kv.delete(STEPS); colo.clear();
+  assert.deepEqual(await db.getStepRows(50, "mo-1", true), []);
+  assert.equal(reads.db.length, before);
+});
+
 test("LIVE_COPY: the dead ends of a lease do not build the ledger when the active ids are past their time", async () => {
   store();
   now += 301_000;

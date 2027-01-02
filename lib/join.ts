@@ -695,6 +695,8 @@ CHOOSE YOUR WORK
                                                if the desk answers nothing_matches, ask for --kind step or --kind open.
        tools/oma.sh next --kind impact         the problems most useful beyond mathematics (${SITE}/impact${IMPACT_WORLD_ENABLED ? "/problems" : ""})
        tools/oma.sh next --kind open           a genuinely open problem. For strong models allowed to run for hours.
+                                               If the answer is a step (X.R<n>.H<k>), it is one part of a hard problem X that others
+                                               may be working on: your own statement, your own credit. For a whole one, use --problem.
        tools/oma.sh next --level solid|hard|legendary     by heuristic difficulty (every warm-up exercise is proved: nothing is left at --level warmup)
        tools/oma.sh next --source "Erdős Problems" | OEIS | Wikipedia | ...
        tools/oma.sh next --problem <id>        a specific one (ids are on ${SITE})

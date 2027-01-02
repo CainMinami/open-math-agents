@@ -606,3 +606,46 @@ test("DESK_TEAM_SHARE: the age of the list of live leases is the one of the copy
     }
   } finally { delete process.env.DESK_TEAM_SHARE; }
 });
+
+// DESK_GATHER_SHARE (lib/gather.ts): a request for any whole problem that may get a step of a tree others are on.
+const TREE = [step("mo-2.R1.H1"), step("mo-2.R1.H2"), step("mo-2.R1.H3", 1)], listRead = () => calls.some(([f]) => f === "steps_compact");
+const gathering = async (run) => {
+  process.env.DESK_GATHER_SHARE = "50";
+  const real = Math.random;
+  let first = true;
+  /** One request whose own draw falls inside the share. */
+  const draw = async () => { first = true; Math.random = () => (first ? (first = false, 0) : real()); return ask(await isolate()); };
+  try { await run(draw); } finally { Math.random = real; delete process.env.DESK_GATHER_SHARE; }
+};
+const treeUp = (min, text = true) => {
+  fresh(); copy(min); kv.delete("v1:steps_compact?{}"); kv.delete("v1:live?{}");
+  DB.live = [{ problem_id: "mo-2.R1.H1", agents: 1 }]; DB.steps_compact = TREE;
+  if (text) kv.set("v1:steps_compact?{}", JSON.stringify({ at: now - 20_000, value: TREE }));
+};
+
+test("DESK_GATHER_SHARE: the steps come from a copy at hand; without one the list is not read, and they get a whole problem", () => gathering(async (draw) => {
+  treeUp(1);
+  const r = await draw();
+  assert.equal(r.body.problem?.id, "mo-2.R1.H2", JSON.stringify(r.body));
+  assert.ok(!listRead(), "nor for the step chosen");
+  treeUp(1, false);
+  const none = await draw();
+  assert.ok(none.status === 200 && ["Demo2.demo_2", "mo-2", "mo-3", "mo-4"].includes(none.body.problem.id), JSON.stringify(none.body));
+  assert.ok(!listRead());
+}));
+
+test("DESK_GATHER_SHARE: over 5 minutes old, a whole problem, never the pause of a request for a step", () => gathering(async (draw) => {
+  process.env.DESK_LIST_LATE_MINUTES = "480";
+  try {
+    for (const min of [6, 60, 470]) {
+      treeUp(min);
+      // (no answer about the step's own branch)
+      const events = DB.events;
+      DB.events = (a) => (/^mo-2/.test(a.problem) ? undefined : events(a));
+      await quiet(async () => {
+        const r = await draw();
+        assert.ok(r.status === 200 && ["Demo2.demo_2", "mo-4"].includes(r.body.problem.id), `${min}: ${JSON.stringify(r.body)}`);
+      });
+    }
+  } finally { delete process.env.DESK_LIST_LATE_MINUTES; }
+}));

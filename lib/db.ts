@@ -970,11 +970,18 @@ export async function getStepTree(parent: string, fresh = false, copiesOnly = fa
  * (each row replaced by its step), once per array: keeping the compact rows beside the steps cost the memory twice.
  *
  * near: an id. Its reader looks at that problem's steps only: when a copy within `ttl` is at hand as text, just those rows are
- * parsed (stepsNear), possibly none; else the whole list, as without it.
+ * parsed (stepsNear), possibly none; else the whole list, as without it. atHand: then never the whole list, which is read and parsed
+ * for nobody else here: only what this isolate already holds parsed, else no row.
  */
-export async function getStepRows(ttl = 600, near?: string): Promise<(StepRow | Step)[]> {
+export async function getStepRows(ttl = 600, near?: string, atHand = false): Promise<(StepRow | Step)[]> {
+  // (atHand: an old copy is not even read: its whole text would be fetched from KV, then thrown away)
+  if (atHand && Date.now() - await stepsCopyAt() >= ttl * 1000) return [];
   const some = near ? await stepsNear(near, ttl) : null;
   if (some && !some.empty) return some.rows;
+  if (near && atHand) {
+    const held = MEM.get(STEPS_COMPACT);
+    return held && Date.now() - held.at < ttl * 1000 && Array.isArray(held.value) ? rowsUnder(held.value as (StepRow | Step)[], near) : [];
+  }
   const rows = await safe<(StepRow | Step)[]>("steps_compact", {}, [], ttl);
   return Array.isArray(rows) ? rows : [];
 }

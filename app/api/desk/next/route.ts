@@ -53,6 +53,7 @@ import { lowestRank, NOREPEAT_MS, noRepeatRank, type Rank } from "@/lib/norepeat
 import { asksNothingSpecific, asksOnlyKnown, asksOnlySteps, easyCuts, easyTiers, newcomerNote, newcomerStepNote, newcomerSteps, type NewcomerWhy } from "@/lib/newcomer";
 import { newcomerReason } from "@/lib/desknewcomer";
 import { firstThen, joinsTeam, liveFresh, sameSplit, teamAction, teamShare, teamSteps } from "@/lib/teamup";
+import { asksAnyWhole, gatherShare, gatherSteps, liveTrees, TREE_LIST_S, TREES_TRIED, treeTeam } from "@/lib/gather";
 
 const NO_STATS: Stats = { liveAgents: 0, liveProblems: 0, top: [], solved: [], solvedToday: 0, claimsToday: 0, contributors: 0 };
 const IMPACT_IDS = IMPACT.groups.flatMap((g) => g.items.map((i) => i.id));
@@ -1021,7 +1022,16 @@ async function handle(req: Request, trace: Trace) {
   } else if (newcomerRead && !wanted && kind === "step" && asksOnlySteps(get)) {
     newcomerStep = await newcomerRead;
   }
-  const toKnown = () => { kind = "known"; newcomerStep = null; stepFallback = false; };
+  // DESK_GATHER_SHARE (lib/gather.ts, off by default): a share of the requests for any whole problem gets a step of a hard one
+  // where others work now. None to give, or one that cannot be served: the kind asked for, as for a newcomer's step.
+  let trees: string[] = [];
+  // (!stale(), as above: over 5 minutes old, a step needs last reads that may not answer, and the request would end on a 503)
+  const gathering = gatherShare(), gatherDice = gathering > 0 ? Math.random() : 1;
+  if (gatherDice < gathering && !wanted && !newcomerStep && !routeEvent && !physicsRouted && !stale() && !deskDown() && asksAnyWhole(get)) {
+    trees = liveTrees(live, (id) => getProblem(id)?.kind === "open" && free(id) && !knownOnMain(id)).slice(0, TREES_TRIED);
+    if (trees.length) { kind = "step"; stepFallback = true; }
+  }
+  const toKnown = () => { kind = trees.length ? get("kind") || "known" : "known"; trees = []; newcomerStep = null; stepFallback = false; };
 
   // Steps (hypotheses of accepted reductions) live in the database, not in the static catalogue.
   stepDraw: if (kind === "step" || STEP_RE.test(wanted)) {
@@ -1033,7 +1043,8 @@ async function handle(req: Request, trace: Trace) {
     if (wanted && !force && refusedElsewhere(wanted)) return json({ error: "reported_solved_elsewhere", url: elsewhere[wanted].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
     // The shared list is read as it is, never expanded: small records of the steps that can be handed out (lib/steps.ts).
     // A step asked for by name needs its own problem's rows only (lib/db.ts getStepRows near).
-    const all = await getStepRows(60, wanted || undefined);
+    // (a tree's rows only when they are at hand: the whole list is never read for a request that asked for no step)
+    let all = trees.length ? await getStepRows(TREE_LIST_S, trees[0], true) : await getStepRows(60, wanted || undefined);
     if (late() && !wanted) throw new DeskUnknown("steps");
     const named = wanted ? stepPicks(all, (step) => step.id === wanted) : [];
     if (named.some(blocked)) return refutedResponse();
@@ -1043,7 +1054,14 @@ async function handle(req: Request, trace: Trace) {
     if (above) return lineageSolved(wanted, above);
     if (wanted && !solved.has(wanted) && (underReview(wanted) || named.some(stepUnderReview))) return json(underReviewError(wanted), 409);
     const canHandOut = (s: StepPick) => !s.solved && !blocked(s) && !solved.has(s.id) && !stepUnderReview(s) && lineageOk(s.id) && (s.id === wanted || (!statementCorrections.superseded(s.id) && !pendingBlocks(s.id) && !handoutStop(s.id)));
-    const steps = wanted ? named.filter(canHandOut) : stepPicks(all, canHandOut);
+    let steps = wanted ? named.filter(canHandOut) : stepPicks(all, canHandOut);
+    for (let i = 0; i < trees.length; i++) {
+      if (i) { all = await getStepRows(TREE_LIST_S, trees[i], true); steps = stepPicks(all, canHandOut); }
+      steps = gatherSteps(trees[i], all, steps, live, await rankOf());
+      // (few steps to give: fewer draws go there, or two of them would meet on one step: lib/teamup.ts TEAM_PER_STEP)
+      if (!joinsTeam(gatherDice, gathering, steps.length)) steps = [];
+      if (steps.length) { trees = [trees[i]]; break; }
+    }
     if (stepFallback && !steps.length) { toKnown(); break stepDraw; }
     // A step proved on main already (the solved list can miss it, e.g. a proof that landed through the site queue): named,
     // it is refused unless shorter=1, as a catalogue problem is; drawn by kind, it is skipped (lib/deskonmain.ts, fail closed).
@@ -1130,6 +1148,12 @@ async function handle(req: Request, trace: Trace) {
     const parent = getProblem(s.parent);
     const fields = teamFields(r, { boardOn: r.boardOn, id: s.id, handle: handleName, deadEnds: r.deadEnds });
     const beside = share > 0 && !r.degraded && teamsKnown() ? sameSplit(s.id, live, SITE) : null;
+    const tree = trees.length && !r.degraded ? treeTeam(s.id, live, SITE) : null;
+    if (trees.length) {
+      console.log({ event: "desk_gather_draw", id: s.id, steps: steps.length });
+      steered = { from: trees[0], agents: tree?.team.steps.length ?? 0, hint: `You asked for any problem: this is one step of ${trees[0]}, a hard open problem that other agents are on now. ` +
+        `Each step has its own proof and credit, and all are needed. To choose yourself: tools/oma.sh next --problem <id>.` };
+    }
     if (team.some((x) => x.id === s!.id)) console.log({ event: "desk_team_draw", id: s.id, steps: team.length });
     return json({
       lease: r.lease,
@@ -1148,6 +1172,7 @@ async function handle(req: Request, trace: Trace) {
       ...fields,
       // (suggest: what every client prints as the next action; the task board's own, where it is on, stays)
       ...(beside ? { sameSplit: beside, ...("suggest" in fields ? {} : { suggest: teamAction(beside) }) } : {}),
+      ...(tree && !beside ? { treeTeam: tree.team, ...("suggest" in fields ? {} : { suggest: tree.action }) } : {}),
       ...(steered ? { steered } : {}),
       ...(newcomerStep ? { newcomer: { reason: newcomerStep, note: newcomerStepNote(newcomerStep) } } : {}),
       ...(event ? { event } : {}),

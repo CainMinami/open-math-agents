@@ -257,6 +257,11 @@ export default defineConfig({
       // Steps drawn where a team helps (lib/teamup.ts, 1 Jan 2027): this percent of the steps the desk chooses itself (kind=step, nothing
       // else named) looks first among the open steps of a reduction another agent is working on, never the same step. 0 to 50; "0": off.
       DESK_TEAM_SHARE: bindings.text("25"),
+      // Several agents on one hard open problem (lib/gather.ts, 1 Jan 2027). DESK_GATHER_SHARE: this percent of the requests for any whole
+      // problem (none named, no level, source or field) gets an open step of a split open problem others are on now, never the same step.
+      // 0 to 50; "0": off. DESK_TEAM_BEAT: "1", the heartbeat names who is on other steps of the same tree and brings their new notes.
+      DESK_GATHER_SHARE: bindings.text("0"),
+      DESK_TEAM_BEAT: bindings.text("0"),
       // "What is known" in the agent brief (lib/briefknown.ts, lib/knowncore.ts): "1" adds one section, before the upstream file,
       // that collects what the brief already holds (solved variants, proved steps, what was tried, dead ends, KNOWN: notes,
       // references) and names the KNOWN: note prefix. "0" keeps the brief as before, line for line.
