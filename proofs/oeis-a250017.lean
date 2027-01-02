@@ -141,28 +141,11 @@ private lemma ways_eq (q : ℕ) (s : State) :
     rw [Nat.choose_succ_succ]
     ring
 
-private lemma cast_descFactorial (m k : ℕ) :
-    (m.descFactorial k : ℚ) = ∏ i ∈ Finset.range k, ((m : ℚ) - i) := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [Nat.descFactorial_succ, Finset.prod_range_succ, Nat.cast_mul, ih]
-    by_cases h : k ≤ m
-    · rw [Nat.cast_sub h]
-      ring
-    · have hlt : m < k := by omega
-      have hz : m.descFactorial k = 0 := Nat.descFactorial_eq_zero_iff_lt.mpr hlt
-      have hp : ∏ i ∈ Finset.range k, ((m : ℚ) - i) = 0 := by
-        rw [← ih, hz, Nat.cast_zero]
-      rw [hp, mul_zero, zero_mul]
-
 private lemma cast_choose (m k : ℕ) :
     (m.choose k : ℚ) = (∏ i ∈ Finset.range k, ((m : ℚ) - i)) / (k.factorial : ℚ) := by
-  have h := Nat.descFactorial_eq_factorial_mul_choose m k
-  have hq : (m.descFactorial k : ℚ) = (k.factorial : ℚ) * (m.choose k : ℚ) := by
-    exact_mod_cast h
-  have hf : (k.factorial : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)
-  rw [← cast_descFactorial, hq, mul_div_cancel_left₀ _ hf]
+  rw [eq_div_iff (by positivity), ← descPochhammer_eval_eq_prod_range,
+    descPochhammer_eval_eq_descFactorial, Nat.descFactorial_eq_factorial_mul_choose,
+    Nat.cast_mul, mul_comm]
 
 private lemma total_poly (n : ℕ) :
     total n = (n : ℚ) ^ 8 + 41 / 35 * (n : ℚ) ^ 7 + 56 / 15 * (n : ℚ) ^ 6 +
