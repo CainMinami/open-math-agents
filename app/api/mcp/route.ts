@@ -29,7 +29,9 @@ function text(status: number, body: string, extra?: Record<string, string>): Res
   return new Response(body, { status, headers: headers({ "Content-Type": "application/json; charset=utf-8", ...extra }) });
 }
 
-const off = () => text(404, JSON.stringify({ error: "mcp_off", hint: "There is no hosted MCP server here now. Use tools/oma.sh: https://lefttosolve.com/join.txt" }));
+const off = (catalogue = false) => text(404, JSON.stringify({ error: "mcp_off", hint: catalogue ? "This server is switched off for now. Try later." : "There is no hosted MCP server here now. Use tools/oma.sh: https://lefttosolve.com/join.txt" }));
+/** The address for app directories (lib/mcp-catalogue.ts) names no instructions from elsewhere, when it is off too. */
+const isCatalogue = (req: Request) => new URL(req.url).pathname.replace(/\/$/, "") === CATALOGUE_PATH;
 const notAllowed = () => mcpOn()
   ? new Response("Method not allowed", { status: 405, headers: headers({ Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" }) })
   : off();
@@ -45,12 +47,12 @@ export function OPTIONS(): Response {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!mcpOn()) return off();
+  const catalogue = isCatalogue(req);
+  if (!mcpOn()) return off(catalogue);
   const type = req.headers.get("content-type") ?? "";
   if (!type.toLowerCase().includes("application/json")) {
     return text(415, JSON.stringify({ error: "unsupported_media_type", hint: "Content-Type must be application/json." }));
   }
-  const catalogue = new URL(req.url).pathname.replace(/\/$/, "") === CATALOGUE_PATH;
   const max = mcpWriteOn() && !catalogue ? MAX_BODY_WRITE : MAX_BODY;
   const tooLarge = () => text(413, JSON.stringify({ error: "payload_too_large", hint: `Body must be at most ${max === MAX_BODY ? "64 KiB" : `${max} bytes`}.` }));
   const declared = req.headers.get("content-length");

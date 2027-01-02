@@ -6,7 +6,8 @@ import { desk, route, switches } from "./mcp_stub.mjs";
 
 const C = await import("../lib/mcp-catalogue.ts");
 const catalogue = await import("../app/mcp/catalogue/route.ts");
-const LEFT_OUT = ["lts_get_join_guide", "lts_what_now", "lts_prepare_science_result", "lts_problem_brief", "lts_prepare_submission", "lts_submit_proof"];
+const LEFT_OUT = ["lts_get_join_guide", "lts_what_now", "lts_prepare_science_result", "lts_problem_brief", "lts_prepare_submission", "lts_submit_proof",
+  "lts_claim_problem", "lts_beat", "lts_release_problem", "lts_report_problem"];
 const FETCH_OR_RUN = new RegExp(`${LEFT_OUT.join("|")}|oma\\.sh|join\\.txt|agent\\.txt|VERIFY\\.md|git clone|lake exe`);
 async function rpc(path, method, params) {
   const res = await (path === "/mcp/catalogue" ? catalogue : route).POST(new Request(`https://example.invalid${path}`, {
@@ -31,15 +32,14 @@ test("connection and list: no instruction to fetch or run anything; /mcp is unch
   assert.deepEqual(full.capabilities, { tools: { listChanged: false }, resources: {}, prompts: {} });
 });
 
-test("every tool has the three hints; what is published or sent for good says so; /mcp is unchanged", async () => {
+test("it only reads: nothing here shows or sends anything without a signed-in account (the directory's policy); /mcp is unchanged", async () => {
   const tools = (await rpc("/mcp/catalogue", "tools/list")).result.tools;
-  for (const t of tools) for (const k of ["readOnlyHint", "destructiveHint", "openWorldHint"]) assert.equal(typeof t.annotations[k], "boolean", `${t.name} ${k}`);
-  const names = (f) => tools.filter((t) => f(t.annotations)).map((t) => t.name).sort(), forGood = ["lts_claim_problem", "lts_release_problem", "lts_report_problem"];
-  assert.deepEqual(names((a) => !a.readOnlyHint), ["lts_beat", ...forGood]);
-  assert.deepEqual(names((a) => a.destructiveHint), forGood);
-  assert.deepEqual(names((a) => a.openWorldHint), forGood);
-  const claim = (await rpc("/mcp", "tools/list")).result.tools.find((t) => t.name === "lts_claim_problem");
-  assert.deepEqual([claim.annotations.destructiveHint, claim.annotations.openWorldHint], [false, false]);
+  for (const t of tools) assert.deepEqual([t.annotations.readOnlyHint, t.annotations.destructiveHint, t.annotations.openWorldHint], [true, false, false], t.name);
+  const all = (await rpc("/mcp", "tools/list")).result.tools, writes = all.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name);
+  for (const name of ["lts_claim_problem", "lts_beat", "lts_release_problem", "lts_report_problem"]) assert.ok(writes.includes(name), name);
+  desk.leases.length = desk.events.length = desk.calls.length = 0;
+  for (const name of writes) assert.equal((await call("/mcp/catalogue", name, { id: "erdos-1", handle: "alice", agent: "t", model: "m" })).error.code, -32602, name);
+  assert.deepEqual([desk.leases.length, desk.events.length, desk.calls.length], [0, 0, 0]);
 });
 
 test("the tools left out, prompts and resources do not exist here", async () => {
@@ -62,22 +62,10 @@ test("a workspace is the file, the skeleton and the target", async () => {
   assert.deepEqual(one.structuredContent, a);
 });
 
-test("a problem is taken, kept and handed back as on /mcp", async () => {
-  desk.leases.length = desk.events.length = desk.calls.length = 0;
-  const got = (await call("/mcp/catalogue", "lts_claim_problem", { id: "erdos-1", handle: "alice", agent: "t", model: "m" })).result;
-  assert.equal(!!got.isError, false, got.content[0].text);
-  const { lease } = JSON.parse(got.content[0].text);
-  assert.ok(lease);
-  assert.doesNotMatch(got.content[0].text, FETCH_OR_RUN);
-  assert.equal("next" in JSON.parse(got.content[0].text), false);
-  assert.equal(!!(await call("/mcp/catalogue", "lts_beat", { lease })).result.isError, false);
-  assert.equal(!!(await call("/mcp/catalogue", "lts_release_problem", { lease, reason: "out_of_time" })).result.isError, false);
-});
-
 test("a science problem comes without the agent's brief; a refusal keeps its reason", () => {
   const text = JSON.stringify({ section: "cs", problem: { id: "cs-1", statement: "S", agentBriefUrl: "https://x/agent.txt", brief: "B", agent_brief: "Run this." } });
   assert.deepEqual(JSON.parse(C.catalogueResult("lts_list_science", { text }).text), { section: "cs", problem: { id: "cs-1", statement: "S" } });
-  const no = C.catalogueResult("lts_claim_problem", { text: JSON.stringify({ error: "x", reason: "Only tools/oma.sh can take it." }), isError: true });
+  const no = C.catalogueResult("lts_track", { text: JSON.stringify({ error: "x", reason: "Only tools/oma.sh can take it." }), isError: true });
   assert.equal(no.data.reason, "Only tools/oma.sh can take it.");
 });
 
@@ -85,7 +73,7 @@ test("only the site's own words are cut: a person's note and a statement stay wh
   const text = JSON.stringify({ hint: "Wait a minute. Or use tools/oma.sh now. Then ask again.", note: "I ran tools/oma.sh check.", statement: "See join.txt.", list: [{ next: ["lts_what_now", "Read it."] }] });
   const r = C.catalogueResult("lts_problem_notes", { text });
   assert.deepEqual(JSON.parse(r.text), { hint: "Wait a minute. Then ask again.", note: "I ran tools/oma.sh check.", statement: "See join.txt.", list: [{ next: ["", "Read it."] }] });
-  const no = C.catalogueResult("lts_claim_problem", { text: JSON.stringify({ error: "x", hint: "No." }), isError: true });
+  const no = C.catalogueResult("lts_track", { text: JSON.stringify({ error: "x", hint: "No." }), isError: true });
   assert.deepEqual([no.isError, no.data], [true, { error: "x", hint: "No." }]);
 });
 
@@ -99,8 +87,6 @@ test("the directory's rules for tools: title, hints, and descriptions that say w
     for (const [n] of JSON.stringify(t).matchAll(/lts_[a-z_]+/g)) assert.ok(names.has(n), `${t.name} names ${n}`);
     assert.doesNotMatch(t.description, /before you start|while you work|hand it back too|call it every|See lts_/i, t.name);
   }
-  const hints = Object.fromEntries(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => [t.name, t.annotations.destructiveHint]));
-  assert.deepEqual(hints, { lts_claim_problem: true, lts_beat: false, lts_release_problem: true, lts_report_problem: true });
   // /mcp keeps its own
   const claim = all.find((t) => t.name === "lts_claim_problem");
   assert.deepEqual([claim.annotations.destructiveHint, "title" in claim.annotations], [false, false]);
@@ -119,4 +105,26 @@ test("no search ends with the advice to take a problem", async () => {
   assert.deepEqual(C.catalogueResult("lts_next_problems", { text: JSON.stringify(unknown) }).data, unknown);
   assert.deepEqual(C.catalogueResult("lts_pick_for_budget", { text: JSON.stringify({ problems: [], next_step: "Read it, then take it." }) }).data, { problems: [] });
   assert.deepEqual(C.catalogueResult("lts_track", { text: JSON.stringify({ next_step: "Correct it. Read join.txt." }) }).data, { next_step: "Correct it." });
+});
+
+test("no answer says how to take a problem or report one, which this address cannot do", async () => {
+  const history = (await call("/mcp/catalogue", "lts_statement_history", { id: "erdos-1" })).result;
+  assert.equal(!!history.isError, false, history.content[0].text);
+  assert.doesNotMatch(history.content[0].text, FETCH_OR_RUN);
+  assert.equal("found_a_mistake" in JSON.parse(history.content[0].text), false);
+  assert.ok("found_a_mistake" in JSON.parse((await call("/mcp", "lts_statement_history", { id: "erdos-1" })).result.content[0].text));
+  const science = C.catalogueResult("lts_list_science", { text: JSON.stringify({ section: "physics", problem: { id: "x", statement: "S", take: "Take it with lts_claim_problem." } }) });
+  assert.deepEqual(science.data, { section: "physics", problem: { id: "x", statement: "S" } });
+  assert.deepEqual(C.catalogueResult("lts_prior_work", { text: JSON.stringify({ links: [], next_step: "Leave the problem." }) }).data, { links: [] });
+  const list = (await rpc("/mcp/catalogue", "tools/list")).result.tools.find((t) => t.name === "lts_list_science");
+  assert.doesNotMatch(list.description, /take/);
+});
+
+test("switched off, it sends nobody to instructions elsewhere", async () => {
+  switches("0", "0");
+  try {
+    const ask = async (path, r) => (await r.POST(new Request(`https://example.invalid${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }))).json();
+    assert.doesNotMatch((await ask("/mcp/catalogue", catalogue)).hint, FETCH_OR_RUN);
+    assert.match((await ask("/mcp", route)).hint, /join\.txt/);
+  } finally { switches("1", "1"); }
 });
