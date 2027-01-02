@@ -58270,6 +58270,70 @@
     "guiwi"
    ],
    "issue": 272464
+  },
+  "mo-51099": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/51099",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-51099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-51099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272664"
+   ],
+   "reason": "Community review (issue 272664): The MathOverflow post asks whether there is a good notion of an Sd/Ex adjunction for sSet/S equipped with the contravariant model structure for an arbitrary simplicial set S, remarking as background that the naive pullback Ex_S(p) = S x_{Ex(S)} Ex(X) is doomed to fail due to asymmetry and lack of completeness. The Lean formalization neither constructs a contravariant Sd/Ex adjunction nor proves none exists, proving only the four elementary background observations over Delta^1 while fabricating an extra quoted question in its header docstring. - Source post: https://mathoverflow.net/questions/51099 - Quoted main question: \"Is there a good notion of an $Sd/Ex$ adjunction for $sSet/S$ equipped with the contravariant model structure (cofibrations are monomorphisms and fibrant objects are right fibrations over $S$) for an arbitrary simplicial set $S$? (Note: This is in the unmarked case.)\" - Asker's background remark: \"It seems to me that any sort of naive way of doing this (for instance, by pulling back the results in $sSet$ ... $Ex_S(p):=S\\times_{Ex(S)} Ex(X) \\to S$ ...) is doomed to fail, since it does not incorporate the asymmetry of the model structure ... The definition of the con…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 272664
+  },
+  "mo-53898": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/53898",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-53898.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-53898.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272745"
+   ],
+   "reason": "Community review (issue 272745): The MathOverflow post asks three questions about a smooth manifold $M$ of dimension $ 8$, a cohomology class $q \\in H^3(M, \\mathbb{R})$ represented by a nonvanishing 3-form $w$, and the induced map $v : M \\to S$ into the moduli space $S$ of alternating trilinear forms: whether $q$ determines $v$ up to homotopy, whether $S$ has interesting cohomology, and how $q$ relates to $v^* H(S)$. Instead, `statements/mo-53898.lean` omits smooth manifolds, differential forms, homotopy, cohomology, and characteristic classes entirely, proving only the motivating background remark that for $n \\ge 9$ the orbit space $\\mathrm{GL}(n, \\mathbb{R}) \\backslash \\Lambda^3(\\mathbb{R}^n)^*$ is infinite. Source: https://mathoverflow.net/questions/53898 In the full live post (0 answers), the asker poses: \"1) Does $q$ determines this map up to homotopy?\", \"2) Does $S$ has interesting cohomology?\", and \"3) What relation exists between $q$ and the $v^* H(S)$, viewed as characteristic classes classes of some sort.\" Only in the closing motivational paragraph explaining why dimension $ 8$ was chosen does the asker note: \"by dimension $9$, a simple dimension count will guarantee that one gets an infinite moduli spac…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 272745
+  },
+  "mo-56814": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/56814",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-56814.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-56814.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272754"
+   ],
+   "reason": "Community review (issue 272754): The MathOverflow post asks whether there exists a cohomology theory for real algebraic and real semialgebraic varieties, and whether there is a comparison theorem between algebraic and analytic cohomology analogous to Serre's GAGA theorem. As its own docstring admits, `statements/mo-56814.lean` ignores the question entirely and instead formalizes only an illustrative remark from a comment: that $x^2 + y^2 + z^2 = 0$ has no nonzero real solution and that its nonzero complex solutions up to scaling biject with $\\mathbb{P}^1(\\mathbb{C})$ via an explicit map `phi`. Source: https://mathoverflow.net/questions/56814 Verbatim source quotes (0 answers): \"Firstly, I'm wondering if there is a cohomology for real algebraic varieties and real semialgebraic varieties?\" and \"Given that there is such a cohomology, has there be a comparison of the algebraic cohomology and the analytic cohomology, in analogy to GAGA's theorem?\" The formalized conic comes from Kevin Buzzard's comment-142522 (2011-02-27): \"consider the conic in projective two-space defined by $x^2+y^2+z^2=0$. This has no real points, but its complex points are isomorphic to the projective line\". Lines 24-25 of `statements/mo-56814.lea…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 272754
+  },
+  "mo-60836": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/60836",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-60836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-60836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272789"
+   ],
+   "reason": "Community review (issue 272789): The MathOverflow post asks whether a free group F of finite rank r 1 admits a basis refining the lower central series in which every element g in F has a finite expression. The Lean formalization omits this question completely and states only a single background example identity `(a * b)^3 = a^3 * b^3 * [b, a]^3 * g₃` modulo `γ₃` in the free group of rank 2. - Source post: https://mathoverflow.net/questions/60836 - Quoted source question: \"Question. Is it possible to choose some basis for $F$ which refines the lower central series and in which the expression for every $g\\in F$ is finite?\" - Quoted background example: \"Example. If $F=\\langle a,b \\rangle$ and $g=(ab)^3$ then $g=a^3b^3[b,a]^3g_3$.\" - Formal statement in `statements/mo-60836.lean` (`OMA.S_mo_60836.main`): proves only `∃ g₃ ∈ (⊤ : Subgroup (FreeGroup (Fin 2))).lowerCentralSeries 2, (a * b) ^ 3 = a ^ 3 * b ^ 3 * [b, a] ^ 3 * g₃` for the two commutator conventions, and its own header docstring admits \"its question (whether a basis refining the lower central series exists in which every element has a finite expression) are not stated.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-6083…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 272789
   }
  },
  "known": {
@@ -121306,6 +121370,56 @@
     "eltociear"
    ],
    "issue": 272506
+  },
+  "mo-501035": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/501035",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-501035.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-501035.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272549"
+   ],
+   "reason": "Community review (issue 272549): The MathOverflow question https://mathoverflow.net/questions/501035 was already answered with the exact if-and-only-if characterization and proof in a comment by Jason Starr on Sep 30, 2025 (the day it was posted). `statements/mo-501035.lean` formalizes this exact characterization (for `d = 1` over an algebraically closed field of characteristic 0, adding the explicit `d = 2` guard since the source assumes `X^∨` is a hypersurface): every plane section through `L = {z = w = 0}` is singular iff `d = 2` and `F` vanishes on `L`. Verbatim comment by Jason Starr (Sep 30, 2025): \"That happens if and only if the line that is the base locus of the pencil of tangential hyperplanes is contained in the smooth surface. Otherwise blow up along the intersection of your surface and that line, and then use Sard’s theorem / generic smoothness to deduce that a general fiber of the induced morphism to the base of the pencil is a smooth curve.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-501035.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-501035.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 272549
+  },
+  "mo-503410": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/503410",
+    "https://doi.org/10.1007/S002220050168",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-503410.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-503410.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272556"
+   ],
+   "reason": "Community review (issue 272556): The MathOverflow post does not pose an open problem: it quotes Proposition 3.9 and its proof verbatim from Mladen Bestvina and Noel Brady's 1997 paper *Morse theory and finiteness properties of groups* (*Inventiones Mathematicae* 129, 445-470) and asks only for pedagogical clarification of the proof steps. `statements/mo-503410.lean` directly formalizes that already-published Proposition 3.9 and its proof steps (Cayley 2-complex, equivariant 1-skeleton maps, and attaching finitely many $H$-orbits of 2-cells to extend $\\beta$ and build the homotopy $\\tilde{F}$) in a combinatorial 2-complex model. Source: https://mathoverflow.net/questions/503410 Published paper (DOI): https://doi.org/10.1007/S002220050168 Verbatim opening of the MO post: \"The following proposition and proof is given in Bestvina and Brady's \\\"Morse theory and finiteness properties of groups\\\".\" The post then quotes Proposition 3.9 and its proof in full and asks: \"I'm having some trouble understanding it. First how are $\\alpha$ and $\\beta$ constructed? After that, I don't get how attatching cells to $Y$ makes $\\beta$ extendable. I also don't get how to construct $\\tilde{F}$.\" Comments 1311715 and 1311716 (Corentin B,…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 272556
+  },
+  "mo-61040": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/61040",
+    "https://mathoverflow.net/questions/61040#comment153395_61040",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-61040.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-61040.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/272792"
+   ],
+   "reason": "Community review (issue 272792): The MathOverflow post asks whether one can compute the integral first Chern class of a flat line bundle (or flat complex vector bundle) on a Riemann surface of genus g = 2 from its holonomy group, noting that c_1 vanishes rationally by Chern-Weil theory. This exact question was already completely answered in a 2011 comment on the post by Donu Arapura, observing that H^2(X; Z) is torsion-free for a Riemann surface so rational vanishing forces c_1 = 0 integrally — the exact coboundary vanishing formalized in `statements/mo-61040.lean`. - Source post: https://mathoverflow.net/questions/61040 - Settling comment by Donu Arapura (Apr 8, 2011): https://mathoverflow.net/questions/61040#comment153395_61040 - Verbatim comment quote: \"For one of your questions, the answer is simple. The second integral cohomology of Riemann surface is torsion free, so if $c_1$ vanishes rationally, it vanishes. This applies to flat bundles.\" - Formal statement in `statements/mo-61040.lean` (`OMA.S_mo_61040.main`): for `g ≥ 2`, `ρ : Surface g →* Circle`, and any lift `θ : Surface g → ℝ` with `Circle.exp (θ x) = ρ x`, proves the integral winding 2-cocycle `(θ x + θ y - θ (x * y)) / (2π)` is a coboundary `n x + n…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 272792
   }
  },
  "checked": {
