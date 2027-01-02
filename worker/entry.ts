@@ -180,9 +180,19 @@ function eligible(req: Request, url: URL): boolean {
 // stored copy, and the same render when there is none. The visitor's address bar keeps them (nothing is redirected). Only these
 // names, written this way; any other query (?page=, ?q=, ?window=…) is part of the key as before.
 const TAG = /^(?:utm_[a-z_]{1,24}|fbclid|gclid|gbraid|wbraid|dclid|msclkid|twclid|ttclid|igshid|li_fat_id|mc_cid|mc_eid|yclid|srsltid|_hsenc|_hsmi)$/;
-function untagged(url: URL): URL | null {
+// The switch of what follows for profiles, of rscKeyId and of problemReader (cloudflare.config.ts). Anything but "1": as before 2 Jan 2027, all three.
+const problemsShared = (env: unknown) => (env as { SHARED_PROBLEMS?: string } | null)?.SHARED_PROBLEMS === "1";
+// A profile reads the names of PROFILE_READS only (lib/profileHistory.ts ProfileQuery; tests/shared-problems.test.mjs compares them). Any other
+// plain name goes the same way: on 2 Jan 2027 one program asked for one profile 460 times an hour and not one of them found the stored copy,
+// each a full render (about 0.7 s of CPU). A name written any other way (%, +, brackets) is kept: the page decides.
+const PROFILE_READS = new Set(["submissions", "proofs", "activity", "notes", "status", "credit", "event", "kind", "days", "q", "tab"]);
+function untagged(url: URL, env: unknown): URL | null {
   if (url.search.length < 2) return null;
-  const pairs = url.search.slice(1).split("&"), kept = pairs.filter((p) => !TAG.test(p.split("=", 1)[0]));
+  const profile = problemsShared(env) && PROFILE.test(url.pathname);
+  const pairs = url.search.slice(1).split("&"), kept = pairs.filter((p) => {
+    const name = p.split("=", 1)[0];
+    return !TAG.test(name) && !(profile && /^[\w.-]+$/.test(name) && !PROFILE_READS.has(name));
+  });
   if (kept.length === pairs.length) return null;
   const to = new URL(url.toString());
   to.search = kept.length ? `?${kept.join("&")}` : "";
@@ -201,11 +211,33 @@ const labsOdd = (path: string, search: string) => path === "/live/labs" && searc
 const RSC_DROPPED = new Set(["rsc", "next-router-state-tree", "next-url", "x-vinext-mounted-layouts", "x-vinext-rsc-state-fingerprint"]);
 const RSC_ID = (() => {
   try {
-    return `|${process.env.__VINEXT_RSC_COMPATIBILITY_ID ?? ""}|${process.env.__VINEXT_RSC_BUILD_IDENTITY ?? ""}`;
+    return `|${process.env.__VINEXT_RSC_COMPATIBILITY_ID ?? ""}`;
   } catch {
     return "";
   }
 })();
+// Each deploy has an identity of its own, also one that changes no script (26 deploys in 9 hours on 2 Jan 2027, nine ids of the client build):
+// it was part of the key, so five clicks in six waited for a full render (1 to 3 s). With SHARED_PROBLEMS it is written on the copy instead. A copy of an earlier deploy
+// with the same scripts, styles and layouts (RSC_ID; the browser compares nothing else) is an expired one: served at once if it is
+// under EARLIER_MS old, and made again behind the answer. Older, or a page that is never served old (noStale): made while the visitor waits, as before.
+const RSC_BUILD = (() => {
+  try {
+    return process.env.__VINEXT_RSC_BUILD_IDENTITY ?? "";
+  } catch {
+    return "";
+  }
+})();
+const RSC_MADE_BY = "x-rsc-made-by";
+const EARLIER_MS = 10 * 60_000;
+const rscKeyId = (env: unknown) => (problemsShared(env) ? RSC_ID : `${RSC_ID}|${RSC_BUILD}`); // (off: the identity is in the key, as it was)
+async function rscCopy(cache: Cache, key: Request, path: string): Promise<Response | undefined> {
+  const hit = await cachedPage(cache, key, path);
+  if (!hit || (hit.headers.get(RSC_MADE_BY) ?? "") === RSC_BUILD) return hit;
+  if (noStale(path) || !(ageOf(hit) < EARLIER_MS)) { await hit.body?.cancel(); return undefined; }
+  const r = new Response(hit.body, hit);
+  r.headers.set(FRESH_UNTIL, "1");
+  return r;
+}
 function rscEligible(req: Request, url: URL): boolean {
   if (req.method !== "GET" || SKIP.test(url.pathname) || req.headers.get("rsc") !== "1" || !routeTtl(url.pathname) || labsOdd(url.pathname, rscSearch(url))) return false;
   const mode = req.headers.get("x-vinext-rsc-render-mode");
@@ -234,8 +266,8 @@ const livePageKey = (url: URL, env: unknown) => url.pathname === "/live" ? liveK
 async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionContext, cache: Cache): Promise<Response> {
   const search = rscSearch(url);
   const marked = readsLang(req);
-  const key = new Request(`${ORIGIN}/${marked ? "__rsc_lang" : "__rsc"}/${BUILD}${RSC_ID}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${search}`);
-  const hit = await cachedPage(cache, key, url.pathname) ?? await lateCopy(cache, key, url.pathname);
+  const key = new Request(`${ORIGIN}/${marked ? "__rsc_lang" : "__rsc"}/${BUILD}${rscKeyId(env)}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${search}`);
+  const hit = await rscCopy(cache, key, url.pathname) ?? await lateCopy(cache, key, url.pathname);
   if (hit) {
     const stale = expired(hit);
     const release = stale && claim(key.url);
@@ -243,7 +275,7 @@ async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionCont
       // vinext's canonical navigation request for this path: RSC: 1 and an empty _rsc (no other header named)
       const again = new Request(`${ORIGIN}${url.pathname}${search ? `${search}&` : "?"}_rsc`, { headers: { rsc: "1", accept: "text/x-component" } });
       ctx.waitUntil(afterAnswer().then(async () => {
-        if (await madeMeanwhile(cache, key, url.pathname)) return;
+        if (await madeMeanwhile(cache, key, url.pathname, RSC_BUILD)) return;
         const res = await render(again, env, ctx, marked);
         const writing = rscStore(url, res, key, cache, false);
         if (writing) await writing;
@@ -257,6 +289,8 @@ async function rscRoute(req: Request, url: URL, env: unknown, ctx: ExecutionCont
     const vary = r.headers.get(RSC_VARY);
     if (vary) r.headers.set("vary", vary);
     r.headers.delete(RSC_VARY);
+    r.headers.delete(RSC_MADE_BY);
+    r.headers.delete(MADE_AT);
     r.headers.delete(FRESH_UNTIL);
     r.headers.set("x-page-cache", stale ? "STALE" : "HIT");
     return r;
@@ -279,6 +313,8 @@ function rscStore(url: URL, res: Response, key: Request, cache: Cache, foregroun
   copy.headers.delete("vary");
   copy.headers.set("cache-control", `public, max-age=${ttl + staleFor(ttl, url.pathname)}`);
   copy.headers.set(FRESH_UNTIL, String(Date.now() + ttl * 1000));
+  copy.headers.set(MADE_AT, String(Date.now()));
+  copy.headers.set(RSC_MADE_BY, RSC_BUILD);
   // A page that threw is a 200 here too: its payload has a row <id>:E{"digest":...}. Stored, it would replace the last good copy for a day.
   return copy.arrayBuffer().then(async (b) => {
     const text = await new Response(b).text();
@@ -562,6 +598,9 @@ const SEARCH_ONLY = /^\/(contributors|feed|track|search|compare|live\/(status|qu
 // gets the new copy; nobody waits for a full render because the copy just expired. Past the stale window the entry is
 // gone and the page is rendered while the visitor waits, as before (only after a day without a visit).
 const FRESH_UNTIL = "x-page-cache-fresh-until";
+// When the copy was made (ms). A copy without it (stored before this was written) has no known age: ageOf is NaN, under no limit.
+const MADE_AT = "x-page-cache-at";
+const ageOf = (r: Response) => Date.now() - Number(r.headers.get(MADE_AT) || NaN);
 // 24 hours: a page nobody opened for a while in this data centre is still served at once from the stored copy (and
 // re-rendered in the background for the next visitor) instead of making the visitor wait 1-2 s for a full render.
 // Status lookups, search results (they say what is open), the bots' status and queue, and physics instructions must expire even when a refresh returns 404.
@@ -647,10 +686,10 @@ const AFTER_MS = 300;
 const afterAnswer = () => new Promise<void>((r) => setTimeout(r, AFTER_MS));
 /** Whether another isolate of the data centre stored the page during that wait, or found less than 30 seconds ago that its proofs cannot be
  * read (lateCopy): it is not made twice. */
-async function madeMeanwhile(cache: Cache, key: Request, path: string): Promise<boolean> {
+async function madeMeanwhile(cache: Cache, key: Request, path: string, by?: string): Promise<boolean> {
   const r = await cache.match(key).catch(() => undefined);
   await r?.body?.cancel().catch(() => undefined);
-  if (r !== undefined && !expired(r)) return true;
+  if (r !== undefined && !expired(r) && (by === undefined || (r.headers.get(RSC_MADE_BY) ?? "") === by)) return true;
   const late = await lateCopy(cache, key, path);
   await late?.body?.cancel().catch(() => undefined);
   return late !== undefined;
@@ -681,8 +720,8 @@ const SHARED_MAX_AGE: Record<string, number> = { "/live": 600, "/board": 3600, "
 const SHARED_EVERY = 300;
 const SHARED_WAIT_MS = 600; // a slow KV must not add to the wait for a render
 type PageKV = {
-  getWithMetadata(k: string, type: "stream"): Promise<{ value: ReadableStream | null; metadata: { at?: number } | null }>;
-  put(k: string, v: string, o: { expirationTtl: number; metadata: { at: number } }): Promise<void>;
+  getWithMetadata(k: string, type: "stream"): Promise<{ value: ReadableStream | null; metadata: { at?: number; link?: string } | null }>;
+  put(k: string, v: string, o: { expirationTtl: number; metadata: { at: number; link?: string } }): Promise<void>;
 };
 const sharedAt = new Map<string, number>(); // when this isolate last looked at each copy
 function sharedStore(env: unknown, url: URL, own: boolean): PageKV | null {
@@ -729,6 +768,72 @@ function share(env: unknown, url: URL, res: Response, own: boolean, cache: Cache
   })().catch(() => undefined));
 }
 
+// SHARED_PROBLEMS=1 (cloudflare.config.ts; anything else: off): the problems' pages. On 2 Jan 2027, in 9.5 hours, 130,000 requests
+// for one or for its brief found no copy in their data centre, and 10,000 addresses made up 53,000 of the crawlers' 59,000: the same pages rendered again in
+// one data centre after another (about 0.4 s of CPU each, and 1 to 3 s for the visitor). When this data centre has no copy for the reader:
+// 1. the copy it keeps for the other readers (people's for a crawler, the crawlers' for a person);
+// 2. the network's copy in KV: one a page, for all.
+// A crawler gets either up to CRAWLER_TTL after it was made, as its own copy, and nothing is rendered. A person gets either up to PERSON_MS after
+// it was made, at once, and the page is made again behind the answer unless it is under the page's own TTL. A brief (/p/<id>/agent.txt)
+// is never given that way, to anybody: agents choose their work from it, and many of them are crawlers by their name. KV is read for a person only when a browser opens the page (Sec-Fetch-Dest), not for a program.
+// The readers that make the preview of a shared link are left out: a problem just solved is shared at once. Written only when KV was asked
+// and had none young enough, from the copy just stored here: what store() refuses (proofs or steps unread, an error) is never shared.
+const PROBLEM = /^\/p\/[^/]+$/;
+const PERSON_MS = 10 * 60_000;
+type Reader = { bot: boolean; kv: PageKV | null };
+function problemReader(req: Request, env: unknown, url: URL, bot: boolean, marked: boolean): Reader | null {
+  if (!problemsShared(env) || url.search || !PROBLEM.test(url.pathname)) return null;
+  if (bot ? PREVIEW.test(req.headers.get("user-agent") ?? "") : marked) return null;
+  // (a KV key has at most 512 bytes: the address of a deep step can be longer)
+  const kv = (bot || req.headers.get("sec-fetch-dest") === "document") && problemKey(url).length <= 512 ? (env as { DESK_KV?: PageKV }).DESK_KV ?? null : null;
+  return { bot, kv };
+}
+const problemKey = (url: URL) => `problem:${BUILD}:${url.pathname}`;
+const htmlKey = (url: URL, bot: boolean) => new Request(`${ORIGIN}/${bot ? "__html_bot" : "__html"}/${BUILD}${url.pathname}`);
+/** The copy as this reader's own, made at `at`; undefined when it is too old for them. */
+function asOwn(r: Response, at: number, path: string, bot: boolean): Response | undefined {
+  const age = Date.now() - at;
+  if (!(age >= 0 && age < (bot ? CRAWLER_TTL * 1000 : PERSON_MS))) return undefined;
+  const own = new Response(r.body, r);
+  own.headers.set(MADE_AT, String(at));
+  own.headers.set(FRESH_UNTIL, String(at + (bot ? CRAWLER_TTL : routeTtl(path)) * 1000));
+  return own;
+}
+async function problemCopy(reader: Reader, url: URL, key: Request, cache: Cache, ctx: ExecutionContext): Promise<Response | undefined> {
+  const { bot, kv } = reader, path = url.pathname;
+  const other = await cache.match(htmlKey(url, !bot)).catch(() => undefined);
+  const near = other && asOwn(other, Number(other.headers.get(MADE_AT) || NaN), path, bot);
+  if (near) return near;
+  await other?.body?.cancel().catch(() => undefined);
+  if (!kv) return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const got = await Promise.race([kv.getWithMetadata(problemKey(url), "stream"), new Promise<null>((r) => { timer = setTimeout(() => r(null), SHARED_WAIT_MS); })]);
+    if (!got?.value) return undefined;
+    const headers: Record<string, string> = { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff" };
+    if (got.metadata?.link) headers.link = got.metadata.link; // (the page's fonts and styles, asked for before its body is read)
+    const far = asOwn(new Response(got.value, { headers }), Number(got.metadata?.at || NaN), path, bot);
+    if (!far) { await got.value.cancel(); return undefined; }
+    if (bot) { // kept here too, with the age it has: the next crawler of this data centre does not ask KV
+      const copy = far.clone();
+      copy.headers.set("cache-control", `public, max-age=${CRAWLER_TTL}`);
+      ctx.waitUntil(cache.put(key, copy).catch(() => undefined));
+    }
+    return far;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/** After a render that KV could not spare: the copy just stored here becomes the network's. */
+async function shareProblem(kv: PageKV, url: URL, key: Request, cache: Cache): Promise<void> {
+  const copy = await cache.match(key), at = Number(copy?.headers.get(MADE_AT) || NaN);
+  if (!copy || !(Date.now() - at < 60_000)) return void (await copy?.body?.cancel());
+  const link = copy.headers.get("link") ?? ""; // (KV keeps 1,024 bytes beside a value)
+  await kv.put(problemKey(url), await copy.text(), { expirationTtl: CRAWLER_TTL, metadata: link && link.length < 900 ? { at, link } : { at } });
+}
+
 /** Asks vinext for the page (again, after its re-render when it answers STALE) and stores the answer. Background only. */
 async function refreshCopy(url: URL, headers: Headers, bot: boolean, key: Request, cache: Cache, env: unknown, ctx: ExecutionContext): Promise<void> {
   const again = () => new Request(url.toString(), { method: "GET", headers });
@@ -764,6 +869,7 @@ function store(req: Request, url: URL, res: Response, bot: boolean, key: Request
   const copy = new Response(res.clone().body, res);
   copy.headers.set("cache-control", `public, max-age=${ttl + staleFor(ttl, url.pathname)}`);
   copy.headers.set(FRESH_UNTIL, String(Date.now() + ttl * 1000));
+  copy.headers.set(MADE_AT, String(Date.now()));
   copy.headers.delete("vary");
   copy.headers.delete("x-page-cache");
   if (url.pathname === "/") return copy.arrayBuffer().then(async (b) => (oldWeek(await new Response(b).text()) ? undefined : cache.put(key, new Response(b, copy)))).catch(() => undefined);
@@ -941,14 +1047,16 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
     const marked = readsLang(req);
     if (!cache || !eligible(req, url)) return thisWeekOnly(await render(req, env, ctx, marked), url.pathname);
     // (a page that may be stored only: an API answer, a click's data, /account or a request with a credential never comes here)
-    const plain = untagged(url);
+    const plain = untagged(url, env);
     if (plain) {
       url = plain;
       req = new Request(plain.toString(), req);
     }
     const bot = CRAWLER.test(req.headers.get("user-agent") ?? "");
     const key = new Request(`${ORIGIN}/${bot ? "__html_bot" : marked ? "__html_lang" : "__html"}/${BUILD}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${url.search}`);
-    const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname);
+    const reader = problemReader(req, env, url, bot, marked);
+    const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname)
+      ?? (reader ? await problemCopy(reader, url, key, cache, ctx) : undefined);
     if (hit) {
       const stale = expired(hit);
       const release = stale && claim(key.url);
@@ -962,12 +1070,14 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
       r.headers.set("cache-control", "public, max-age=0, must-revalidate");
       r.headers.set("x-page-cache", stale ? "STALE" : "HIT");
       r.headers.delete(FRESH_UNTIL);
+      r.headers.delete(MADE_AT);
       return r;
     }
     const res = thisWeekOnly(await render(req, env, ctx, marked && !bot), url.pathname);
     const stored = store(req, url, res, bot, key, cache);
     if (stored) {
-      ctx.waitUntil(stored);
+      const kv = reader?.kv;
+      ctx.waitUntil(kv ? stored.then(() => shareProblem(kv, url, key, cache)).catch(() => undefined) : stored);
       share(env, url, res, bot || marked, cache, ctx);
     }
     const release = !stored && isStale(res) && claim(key.url);
