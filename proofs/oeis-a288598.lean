@@ -114,13 +114,13 @@ lemma μe : ∃ x : ℝ, 1.8392 ≤ x ∧ x ≤ 1.8393 ∧ x ^ 3 - x ^ 2 - x - 1
   exact ⟨x, hx1, hx2, hx⟩
 
 /-- The Perron root of the word recurrence, the tribonacci constant 1.83928... -/
-noncomputable def μ : ℝ := Classical.choose μe
+noncomputable def μ := μe.choose
 
 lemma μs : 1.8392 ≤ μ ∧ μ ≤ 1.8393 ∧ μ ^ 3 - μ ^ 2 - μ - 1 = 0 :=
-  Classical.choose_spec μe
+  μe.choose_spec
 
 noncomputable section
-def m : ℝ := 1+μ
+def m := 1+μ
 lemma mb : 2.8392 ≤ m ∧ m ≤ 2.8393 := by
   obtain ⟨a,b,-⟩ := μs
   unfold m
@@ -129,16 +129,14 @@ lemma mb : 2.8392 ≤ m ∧ m ≤ 2.8393 := by
 def gL (s : List ℕ) : ℝ := s.length - m * s.count 1
 
 lemma ga (u v : List ℕ) : gL (u ++ v) = gL u + gL v := by
-  simp only [gL,ca,la]
-  push_cast
+  simp [gL,ca,la]
   ring
 
 def X (n) := gL (Y n)
 
 lemma xa n : gL (A n) = X (n+2) - X n + μ := by
   rw [X,ys,ga,ga,X]
-  have e : gL [1] = -μ := by norm_num [gL,m]
-  rw [e]
+  norm_num [gL,m]
   ring
 
 lemma addX n : X (n+3) = X (n+2) + X (n+1) + X n := by
@@ -199,15 +197,17 @@ lemma bound n : |X n| ≤ 1.5 := by
       nlinarith [sq_nonneg (X (n+1)+(μ-1)*X n), mul_nonneg v (sq_nonneg (X n))]
     constructor <;> nlinarith
 
-def B (s : List ℕ) := ∀ i : ℕ, gL (s.take i)^2 ≤ 144*(i : ℝ)
+/-- Bound the error by the length of the prefix actually present. -/
+def B (s : List ℕ) := ∀ i, gL (s.take i)^2 ≤ 144*((s.take i).length:ℝ)
 
 lemma short {s : List ℕ} (h : s.length ≤ 5) : B s := by
   intro i
-  have k : ((s.take i).length:ℝ) ≤ i := by exact_mod_cast (show (s.take i).length ≤ i by simp)
-  have j : ((s.take i).length:ℝ) ≤ 5 := by exact_mod_cast (show (s.take i).length ≤ 5 by simp;omega)
-  have l : (((s.take i).count 1):ℝ) ≤ (s.take i).length := by exact_mod_cast count_le_length
-  have z := cN (α := ℝ) ((s.take i).count 1)
-  have e : |gL (s.take i)| ≤ 2*(s.take i).length := by
+  set t := s.take i
+  have j : t.length ≤ 5 := le_trans (by simp [t]) h
+  have l : t.count 1 ≤ t.length := count_le_length
+  rify at j l
+  have z := cN (α := ℝ) (t.count 1)
+  have e : |gL t| ≤ 2*t.length := by
     rw [abs_le,gL]
     obtain ⟨u,v⟩ := mb
     constructor <;> nlinarith
@@ -220,17 +220,10 @@ lemma glue {s t : List ℕ} (u : B s) (v : B t)
   rcases le_total i s.length with hi|hi
   · rw [take_append_of_le_length hi]
     exact u i
-  rw [take_append,take_of_length_le hi,ga]
-  have z : gL (t.take (i-s.length))^2 ≤ 144 * (t.length:ℝ) := by
-    have q := v (min (i-s.length) t.length)
-    rw [show t.take (min (i-s.length) t.length) = t.take (i-s.length) by
-      rcases le_total (i-s.length) t.length with h|h
-      · rw [min_eq_left h]
-      rw [min_eq_right h,take_length,take_of_length_le h]] at q
-    exact q.trans (by gcongr;exact min_le_right _ _)
+  rw [take_append,take_of_length_le hi,ga,la,Nat.cast_add]
   have r := v (i-s.length)
-  rw [Nat.cast_sub hi] at r
-  rify at k
+  have p : (t.take (i-s.length)).length ≤ 3*s.length := le_trans (by simp) k
+  rify at p
   nlinarith [sq_nonneg (7*gL s - gL (t.take (i-s.length))), cN (α := ℝ) s.length]
 
 lemma subY (n) : (Y n).length ≤ (A n).length :=
@@ -239,7 +232,7 @@ lemma subY (n) : (Y n).length ≤ (A n).length :=
 lemma a5 (n) : 5 ≤ (A n).length := by
   induction n with
   | zero => decide
-  | succ n ih => rw [ax,la,la];omega
+  | succ n ih => rw [ax,la,la];lia
 
 lemma both n : B (A n) ∧ B (Y n) ∧ B (Y (n+1)) := by
   induction n with
@@ -260,10 +253,10 @@ lemma both n : B (A n) ∧ B (Y n) ∧ B (Y (n+1)) := by
       change (X (n+2)-X n+μ+X n)^2 ≤ _
       have b : |X (n+2)-X n+μ+X n| ≤ 5 := by rw [abs_le];constructor <;> linarith
       nlinarith [sq_le_sq.mpr (b.trans (le_abs_self _)), cN (α := ℝ) (Y n).length]
-    have p := glue ih.1 ih.2.1 r (by omega)
+    have p := glue ih.1 ih.2.1 r (by lia)
     rw [ax,ys]
-    exact ⟨glue p ih.2.1 q (by rw [la];omega), ih.2.2,
-      glue p (short (by decide)) q (by rw [la,length_singleton];omega)⟩
+    exact ⟨glue p ih.2.1 q (by rw [la];lia), ih.2.2,
+      glue p (short (by decide)) q (by rw [la,length_singleton];lia)⟩
 
 def Z (N : ℕ) := Nat.count (λ i ↦ W i = 1) N
 
@@ -273,9 +266,8 @@ lemma ce (n N : ℕ) (hN : N ≤ (P n).length) :
   | zero => simp [Z]
   | succ N ih =>
     have hl : N < (P n).length := hN
-    have hw : W N = (P n)[N] := by rw [we n N hl,getD_eq_getElem _ _ hl]
     rw [show Z (N+1) = Z N + if W N = 1 then 1 else 0 from Nat.count_succ _ _,
-      ih hl.le,take_add_one,getElem?_eq_getElem hl,ca,hw]
+      ih hl.le,take_add_one,getElem?_eq_getElem hl,ca,we n N hl,getD_eq_getElem _ _ hl]
     simp [count_singleton]
 
 lemma close (N : ℕ) : ((N:ℝ)-m*Z N)^2 ≤ 169*N := by
@@ -291,7 +283,7 @@ lemma close (N : ℕ) : ((N:ℝ)-m*Z N)^2 ≤ 169*N := by
     nlinarith [sq_nonneg ((n:ℝ)-m*((Y (n+1)).take n).count 1 - 12)]
 
 lemma far (N : ℕ) (h : 6273 < N) : |(N:ℝ)-m*Z N| < N/5 := by
-  have p : (6273:ℝ) < N := by exact_mod_cast h
+  rify at h
   rw [abs_lt]
   constructor <;> nlinarith [close N]
 
@@ -300,7 +292,7 @@ lemma zi : (Set.ofPred (λ i ↦ W i = 1)).Infinite := by
   let t := hf.toFinset.card
   let N := 4*t+6274
   have h : Z N ≤ t := Nat.count_le_card (p := λ i ↦ W i = 1) hf _
-  have k := (abs_lt.mp (far N (by unfold N;omega))).2
+  have k := (abs_lt.mp (far N (by unfold N;lia))).2
   have j : (N:ℝ) = 4*t+6274 := by simp [N]
   rify at h
   nlinarith [mb.2,cN (α := ℝ) (Z N)]
@@ -346,18 +338,16 @@ lemma br (n : ℕ) (hn : 1 ≤ n) :
     let t := Nat.nth (λ i ↦ W i = 1) (n - 1)
     have ht : t+1=a n := rfl
     have hlen := p13
-    have hc := cS (P 13) 0 0 cw t (by omega)
-      (by rw [← we 13 t (by omega)];exact Nat.nth_mem_of_infinite zi _)
-    simp only [zero_add,← ce 13 (a n) (by omega),ht,pos n hn] at hc
+    have hc := cS (P 13) 0 0 cw t (by lia)
+      (by rw [← we 13 t (by lia)];exact Nat.nth_mem_of_infinite zi _)
+    simp only [zero_add,← ce 13 (a n) (by lia),ht,pos n hn] at hc
     have ⟨l,r⟩ := hc
     rify at l r
-    have i := mul_le_mul_of_nonneg_right hm1 hp.le
-    have j := mul_le_mul_of_nonneg_right hm2 hp.le
-    constructor <;> linarith only [i,j,l,r]
+    constructor <;> nlinarith only [hp,l,r,hm1,hm2]
   · have hm := mul_le_mul_of_nonneg_right mb.2 hp.le
     have h := far _ ha
     rw [pos n hn,abs_lt] at h
-    constructor <;> linarith
+    constructor <;> linarith [mb.2]
 
 end
 end OMA.S_oeis_a288598
