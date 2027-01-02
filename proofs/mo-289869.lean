@@ -1,271 +1,175 @@
 import OMAStatements.S_mo_289869
 import Mathlib
 
-/-!
-Refutation for `p = 1`. Let `V` be the subspace of `L²(ℝ)` of integrable classes with integral
-zero. Its orthogonal complement is trivial: a class `w ⊥ V` has the same inner product `G(m)`
-with the indicators of all sets of measure `m`; splitting `[0, N m)` into `N` pieces gives
-`N |G(m)| ≤ √(N m) ‖w‖`, so `G = 0`, so every set integral of `w` vanishes and `w = 0`.
-Hence `V` is dense; a countable dense subset of `V`, orthonormalized by Gram-Schmidt, gives a
-Hilbert basis (indexed by `ℕ`, as `L²(ℝ)` is infinite dimensional) inside `V`. Every basis
-vector is in `L¹` with integral zero, the integral is continuous on `L¹`, so the indicator of
-`[0, 1]` (integral one) is not the `L¹` limit of any partial sums.
--/
+open MeasureTheory
 
-open MeasureTheory Filter Topology
-
-namespace OMA.S_mo_289869.Pf
-
-noncomputable abbrev E := Lp ℝ 2 (volume : Measure ℝ)
-
-noncomputable def V : Submodule ℝ E where
-  carrier := {g | Integrable (g : ℝ → ℝ) ∧ ∫ x, (g : ℝ → ℝ) x = 0}
-  add_mem' := by
-    rintro g h ⟨hg1, hg2⟩ ⟨hh1, hh2⟩
-    have hae := Lp.coeFn_add g h
-    refine ⟨(hg1.add hh1).congr hae.symm, ?_⟩
-    rw [integral_congr_ae hae, Pi.add_def, integral_add hg1 hh1, hg2, hh2, add_zero]
-  zero_mem' := by
-    have hae : ((0 : E) : ℝ → ℝ) =ᵐ[volume] (0 : ℝ → ℝ) := Lp.coeFn_zero ..
-    refine ⟨(integrable_zero ℝ ℝ volume).congr hae.symm, ?_⟩
-    rw [integral_congr_ae hae]
-    simp
-  smul_mem' := by
-    rintro c g ⟨hg1, hg2⟩
-    have hae := Lp.coeFn_smul c g
-    refine ⟨(hg1.smul c).congr hae.symm, ?_⟩
-    rw [integral_congr_ae hae, Pi.smul_def]
-    simp [integral_const_mul, hg2]
-
-noncomputable def ind (s : Set ℝ) (hs : MeasurableSet s) (hμs : volume s ≠ ⊤) : E :=
-  indicatorConstLp 2 hs hμs (1 : ℝ)
-
-theorem ind_congr {s t : Set ℝ} (h : s = t) (hs : MeasurableSet s) (hμs : volume s ≠ ⊤)
-    (ht : MeasurableSet t) (hμt : volume t ≠ ⊤) : ind s hs hμs = ind t ht hμt := by
-  subst h; rfl
-
-theorem ind_integrable (s : Set ℝ) (hs : MeasurableSet s) (hμs : volume s ≠ ⊤) :
-    Integrable ((ind s hs hμs : E) : ℝ → ℝ) := by
-  have hae := (indicatorConstLp_coeFn (p := 2) (hs := hs) (hμs := hμs) (c := (1 : ℝ)))
-  refine Integrable.congr ?_ hae.symm
-  exact (integrable_indicator_iff hs).2 (integrableOn_const hμs)
-
-theorem ind_integral (s : Set ℝ) (hs : MeasurableSet s) (hμs : volume s ≠ ⊤) :
-    ∫ x, ((ind s hs hμs : E) : ℝ → ℝ) x = volume.real s := by
-  unfold ind
-  rw [integral_indicatorConstLp]
-  simp
-
-theorem ind_sub_mem {s t : Set ℝ} (hs : MeasurableSet s) (hμs : volume s ≠ ⊤)
-    (ht : MeasurableSet t) (hμt : volume t ≠ ⊤) (h : volume s = volume t) :
-    ind s hs hμs - ind t ht hμt ∈ V := by
-  have hae := Lp.coeFn_sub (ind s hs hμs) (ind t ht hμt)
-  refine ⟨((ind_integrable s hs hμs).sub (ind_integrable t ht hμt)).congr hae.symm, ?_⟩
-  rw [integral_congr_ae hae, Pi.sub_def, integral_sub (ind_integrable s hs hμs)
-    (ind_integrable t ht hμt), ind_integral, ind_integral, Measure.real, Measure.real, h, sub_self]
-
-theorem inner_eq_of_measure_eq {w : E} (hw : w ∈ Vᗮ) {s t : Set ℝ} (hs : MeasurableSet s)
-    (hμs : volume s ≠ ⊤) (ht : MeasurableSet t) (hμt : volume t ≠ ⊤)
-    (h : volume s = volume t) :
-    inner ℝ (ind s hs hμs) w = inner ℝ (ind t ht hμt) w := by
-  have h1 := (Submodule.mem_orthogonal V w).1 hw _ (ind_sub_mem hs hμs ht hμt h)
-  rw [inner_sub_left, sub_eq_zero] at h1
-  exact h1
-
-theorem vol_Ico (a m : ℝ) : volume (Set.Ico a (a + m)) ≠ ⊤ := by
-  simp [Real.volume_Ico]
-
-noncomputable def I (a m : ℝ) : E := ind (Set.Ico a (a + m)) measurableSet_Ico (vol_Ico a m)
-
-theorem norm_I_sq (m : ℝ) (hm : 0 ≤ m) : ‖I 0 m‖ ^ 2 = m := by
-  unfold I ind
-  rw [norm_indicatorConstLp (by norm_num) (by norm_num)]
-  have h1 : volume.real (Set.Ico (0 : ℝ) (0 + m)) = m := by
-    simp [Measure.real, Real.volume_Ico, hm]
-  rw [h1]
-  simp only [norm_one, one_mul, ENNReal.toReal_ofNat]
-  rw [← Real.sqrt_eq_rpow, Real.sq_sqrt hm]
-
-theorem inner_I_mul {w : E} (hw : w ∈ Vᗮ) (m : ℝ) (hm : 0 ≤ m) (N : ℕ) :
-    inner ℝ (I 0 (N * m)) w = N * inner ℝ (I 0 m) w := by
-  induction N with
-  | zero =>
-    have : I 0 ((0 : ℕ) * m) = 0 := by
-      unfold I ind
-      have hset : Set.Ico (0 : ℝ) (0 + (0 : ℕ) * m) = ∅ := by simp
-      have := ind_congr hset measurableSet_Ico (vol_Ico 0 _) MeasurableSet.empty (by simp)
-      unfold ind at this
-      rw [this, indicatorConstLp_empty]
-    rw [this]
-    simp
-  | succ N ih =>
-    have hNm : 0 ≤ (N : ℝ) * m := mul_nonneg (Nat.cast_nonneg N) hm
-    have hset : Set.Ico (0 : ℝ) (0 + ((N + 1 : ℕ) : ℝ) * m) =
-        Set.Ico (0 : ℝ) (0 + N * m) ∪ Set.Ico ((N : ℝ) * m) ((N : ℝ) * m + m) := by
-      rw [zero_add, zero_add, Set.Ico_union_Ico_eq_Ico hNm (by linarith)]
-      congr 1; push_cast; ring
-    have hdisj : Disjoint (Set.Ico (0 : ℝ) (0 + N * m)) (Set.Ico ((N : ℝ) * m) ((N : ℝ) * m + m)) := by
-      rw [zero_add]; exact Set.Ico_disjoint_Ico_same
-    have hsplit : I 0 ((N + 1 : ℕ) * m) = I 0 (N * m) + I (N * m) m := by
-      unfold I ind
-      rw [← indicatorConstLp_disjoint_union _ _ _ _ hdisj]
-      exact ind_congr hset _ _ _ _
-    have heq : inner ℝ (I (N * m) m) w = inner ℝ (I 0 m) w := by
-      unfold I
-      apply inner_eq_of_measure_eq hw
-      simp [Real.volume_Ico]
-    rw [hsplit, inner_add_left, ih, heq]
-    push_cast; ring
-
-theorem inner_I_zero {w : E} (hw : w ∈ Vᗮ) (m : ℝ) (hm : 0 ≤ m) : inner ℝ (I 0 m) w = 0 := by
-  set G := inner ℝ (I 0 m) w with hG
-  have key : ∀ N : ℕ, (N : ℝ) * G ^ 2 ≤ m * ‖w‖ ^ 2 := by
-    intro N
-    have hNm : 0 ≤ (N : ℝ) * m := mul_nonneg (Nat.cast_nonneg N) hm
-    have h1 := abs_real_inner_le_norm (I 0 (N * m)) w
-    rw [inner_I_mul hw m hm N] at h1
-    have h2 : ((N : ℝ) * G) ^ 2 ≤ (‖I 0 (N * m)‖ * ‖w‖) ^ 2 := by
-      rw [← sq_abs]
-      exact pow_le_pow_left₀ (abs_nonneg _) h1 2
-    rw [mul_pow, mul_pow, norm_I_sq _ hNm] at h2
-    rcases Nat.eq_zero_or_pos N with hN | hN
-    · subst hN; simp; positivity
-    · have hNpos : (0 : ℝ) < N := by exact_mod_cast hN
-      nlinarith [sq_nonneg G, sq_nonneg ‖w‖]
-  by_contra hne
-  have hpos : 0 < G ^ 2 := by positivity
-  obtain ⟨N, hN⟩ := exists_nat_gt (m * ‖w‖ ^ 2 / G ^ 2)
-  have := key N
-  rw [div_lt_iff₀ hpos] at hN
-  linarith
-
-theorem orth_eq_bot : Vᗮ = ⊥ := by
-  rw [Submodule.eq_bot_iff]
-  intro w hw
-  have hset : ∀ s : Set ℝ, MeasurableSet s → volume s < ⊤ → ∫ x in s, (w : ℝ → ℝ) x = 0 := by
-    intro s hs hμs
-    rw [← L2.inner_indicatorConstLp_one hs hμs.ne w]
-    have hm : 0 ≤ volume.real s := measureReal_nonneg
-    have := inner_eq_of_measure_eq hw hs hμs.ne measurableSet_Ico (vol_Ico 0 (volume.real s))
-      (by simp [Real.volume_Ico, Measure.real, ENNReal.ofReal_toReal hμs.ne])
-    change inner ℝ (ind s hs hμs.ne) w = 0
-    rw [this]
-    exact inner_I_zero hw _ hm
-  have hae := Lp.ae_eq_zero_of_forall_setIntegral_eq_zero w (by norm_num) (by norm_num)
-    (fun s hs hμs => integrableOn_Lp_of_measure_ne_top w (by norm_num) hμs.ne) hset
-  exact (Lp.eq_zero_iff_ae_eq_zero).2 hae
-
-theorem V_dense : Dense (V : Set E) := by
-  have h : V.topologicalClosure = ⊤ := by
-    rw [← Submodule.orthogonal_orthogonal_eq_closure, orth_eq_bot, Submodule.bot_orthogonal_eq_top]
-  rw [← Submodule.dense_iff_topologicalClosure_eq_top] at h
-  exact h
-
-/-- Infinitely many pairwise orthogonal nonzero vectors. -/
-theorem not_finiteDimensional : ¬ FiniteDimensional ℝ E := by
-  intro hfin
-  let e : ℕ → E := fun n => I (n : ℝ) 1
-  have hz : ∀ n, e n ≠ 0 := by
-    intro n h
-    have h1 := congrArg (fun x : E => ‖x‖) h
-    simp only [e, I, ind, norm_zero] at h1
-    rw [norm_indicatorConstLp (by norm_num) (by norm_num)] at h1
-    simp [Measure.real, Real.volume_Ico] at h1
-  have ho : Pairwise fun i j => inner ℝ (e i) (e j) = 0 := by
-    intro i j hij
-    simp only [e, I, ind]
-    rw [L2.inner_indicatorConstLp_indicatorConstLp _ _ (vol_Ico _ _) (vol_Ico _ _)]
-    have : Set.Ico (i : ℝ) (i + 1) ∩ Set.Ico (j : ℝ) (j + 1) = ∅ := by
-      rcases lt_or_gt_of_ne hij with h | h
-      · have h' : (i : ℝ) + 1 ≤ j := by exact_mod_cast h
-        exact Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨_, h2⟩, h3, _⟩ => by linarith
-      · have h' : (j : ℝ) + 1 ≤ i := by exact_mod_cast h
-        exact Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨h1, _⟩, _, h4⟩ => by linarith
-    rw [this]
-    simp
-  have hli := linearIndependent_of_ne_zero_of_inner_eq_zero hz ho
-  haveI := hli.finite
-  exact not_finite ℕ
-
-theorem exists_basis : ∃ b : HilbertBasis ℕ ℝ E, ∀ n, b n ∈ V := by
-  haveI : Fact ((2 : ENNReal) ≠ ⊤) := ⟨by norm_num⟩
-  haveI : SecondCountableTopology E := inferInstance
-  haveI : TopologicalSpace.SeparableSpace (V : Set E) := inferInstance
-  obtain ⟨t, htV, htc, htd⟩ := V_dense.exists_countable_dense_subset
-  have htne : t.Nonempty := htd.nonempty
-  obtain ⟨u, rfl⟩ := htc.exists_eq_range htne
-  set gs := InnerProductSpace.gramSchmidtNormed ℝ u with hgs
-  let ι := {i : ℕ | gs i ≠ 0}
-  have hon : Orthonormal ℝ (fun i : ι => gs i) :=
-    InnerProductSpace.gramSchmidtNormed_orthonormal' u
-  have hspan_gs : Submodule.span ℝ (Set.range gs) = Submodule.span ℝ (Set.range u) := by
-    rw [hgs, InnerProductSpace.span_gramSchmidtNormed_range, InnerProductSpace.span_gramSchmidt]
-  have hspan_ι : Submodule.span ℝ (Set.range (fun i : ι => gs i)) =
-      Submodule.span ℝ (Set.range gs) := by
-    apply le_antisymm
-    · apply Submodule.span_mono
-      rintro _ ⟨i, rfl⟩; exact ⟨i, rfl⟩
-    · rw [Submodule.span_le]
-      rintro _ ⟨i, rfl⟩
-      by_cases hi : gs i = 0
-      · rw [hi]; exact Submodule.zero_mem _
-      · exact Submodule.subset_span ⟨⟨i, hi⟩, rfl⟩
-  have htop : (Submodule.span ℝ (Set.range u)).topologicalClosure = ⊤ := by
-    rw [← Submodule.dense_iff_topologicalClosure_eq_top]
-    exact htd.mono Submodule.subset_span
-  have hmemV : ∀ i, gs i ∈ V := by
-    intro i
-    have h1 : gs i ∈ Submodule.span ℝ (Set.range u) := by
-      rw [← hspan_gs]; exact Submodule.subset_span ⟨i, rfl⟩
-    have h2 : Submodule.span ℝ (Set.range u) ≤ V := by
-      rw [Submodule.span_le]; exact htV
-    exact h2 h1
-  have hinf : Infinite ι := by
+theorem OMA.exists_basis_in {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [CompleteSpace E] [TopologicalSpace.SeparableSpace E] (V : Submodule ℝ E)
+    (hV : Dense (V : Set E)) (hne : V ≠ ⊤) :
+    ∃ b : HilbertBasis ℕ ℝ E, ∀ n, b n ∈ V := by
+  have : SecondCountableTopology E := UniformSpace.secondCountable_of_separable E
+  obtain ⟨u, hu⟩ := TopologicalSpace.exists_dense_seq V
+  have hv : DenseRange (fun n => (u n : E)) := hV.denseRange_val.comp hu continuous_subtype_val
+  set v : ℕ → E := fun n => (u n : E) with hvdef
+  set w := InnerProductSpace.gramSchmidtNormed ℝ v with hw
+  have hvV : Submodule.span ℝ (Set.range v) ≤ V := by
+    rw [Submodule.span_le]; rintro _ ⟨n, rfl⟩; exact (u n).2
+  have hspan : Submodule.span ℝ (Set.range w) = Submodule.span ℝ (Set.range v) := by
+    rw [hw, InnerProductSpace.span_gramSchmidtNormed_range, InnerProductSpace.span_gramSchmidt]
+  have horth := InnerProductSpace.gramSchmidtNormed_orthonormal' (𝕜 := ℝ) v
+  have hle : Submodule.span ℝ (Set.range w) ≤
+      Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i) := by
+    rw [Submodule.span_le]; rintro _ ⟨n, rfl⟩
+    by_cases h : w n = 0
+    · rw [h]; exact Submodule.zero_mem _
+    · exact Submodule.subset_span ⟨⟨n, h⟩, rfl⟩
+  have hle' : Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i) ≤
+      Submodule.span ℝ (Set.range w) := by
+    rw [Submodule.span_le]; rintro _ ⟨n, rfl⟩
+    exact Submodule.subset_span ⟨n, rfl⟩
+  have hdense : Dense (Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i) : Set E) := by
+    refine Dense.mono ?_ hv
+    intro x hx
+    exact hle (hspan ▸ Submodule.subset_span hx)
+  have hinf : Infinite {i | w i ≠ 0} := by
     by_contra hfin
     rw [not_infinite_iff_finite] at hfin
-    apply not_finiteDimensional
-    haveI hS : FiniteDimensional ℝ (Submodule.span ℝ (Set.range (fun i : ι => gs i))) :=
+    have : FiniteDimensional ℝ (Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i)) :=
       FiniteDimensional.span_of_finite ℝ (Set.finite_range _)
-    have hcl : (Submodule.span ℝ (Set.range (fun i : ι => gs i))).topologicalClosure =
-        Submodule.span ℝ (Set.range (fun i : ι => gs i)) :=
-      (Submodule.closed_of_finiteDimensional _).submodule_topologicalClosure_eq
-    have htop' : Submodule.span ℝ (Set.range (fun i : ι => gs i)) = ⊤ := by
-      rw [← hcl, hspan_ι, hspan_gs, htop]
-    rw [htop'] at hS
-    exact LinearEquiv.finiteDimensional Submodule.topEquiv
-  let e : ℕ ≃ ι := (Nat.Subtype.orderIsoOfNat ι).toEquiv
-  let v : ℕ → E := fun n => gs (e n)
-  have hv : Orthonormal ℝ v := hon.comp e e.injective
-  have hrange : Set.range v = Set.range (fun i : ι => gs i) :=
-    e.surjective.range_comp (fun i : ι => gs i)
-  have hsp : ⊤ ≤ (Submodule.span ℝ (Set.range v)).topologicalClosure := by
-    rw [hrange, hspan_ι, hspan_gs, htop]
-  refine ⟨HilbertBasis.mk hv hsp, fun n => ?_⟩
+    have hcl := Submodule.closed_of_finiteDimensional
+      (Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i))
+    have htop : (Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i) : Set E) = Set.univ := by
+      rw [← hcl.closure_eq]; exact hdense.closure_eq
+    apply hne
+    rw [eq_top_iff]
+    intro x _
+    have hx : x ∈ (Submodule.span ℝ (Set.range fun i : {i | w i ≠ 0} => w i) : Set E) := by
+      rw [htop]; trivial
+    exact hvV (hspan ▸ hle' hx)
+  have : Encodable {i | w i ≠ 0} := Encodable.ofCountable _
+  have := Denumerable.ofEncodableOfInfinite {i | w i ≠ 0}
+  let e : {i | w i ≠ 0} ≃ ℕ := Denumerable.eqv _
+  have horth2 : Orthonormal ℝ (fun n : ℕ => w (e.symm n)) := horth.comp _ e.symm.injective
+  have hrange : Set.range (fun n : ℕ => w (e.symm n)) = Set.range fun i : {i | w i ≠ 0} => w i :=
+    e.symm.surjective.range_comp (fun i : {i | w i ≠ 0} => w i)
+  have hd2 : ⊤ ≤ (Submodule.span ℝ (Set.range (fun n : ℕ => w (e.symm n)))).topologicalClosure := by
+    rw [hrange, top_le_iff, ← Submodule.dense_iff_topologicalClosure_eq_top]
+    exact hdense
+  refine ⟨HilbertBasis.mk horth2 hd2, fun n => ?_⟩
   rw [HilbertBasis.coe_mk]
-  exact hmemV _
+  have : w (e.symm n) ∈ Submodule.span ℝ (Set.range w) := Submodule.subset_span ⟨_, rfl⟩
+  exact hvV (hspan ▸ this)
 
-end OMA.S_mo_289869.Pf
+namespace OMA
+
+def V : Submodule ℝ (Lp ℝ 2 (volume : Measure ℝ)) where
+  carrier := {f | Integrable f volume ∧ ∫ x, f x = 0}
+  add_mem' := by
+    rintro a b ⟨ha, ha0⟩ ⟨hb, hb0⟩
+    refine ⟨(ha.add hb).congr (Lp.coeFn_add a b).symm, ?_⟩
+    rw [integral_congr_ae (Lp.coeFn_add a b)]
+    simp only [Pi.add_apply]
+    rw [integral_add ha hb, ha0, hb0, add_zero]
+  zero_mem' := by
+    refine ⟨(integrable_zero ℝ ℝ volume).congr (Lp.coeFn_zero ℝ 2 volume).symm, ?_⟩
+    rw [integral_congr_ae (Lp.coeFn_zero ℝ 2 volume)]
+    simp
+  smul_mem' := by
+    rintro c a ⟨ha, ha0⟩
+    refine ⟨(ha.smul c).congr (Lp.coeFn_smul c a).symm, ?_⟩
+    rw [integral_congr_ae (Lp.coeFn_smul c a)]
+    simp only [Pi.smul_apply]
+    rw [integral_smul, ha0, smul_zero]
+
+theorem sub_smul_mem (a φ : Lp ℝ 2 (volume : Measure ℝ)) (ha : Integrable a volume)
+    (hφ : Integrable φ volume) (hφ1 : ∫ x, φ x = 1) : a - (∫ x, a x) • φ ∈ V := by
+  have h1 : ((a - (∫ x, a x) • φ : Lp ℝ 2 (volume : Measure ℝ)) : ℝ → ℝ) =ᵐ[volume]
+      fun x => a x - (∫ x, a x) * φ x := by
+    filter_upwards [Lp.coeFn_sub a ((∫ x, a x) • φ), Lp.coeFn_smul (∫ x, a x) φ] with x h1 h2
+    rw [h1, Pi.sub_apply, h2, Pi.smul_apply, smul_eq_mul]
+  refine ⟨(ha.sub (hφ.const_mul _)).congr h1.symm, ?_⟩
+  rw [integral_congr_ae h1, integral_sub ha (hφ.const_mul _), integral_const_mul, hφ1, mul_one,
+    sub_self]
+
+theorem V_dense : Dense (V : Set (Lp ℝ 2 (volume : Measure ℝ))) := by
+  rw [Submodule.dense_iff_topologicalClosure_eq_top, eq_top_iff]
+  intro f _
+  have : Fact ((1 : ENNReal) ≤ 2) := ⟨by norm_num⟩
+  refine Lp.induction (p := 2) (by norm_num) (fun f => f ∈ V.topologicalClosure) ?_ ?_ ?_ f
+  · intro c s hs hμs
+    rw [Lp.simpleFunc.coe_indicatorConst]
+    rw [← SetLike.mem_coe, Submodule.topologicalClosure_coe, Metric.mem_closure_iff]
+    intro ε hε
+    set a := indicatorConstLp 2 hs hμs.ne c with ha
+    set t := ∫ x, a x with ht
+    set R : ℝ := |t| / ε + 1 with hR
+    have hR1 : 1 ≤ R := by rw [hR]; have := div_nonneg (abs_nonneg t) hε.le; linarith
+    have hR0 : 0 < R := by linarith
+    have hfin : volume (Set.Icc (0 : ℝ) (R ^ 2)) ≠ ⊤ := by
+      rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
+    set φ := indicatorConstLp 2 (measurableSet_Icc (a := (0 : ℝ)) (b := R ^ 2)) hfin (1 / R ^ 2)
+      with hφ
+    have hvol : volume.real (Set.Icc (0 : ℝ) (R ^ 2)) = R ^ 2 := by
+      rw [Real.volume_real_Icc_of_le (by positivity)]; ring
+    have hφ1 : ∫ x, φ x = 1 := by
+      rw [hφ, integral_indicatorConstLp, hvol, smul_eq_mul]; field_simp
+    have hnorm : ‖φ‖ = 1 / R := by
+      rw [hφ, norm_indicatorConstLp (by norm_num) (by norm_num), hvol]
+      have : (1 / (2 : ENNReal).toReal) = (1 / 2 : ℝ) := by norm_num
+      rw [this, ← Real.sqrt_eq_rpow, Real.sqrt_sq hR0.le, Real.norm_eq_abs,
+        abs_of_pos (by positivity)]
+      field_simp
+    refine ⟨a - t • φ, sub_smul_mem a φ (integrable_indicatorConstLp hs hμs.ne c)
+      (integrable_indicatorConstLp _ _ _) hφ1, ?_⟩
+    rw [dist_eq_norm, sub_sub_cancel, norm_smul, hnorm, Real.norm_eq_abs]
+    rw [mul_one_div, div_lt_iff₀ hR0, hR]
+    have := div_nonneg (abs_nonneg t) hε.le
+    have h2 : ε * (|t| / ε) = |t| := by field_simp
+    nlinarith
+  · intro f g hf hg _ h1 h2
+    exact Submodule.add_mem _ h1 h2
+  · exact V.isClosed_topologicalClosure
+
+theorem V_ne_top : V ≠ ⊤ := by
+  intro h
+  have hfin : volume (Set.Icc (0 : ℝ) 1) ≠ ⊤ := by
+    rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
+  have hm : indicatorConstLp 2 (measurableSet_Icc (a := (0 : ℝ)) (b := 1)) hfin (1 : ℝ) ∈ V := by
+    rw [h]; trivial
+  have := hm.2
+  rw [integral_indicatorConstLp, Real.volume_real_Icc_of_le (by norm_num)] at this
+  norm_num at this
+
+end OMA
 
 theorem OMA.solution : type_of% @OMA.S_mo_289869.main := by
   intro H
-  obtain ⟨b, hb⟩ := OMA.S_mo_289869.Pf.exists_basis
-  have hmem : ∀ n, MemLp (b n : ℝ → ℝ) 1 volume := fun n => memLp_one_iff_integrable.2 (hb n).1
-  have hs : volume (Set.Icc (0 : ℝ) 1) ≠ ⊤ := by simp [Real.volume_Icc]
-  obtain ⟨c, hc, -⟩ := H 1 (by simp) b hmem (indicatorConstLp 1 measurableSet_Icc hs (1 : ℝ))
-  have h0 : ∀ N, ∫ x, ((∑ n ∈ Finset.range N, c n • (hmem n).toLp (b n) :
-      Lp ℝ 1 (volume : Measure ℝ)) : ℝ → ℝ) x = 0 := by
+  have : Fact ((1 : ENNReal) ≤ 2) := ⟨by norm_num⟩
+  have : Fact ((2 : ENNReal) ≠ ⊤) := ⟨by norm_num⟩
+  obtain ⟨b, hb⟩ := OMA.exists_basis_in OMA.V OMA.V_dense OMA.V_ne_top
+  have hmem : ∀ n, MemLp (b n) 1 volume := fun n => memLp_one_iff_integrable.mpr (hb n).1
+  have hfin : volume (Set.Icc (0 : ℝ) 1) ≠ ⊤ := by
+    rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
+  obtain ⟨c, hc, -⟩ := H 1 ENNReal.one_ne_top b hmem
+    (indicatorConstLp 1 (measurableSet_Icc (a := (0 : ℝ)) (b := 1)) hfin (1 : ℝ))
+  have hI : ∀ N, ∫ x, (∑ n ∈ Finset.range N, c n • (hmem n).toLp (b n) : Lp ℝ 1 volume) x = 0 := by
     intro N
-    rw [← L1.integral_eq_integral]
     induction N with
-    | zero => simp [L1.integral_zero]
-    | succ N ih =>
-      rw [Finset.sum_range_succ, L1.integral_add, ih, L1.integral_smul, L1.integral_eq_integral,
-        integral_congr_ae (MemLp.coeFn_toLp _), (hb N).2]
+    | zero =>
+      rw [Finset.range_zero, Finset.sum_empty, integral_congr_ae (Lp.coeFn_zero ℝ 1 volume)]
       simp
-  have hlim := (continuous_integral.tendsto _).comp hc
-  have hzero : Tendsto (fun N => ∫ x, ((∑ n ∈ Finset.range N, c n • (hmem n).toLp (b n) :
-      Lp ℝ 1 (volume : Measure ℝ)) : ℝ → ℝ) x) atTop (𝓝 0) := by
-    simp only [h0]; exact tendsto_const_nhds
-  have heq := tendsto_nhds_unique hlim hzero
-  rw [integral_indicatorConstLp] at heq
-  simp [Measure.real, Real.volume_Icc] at heq
+    | succ N ih =>
+      rw [Finset.sum_range_succ, integral_congr_ae (Lp.coeFn_add _ _)]
+      simp only [Pi.add_apply]
+      rw [integral_add (L1.integrable_coeFn _) (L1.integrable_coeFn _), ih, zero_add,
+        integral_congr_ae (Lp.coeFn_smul _ _)]
+      simp only [Pi.smul_apply]
+      rw [integral_smul, integral_congr_ae (MemLp.coeFn_toLp (hmem N)), (hb N).2, smul_zero]
+  have h1 := (continuous_integral.tendsto _).comp hc
+  have h2 : (fun N => ∫ x, (∑ n ∈ Finset.range N, c n • (hmem n).toLp (b n) : Lp ℝ 1 volume) x)
+      = fun _ => (0 : ℝ) := funext hI
+  simp only [Function.comp_def] at h1
+  rw [h2] at h1
+  have h3 := tendsto_nhds_unique h1 tendsto_const_nhds
+  rw [integral_indicatorConstLp, Real.volume_real_Icc_of_le (by norm_num)] at h3
+  norm_num at h3
