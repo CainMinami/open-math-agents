@@ -18,14 +18,52 @@
  */
 import { getProblem } from "@/lib/catalog";
 import { openCopy } from "@/lib/jsonrows";
-import { copyDate, leanList, LIST_REUSE_S, type LeanStore } from "@/lib/leanstats";
+import { copyDate, leanList, LIST_REUSE_S, type LeanStore, type StatsFold } from "@/lib/leanstats";
 import { LeanWorld, Unfit } from "@/lib/leanworld";
-import { ESCROW_FROM, ledgerInParts, LEDGER_SHARD, prKey } from "@/lib/ledger";
+import { ESCROW_FROM, ledgerInParts, LEDGER_SHARD, physics, prKey } from "@/lib/ledger";
 import { charsIn, nearHashAt, partHead, partSizes, PART_ROWS, routeOf } from "@/lib/listparts";
 import { REPO } from "@/lib/site";
 import { compactSolved, expandSolvedRow, longPr, type SolvedRow } from "@/lib/solvedrows";
 
+/** (LEAN_ALONE, lib/db.ts) The list's step when no full merges follow it. reuse: how old a stored copy of a list may be and still be
+ * read in place of the database (seconds). every: the least time between two attempts, and between two reads of the database
+ * (seconds). Answered in it: tried, once the mark is stored and the lists are about to be read; fold, what the statistics take from
+ * this same fold (lib/leanstats.ts statsFromFold), once the list made has passed its checks, whatever becomes of its writes.
+ * lite, when given: the small copy of lib/livecopy.ts is wanted from this fold too. kind is asked what each row's problem is as
+ * the rows pass (a number under 256: the ids are not kept), and rows is given, at the same moment as fold, every row of the list
+ * made, in the list's order, as that copy's reader finds it in the stored list, with the list's date. */
+export type Together = { reuse: number; every: number; tried?: boolean; fold?: StatsFold; lite?: { kind(id: string): number; rows(list: Iterable<LiteRow>, at: number): void } };
+export type LiteRow = { kind: number; handle: string; model: string | null; created_at: string };
+/** What `lite` keeps of each row while the list is made, 9 bytes a row: who, which model (each distinct text once), what the
+ * problem is. The rows' dates are the ones the fold keeps for their order. */
+class LiteRows {
+  private who = new Int32Array(8192);
+  private model = new Int32Array(8192);
+  private kind = new Uint8Array(8192);
+  private readonly texts: unknown[] = [];
+  private readonly seen = new Map<unknown, number>();
+  private rows = 0;
+  private numberOf(v: unknown): number {
+    let n = this.seen.get(v);
+    if (n === undefined) { this.seen.set(v, n = this.texts.length); this.texts.push(v); }
+    return n;
+  }
+  /** handle, model: as the row's JSON carries them (nothing for null). */
+  add(kind: number, handle: unknown, model: unknown): void {
+    const i = this.rows++;
+    if (i === this.who.length) for (const k of ["who", "model"] as const) { const a = new Int32Array(i * 2); a.set(this[k]); this[k] = a; }
+    if (i === this.kind.length) { const a = new Uint8Array(i * 2); a.set(this.kind); this.kind = a; }
+    this.who[i] = this.numberOf(handle ?? null); this.model[i] = this.numberOf(model ?? null); this.kind[i] = kind;
+  }
+  *list(order: Int32Array | null, dates: string[]): Generator<LiteRow> {
+    for (let j = 0; j < this.rows; j++) {
+      const i = order ? order[j] : j;
+      yield { kind: this.kind[i], handle: this.texts[this.who[i]] as string, model: this.texts[this.model[i]] as string | null, created_at: dates[i] };
+    }
+  }
+}
 export type SolvedDeps = {
+  together?: Together;
   store: LeanStore;
   /** The database's answer to one read, its body not read yet. */
   answer: (fn: string) => Promise<Response>;
@@ -200,20 +238,22 @@ export async function leanSolved(d: SolvedDeps, copies = true): Promise<SolvedAn
   const began = Date.now();
   /** The own date of every stored copy used as an input. */
   const dates: number[] = [];
+  const t = d.together, reuse = t?.reuse ?? LIST_REUSE_S;
   // Said before anything large is read: what would be made now could not be dated later than the stored copy (the lists' stored
   // copies are no newer than it), or a list would have to be asked of the database too soon after the last time.
   if (copies) {
-    const [a, b] = await Promise.all([copyDate(d, "steps_compact", LIST_REUSE_S), copyDate(d, "solved_compact", LIST_REUSE_S)]);
+    const [a, b] = await Promise.all([copyDate(d, "steps_compact", reuse), copyDate(d, "solved_compact", reuse)]);
     const stored = await d.copyAt();
     if (Math.min(began, a ?? began, b ?? began) <= stored) return { kept: "newer_copy" };
-    if ((a === null || b === null) && began - stored < SOLVED_DB_EVERY_S * 1000) return { kept: "lists_wait" };
+    if ((a === null || b === null) && began - stored < (t?.every ?? SOLVED_DB_EVERY_S) * 1000) return { kept: "lists_wait" };
     // One attempt every five minutes at most, whatever becomes of it: an attempt that ends without a word (out of memory, out of
     // time) leaves only this mark, and the lists are not read again every minute. Without the mark, nothing is read.
     const tried = await d.tried.at();
     if (tried === null) return { kept: "no_mark" };
-    if (began - tried < SOLVED_TRY_EVERY_S * 1000) return { kept: "tried_lately" };
+    if (began - tried < (t?.every ?? SOLVED_TRY_EVERY_S) * 1000) return { kept: "tried_lately" };
     if (!await d.tried.mark(began)) return { kept: "no_mark" };
   }
+  if (t) t.tried = true;
   // The stored copy's rows are counted first, while nothing else is held.
   const have = await storedRows(d);
   if (have === null) return { kept: "stored_unread" };
@@ -221,30 +261,44 @@ export async function leanSolved(d: SolvedDeps, copies = true): Promise<SolvedAn
   const made = await (async () => {
     // (in a function of its own: the fold's state is let go before the text is put together)
     const world = new LeanWorld(getProblem, LEDGER_SHARD, undefined, true, ESCROW_FROM);
-    const steps = await leanList(d, "steps_compact", LIST_REUSE_S, (rows) => world.addStepRows(rows), copies);
+    const steps = await leanList(d, "steps_compact", reuse, (rows) => world.addStepRows(rows), copies);
     lists.steps = steps.rows;
     if (steps.at !== undefined) dates.push(steps.at);
     if (!steps.rows) return "no_steps";
     for await (const list of ledgerInParts(true)) world.addEntries(list);
     lists.entries = world.entries;
     if (!world.entries) return "no_ledger";
-    world.fold();
-    const text = new RowBytes(), at: string[] = [];
-    const solved = await leanList(d, "solved_compact", LIST_REUSE_S, (rows) => {
-      for (const r of rows) { const x = rowOf(world, r); text.add(x.text); at.push(x.at); }
+    // (LEAN_ALONE: with the people of the credits that are not in the ledger, as lib/leanstats.ts folds: they count in the statistics'
+    // number of contributors, and in nothing of the list)
+    world.fold(t ? physics().map((c) => c.handle) : []);
+    const text = new RowBytes(), at: string[] = [], lite = t?.lite ? new LiteRows() : null;
+    const solved = await leanList(d, "solved_compact", reuse, (rows) => {
+      for (const r of rows) {
+        const x = rowOf(world, r);
+        text.add(x.text); at.push(x.at);
+        if (lite) { const row = r as SolvedRow; lite.add(t!.lite!.kind(row[0]), row[1], row[3]); }
+      }
     }, copies);
     lists.solved = solved.rows;
     if (solved.at !== undefined) dates.push(solved.at);
     if (!solved.rows) return "no_solved";
-    for (const s of world.extraRows(REPO)) { text.add(JSON.stringify(compactSolved(s))); at.push(s.created_at); }
+    for (const s of world.extraRows(REPO)) {
+      text.add(JSON.stringify(compactSolved(s))); at.push(s.created_at);
+      if (lite) lite.add(t!.lite!.kind(s.problem_id), s.handle, s.model);
+    }
     lists.extras = text.rows - solved.rows;
-    return { text, order: mergedOrder(at, solved.rows) };
+    // (LEAN_ALONE) What lib/leanstats.ts takes from its own fold, from this one: the same rows were marked (rowOf), in the same order.
+    return { text, order: mergedOrder(at, solved.rows), fold: t ? { add: world.extras(), handles: world.handles } : null, lite: lite ? { rows: lite, dates: at } : null };
   })();
   if (typeof made === "string") return { kept: made };
   // Never a list with fewer rows than the one stored: a solution of record is not taken back by a renewal.
   if (made.text.rows < have) return { kept: "fewer_rows" };
   // Dated no later than any of its inputs: the moment this began, before the first read; the own date of each stored list used.
   const at = Math.min(began, ...dates);
+  if (t && made.fold) t.fold = { ...made.fold, at, lists: { steps: lists.steps, entries: lists.entries, solved: lists.solved } };
+  // (counted now and let go: only the small copy itself is held while the parts and the text are made)
+  if (t?.lite && made.lite) t.lite.rows({ [Symbol.iterator]: () => made.lite!.rows.list(made.order, made.lite!.dates) }, at);
+  made.lite = null;
   if (d.parts) {
     // (LIST_PARTS) The parts first, one at a time, while the rows are still held once; then the one text as before, while it is short
     // enough to be stored: the readers without the switch, and the day the switch is turned off, find it as they do today.

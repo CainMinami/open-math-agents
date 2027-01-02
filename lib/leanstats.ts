@@ -18,7 +18,7 @@
 import { getProblem } from "@/lib/catalog";
 import { openCopy, RowReader } from "@/lib/jsonrows";
 import { ledgerInParts, LEDGER_SHARD, mergeStats, physics, prKey } from "@/lib/ledger";
-import { LeanWorld, Unfit } from "@/lib/leanworld";
+import { LeanWorld, Unfit, type LeanFirst } from "@/lib/leanworld";
 import { longPr } from "@/lib/solvedrows";
 import type { Stats } from "@/lib/db";
 import type { World } from "@/lib/ledgercore";
@@ -140,7 +140,16 @@ export async function leanStats(d: LeanDeps, copies = true): Promise<LeanAnswer>
     return { add: world.extras(), handles: world.handles };
   })();
   if (typeof extras === "string") return { kept: extras };
-  lists.extras = extras.add.length;
+  return statsFromFold(d, { ...extras, at: Math.min(began, ...dates), lists });
+}
+
+/** What the statistics take from a fold: the first solves the database's list lacks, the number of people, the date no copy made
+ * from it may pass (the moment its reads began, or the own date of a stored list it read), and its counts for the log. */
+export type StatsFold = { add: LeanFirst[]; handles: number; at: number; lists: Record<string, number> };
+/** The statistics from a fold that is already made: leanStats' own end, and (LEAN_ALONE) the end of the solved list's fold, which
+ * has read the same three inputs (lib/leansolved.ts). Nothing large is read here but the database's statistics. */
+export async function statsFromFold(d: Pick<LeanDeps, "stats" | "copyAt">, fold: StatsFold): Promise<LeanAnswer> {
+  const lists = { ...fold.lists, extras: fold.add.length }, extras = fold;
   let { value: stats, at: statsAt } = await d.stats(false);
   // The statistics at hand are no newer than the stored copy (it was dated by them): a copy made from them could not be stored, and the
   // lists were read for nothing. Only then are they asked of the database, once.
@@ -150,7 +159,7 @@ export async function leanStats(d: LeanDeps, copies = true): Promise<LeanAnswer>
   if (typeof statsAt !== "number") return { kept: "no_stats_date" };
   // Dated no later than any of its inputs: the moment this began, before the first read; the statistics' own date (a copy of them is
   // used as before); the own date of each stored list it was made from. Never the moment it is stored.
-  const at = Math.min(began, statsAt, ...dates);
+  const at = Math.min(fold.at, statsAt);
   const merged = mergeStats(stats, extras.add as unknown as Parameters<typeof mergeStats>[1], { handles: extras.handles } as World);
   return { made: { value: { ...merged, countedAt: at }, at }, rows: lists };
 }

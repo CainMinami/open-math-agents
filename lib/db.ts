@@ -1847,6 +1847,11 @@ export async function renewLedgerMerges(): Promise<string[]> {
   if (!deskOnline || recent(CRON.tables) || recent(CRON.slices)) return [];
   const { due, listAt, statsAt } = await mergesDue();
   if (liveCopyOn()) await keepFloor(statsAt).catch((e) => console.error("desk floor", e));
+  // (LEAN_ALONE "1") The list and the statistics from one lean fold, and no full merges after it: see leanAlone below.
+  if (await leanAloneOn()) {
+    CRON.merges = Date.now();
+    try { return await leanAlone(listAt, statsAt); } finally { CRON.merges = 0; }
+  }
   // (LIVE_COPY with PROFILE_COPIES) The boards alone, every third minute, when the list is renewed and they are not: no run got as far as
   // them (30 Dec 2026: none for six hours, the time their copies are kept, and the home page, /contributors and the profiles had no board).
   // Without the list and the statistics, the run holds the ledger and little else.
@@ -1894,6 +1899,83 @@ export async function renewLedgerMerges(): Promise<string[]> {
     CRON.merges = 0;
   }
 }
+/**
+ * (LEAN_ALONE "1", and only where every other copy has a writer of its own: the boards, the badges and the rankings in lib/tablesmake.ts,
+ * the profile slices in lib/slicesmake.ts, the list and the statistics the lean way.) The full merges are not started: they read the two
+ * lists whole (over 100 MB parsed) and then the whole ledger, which no isolate holds (128 MB), so every run ended there, after the
+ * lean step, with whatever requests the isolate was answering. What is left to make is made here, one fold a run at most:
+ * - the solved list the lean way, at most every LEAN_ALONE_EVERY_S, its lists read from the database unless a copy of them is under
+ *   LEAN_ALONE_REUSE_S old (nothing stores them every minute any more), and the statistics from that same fold: the same three inputs,
+ *   read once. Their date is the list's, or the date of the database's statistics when that is older.
+ * - when that run made no fold (its turn has not come, a read failed, the list was refused) and the statistics are STATS_ALONE_MS old,
+ *   the statistics by their own lean step in the next run, as before.
+ * - the small copy of lib/livecopy.ts (the home page's proofs of the last 24 hours and by day, /live, /calendar), which only the
+ *   merges' list step made: from that same fold once the stored one is LIVE_ALONE_EVERY_S old, stored after the list it was counted
+ *   from, with that list's date. The very text getLiveCopy makes from the stored list (liveFromSolved), without reading it back.
+ * - after an attempt that a read failed (leanSolvedCopy's "again"), the next run tries once more instead of waiting for its turn.
+ * The copy of the active ids is not made (only the full merges made it, so it was not made): isActive answers as it does without one.
+ * Every run says what it did in the two lines of leanSolvedCopy and leanStatsCopy.
+ */
+// (150 s, not 170: the runs do not start on the minute, and a run 20 s early would leave its turn to the next one)
+// (480 s: the fold that finds the small copy 9 minutes old counts it, every third one; the home page hides its two figures at 20
+// minutes, which leaves that fold, its second try and three more turns)
+const LEAN_ALONE_EVERY_S = 150, LEAN_ALONE_REUSE_S = 60, STATS_ALONE_MS = 240_000, LIVE_ALONE_EVERY_S = 480;
+/** After a failed read the list's next attempt is let through at once, at most once in this time (seconds): a database that is
+ * down is asked once more every ten minutes, not every minute. Where that was last done, in the store. */
+const LEAN_AGAIN_EVERY_S = 600, LEAN_LIST_AGAIN = "lean-solved:again";
+/** What lib/leansolved.ts answers when a read gave nothing, or a write of the parts failed: as a read that threw. */
+const LEAN_AGAIN_FOR = new Set(["stored_unread", "no_steps", "no_ledger", "no_solved", "parts_not_stored"]);
+/** What the live copy counts of a problem (lib/outcome.ts), as the number lib/leansolved.ts keeps for each row. */
+const LIVE_KINDS = ["open", "pending", "misstated", "known", "warmup", "step"] as const;
+async function leanAloneOn(): Promise<boolean> {
+  let on = false;
+  try { on = (cfEnv as unknown as { LEAN_ALONE?: unknown }).LEAN_ALONE === "1"; } catch { /* (no variables: off) */ }
+  if (!on || !leanStatsOn() || !leanSolvedOn() || !listPartsOn() || !liveCopyOn() || !profileCopiesOn() || boardsAloneOn() || splitCloseMode() !== "off" || !SUPABASE || deskDb() || !kv()) return false;
+  return (await import("@/lib/flags")).RANKINGS_ENABLED && (await import("@/lib/profileslicekv")).slicesLateOn();
+}
+async function leanAlone(listAt: number, statsAt: number): Promise<string[]> {
+  const made: string[] = [];
+  const together: import("@/lib/leansolved").Together = { reuse: LEAN_ALONE_REUSE_S, every: LEAN_ALONE_EVERY_S };
+  const due = Date.now() - listAt >= RENEW_AFTER_MS;
+  // (LIVE_COPY) Counted in the fold only when the stored one is old enough (its first bytes are read for that), and whatever fails
+  // in it is logged: the last copy stays, and the list is made all the same.
+  let live = null as { value: LiveCopy; at: number } | null;
+  const liveMod = due && Date.now() - await globalCopyAt(liveKey()) >= LIVE_ALONE_EVERY_S * 1000
+    ? await Promise.all([import("@/lib/livecopy"), import("@/lib/weekranksmake")]).catch((e) => { console.error("live copy", e); return null; }) : null;
+  if (liveMod) {
+    let whole = true;
+    together.lite = {
+      // (a row the copy's own reader would refuse: no copy from this fold)
+      kind: (id) => {
+        try { const kind = LIVE_KINDS.indexOf(liveMod[1].liveInfo(id).outcome); if (kind >= 0) return kind; } catch (e) { if (whole) console.error("live copy", e); }
+        whole = false;
+        return 0;
+      },
+      rows: (list, at) => {
+        try {
+          if (!whole) return;
+          const rows = { *[Symbol.iterator]() { for (const r of list) yield { problem_id: LIVE_KINDS[r.kind], handle: r.handle, model: r.model, created_at: r.created_at }; } };
+          live = { value: liveMod[0].liveCopyOf(rows, (kind) => ({ outcome: kind as (typeof LIVE_KINDS)[number] }), at), at };
+        } catch (e) { console.error("live copy", e); }
+      },
+    };
+  }
+  const list = due && await leanSolvedCopy(together) === "made";
+  if (list) made.push(SOLVED_KEY);
+  if (together.fold) {
+    if (await leanStatsCopy(together.fold) === "made") made.push(STATS_KEY);
+  } else if (!together.tried && Date.now() - statsAt >= STATS_ALONE_MS && await leanStatsCopy() === "made") made.push(STATS_KEY);
+  // (only beside the list it was counted from, and never over a copy as new or newer)
+  const counted = live as { value: LiveCopy; at: number } | null;
+  if (list && counted) {
+    try {
+      const writes: Promise<boolean>[] = [];
+      if (await renewGlobal(liveKey(), LIVE_TTL, LIVE_KEEP, async () => ({ value: counted.value, ok: await globalCopyAt(liveKey()) < counted.at }), writes, counted.at)
+        && (await Promise.all(writes)).every(Boolean)) made.push(liveKey());
+    } catch (e) { console.error("live copy", e); }
+  }
+  return made;
+}
 // (60 s, not 240: the desk reads the age of the solved list from this copy, and past 5 minutes (lib/deskclosed.ts LATE_MS) it hands out no step
 // and no problem that has steps. At 240 s the copy was 5 to 9 minutes old for a part of every round: 30 Dec 2026, 55 to 80 % of the desk's
 // answers were 503 steps_paused with the list itself renewed in time.)
@@ -1911,7 +1993,7 @@ let LEAN_UNFIT = 0;
  * part at a time), nothing of it is held any more, and the merges make the statistics as before (renewMerges). The line never carries
  * data: fixed words and counts only.
  */
-export async function leanStatsCopy(): Promise<"made" | "kept" | "fallback"> {
+export async function leanStatsCopy(fold?: import("@/lib/leanstats").StatsFold): Promise<"made" | "kept" | "fallback"> {
   const say = <O extends "made" | "kept" | "fallback">(outcome: O, why: string, more: Record<string, number> = {}): O => { console.log({ event: "lean_stats", outcome, why, ...more }); return outcome; };
   // Before anything is read or built: what the lean way was not written for.
   const store = kv() as unknown as import("@/lib/leanstats").LeanStore | null;
@@ -1925,7 +2007,7 @@ export async function leanStatsCopy(): Promise<"made" | "kept" | "fallback"> {
     await dropBase();
     for (const key of [STEPS_COMPACT, `${SOLVED_FN}?{}`]) MEM.delete(key);
     STEPS_TEXT = null;
-    const { leanStats } = await import("@/lib/leanstats");
+    const { leanStats, statsFromFold } = await import("@/lib/leanstats");
     const deps: import("@/lib/leanstats").LeanDeps = {
       store,
       // (8 s, a write's limit: the limit also runs while the answer's body is read, a part at a time, and nobody waits for this read)
@@ -1937,7 +2019,8 @@ export async function leanStatsCopy(): Promise<"made" | "kept" | "fallback"> {
       copyAt: () => globalCopyAt(STATS_KEY),
     };
     // (a stored copy of a list that cannot be read to its end: once more, from the database)
-    const answer = await leanStats(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanStats(deps, false); throw e; });
+    // (LEAN_ALONE: a fold given by the solved list's step, which has read the lists and the ledger in this run)
+    const answer = fold ? await statsFromFold(deps, fold) : await leanStats(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanStats(deps, false); throw e; });
     if ("kept" in answer) return say("kept", answer.kept);
     const { value, at } = answer.made;
     // Never over a copy as new or newer that another run stored meanwhile: its date is read at the last moment before the write, as
@@ -1974,13 +2057,24 @@ const LEAN_LIST_MARK = "lean-solved:tried";
  * "fallback": the lean way does not apply (a setting; an input of a form it was not written for). In every case the merges go on after it
  * as before. The line never carries data: fixed words and counts only.
  */
-export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
+export async function leanSolvedCopy(together?: import("@/lib/leansolved").Together): Promise<"made" | "kept" | "fallback"> {
   const say = <O extends "made" | "kept" | "fallback">(outcome: O, why: string, more: Record<string, number> = {}): O => { console.log({ event: "lean_solved", outcome, why, ...more }); return outcome; };
   const mark = kv(), store = mark as unknown as import("@/lib/leanstats").LeanStore | null;
   const not = !liveCopyOn() ? "live_copy_off" : splitCloseMode() !== "off" ? "split_close" : !SUPABASE || deskDb() ? "not_the_database" : !store ? "no_store"
     : Date.now() - Math.max(LEAN_UNFIT, LEAN_LIST_UNFIT) < 600_000 ? "unfit_lately" : null;
   if (not || !store || !mark) return say("fallback", not ?? "no_store");
   const began = Date.now(), parted = listPartsOn();
+  // (LEAN_ALONE) After an attempt that read the lists and that a read failed: the mark is set back, so that the next run tries again
+  // instead of waiting for its turn (the list would be 6 minutes old), at most once in LEAN_AGAIN_EVERY_S. 1 when that was done.
+  const again = async (): Promise<Record<string, number>> => {
+    if (!together?.tried) return {};
+    try {
+      if (began - (Number(await mark.get(LEAN_LIST_AGAIN, { type: "text", cacheTtl: 30 })) || 0) < LEAN_AGAIN_EVERY_S * 1000) return {};
+      await mark.put(LEAN_LIST_AGAIN, String(began), { expirationTtl: 3600 });
+      await mark.put(LEAN_LIST_MARK, String(began - together.every * 1000), { expirationTtl: 3600 });
+      return { again: 1 };
+    } catch { return {}; }
+  };
   try {
     // (as leanStatsCopy: what this isolate may hold from its own requests and is not needed here)
     await dropBase();
@@ -1988,7 +2082,7 @@ export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
     STEPS_TEXT = null;
     const { leanSolved } = await import("@/lib/leansolved");
     const deps: import("@/lib/leansolved").SolvedDeps = {
-      store,
+      store, together,
       answer: (fn) => rpc<Response>(fn, {}, 8000, "read", "main", true),
       copyAt: listCopyAt,
       copyKey: kvJsonKey(SOLVED_KEY),
@@ -2020,7 +2114,7 @@ export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
     };
     // (a stored copy of a list that cannot be read to its end: once more, from the database)
     const answer = await leanSolved(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanSolved(deps, false); throw e; });
-    if ("kept" in answer) return say("kept", answer.kept);
+    if ("kept" in answer) return say("kept", answer.kept, LEAN_AGAIN_FOR.has(answer.kept) ? await again() : {});
     const { body, chars, at } = answer.made;
     if (parted) {
       // (LIST_PARTS) The list is stored, in parts. The one copy beside it, with the same date and the same rows, while its text can be
@@ -2043,7 +2137,7 @@ export async function leanSolvedCopy(): Promise<"made" | "kept" | "fallback"> {
       return say("fallback", unfit);
     }
     console.error({ event: "lean_solved_error", error: `${e instanceof Error ? e.name : "error"}: ${String(e instanceof Error ? e.message : e).split(/["'`]/)[0].slice(0, 40)}` });
-    return say("kept", "read_failed");
+    return say("kept", "read_failed", await again());
   }
 }
 const boardsAloneOn = () => {

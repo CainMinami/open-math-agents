@@ -209,6 +209,15 @@ export default defineConfig({
       // copy, and "0" would leave the site without a stored list. One log line as before: { event: "lean_solved", ... }, its `why`
       // "ok", or "parts_only" once the one copy is no longer stored.
       LIST_PARTS: bindings.text("1"),
+      // The minute job without the full merges (lib/db.ts leanAlone, 2 Jan 2027). They read both lists whole and then the whole ledger,
+      // about 480 MB where an isolate has 128, so every run ended out of memory right after the lean step, and the list was up to 12
+      // minutes old. "1", and only with LEAN_STATS, LEAN_SOLVED, LIST_PARTS, LIVE_COPY, PROFILE_COPIES and PROFILE_SLICES_LATE on (the
+      // boards, badges, rankings and profile slices have writers of their own): one lean fold every third minute makes the list, the
+      // statistics and, every third fold, the small copy of /live and the home page's two figures; the merges are not started. "0" or
+      // absent: the minute job as before, same reads, same writes (tests/lean-alone.test.mjs). Not made with it: the copy of the active
+      // ids, which only the merges made (isActive answers as it does without one). Log lines as before: { event: "lean_solved", ... }
+      // (with again: 1 when a failed read lets the next run try once more) then { event: "lean_stats", ... }. Shipped "0".
+      LEAN_ALONE: bindings.text("0"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
