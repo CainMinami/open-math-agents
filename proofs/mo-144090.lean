@@ -58,27 +58,16 @@ private lemma one_add_sq (A : Mat) : (1 + A) ^ 2 = 1 + A ^ 2 := by
   calc (1 + A) ^ 2 = 1 + (A + A) + A ^ 2 := by noncomm_ring
     _ = 1 + A ^ 2 := by rw [add_self, add_zero]
 
-private instance : Group UT where
+private instance : Monoid UT where
   one := ⟨0, fun _ _ _ => rfl⟩
   mul a b := ⟨a.1 + b.1 + a.1 * b.1,
     above_add (above_add a.2 b.2) (above_mul a.2 b.2 (by decide))⟩
-  inv a := ⟨a.1 + a.1 ^ 2 + a.1 ^ 3 + a.1 ^ 4 + a.1 ^ 5, by
-    have hp (k : ℕ) (hk : 1 ≤ k) : IsAbove 1 (a.1 ^ k) := fun i j h => above_pow a.2 k i j (by omega)
-    exact above_add (above_add (above_add (above_add a.2 (hp 2 (by decide)))
-      (hp 3 (by decide))) (hp 4 (by decide))) (hp 5 (by decide))⟩
   mul_assoc a b c := Subtype.ext (by
     change (a.1 + b.1 + a.1 * b.1) + c.1 + (a.1 + b.1 + a.1 * b.1) * c.1 =
       a.1 + (b.1 + c.1 + b.1 * c.1) + a.1 * (b.1 + c.1 + b.1 * c.1)
     noncomm_ring)
   one_mul a := Subtype.ext (by change 0 + a.1 + 0 * a.1 = a.1; noncomm_ring)
   mul_one a := Subtype.ext (by change a.1 + 0 + a.1 * 0 = a.1; noncomm_ring)
-  inv_mul_cancel a := Subtype.ext (by
-    have h6 : a.1 ^ 6 = 0 := above_six (above_pow a.2 6)
-    change (a.1 + a.1 ^ 2 + a.1 ^ 3 + a.1 ^ 4 + a.1 ^ 5) + a.1 +
-      (a.1 + a.1 ^ 2 + a.1 ^ 3 + a.1 ^ 4 + a.1 ^ 5) * a.1 = 0
-    calc _ = (a.1 + a.1) + (a.1 ^ 2 + a.1 ^ 2) + (a.1 ^ 3 + a.1 ^ 3) +
-          (a.1 ^ 4 + a.1 ^ 4) + (a.1 ^ 5 + a.1 ^ 5) + a.1 ^ 6 := by noncomm_ring
-      _ = 0 := by simp [add_self, h6])
 
 private lemma mat_one : mat 1 = 1 := add_zero (1 : Mat)
 
@@ -89,9 +78,8 @@ private lemma mat_pow (a : UT) : ∀ n : ℕ, mat (a ^ n) = mat a ^ n
   | 0 => mat_one
   | n + 1 => by rw [pow_succ, pow_succ, mat_mul, mat_pow a n]
 
-private lemma nil_UT : Group.IsNilpotent UT := by
-  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-  refine (show IsPGroup 2 UT from fun g => ⟨3, Subtype.ext ?_⟩).isNilpotent
+private lemma exp8 (g : UT) : g ^ 8 = 1 := by
+  apply Subtype.ext
   have h8 : g.1 ^ 8 = 0 := by
     rw [show (8 : ℕ) = 6 + 2 by decide, pow_add, above_six (above_pow g.2 6), zero_mul]
   have hm : mat (g ^ (2 ^ 3)) = 1 := by
@@ -99,24 +87,28 @@ private lemma nil_UT : Group.IsNilpotent UT := by
       one_add_sq, one_add_sq, one_add_sq, ← pow_mul, ← pow_mul, h8, add_zero]
   exact add_left_cancel (hm.trans (add_zero 1).symm)
 
+private instance : Group UT where
+  inv a := a ^ 7
+  inv_mul_cancel a := by change a ^ 7 * a = 1; rw [← pow_succ]; exact exp8 a
+
+private lemma nil_UT : Group.IsNilpotent UT := by
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  exact (show IsPGroup 2 UT from fun g => ⟨3, exp8 g⟩).isNilpotent
+
 private lemma comm_eq (a y : UT) :
     (a⁻¹ * y⁻¹ * a * y).1 = mat (y * a)⁻¹ * (a.1 * y.1 + y.1 * a.1) := by
-  have hrel : mat (y * a * (a⁻¹ * y⁻¹ * a * y)) = mat (a * y) := congrArg mat (by group)
-  have h1 : mat (y * a) * (a⁻¹ * y⁻¹ * a * y).1 = a.1 * y.1 + y.1 * a.1 := by
-    have h2 : mat (y * a) * (a⁻¹ * y⁻¹ * a * y).1 = mat (a * y) + mat (y * a) := by
-      have h3 : mat (a * y) = mat (y * a) + mat (y * a) * (a⁻¹ * y⁻¹ * a * y).1 := by
-        rw [← hrel, mat_mul (y * a), show mat (a⁻¹ * y⁻¹ * a * y) = 1 + (a⁻¹ * y⁻¹ * a * y).1 from rfl,
-          mul_add, mul_one]
-      rw [h3, add_comm (mat (y * a)), add_assoc, add_self, add_zero]
-    rw [h2, mat_mul, mat_mul, mat, mat]
-    calc (1 + a.1) * (1 + y.1) + (1 + y.1) * (1 + a.1)
-        = (1 + 1) + (a.1 + a.1) + (y.1 + y.1) + (a.1 * y.1 + y.1 * a.1) := by noncomm_ring
-      _ = a.1 * y.1 + y.1 * a.1 := by simp [add_self]
-  calc (a⁻¹ * y⁻¹ * a * y).1
-      = mat ((y * a)⁻¹ * (y * a)) * (a⁻¹ * y⁻¹ * a * y).1 := by
-          rw [inv_mul_cancel, mat_one, Matrix.one_mul]
-    _ = mat (y * a)⁻¹ * (mat (y * a) * (a⁻¹ * y⁻¹ * a * y).1) := by rw [mat_mul, Matrix.mul_assoc]
-    _ = mat (y * a)⁻¹ * (a.1 * y.1 + y.1 * a.1) := by rw [h1]
+  let c := a⁻¹ * y⁻¹ * a * y
+  have h : (y * a).1 + c.1 + (y * a).1 * c.1 = a.1 + y.1 + a.1 * y.1 :=
+    by
+      change (y * a * c).1 = (a * y).1
+      rw [show y * a * c = a * y by unfold c; group]
+  have he : mat (y * a) * c.1 = a.1 * y.1 + y.1 * a.1 := by
+    apply add_left_cancel (a := (y * a).1)
+    rw [mat, add_mul, one_mul, ← add_assoc, h]
+    change _ = y.1 + a.1 + y.1 * a.1 + (a.1 * y.1 + y.1 * a.1)
+    rw [add_comm y.1, add_assoc (a.1 + y.1), ← add_assoc (y.1 * a.1), add_comm (y.1 * a.1),
+      add_assoc (a.1 * y.1), add_self, add_zero]
+  rw [← he, ← mul_assoc, ← mat_mul, inv_mul_cancel, mat_one, one_mul]
 
 private lemma comm_above (x y : UT) : ∀ n, IsAbove (n + 1) (comm x y n).1
   | 0 => x.2
@@ -225,3 +217,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_144090.main) := by
     exact hy fun x => four_trivial hout x
   have hmem : wout.1 1 2 = wout.1 2 3 := hle (by rw [hmain UT 5 (by decide) h5 hmin]; trivial)
   simp [wout, elem] at hmem
+

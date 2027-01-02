@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_241558
 
+-- Credit: @sashaMSU, adapting @MMexicann
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/42718
 open Filter MeasureTheory ProbabilityTheory
 open scoped BigOperators NNReal Topology
 open OMA.S_mo_241558
@@ -107,20 +109,6 @@ private lemma eventual_domination {x a : ℕ → ℝ} {rate : ℝ}
       Finset.sum_le_sum fun i _ => logContribution_upper (h.iterate_nonneg i) ha
     _ = a n * (n + 1 : ℝ) := by simp [nsmul_eq_mul, mul_comm]
 
-private lemma quadratic_interval_lower {b c M y t : ℝ}
-    (ht : 0 < t) (hcy : c ≤ y) (hyM : y ≤ M)
-    (hc : b ≤ 2 * c - c ^ 2 / t) (hM : b ≤ 2 * M - M ^ 2 / t) :
-    b ≤ 2 * y - y ^ 2 / t := by
-  by_cases hyt : y ≤ t
-  · apply hc.trans
-    apply (mul_le_mul_iff_left₀ ht).mp
-    simp only [sub_mul, div_mul_cancel₀ _ ht.ne']
-    nlinarith [mul_nonneg (sub_nonneg.mpr hcy) (show 0 ≤ 2 * t - y - c by linarith)]
-  · apply hM.trans
-    apply (mul_le_mul_iff_left₀ ht).mp
-    simp only [sub_mul, div_mul_cancel₀ _ ht.ne']
-    nlinarith [mul_nonneg (sub_nonneg.mpr hyM) (show 0 ≤ M + y - 2 * t by linarith)]
-
 private lemma eventually_not_of_tail_lower {x a : ℕ → ℝ} {rate t b : ℝ}
     (h : FollowsLogRecurrence x a)
     (hav : Tendsto (fun n : ℕ => prefixSum x n / (n + 1 : ℝ)) atTop (𝓝 rate))
@@ -154,130 +142,75 @@ private lemma eventually_not_of_tail_lower {x a : ℕ → ℝ} {rate t b : ℝ}
   rw [add_mul, div_mul_cancel₀ _ hd.ne']
   linarith
 
-private lemma bounded_iterates {x a : ℕ → ℝ} {rate : ℝ}
-    (h : FollowsLogRecurrence x a) (hrate : 0 < rate)
-    (hav : Tendsto (fun n : ℕ => prefixSum x n / (n + 1 : ℝ)) atTop (𝓝 rate)) :
-    ∃ M : ℝ, rate < M ∧ ∀ n, a n ≤ M := by
-  let c := 3 * rate / 4
-  let t := 2 * rate
-  let b := 9 * rate / 8
-  have hc : 0 < c := by dsimp [c]; positivity
-  have ht : 0 < t := by dsimp [t]; positivity
-  have hb : rate < b := by dsimp [b]; linarith
-  have hct : b ≤ 2 * c - c ^ 2 / t := by
-    apply (mul_le_mul_iff_left₀ ht).mp
-    simp only [sub_mul, div_mul_cancel₀ _ ht.ne']
-    dsimp [b, c, t]
-    nlinarith [sq_nonneg rate]
-  have hbt : b ≤ t := by dsimp [b, t]; linarith
-  have hlow : ∀ᶠ i in atTop, c ≤ a i := by
-    filter_upwards [eventual_domination h hrate hav,
-      tendsto_const_nhds.eventually_lt hav (show c < rate by dsimp [c]; linarith)] with i hd hi
-    exact hi.le.trans hd
-  obtain ⟨N, hN⟩ := eventually_atTop.mp hlow
-  let record (n : ℕ) := t ≤ a n ∧ ∀ i ≤ n, a i ≤ a n
-  have hNo : ∀ᶠ n in atTop, ¬record n := by
-    apply eventually_not_of_tail_lower h hav ht hb N record (fun _ hn => hn.1)
-    intro n i hn hi hin
-    have hai := (hc.trans_le (hN i hi))
-    by_cases hit : a i ≤ t
-    · apply le_trans _ (logContribution_mono (h.iterate_nonneg i) ht hn.1)
-      apply le_trans _ (logContribution_lower (h.iterate_nonneg i) ht)
-      apply quadratic_interval_lower ht (hN i hi) hit hct
-      rw [show 2 * t - t ^ 2 / t = t by field_simp; ring]
-      exact hbt
-    · have hlog := Real.log_le_log hai (hn.2 i hin)
-      have hy := mul_le_mul_of_nonneg_left (show (1 : ℝ) ≤ 1 + Real.log (a n) - Real.log (a i) by
-        linarith) (h.iterate_nonneg i)
-      dsimp [logContribution]
-      linarith
-  obtain ⟨K, hK⟩ := eventually_atTop.mp hNo
-  let M := max t (∑ i ∈ Finset.range K, a i)
-  have hMt : t ≤ M := le_max_left _ _
-  have hsmall (i : ℕ) (hi : i < K) : a i ≤ M :=
-    (Finset.single_le_sum (fun j _ => h.iterate_nonneg j) (Finset.mem_range.mpr hi)).trans
-      (le_max_right _ _)
-  refine ⟨M, by dsimp [t] at hMt; linarith, ?_⟩
-  intro j
-  by_contra! hj
-  obtain ⟨i, hi, himax⟩ := Finset.exists_max_image (Finset.range (j + 1)) a
-    ⟨j, Finset.mem_range.mpr (by omega)⟩
-  have hji : a j ≤ a i := himax j (Finset.mem_range.mpr (by omega))
-  have hKi : K ≤ i := by
-    by_contra! hKi
-    exact (not_le_of_gt hj) (hji.trans (hsmall i hKi))
-  exact hK i hKi ⟨hMt.trans (hj.le.trans hji), fun k hk =>
-    himax k (Finset.mem_range.mpr (by have := Finset.mem_range.mp hi; omega))⟩
-
-private lemma improve_iterate_bound {x a : ℕ → ℝ} {rate M : ℝ}
-    (h : FollowsLogRecurrence x a) (hrate : 0 < rate) (hM : rate < M)
-    (hav : Tendsto (fun n : ℕ => prefixSum x n / (n + 1 : ℝ)) atTop (𝓝 rate))
-    (hupper : ∀ᶠ n in atTop, a n ≤ M) :
-    ∀ᶠ n in atTop, a n ≤ (M + rate) / 2 := by
-  let t := (M + rate) / 2
-  have ht : 0 < t := by dsimp [t]; linarith
-  have hpoly (z : ℝ) (hz : z = rate ∨ z = M) : rate < 2 * z - z ^ 2 / t := by
-    apply (mul_lt_mul_iff_left₀ ht).mp
-    simp only [sub_mul, div_mul_cancel₀ _ ht.ne']
-    have hp := mul_pos hrate (sub_pos.mpr hM)
-    rcases hz with rfl | rfl <;> dsimp [t] <;> nlinarith
-  have hnear : ∀ᶠ z in 𝓝 rate, rate < 2 * z - z ^ 2 / t := by
-    have htend : Tendsto (fun z : ℝ => 2 * z - z ^ 2 / t) (𝓝 rate)
-        (𝓝 (2 * rate - rate ^ 2 / t)) := by
-      exact (show Continuous fun z : ℝ => 2 * z - z ^ 2 / t by fun_prop).continuousAt
-    exact tendsto_const_nhds.eventually_lt htend (hpoly rate (.inl rfl))
-  have hleft : ∀ᶠ z in 𝓝[<] rate, z < rate := self_mem_nhdsWithin
-  have hpos : ∀ᶠ z in 𝓝 rate, 0 < z :=
-    tendsto_const_nhds.eventually_lt tendsto_id hrate
-  obtain ⟨c, hcr, hc, hcp⟩ :=
-    (hleft.and ((hpos.and hnear).filter_mono nhdsWithin_le_nhds)).exists
-  obtain ⟨b, hb, hmin⟩ := exists_between (lt_min hcp (hpoly M (.inr rfl)))
-  obtain ⟨N, hN⟩ := eventually_atTop.mp (hupper.and (show ∀ᶠ i in atTop, c ≤ a i from by
-    filter_upwards [eventual_domination h hrate hav,
-      tendsto_const_nhds.eventually_lt hav hcr] with i hi hci
-    exact hci.le.trans hi))
-  have hNo := eventually_not_of_tail_lower h hav ht hb N (fun n => t ≤ a n)
-    (fun _ hn => hn) (by
-      intro n i hn hi _
-      apply le_trans _ (logContribution_mono (h.iterate_nonneg i) ht hn)
-      apply le_trans _ (logContribution_lower (h.iterate_nonneg i) ht)
-      exact quadratic_interval_lower ht (hN i hi).2 (hN i hi).1
-        (hmin.le.trans (min_le_left _ _)) (hmin.le.trans (min_le_right _ _)))
-  exact hNo.mono fun _ hn => (lt_of_not_ge hn).le
+-- If every late value above t must have an earlier witness at least ε
+-- higher in the same tail, then eventually every value is below t.
+private lemma drop {a : ℕ → ℝ} {t ε : ℝ} (he : 0 < ε)
+    (late : ∀ N : ℕ, ∀ᶠ n in atTop, t ≤ a n →
+      ∃ i, N ≤ i ∧ i ≤ n ∧ a n + ε < a i) :
+    ∀ᶠ n in atTop, a n < t := by
+  obtain ⟨M,hM⟩ := eventually_atTop.mp (late 0)
+  obtain ⟨B,hB⟩ := ((Set.finite_Iic M).image a).bddAbove
+  have bound (n : ℕ) (hn : t ≤ a n) : a n ≤ B := by
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      rcases le_total n M with h | h
+      · exact hB ⟨n,h,rfl⟩
+      obtain ⟨i,_,hi,ha⟩ := hM n h hn
+      have hne : i ≠ n := by rintro rfl; linarith
+      exact le_trans (by linarith : a n ≤ a i) (ih i (hi.lt_of_ne hne) (by linarith))
+  have improve (k : ℕ) : ∀ᶠ n in atTop, t ≤ a n → a n ≤ B - k*ε := by
+    induction k with
+    | zero => simpa using (Eventually.of_forall bound : ∀ᶠ n in atTop, t ≤ a n → a n ≤ B)
+    | succ k ih =>
+      obtain ⟨N,hN⟩ := eventually_atTop.mp ih
+      filter_upwards [late N] with n hn ht
+      obtain ⟨i,hi,_,ha⟩ := hn ht
+      push_cast
+      linarith [hN i hi (by linarith)]
+  obtain ⟨k,hk⟩ := exists_nat_gt ((B-t)/ε)
+  rw [div_lt_iff₀ he] at hk
+  filter_upwards [improve k] with n hn
+  exact lt_of_not_ge fun h => by linarith [hn h]
 
 private lemma deterministic_convergence {x a : ℕ → ℝ} {rate : ℝ}
     (h : FollowsLogRecurrence x a) (hrate : 0 < rate)
     (hav : Tendsto (fun n : ℕ => prefixSum x n / (n + 1 : ℝ)) atTop (𝓝 rate)) :
     Tendsto a atTop (𝓝 rate) := by
-  obtain ⟨M, hM, hall⟩ := bounded_iterates h hrate hav
-  let bound (k : ℕ) := rate + (M - rate) * (1 / 2 : ℝ) ^ k
-  have hbound : ∀ k, ∀ᶠ n in atTop, a n ≤ bound k := by
-    intro k
-    induction k with
-    | zero => simpa [bound] using (Filter.Eventually.of_forall hall :
-        ∀ᶠ n in atTop, a n ≤ M)
-    | succ k ih =>
-        have hp : rate < bound k := by
-          have hp' := mul_pos (sub_pos.mpr hM) (pow_pos (by norm_num : (0 : ℝ) < 1 / 2) k)
-          dsimp [bound]
-          linarith
-        have he : bound (k + 1) = (bound k + rate) / 2 := by unfold bound; rw [pow_succ]; ring
-        rw [he]
-        exact improve_iterate_bound h hrate hp hav ih
-  have hbconv : Tendsto bound atTop (𝓝 rate) := by
-    have hp := tendsto_pow_atTop_nhds_zero_of_lt_one
-      (show (0 : ℝ) ≤ 1 / 2 by norm_num) (show (1 / 2 : ℝ) < 1 by norm_num)
-    simpa [bound] using tendsto_const_nhds.add (tendsto_const_nhds.mul hp :
-      Tendsto (fun k : ℕ => (M - rate) * (1 / 2 : ℝ) ^ k) atTop (𝓝 ((M - rate) * 0)))
-  apply tendsto_order.mpr
-  constructor
-  · intro b hb
-    filter_upwards [eventual_domination h hrate hav,
-      tendsto_const_nhds.eventually_lt hav hb] with n hl hn
-    exact hn.trans_le hl
-  · intro b hb
-    obtain ⟨k, hk⟩ := (hbconv.eventually_lt tendsto_const_nhds hb).exists
-    exact (hbound k).mono fun _ hn => hn.trans_lt hk
+  have lower (c : ℝ) (hc : c < rate) : ∀ᶠ n in atTop, c < a n := by
+    filter_upwards [eventual_domination h hrate hav, hav.eventually (lt_mem_nhds hc)]
+      with n h₁ h₂ using lt_of_lt_of_le h₂ h₁
+  refine tendsto_order.mpr ⟨lower, fun t ht => ?_⟩
+  have ht0 := hrate.trans ht
+  have high : rate < 2*rate-rate^2/t := by
+    rw [lt_sub_comm, div_lt_iff₀ ht0]
+    nlinarith
+  have cont : Continuous (fun z : ℝ => 2*z-z^2/t) := by fun_prop
+  have near : ∀ᶠ z in 𝓝 rate, rate < 2*z-z^2/t :=
+    cont.continuousAt.eventually (lt_mem_nhds high)
+  obtain ⟨c,hc,hb⟩ := ((show ∀ᶠ z in 𝓝[<] rate, z < rate from self_mem_nhdsWithin).and
+    (near.filter_mono nhdsWithin_le_nhds)).exists
+  obtain ⟨L,hL⟩ := eventually_atTop.mp (lower c hc)
+  apply drop (a := a) (sub_pos.mpr (hc.trans ht))
+  intro N
+  let P := fun n => t ≤ a n ∧ ∀ i, N ≤ i → i ≤ n → a i ≤ a n + (t-c)
+  have noRecord := eventually_not_of_tail_lower h hav ht0 hb (max N L) P
+    (fun _ hn => hn.1) (by
+      intro n i hn hi hin
+      have hci := hL i (le_of_max_le_right hi)
+      have hui := hn.2 i (le_of_max_le_left hi) hin
+      have htn := hn.1
+      have ha := ht0.trans_le htn
+      apply le_trans _ (logContribution_lower (h.iterate_nonneg i) ha)
+      -- On [c, 2aₙ-c] the quadratic minorant is smallest at either endpoint.
+      apply le_trans (b := 2*c-c^2/a n)
+      · exact sub_le_sub_left (div_le_div_of_nonneg_left (sq_nonneg c) ht0 htn) _
+      · apply (mul_le_mul_iff_left₀ ha).mp
+        simp only [sub_mul, div_mul_cancel₀ _ ha.ne']
+        nlinarith [mul_nonneg (sub_nonneg.mpr hci.le)
+          (show 0 ≤ 2*a n-a i-c by linarith)])
+  filter_upwards [noRecord] with n hn ht'
+  by_contra! hbad
+  exact hn ⟨ht', hbad⟩
 
 private lemma poisson_mean (rate : ℝ≥0) :
     Integrable (fun n : ℕ => (n : ℝ)) (poissonMeasure rate) ∧
@@ -346,3 +279,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_241558.main := by
       have hshift : Tendsto (fun n : ℕ => n + 1) atTop atTop :=
         tendsto_atTop_mono (fun n => Nat.le_succ n) tendsto_id
       simpa [prefixSum, Function.comp_def, Y, hMean] using hω.comp hshift
+

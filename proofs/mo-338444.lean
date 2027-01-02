@@ -16,350 +16,165 @@ Formalization: @thomasharvey94.
 
 section
 
-namespace SignedStep
-open MeasureTheory Set
-open scoped ENNReal
+open MeasureTheory Filter Set
+open scoped ENNReal NNReal
 
-noncomputable def rate (p:ℝ) := if 2 ≤ p then (1/2:ℝ) else (2:ℝ)^(1-p)
+noncomputable def rt (p:ℝ) := if 2 ≤ p then (1/2:ℝ) else 2^(1-p)
 
-theorem rate_mem {p:ℝ} (hp:1<p) : 0<rate p ∧ rate p<1 := by
-  unfold rate
+theorem rt_mem {p:ℝ} (hp:1<p) : 0<rt p ∧ rt p<1 := by
+  unfold rt
   split_ifs
   · norm_num
-  · exact ⟨by positivity,Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by linarith)⟩
+  · exact ⟨by positivity,Real.rpow_lt_one_of_one_lt_of_neg one_lt_two (by linarith)⟩
 
-theorem square_rpow (a:ℝ) (ha:0≤a) (p:ℝ) : (a^2)^(p/2)=a^p := by
-  rw [←Real.rpow_two,←Real.rpow_mul ha]
-  congr 1
-  ring
+theorem had {p:ℝ} (hp:1<p) (a b:ℂ) :
+    ‖(a+b)/2‖^p+‖(a-b)/2‖^p ≤ rt p*(‖a‖^p+‖b‖^p) := by
+  have e (z:ℂ) : ‖z‖^p = ((‖z‖₊^2)^(p/2):ℝ≥0) := by
+    rw [←NNReal.rpow_natCast_mul]
+    simp [mul_div_cancel₀]
+  have h : ‖(a+b)/2‖₊^2+‖(a-b)/2‖₊^2 = (‖a‖₊^2+‖b‖₊^2)/2 := by
+    simp only [nnnorm_div,Complex.nnnorm_ofNat,div_pow,←add_div,parallelogram_law_with_nnnorm ℂ]
+    ring
+  simp only [e]
+  generalize ‖(a+b)/2‖₊^2=u, ‖(a-b)/2‖₊^2=v, ‖a‖₊^2=x, ‖b‖₊^2=y at h ⊢
+  have hs:0<p/2 := by linarith
+  unfold rt
+  split_ifs
+  · suffices u^(p/2)+v^(p/2) ≤ 1/2*(x^(p/2)+y^(p/2)) by exact_mod_cast this
+    refine (NNReal.add_rpow_le_rpow_add _ _ (by linarith)).trans ?_
+    rw [h,show (x+y)/2=1/2*x+1/2*y by ring,mul_add]
+    exact NNReal.rpow_arith_mean_le_arith_mean2_rpow _ _ _ _ (by norm_num) (by linarith)
+  · suffices u^(p/2)+v^(p/2) ≤ 2^(1-p)*(x^(p/2)+y^(p/2)) by exact_mod_cast this
+    refine ((NNReal.rpow_inv_le_iff hs).1 (NNReal.rpow_add_le_mul_rpow_add_rpow (u^(p/2)) (v^(p/2))
+      (one_le_inv_iff₀.2 ⟨hs,by linarith⟩))).trans ?_
+    rw [NNReal.rpow_rpow_inv hs.ne',NNReal.rpow_rpow_inv hs.ne',h,NNReal.mul_rpow,←NNReal.rpow_mul,NNReal.div_rpow,
+      show 1-p=((p/2)⁻¹-1)*(p/2)-p/2 by rw [sub_mul,inv_mul_cancel₀ hs.ne']; ring,
+      NNReal.rpow_sub two_ne_zero,div_mul_eq_mul_div,mul_div_assoc]
+    gcongr
+    exact NNReal.rpow_add_le_add_rpow _ _ hs.le (by linarith)
 
-theorem midpoint_convex {k:ℝ} (hk:1≤k) (a b:ℝ) (ha:0≤a) (hb:0≤b) :
-    ((a+b)/2)^k ≤ (a^k+b^k)/2 := by
-  have h:=(convexOn_rpow hk).2 ha hb (show 0 ≤ (1/2:ℝ) by norm_num) (show 0 ≤ (1/2:ℝ) by norm_num) (by norm_num)
-  simp only [smul_eq_mul] at h
-  ring_nf at h ⊢
-  exact h
-
-theorem midpoint_concave {k:ℝ} (hk:0≤k) (hk':k≤1) (a b:ℝ) (ha:0≤a) (hb:0≤b) :
-    (a^k+b^k)/2 ≤ ((a+b)/2)^k := by
-  have h:=(Real.concaveOn_rpow hk hk').2 ha hb (show 0 ≤ (1/2:ℝ) by norm_num) (show 0 ≤ (1/2:ℝ) by norm_num) (by norm_num)
-  simp only [smul_eq_mul] at h
-  ring_nf at h ⊢
-  exact h
-
-theorem hadamard {p:ℝ} (hp:1<p) (a b:ℂ) :
-    ‖(a+b)/2‖^p+‖(a-b)/2‖^p ≤ rate p*(‖a‖^p+‖b‖^p) := by
-  let A:=‖(a+b)/2‖^2
-  let B:=‖(a-b)/2‖^2
-  let X:=‖a‖^2
-  let Y:=‖b‖^2
-  have hab:A+B=(X+Y)/2 := by
-    dsimp [A,B,X,Y]
-    simp only [norm_div,Complex.norm_ofNat]
-    linarith [parallelogram_law_with_norm ℂ a b]
-  have hA:0≤A := sq_nonneg _
-  have hB:0≤B := sq_nonneg _
-  have hX:0≤X := sq_nonneg _
-  have hY:0≤Y := sq_nonneg _
-  have hh:A^(p/2)+B^(p/2)≤rate p*(X^(p/2)+Y^(p/2)) := by
-    by_cases h:2 ≤ p
-    · rw [rate,if_pos h]
-      calc
-        _ ≤ (A+B)^(p/2) := Real.add_rpow_le_rpow_add hA hB (by linarith)
-        _ = _ := congrArg (· ^ (p/2)) hab
-        _ ≤ _ := by simpa [div_eq_inv_mul] using midpoint_convex (show 1 ≤ p/2 by linarith) X Y hX hY
-    · rw [rate,if_neg h]
-      have hm:=midpoint_concave (show 0 ≤ p/2 by linarith) (show p/2 ≤ 1 by linarith) A B hA hB
-      rw [hab,show (X+Y)/2/2=(X+Y)/4 by ring,Real.div_rpow (add_nonneg hX hY) (by norm_num)] at hm
-      have hn:=Real.rpow_add_le_add_rpow hX hY (show 0 ≤ p/2 by linarith) (by linarith)
-      have he:(4:ℝ)^(p/2)=2^p := by
-        rw [show (4:ℝ)=2^2 by norm_num,square_rpow _ (by norm_num)]
-      rw [he,div_le_div_iff₀ (by norm_num) (by positivity)] at hm
-      rw [Real.rpow_sub (by norm_num),Real.rpow_one,div_mul_eq_mul_div,le_div_iff₀ (by positivity)]
-      linarith
-  simpa only [A,B,X,Y,square_rpow _ (norm_nonneg _)] using hh
-
-noncomputable def pair (f:ℝ→ℂ) : ℕ → (ℝ→ℂ) × (ℝ→ℂ)
+noncomputable def pr (f:ℝ→ℂ) : ℕ → (ℝ→ℂ) × (ℝ→ℂ)
   | 0 => (f,f)
   | n+1 =>
-    let h:=pair f n
-    (fun x=>(h.1 x+h.2 (x-(2:ℝ)^n))/2,fun x=>(h.1 x-h.2 (x-(2:ℝ)^n))/2)
+    let h:=pr f n
+    (fun x=>(h.1 x+h.2 (x-2^n))/2,fun x=>(h.1 x-h.2 (x-2^n))/2)
 
-noncomputable def energy (p:ℝ) (f:ℝ→ℂ) := ∫ x, ‖f x‖^p
+noncomputable def bx : ℝ→ℂ := (Ico 0 1).indicator 1
+noncomputable def cv (k f:ℝ→ℂ) (x:ℝ) := ∫ t,k t*f (x-t)
 
-theorem shift (y:ℝ) : MeasurePreserving (fun x:ℝ=>x-y) volume volume := by
-  simpa only [sub_eq_add_neg] using measurePreserving_add_right (volume:Measure ℝ) (-y)
-theorem pair_mem {p:ℝ≥0∞} [Fact (1≤p)] {f:ℝ→ℂ} (hf:MemLp f p volume) (n:ℕ) :
-    MemLp (pair f n).1 p volume ∧ MemLp (pair f n).2 p volume := by
+theorem pmeas (n:ℕ) : Measurable (pr bx n).1 ∧ Measurable (pr bx n).2 := by
   induction n with
-  | zero => exact ⟨hf,hf⟩
+  | zero =>
+    simp only [pr,bx,and_self]
+    exact measurable_one.indicator measurableSet_Ico
   | succ n ih =>
-    have hs:=ih.2.comp_measurePreserving (shift ((2:ℝ)^n))
-    simpa only [pair,div_eq_mul_inv,Pi.add_apply,Pi.sub_apply,Function.comp_apply] using And.intro ((ih.1.add hs).mul_const (2:ℂ)⁻¹) ((ih.1.sub hs).mul_const (2:ℂ)⁻¹)
+    cases ih
+    constructor <;> simp only [pr] <;> fun_prop
 
-theorem pair_energy {q:ℝ≥0∞} [Fact (1≤q)] (hq:q≠⊤) (hp:1<q.toReal)
-    {f:ℝ→ℂ} (hf:MemLp f q volume) (n:ℕ) :
-    energy q.toReal (pair f n).1+energy q.toReal (pair f n).2 ≤ rate q.toReal^n*(2*energy q.toReal f) := by
-  have hq0:q≠0:=by intro hz; norm_num [hz] at hp
-  have hrate:0≤rate q.toReal:=(rate_mem hp).1.le
-  induction n with
-  | zero => simp [pair,two_mul]
-  | succ n ih =>
-    have h0:=pair_mem hf n
-    have h1:=pair_mem hf (n+1)
-    have htrans : MemLp (fun x=>(pair f n).2 (x-(2:ℝ)^n)) q volume := h0.2.comp_measurePreserving (shift ((2:ℝ)^n))
-    have hi:=((h0.1.integrable_norm_rpow hq0 hq).add (htrans.integrable_norm_rpow hq0 hq)).const_mul (rate q.toReal)
-    unfold energy at *
-    rw [←integral_add (h1.1.integrable_norm_rpow hq0 hq) (h1.2.integrable_norm_rpow hq0 hq)]
-    calc
-      _ ≤ ∫ x,rate q.toReal*(‖(pair f n).1 x‖^q.toReal+‖(pair f n).2 (x-(2:ℝ)^n)‖^q.toReal) := by
-        apply integral_mono_of_nonneg
-        · exact ae_of_all _ fun _=>by positivity
-        · exact hi
-        · exact ae_of_all _ fun x=>hadamard hp _ _
-      _ = rate q.toReal*((∫ x, ‖(pair f n).1 x‖^q.toReal)+(∫ x, ‖(pair f n).2 x‖^q.toReal)) := by
-        rw [integral_const_mul,integral_add (h0.1.integrable_norm_rpow hq0 hq) (htrans.integrable_norm_rpow hq0 hq)]
-        congr 2
-        exact integral_sub_right_eq_self (μ:=volume) (fun x=>‖(pair f n).2 x‖^q.toReal) _
-      _ ≤ _ := by rw [pow_succ]; nlinarith [mul_le_mul_of_nonneg_left ih hrate]
-
-end SignedStep
-
-
-
-end
-
-section
-namespace SignedStep
-open MeasureTheory Set
-open scoped ENNReal
-
-noncomputable def box : ℝ→ℂ := (Ico 0 1).indicator (fun _=>1)
-noncomputable def step (n:ℕ) : ℝ→ℂ := (pair box n).1
-noncomputable def op (k f:ℝ→ℂ) (x:ℝ) := ∫ t,k t*f (x-t)
-
-theorem pair_meas {f:ℝ→ℂ} (hf:Measurable f) (n:ℕ) :
-    Measurable (pair f n).1 ∧ Measurable (pair f n).2 := by
-  induction n with
-  | zero => exact ⟨hf,hf⟩
-  | succ n ih =>
-    have h:=ih.2.comp (measurable_id.sub (measurable_const (a:=(2:ℝ)^n)))
-    exact ⟨(ih.1.add h).div_const _,(ih.1.sub h).div_const _⟩
-
-theorem box_meas : Measurable box := measurable_const.indicator measurableSet_Ico
-
-theorem pair_box_abs (n:ℕ) (x:ℝ) :
-    ‖(pair box n).1 x‖ = (Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) x ∧
-    ‖(pair box n).2 x‖ = (Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) x := by
+theorem pabs (n:ℕ) (x:ℝ) :
+    ‖(pr bx n).1 x‖ = (Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) x ∧
+    ‖(pr bx n).2 x‖ = (Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) x := by
   induction n generalizing x with
-  | zero =>
-    by_cases hx:x∈Ico (0:ℝ) 1 <;> simp [pair,box,hx]
+  | zero => by_cases hx:x∈Ico (0:ℝ) 1 <;> simp [pr,bx,hx]
   | succ n ih =>
-    let L:ℝ:=2^n
-    have hL:0<L:=by positivity
-    have h0:= (ih x).1
-    have h1:= (ih (x-L)).2
-    change ‖_‖=(Ico 0 L).indicator _ x at h0
-    change ‖_‖=(Ico 0 L).indicator _ (x-L) at h1
-    rw [pow_succ]
-    change ‖((pair box n).1 x+(pair box n).2 (x-L))/2‖=(Ico 0 (L*2)).indicator _ x ∧
-      ‖((pair box n).1 x-(pair box n).2 (x-L))/2‖=(Ico 0 (L*2)).indicator _ x
-    by_cases hleft:x∈Ico 0 L
-    · have hmid:x-L∉Ico 0 L:=by rintro ⟨hx,-⟩; linarith [hleft.2]
-      have hout:x∈Ico 0 (L*2):=⟨hleft.1,by linarith [hleft.2]⟩
-      rw [indicator_of_mem hleft] at h0
-      rw [indicator_of_notMem hmid, norm_eq_zero] at h1
-      simp [h1,hout,h0,pow_succ,div_eq_mul_inv,norm_mul]
-    · rw [indicator_of_notMem hleft, norm_eq_zero] at h0
-      by_cases hmid:x-L∈Ico 0 L
-      · have hout:x∈Ico 0 (L*2):=⟨by linarith [hmid.1],by linarith [hmid.2]⟩
-        rw [indicator_of_mem hmid] at h1
-        simp [h0,hout,h1,pow_succ,div_eq_mul_inv,norm_mul]
-      · have hout:x∉Ico 0 (L*2):=by
-          rintro ⟨hx,hy⟩
-          apply hmid
-          exact ⟨by by_contra! hz;exact hleft ⟨hx,by linarith⟩,by linarith⟩
-        rw [indicator_of_notMem hmid,norm_eq_zero] at h1
-        simp [h0,h1,hout]
+    have h0:=(ih x).1
+    have h1:=(ih (x-2^n)).2
+    have hL:(0:ℝ)≤2^n := by positivity
+    have hz : (pr bx n).1 x=0 ∨ (pr bx n).2 (x-2^n)=0 := by
+      rcases lt_or_ge x (2^n) with h | h
+      · right; rw [←norm_eq_zero,h1]; simp [h.not_ge]
+      · left; rw [←norm_eq_zero,h0]; simp [h.not_gt]
+    have key : ‖(pr bx n).1 x‖+‖(pr bx n).2 (x-2^n)‖ = (Ico 0 ((2:ℝ)^n+2^n)).indicator (fun _=>(2:ℝ)⁻¹^n) x := by
+      rw [h0,h1,←Ico_union_Ico_eq_Ico hL (le_add_of_nonneg_left hL),indicator_union_of_disjoint Ico_disjoint_Ico_same]
+      simp [indicator_apply,sub_nonneg,sub_lt_iff_lt_add]
+    simp only [pr,norm_div,Complex.norm_ofNat,pow_succ,mul_two]
+    rcases hz with h | h <;> simp [h] at key ⊢ <;> simp [key,indicator_apply,div_eq_mul_inv]
 
-theorem step_unit (n:ℕ) : Integrable (step n) ∧ ∫ x,‖step n x‖=1 := by
-  have he:(fun x=>‖step n x‖)= (Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) :=
-    funext fun x=>(pair_box_abs n x).1
-  refine ⟨(integrable_norm_iff (pair_meas box_meas n).1.aestronglyMeasurable).mp ?_,?_⟩
-  · change Integrable (fun x=>‖step n x‖)
-    rw [he,integrable_indicator_iff measurableSet_Ico]
-    exact integrableOn_const (hs:=measure_Ico_lt_top.ne)
-  · rw [he,integral_indicator measurableSet_Ico]
-    simp [Real.volume_real_Ico,div_eq_mul_inv,inv_pow]
+theorem pim (n:ℕ) (x:ℝ) : ((pr bx n).1 x).im=0 ∧ ((pr bx n).2 x).im=0 := by
+  induction n generalizing x with
+  | zero => by_cases hx:x∈Ico (0:ℝ) 1 <;> simp [pr,bx,hx]
+  | succ n ih => simp [pr,ih]
 
-theorem op_step_pair {p:ℝ≥0∞} [Fact (1≤p)] {f:ℝ→ℂ} (hf:MemLp f p volume) (n:ℕ) :
-    op (pair box n).1 f=(pair (op box f) n).1 ∧ op (pair box n).2 f=(pair (op box f) n).2 := by
-  have base (x:ℝ) : Integrable (fun y=>box y * f (x-y)) := by
-    have hi:IntegrableOn (fun y=>f (x-y)) (Ico (0:ℝ) 1) := by
-      apply IntegrableOn.mono_set _ Ico_subset_Icc_self
-      exact ((hf.comp_measurePreserving (volume.measurePreserving_sub_left x)).locallyIntegrable
-        (Fact.out (p:=1≤p))).integrableOn_isCompact isCompact_Icc
-    have he : (fun y=>box y*f (x-y))=(Ico 0 1).indicator (fun y=>f (x-y)) := by
-      ext y
-      by_cases hy:y∈Ico (0:ℝ) 1 <;> simp [box,hy]
-    rw [he]
-    exact hi.integrable_indicator measurableSet_Ico
-  have trans (k:ℝ→ℂ) (c x:ℝ) (ht:Integrable (fun y=>k y*f ((x-c)-y))) :
-      Integrable (fun y=>k (y-c)*f (x-y)) ∧ ∫ y,k (y-c)*f (x-y)=op k f (x-c) := by
-    have he:(fun y=>k (y-c)*f (x-y))=(fun y=>k y*f ((x-c)-y)) ∘ (fun y=>y-c) := by
-      ext y
-      simp [Function.comp_def,sub_sub_sub_cancel_right]
-    rw [he]
-    exact ⟨ht.comp_sub_right c,integral_sub_right_eq_self (μ:=volume) (fun y=>k y*f ((x-c)-y)) c⟩
-  suffices hh: (∀ x,Integrable (fun y=>(pair box n).1 y*f (x-y)) ∧
-      Integrable (fun y=>(pair box n).2 y*f (x-y))) ∧
-      op (pair box n).1 f=(pair (op box f) n).1 ∧ op (pair box n).2 f=(pair (op box f) n).2 from hh.2
+theorem punit (n:ℕ) : Integrable (pr bx n).1 ∧ ∫ x,‖(pr bx n).1 x‖=1 := by
+  have h : ∫ x,‖(pr bx n).1 x‖=1 := by
+    rw [funext fun x=>(pabs n x).1,integral_indicator_const _ measurableSet_Ico,
+      Real.volume_real_Ico_of_le (by positivity),sub_zero,smul_eq_mul,←mul_pow,mul_inv_cancel₀ two_ne_zero,one_pow]
+  exact ⟨(integrable_norm_iff (pmeas n).1.aestronglyMeasurable).1 (.of_integral_ne_zero (h▸one_ne_zero)),h⟩
+
+theorem pconv {p:ℝ≥0∞} [Fact (1≤p)] {f:ℝ→ℂ} (hf:MemLp f p volume) (n:ℕ) :
+    cv (pr bx n).1 f=(pr (cv bx f) n).1 ∧ cv (pr bx n).2 f=(pr (cv bx f) n).2 := by
   induction n with
-  | zero => exact ⟨fun x=>⟨base x,base x⟩,rfl,rfl⟩
+  | zero => exact ⟨rfl,rfl⟩
   | succ n ih =>
-    have ht (x:ℝ):=trans (pair box n).2 (2^n) x (ih.1 (x-2^n)).2
-    have plus (a b c:ℂ):((a+b)/2)*c=(a*c+b*c)/2:=by ring
-    have minus (a b c:ℂ):((a-b)/2)*c=(a*c-b*c)/2:=by ring
-    constructor
-    · intro x
-      simp only [pair,plus,minus]
-      exact ⟨((ih.1 x).1.add (ht x).1).div_const _,((ih.1 x).1.sub (ht x).1).div_const _⟩
-    · constructor <;> ext x
-      · simp only [op,pair,plus,integral_div,integral_add (ih.1 x).1 (ht x).1,(ht x).2]
-        change (op (pair box n).1 f x+op (pair box n).2 f (x-2^n))/2=_
-        rw [ih.2.1,ih.2.2]
-      · simp only [op,pair,minus,integral_div,integral_sub (ih.1 x).1 (ht x).1,(ht x).2]
-        change (op (pair box n).1 f x-op (pair box n).2 f (x-2^n))/2=_
-        rw [ih.2.1,ih.2.2]
+    have aux (g:ℝ→ℂ) (hg:Measurable g) (ha:∀ y,‖g y‖=(Ico 0 ((2:ℝ)^n)).indicator (fun _=>(2:ℝ)⁻¹^n) y) (x:ℝ) :
+        Integrable (fun y=>g y*f (x-y)) := by
+      have hx:=hf.comp_measurePreserving (volume.measurePreserving_sub_left x)
+      refine ((((hx.locallyIntegrable Fact.out).integrableOn_isCompact isCompact_Icc).mono_set Ico_subset_Icc_self).integrable_indicator
+        (s:=Ico 0 ((2:ℝ)^n)) measurableSet_Ico).norm.mono' (hg.aestronglyMeasurable.mul hx.1) (ae_of_all _ fun y=>?_)
+      rw [norm_mul,ha]
+      by_cases hy:y∈Ico 0 ((2:ℝ)^n)
+      · simpa [hy] using mul_le_of_le_one_left (norm_nonneg (f (x-y))) (pow_le_one₀ (by norm_num) (by norm_num) : (2:ℝ)⁻¹^n≤1)
+      · simp [hy]
+    have h1:=aux _ (pmeas n).1 fun y=>(pabs n y).1
+    have h2 (x:ℝ) := integral_sub_right_eq_self (μ:=volume) (fun y=>(pr bx n).2 y*f (x-2^n-y)) (2^n)
+    have h3 (x:ℝ) := (aux _ (pmeas n).2 (fun y=>(pabs n y).2) (x-2^n)).comp_sub_right (2^n)
+    simp only [sub_sub_sub_cancel_right] at h2 h3
+    constructor <;> ext x <;> rw [cv] <;> simp only [pr,←ih.1,←ih.2,div_mul_eq_mul_div,add_mul,sub_mul,integral_div,
+      integral_add (h1 x) (h3 x),integral_sub (h1 x) (h3 x),h2] <;> rfl
 
-end SignedStep
+theorem pavg {q:ℝ≥0∞} [Fact (1≤q)] (hq0:q≠0) (hq:q≠⊤) {f:ℝ→ℂ} (hm:Measurable f) (hf:MemLp f q volume) :
+    MemLp (cv bx f) q volume ∧ lpNorm (cv bx f) q volume ≤ lpNorm f q volume := by
+  have hr:=ENNReal.toReal_pos hq0 hq
+  have:IsProbabilityMeasure (volume.restrict (Ico (0:ℝ) 1)) := ⟨by simp⟩
+  have e : cv bx f = fun x=>∫ t in Ico (0:ℝ) 1,f (x-t) := by
+    ext x
+    simp [cv,bx,←integral_indicator measurableSet_Ico,indicator_apply,ite_mul]
+  have hF : Measurable fun z:ℝ×ℝ=>f (z.1-z.2) := hm.comp (measurable_fst.sub measurable_snd)
+  have h : eLpNorm (cv bx f) q volume ≤ eLpNorm f q volume := by
+    simp only [e,eLpNorm_eq_lintegral_rpow_enorm_toReal hq0 hq]
+    refine ENNReal.rpow_le_rpow ?_ (by positivity)
+    calc _ ≤ ∫⁻ x,∫⁻ t in Ico (0:ℝ) 1,‖f (x-t)‖ₑ^q.toReal := lintegral_mono fun x=>by
+          rw [lintegral_rpow_enorm_eq_rpow_eLpNorm' hr,←eLpNorm_eq_eLpNorm' hq0 hq]
+          exact ENNReal.rpow_le_rpow ((enorm_integral_le_lintegral_enorm _).trans (eLpNorm_one_eq_lintegral_enorm.symm.trans_le
+            (eLpNorm_le_eLpNorm_of_exponent_le Fact.out (hm.comp (measurable_id.const_sub x)).aestronglyMeasurable))) hr.le
+      _ = ∫⁻ t in Ico (0:ℝ) 1,∫⁻ x,‖f (x-t)‖ₑ^q.toReal := lintegral_lintegral_swap (hF.enorm.pow_const _).aemeasurable
+      _ = _ := by simp [lintegral_sub_right_eq_self fun x=>‖f x‖ₑ^q.toReal]
+  have hg : MemLp (cv bx f) q volume :=
+    ⟨by rw [e]; exact hF.stronglyMeasurable.integral_prod_right'.aestronglyMeasurable,h.trans_lt hf.2⟩
+  refine ⟨hg,?_⟩
+  rw [←toReal_eLpNorm hg.1,←toReal_eLpNorm hf.1]
+  exact ENNReal.toReal_mono hf.2.ne h
 
-end
-
-section
-namespace SignedStep
-open MeasureTheory Set
-open scoped ENNReal
-
-noncomputable def unitMeasure : Measure ℝ := volume.restrict (Ico 0 1)
-instance unitMeasure_probability : IsProbabilityMeasure unitMeasure where
-  measure_univ := by simp [unitMeasure,Real.volume_Ico]
-
-theorem op_box (f:ℝ→ℂ) (x:ℝ) : op box f x=∫ t,f (x-t) ∂unitMeasure := by
-  rw [op,unitMeasure,← integral_indicator measurableSet_Ico]
-  apply integral_congr_ae
-  filter_upwards with t
-  by_cases ht:t∈Ico (0:ℝ) 1 <;> simp [box,ht]
-
-theorem avg_bound {q:ℝ≥0∞} [Fact (1≤q)] (hq:q≠⊤) (hp:1<q.toReal)
-    {f:ℝ→ℂ} (hm:Measurable f) (hf:MemLp f q volume) :
-    MemLp (op box f) q volume ∧ energy q.toReal (op box f) ≤ energy q.toReal f := by
-  have hq0:q≠0:=by intro hz; norm_num [hz] at hp
-  let F (z:ℝ×ℝ) := ‖f (z.1-z.2)‖^q.toReal
-  have hFm:Measurable F:= ((hm.comp (measurable_fst.sub measurable_snd)).norm.pow_const _)
-  have hFi:=hf.integrable_norm_rpow hq0 hq
-  have hI:Integrable F (volume.prod unitMeasure) := by
-    apply (integrable_prod_iff' hFm.aestronglyMeasurable).mpr
-    constructor
-    · exact ae_of_all _ fun t=>hFi.comp_sub_right t
-    · have he (t:ℝ) : (∫ x, ‖F (x,t)‖)=energy q.toReal f := by
-        simp only [F,Real.norm_eq_abs,abs_of_nonneg (Real.rpow_nonneg (norm_nonneg _) _)]
-        exact integral_sub_right_eq_self (μ:=volume) (fun x=>‖f x‖^q.toReal) t
-      simp only [he]
-      exact integrable_const _
-  have hyy:=hI.integral_prod_left
-  have hgm:StronglyMeasurable (op box f) := by
-    simp only [funext (op_box f)]
-    exact (hm.comp (measurable_fst.sub measurable_snd)).stronglyMeasurable.integral_prod_right'
-  have hdom (x:ℝ) : ‖op box f x‖^q.toReal ≤ ∫ t, F (x,t) ∂unitMeasure := by
-    have hxt:=hf.comp_measurePreserving (volume.measurePreserving_sub_left x)
-    have hloc:Integrable (fun t=>f (x-t)) unitMeasure := by
-      apply IntegrableOn.mono_set _ Ico_subset_Icc_self
-      exact (hxt.locallyIntegrable (Fact.out (p:=1≤q))).integrableOn_isCompact isCompact_Icc
-    have hpow:Integrable (fun t=>‖f (x-t)‖^q.toReal) unitMeasure :=
-      (hxt.integrable_norm_rpow hq0 hq).integrableOn
-    rw [op_box]
-    apply (Real.rpow_le_rpow (norm_nonneg _) (norm_integral_le_integral_norm _) (by linarith : 0≤q.toReal)).trans
-    exact (convexOn_rpow hp.le).map_integral_le (Real.continuous_rpow_const (by linarith : 0≤q.toReal)).continuousOn isClosed_Ici
-      (ae_of_all _ fun t=>norm_nonneg _) hloc.norm hpow
-  have hpow:Integrable (fun x=>‖op box f x‖^q.toReal) := by
-    apply hyy.mono' (hgm.measurable.norm.pow_const _).aestronglyMeasurable
-    filter_upwards with x
-    simpa only [Real.norm_eq_abs,abs_of_nonneg (Real.rpow_nonneg (norm_nonneg _) _)] using hdom x
-  refine ⟨(integrable_norm_rpow_iff hgm.aestronglyMeasurable hq0 hq).mp hpow,?_⟩
-  calc
-    _ ≤ ∫ x,∫ t,F (x,t) ∂unitMeasure := integral_mono hpow hyy hdom
-    _ = ∫ t,∫ x,F (x,t) ∂volume ∂unitMeasure := integral_integral_swap hI
-    _ = _ := by
-      have he (t:ℝ): (∫ x,F (x,t))=energy q.toReal f := integral_sub_right_eq_self (μ:=volume) (fun x=>‖f x‖^q.toReal) t
-      simp only [he,integral_const,probReal_univ,one_smul]
-
-theorem total_bound {q:ℝ≥0∞} [Fact (1≤q)] (hq:q≠⊤) (hp:1<q.toReal)
-    (f:Lp ℂ q (volume:Measure ℝ)) (n:ℕ) : MemLp (op (step n) f) q volume ∧
-    energy q.toReal (op (step n) f) ≤ rate q.toReal^n*(2*energy q.toReal f) := by
-  have hb:=avg_bound hq hp (Lp.stronglyMeasurable f).measurable (Lp.memLp f)
-  have he:= (op_step_pair (Lp.memLp f) n).1
-  rw [step,he]
-  refine ⟨(pair_mem hb.1 n).1,?_⟩
-  have hv:=pair_energy hq hp hb.1 n
-  have hnon:0 ≤ energy q.toReal (pair (op box f) n).2 := integral_nonneg fun x=>by positivity
-  have hr:0≤rate q.toReal^n:=pow_nonneg (rate_mem hp).1.le _
-  exact (le_add_of_nonneg_right hnon).trans (hv.trans (mul_le_mul_of_nonneg_left (by linarith [hb.2]) hr))
-
-end SignedStep
-
-end
-
-section
-namespace SignedStep
-open MeasureTheory Filter Topology
-open scoped ENNReal
-
-noncomputable def factor (p:ℝ) (n:ℕ) := (2*rate p^n)^p⁻¹
-
-theorem factor_zero {p:ℝ} (hp:1<p) : Tendsto (factor p) atTop (𝓝 0) := by
-  have hr:=tendsto_pow_atTop_nhds_zero_of_lt_one (rate_mem hp).1.le (rate_mem hp).2
-  have hh:=((Real.continuous_rpow_const (show 0 ≤ p⁻¹ by positivity)).tendsto 0).comp
-    (show Tendsto (fun n:ℕ=>2*rate p^n) atTop (𝓝 0) by simpa using hr.const_mul (2:ℝ))
-  change Tendsto (fun n:ℕ=>(2*rate p^n)^p⁻¹) _ _
-  simpa [Function.comp_def,Real.zero_rpow (by positivity : p⁻¹≠0)] using hh
-
-theorem norm_bound {q:ℝ≥0∞} [Fact (1≤q)] (hq:q≠⊤) (hp:1<q.toReal)
-    (f:Lp ℂ q (volume:Measure ℝ)) (n:ℕ) : MemLp (op (step n) f) q volume ∧
-    lpNorm (op (step n) f) q volume ≤ factor q.toReal n*lpNorm (f:ℝ→ℂ) q volume := by
-  have hq0:q≠0:=by intro hz; norm_num [hz] at hp
-  obtain ⟨hm,h⟩:=total_bound hq hp f n
-  refine ⟨hm,?_⟩
-  rw [lpNorm_eq_integral_norm_rpow_toReal hq0 hq hm.1,
-    lpNorm_eq_integral_norm_rpow_toReal hq0 hq (Lp.memLp f).1]
-  have hpos (g:ℝ→ℂ) : 0≤energy q.toReal g := integral_nonneg fun x=>by positivity
-  have hh:=Real.rpow_le_rpow (hpos _) h (show 0≤q.toReal⁻¹ by positivity)
-  rw [show rate q.toReal^n*(2*energy q.toReal f)=(2*rate q.toReal^n)*energy q.toReal f by ring,
-    Real.mul_rpow (mul_nonneg (by norm_num) (pow_nonneg (rate_mem hp).1.le _)) (hpos _)] at hh
-  exact hh
-
-end SignedStep
-
-end
-
-namespace SignedStep
-open Set
-theorem step_real (n:ℕ) (x:ℝ) : ((step n) x).im=0 := by
-  suffices h: ∀ x:ℝ, ((pair box n).1 x).im=0 ∧ ((pair box n).2 x).im=0 from (h x).1
+theorem pen {q:ℝ≥0∞} (hq0:q≠0) (hq:q≠⊤) (hp:1<q.toReal) {f:ℝ→ℂ} (hf:MemLp f q volume) (n:ℕ) :
+    MemLp (pr f n).1 q volume ∧ MemLp (pr f n).2 q volume ∧
+    (∫ x,‖(pr f n).1 x‖^q.toReal)+(∫ x,‖(pr f n).2 x‖^q.toReal) ≤ 2*rt q.toReal^n*∫ x,‖f x‖^q.toReal := by
+  have hi (g:ℝ→ℂ) (hg:MemLp g q volume) := hg.integrable_norm_rpow hq0 hq
   induction n with
-  | zero =>
-    intro y
-    by_cases hy:y∈Ico (0:ℝ) 1 <;> simp [pair,box,hy]
+  | zero => exact ⟨hf,hf,by simp [pr,two_mul]⟩
   | succ n ih =>
-    intro y
-    simp [pair,div_eq_mul_inv,Complex.mul_im,(ih y).1,(ih (y-2^n)).2]
-end SignedStep
+    obtain ⟨h1,h2,h3⟩:=ih
+    have h4 : MemLp (fun x=>(pr f n).2 (x-2^n)) q volume := h2.comp_measurePreserving (measurePreserving_sub_right volume _)
+    have a : MemLp (pr f (n+1)).1 q volume := (h1.add h4).mul_const (2:ℂ)⁻¹
+    have b : MemLp (pr f (n+1)).2 q volume := (h1.sub h4).mul_const (2:ℂ)⁻¹
+    refine ⟨a,b,?_⟩
+    have:=integral_mono ((hi _ a).add (hi _ b)) (((hi _ h1).add (hi _ h4)).const_mul (rt q.toReal)) fun x=>had hp _ _
+    rw [integral_add' (hi _ a) (hi _ b),integral_const_mul,integral_add' (hi _ h1) (hi _ h4),
+      integral_sub_right_eq_self (fun x=>‖(pr f n).2 x‖^q.toReal)] at this
+    exact this.trans ((mul_le_mul_of_nonneg_left h3 (rt_mem hp).1.le).trans_eq (by ring))
 
-open MeasureTheory
 theorem OMA.solution : type_of% @OMA.S_mo_338444.main := by
-  refine ⟨SignedStep.step,?_,?_⟩
-  · intro j
-    exact ⟨(SignedStep.step_unit j).1,(SignedStep.step_unit j).2,
-      fun x=>⟨SignedStep.step_real j x,(SignedStep.pair_box_abs j x).1⟩⟩
-  · intro q hq1 hq hp
-    exact ⟨SignedStep.factor_zero hp,fun j f=>SignedStep.norm_bound hq hp f j⟩
+  refine ⟨fun n=>(pr bx n).1,fun j=>⟨(punit j).1,(punit j).2,fun x=>⟨(pim j x).1,(pabs j x).1⟩⟩,fun q _ hq hp=>?_⟩
+  have hq0:q≠0 := by rintro rfl; norm_num at hp
+  refine ⟨?_,fun j f=>?_⟩
+  · refine Tendsto.rpow_const_nhds_zero (f:=fun n=>2*rt q.toReal^n) ?_ (inv_pos.2 (by linarith))
+    simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (rt_mem hp).1.le (rt_mem hp).2).const_mul (2:ℝ)
+  · have hg:=pavg hq0 hq (Lp.stronglyMeasurable f).measurable (Lp.memLp f)
+    have h:=pen hq0 hq hp hg.1 j
+    show MemLp (cv _ f) q _ ∧ lpNorm (cv _ f) q _ ≤ _
+    rw [(pconv (Lp.memLp f) j).1]
+    refine ⟨h.1,le_trans ?_ (mul_le_mul_of_nonneg_left hg.2 (by unfold OMA.S_mo_338444.bound; positivity))⟩
+    rw [lpNorm_eq_integral_norm_rpow_toReal hq0 hq h.1.1,lpNorm_eq_integral_norm_rpow_toReal hq0 hq hg.1.1,
+      OMA.S_mo_338444.bound,←Real.mul_rpow (by positivity) (by positivity)]
+    exact Real.rpow_le_rpow (by positivity) ((le_add_of_nonneg_right (by positivity)).trans h.2.2) (by positivity)
+
+end

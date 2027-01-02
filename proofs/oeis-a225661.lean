@@ -10,7 +10,7 @@ and `F^[6]` fixes each of them. If the trajectory of `V` first meets `Cyc` at st
 the least index with a later repeat (`sInf_eq_of_hit`). For `n > 0`, `F (digs n)` has length 2 or 3, and every
 vector of length 2 or 3 meets `Cyc` after at most 5 steps or after an even number of steps (`good_2`, `good_3`),
 so `a n` is at most 6 or odd. The large cases use the two-step formula `FF` and induction on the largest entry,
-which drops by 1 every 2 steps; the small cases are finite checks by `decide`.
+which decreases every two steps in the four families. Small cases are checked by the kernel.
 -/
 
 namespace OMA.A225661Proof
@@ -65,68 +65,6 @@ theorem perm_pqp (p q : ℕ) : List.Perm [p, q, p] [p, p, q] :=
 theorem perm_qpp (p q : ℕ) : List.Perm [q, p, p] [p, p, q] :=
   (List.Perm.swap p q [p]).trans (perm_pqp p q)
 
-theorem count_map_eq (f : ℕ → ℕ) (c : ℕ) (l : List ℕ) :
-    (l.map f).count c = l.countP (fun i => decide (f i = c)) := by
-  induction l with
-  | nil => rfl
-  | cons y t ih =>
-    rw [List.map_cons, List.count_cons, List.countP_cons, ih]
-    all_goals (by_cases h : f y = c <;> simp [h])
-
-theorem count_F (s : List ℕ) (c : ℕ) :
-    (F s).count c = (List.range (s.foldr max 0 + 1)).countP (fun i => decide (s.count i = c)) :=
-  count_map_eq (fun i => s.count i) c _
-
-theorem countP_split (l s : List ℕ) :
-    l.countP (fun i => decide (s.count i = 0)) + l.countP (fun i => decide (0 < s.count i)) =
-      l.length := by
-  induction l with
-  | nil => rfl
-  | cons y t ih =>
-    rw [List.countP_cons, List.countP_cons, List.length_cons]
-    rcases Nat.eq_zero_or_pos (s.count y) with h | h
-    · have h1 : decide (s.count y = 0) = true := decide_eq_true h
-      have h2 : ¬ (decide (0 < s.count y) = true) := fun hd => by
-        have := of_decide_eq_true hd
-        omega
-      rw [if_pos h1, if_neg h2]
-      omega
-    · have h1 : ¬ (decide (s.count y = 0) = true) := fun hd => by
-        have := of_decide_eq_true hd
-        omega
-      have h2 : decide (0 < s.count y) = true := decide_eq_true h
-      rw [if_neg h1, if_pos h2]
-      omega
-
-theorem count_F_pos (s D : List ℕ) (hD : D.Nodup) (hmem : ∀ x, x ∈ D ↔ x ∈ s) (c : ℕ)
-    (hc : c ≠ 0) : (F s).count c = D.countP (fun i => decide (s.count i = c)) := by
-  rw [count_F, List.countP_eq_length_filter, List.countP_eq_length_filter]
-  apply List.Perm.length_eq
-  refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range)
-    (List.Nodup.filter _ hD)).mpr ?_
-  intro x
-  simp only [List.mem_filter, List.mem_range, hmem, decide_eq_true_eq]
-  constructor
-  · rintro ⟨-, h⟩
-    exact ⟨List.count_pos_iff.mp (by omega), h⟩
-  · rintro ⟨hx, h⟩
-    exact ⟨Nat.lt_succ_of_le (le_fmax hx), h⟩
-
-theorem count_F_zero (s D : List ℕ) (hD : D.Nodup) (hmem : ∀ x, x ∈ D ↔ x ∈ s) :
-    (F s).count 0 = s.foldr max 0 + 1 - D.length := by
-  have h1 := countP_split (List.range (s.foldr max 0 + 1)) s
-  have h2 : (List.range (s.foldr max 0 + 1)).countP (fun i => decide (0 < s.count i)) =
-      D.length := by
-    rw [List.countP_eq_length_filter]
-    apply List.Perm.length_eq
-    refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range) hD).mpr ?_
-    intro x
-    simp only [List.mem_filter, List.mem_range, hmem, decide_eq_true_eq, List.count_pos_iff]
-    exact ⟨fun h => h.2, fun h => ⟨Nat.lt_succ_of_le (le_fmax h), h⟩⟩
-  rw [List.length_range] at h1
-  rw [count_F]
-  omega
-
 /-- The two-step formula: `F (F s)` from the entries of `s` (listed without repeats in `D`) and their
 multiplicities. -/
 theorem FF (s D : List ℕ) (M E j : ℕ) (hM : s.foldr max 0 = M) (hD : D.Nodup)
@@ -145,74 +83,64 @@ theorem FF (s D : List ℕ) (M E j : ℕ) (hM : s.foldr max 0 = M) (hD : D.Nodup
         ⟨j, List.mem_range.mpr (Nat.lt_succ_of_le (le_fmax (List.count_pos_iff.mp (by omega)))), rfl⟩
   show (List.range ((F s).foldr max 0 + 1)).map (fun c => (F s).count c) = _
   rw [hmax]
+  -- Remove empty bins once. What remains is the multiplicity list
+  -- indexed by the support, up to permutation.
+  have bins : List.Perm ((F s).filter (fun x => !(x == 0))) (D.map fun i => s.count i) := by
+    unfold F
+    rw [List.filter_map]
+    apply List.Perm.map
+    refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range) hD).mpr ?_
+    intro x
+    simp only [List.mem_filter,List.mem_range,Function.comp_apply,Bool.not_eq_true',
+      beq_eq_false_iff_ne,hmem,← Nat.pos_iff_ne_zero,List.count_pos_iff]
+    exact ⟨fun h => h.2,fun h => ⟨Nat.lt_succ_of_le (le_fmax h),h⟩⟩
   apply List.map_congr_left
   intro c _
   split_ifs with hc
-  · subst hc
-    rw [count_F_zero s D hD hmem, hM]
-  · exact count_F_pos s D hD hmem c hc
+  · subst c
+    have eq := List.length_eq_countP_add_countP (fun x => x == 0) (l := F s)
+    simp only [decide_not, Bool.decide_eq_true] at eq
+    rw [length_F, hM, List.countP_eq_length_filter (p := fun x => !(x == 0)),
+      bins.length_eq,List.length_map] at eq
+    rw [List.count_eq_countP]
+    omega
+  · rw [← List.count_filter (p := fun x => !(x == 0)) (by simp [hc]),bins.count_eq,
+      List.count_eq_countP,List.countP_map]
+    rfl
 
-theorem range2 : List.range (1 + 1) = [0, 1] := rfl
+theorem FF2 {p q : ℕ} (h : p ≠ q) : F (F [p,q]) = [max p q - 1, 2] := by
+  have d : [p,q].Nodup := by simp [h]
+  rw [FF [p,q] [p,q] (max p q) 1 p (by simp) d (fun _ => Iff.rfl)
+    (List.nodup_iff_count_le_one.mp d) (by simp [h.symm]) one_pos]
+  simp [show List.range 2 = [0,1] by rfl, List.countP_cons, List.count_cons, h, h.symm]
 
-theorem range3 : List.range (2 + 1) = [0, 1, 2] := rfl
+theorem FF2e (p : ℕ) : F (F [p,p]) = [p,0,1] := by
+  rw [FF [p,p] [p] p 2 p (by simp) (by simp) (fun _ => by simp)
+    (fun _ => le_trans List.count_le_length (by simp)) (by simp) two_pos]
+  simp [show List.range 3 = [0,1,2] by rfl, List.countP_cons, List.count_cons]
 
-theorem range4 : List.range (3 + 1) = [0, 1, 2, 3] := rfl
+theorem FF3 {x y z : ℕ} (a : x ≠ y) (b : x ≠ z) (c : y ≠ z) :
+    F (F [x,y,z]) = [max x (max y z) - 2, 3] := by
+  have d : [x,y,z].Nodup := by simp [a,b,c]
+  rw [FF [x,y,z] [x,y,z] (max x (max y z)) 1 x (by simp) d (fun _ => Iff.rfl)
+    (List.nodup_iff_count_le_one.mp d) (by simp [a.symm,b.symm]) one_pos]
+  simp [show List.range 2 = [0,1] by rfl, List.countP_cons, List.count_cons,
+    a,b,c,a.symm,b.symm,c.symm]
 
-theorem FF2 {p q M : ℕ} (hpq : p ≠ q) (hp : p ≤ M) (hq : q ≤ M) (hM : p = M ∨ q = M) :
-    F (F [p, q]) = [M - 1, 2] := by
-  have hqp : q ≠ p := Ne.symm hpq
-  have hmax : [p, q].foldr max 0 = M :=
-    fmax_eq (by simp [hp, hq]) (by rcases hM with h | h <;> simp [h])
-  have hnd : [p, q].Nodup := by simp [hpq]
-  have hE : ∀ i, [p, q].count i ≤ 1 := fun i => List.nodup_iff_count_le_one.mp hnd i
-  have hj : [p, q].count p = 1 := by simp [hqp]
-  rw [FF [p, q] [p, q] M 1 p hmax hnd (fun _ => Iff.rfl) hE hj one_pos, range2]
-  simp [List.countP_cons, List.count_cons, hpq, hqp]
-
-theorem FF2e (p : ℕ) : F (F [p, p]) = [p, 0, 1] := by
-  have hmax : [p, p].foldr max 0 = p := fmax_eq (by simp) (by simp)
-  have hj : [p, p].count p = 2 := by simp
-  rw [FF [p, p] [p] p 2 p hmax (by simp) (fun _ => by simp)
-    (fun _ => le_trans List.count_le_length (by simp)) hj two_pos, range3]
-  simp [List.countP_cons, List.count_cons]
-
-theorem FF3 {x y z M : ℕ} (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z) (hx : x ≤ M) (hy : y ≤ M)
-    (hz : z ≤ M) (hM : x = M ∨ y = M ∨ z = M) : F (F [x, y, z]) = [M - 2, 3] := by
-  have hyx : y ≠ x := Ne.symm hxy
-  have hzx : z ≠ x := Ne.symm hxz
-  have hzy : z ≠ y := Ne.symm hyz
-  have hmax : [x, y, z].foldr max 0 = M :=
-    fmax_eq (by simp [hx, hy, hz]) (by rcases hM with h | h | h <;> simp [h])
-  have hnd : [x, y, z].Nodup := by simp [hxy, hxz, hyz]
-  have hE : ∀ i, [x, y, z].count i ≤ 1 := fun i => List.nodup_iff_count_le_one.mp hnd i
-  have hj : [x, y, z].count x = 1 := by simp [hyx, hzx]
-  rw [FF [x, y, z] [x, y, z] M 1 x hmax hnd (fun _ => Iff.rfl) hE hj one_pos, range2]
-  simp [List.countP_cons, List.count_cons, hxy, hxz, hyz, hyx, hzx, hzy]
-
-theorem FF4 {p q M : ℕ} (hpq : p ≠ q) (hp : p ≤ M) (hq : q ≤ M) (hM : p = M ∨ q = M) :
-    F (F [p, p, q]) = [M - 1, 1, 1] := by
-  have hqp : q ≠ p := Ne.symm hpq
-  have hmax : [p, p, q].foldr max 0 = M :=
-    fmax_eq (by simp [hp, hq]) (by rcases hM with h | h <;> simp [h])
-  have hnd : [p, q].Nodup := by simp [hpq]
-  have hE : ∀ i, [p, p, q].count i ≤ 2 := by
+theorem FF4 {p q : ℕ} (h : p ≠ q) : F (F [p,p,q]) = [max p q - 1, 1, 1] := by
+  have e : ∀ i, [p,p,q].count i ≤ 2 := by
     intro i
     simp only [List.count_cons, List.count_nil, beq_iff_eq]
     split_ifs <;> omega
-  have hj : [p, p, q].count p = 2 := by simp [hqp]
-  rw [FF [p, p, q] [p, q] M 2 p hmax hnd (fun _ => by simp) hE hj two_pos, range3]
-  simp [List.countP_cons, List.count_cons, hpq, hqp]
-
-theorem FF4' {V : List ℕ} {p q M : ℕ} (hV : List.Perm V [p, p, q]) (hpq : p ≠ q) (hp : p ≤ M)
-    (hq : q ≤ M) (hM : p = M ∨ q = M) : F (F V) = [M - 1, 1, 1] := by
-  rw [F_perm hV]
-  exact FF4 hpq hp hq hM
+  rw [FF [p,p,q] [p,q] (max p q) 2 p (by simp) (by simp [h])
+    (fun _ => by simp) e (by simp [h.symm]) two_pos]
+  simp [show List.range 3 = [0,1,2] by rfl, List.countP_cons, List.count_cons, h,h.symm]
 
 theorem FF5 (p : ℕ) : F (F [p, p, p]) = [p, 0, 0, 1] := by
   have hmax : [p, p, p].foldr max 0 = p := fmax_eq (by simp) (by simp)
   have hj : [p, p, p].count p = 3 := by simp
   rw [FF [p, p, p] [p] p 3 p hmax (by simp) (fun _ => by simp)
-    (fun _ => le_trans List.count_le_length (by simp)) hj (by norm_num), range4]
+    (fun _ => le_trans List.count_le_length (by simp)) hj (by norm_num), show List.range (3+1) = [0,1,2,3] by rfl]
   simp [List.countP_cons, List.count_cons]
 
 theorem FF6 {p : ℕ} (hp : 2 ≤ p) : F (F [p, 0, 0, 1]) = [p - 2, 2, 1] := by
@@ -227,7 +155,7 @@ theorem FF6 {p : ℕ} (hp : 2 ≤ p) : F (F [p, 0, 0, 1]) = [p - 2, 2, 1] := by
     simp only [List.count_cons, List.count_nil, beq_iff_eq]
     split_ifs <;> omega
   have hj : [p, 0, 0, 1].count 0 = 2 := by simp [h0]
-  rw [FF [p, 0, 0, 1] [p, 0, 1] p 2 0 hmax hnd (fun _ => by simp) hE hj two_pos, range3]
+  rw [FF [p, 0, 0, 1] [p, 0, 1] p 2 0 hmax hnd (fun _ => by simp) hE hj two_pos, show List.range (2+1) = [0,1,2] by rfl]
   simp [List.countP_cons, List.count_cons, h0, h1, h0', h1']
 
 -- The two cycles and the hitting time.
@@ -308,23 +236,7 @@ theorem a_eq {n k : ℕ} (h : Hit (digs n) k) : a n = k := by
   unfold a
   exact sInf_eq_of_hit h
 
-/-- Hitting time with fuel, used only for finite checks by `decide`. -/
-def ht : ℕ → List ℕ → ℕ
-  | 0, _ => 0
-  | f + 1, V => if V ∈ Cyc then 0 else ht f (F V) + 1
-
-theorem hit_ht (f : ℕ) : ∀ V : List ℕ, F^[ht f V] V ∈ Cyc → Hit V (ht f V) := by
-  induction f with
-  | zero => exact fun V h => hit_zero h
-  | succ f ih =>
-    intro V h
-    by_cases hV : V ∈ Cyc
-    · have e : ht (f + 1) V = 0 := by simp [ht, hV]
-      rw [e]
-      exact hit_zero hV
-    · have e : ht (f + 1) V = ht f (F V) + 1 := by simp [ht, hV]
-      rw [e] at h ⊢
-      exact hit_succ hV (ih (F V) h)
+instance (V : List ℕ) (k : ℕ) : Decidable (Hit V k) := by unfold Hit; infer_instance
 
 /-- `V` meets `Cyc` after an even number of steps. -/
 def EvenH (V : List ℕ) : Prop := ∃ k, Hit V k ∧ Even k
@@ -336,13 +248,6 @@ theorem good_of_even {V : List ℕ} (h : EvenH V) : GoodP V := by
   obtain ⟨k, hk, he⟩ := h
   exact ⟨k, hk, Or.inr he⟩
 
-theorem even_of_check (V : List ℕ) (h : F^[ht 40 V] V ∈ Cyc ∧ ht 40 V % 2 = 0) : EvenH V :=
-  ⟨ht 40 V, hit_ht 40 V h.1, Nat.even_iff.mpr h.2⟩
-
-theorem good_of_check (V : List ℕ)
-    (h : F^[ht 40 V] V ∈ Cyc ∧ (ht 40 V ≤ 5 ∨ ht 40 V % 2 = 0)) : GoodP V :=
-  ⟨ht 40 V, hit_ht 40 V h.1, h.2.imp id Nat.even_iff.mpr⟩
-
 theorem even_two_step {V : List ℕ} (h1 : V ∉ Cyc) (h2 : F V ∉ Cyc) (h : EvenH (F (F V))) :
     EvenH V := by
   obtain ⟨k, hk, r, hr⟩ := h
@@ -352,121 +257,79 @@ theorem even_two_big {V : List ℕ} {x : ℕ} (hx : x ∈ V) (h4 : 4 ≤ x) (h :
     EvenH V :=
   even_two_step (not_cyc_big hx h4) (not_cyc_len (le_trans (by omega) (len_F_ge hx))) h
 
--- Finite checks.
+-- Only these four shapes occur after the initial two or four steps.
+def ShortEven (V : List ℕ) : Prop := ∃ k < 7, Hit V k ∧ k % 2 = 0
 
-set_option maxRecDepth 100000 in
-theorem base_m2 : ∀ m < 4, F^[ht 40 [m, 2]] [m, 2] ∈ Cyc ∧ ht 40 [m, 2] % 2 = 0 := by
-  decide
+instance (V : List ℕ) : Decidable (ShortEven V) := by unfold ShortEven; infer_instance
 
-set_option maxRecDepth 100000 in
-theorem base_x3 : ∀ x < 4, F^[ht 40 [x, 3]] [x, 3] ∈ Cyc ∧ ht 40 [x, 3] % 2 = 0 := by
-  decide
+theorem short_even {V} : ShortEven V → EvenH V := by
+  rintro ⟨k, -, h, he⟩
+  exact ⟨k, h, Nat.even_iff.mpr he⟩
 
-set_option maxRecDepth 100000 in
-theorem base_r11 : ∀ r < 4, F^[ht 40 [r, 1, 1]] [r, 1, 1] ∈ Cyc ∧ ht 40 [r, 1, 1] % 2 = 0 := by
-  decide
+set_option maxRecDepth 8000 in
+theorem families (m : ℕ) :
+    EvenH [m,2] ∧ EvenH [m,3] ∧ EvenH [m,1,1] ∧ (1 ≤ m → EvenH [m,2,1]) := by
+  induction m using Nat.strong_induction_on with
+  | h m ih =>
+    rcases Nat.lt_or_ge m 4 with h | h
+    · have base : ∀ i < 4, ShortEven [i,2] ∧ ShortEven [i,3] ∧ ShortEven [i,1,1] ∧
+          (1 ≤ i → ShortEven [i,2,1]) := by decide +kernel
+      obtain ⟨a,b,c,d⟩ := base m h
+      exact ⟨short_even a, short_even b, short_even c, fun hm => short_even (d hm)⟩
+    have lift (l) : EvenH (F (F (m :: l))) → EvenH (m :: l) :=
+      even_two_big (by simp) h
+    obtain ⟨a, -, c, -⟩ := ih (m-1) (by omega)
+    refine ⟨lift _ ?_, lift _ ?_, lift _ ?_, fun _ => lift _ ?_⟩
+    · rwa [FF2 (by omega), max_eq_left (by omega)]
+    · rwa [FF2 (by omega), max_eq_left (by omega)]
+    · rwa [F_perm (perm_qpp 1 m), FF4 (by omega), max_eq_right (by omega)]
+    · rw [FF3 (by omega) (by omega) (by omega), max_eq_left (by omega)]
+      exact (ih (m-2) (by omega)).2.1
 
-set_option maxRecDepth 100000 in
-theorem base_x21 : ∀ x < 4, 1 ≤ x →
-    F^[ht 40 [x, 2, 1]] [x, 2, 1] ∈ Cyc ∧ ht 40 [x, 2, 1] % 2 = 0 := by
-  decide
+theorem big3 {x y z : ℕ} (h : 4 ≤ max x (max y z)) : EvenH [x,y,z] := by
+  refine even_two_big (by simp; omega) h ?_
+  by_cases a : x = y
+  · subst y
+    by_cases b : x = z
+    · subst z
+      rw [FF5]
+      refine even_two_big (x := x) (by simp) (by omega) ?_
+      rw [FF6 (by omega)]
+      exact (families _).2.2.2 (by omega)
+    · rw [FF4 b]
+      exact (families _).2.2.1
+  by_cases b : x = z
+  · subst z
+    rw [F_perm (perm_pqp x y), FF4 a]
+    exact (families _).2.2.1
+  by_cases c : y = z
+  · subst z
+    rw [F_perm (perm_qpp y x), FF4 (Ne.symm a)]
+    exact (families _).2.2.1
+  rw [FF3 a b c]
+  exact (families _).2.1
 
-set_option maxRecDepth 100000 in
-theorem base_2 : ∀ p < 4, ∀ q < 4,
-    F^[ht 40 [p, q]] [p, q] ∈ Cyc ∧ (ht 40 [p, q] ≤ 5 ∨ ht 40 [p, q] % 2 = 0) := by
-  decide
+theorem good6 {V} (h : ∃ k < 7, Hit V k) : GoodP V := by
+  obtain ⟨k, hk, h⟩ := h
+  exact ⟨k, h, by rw [Nat.even_iff]; omega⟩
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem base_3 : ∀ x < 4, ∀ y < 4, ∀ z < 4,
-    F^[ht 40 [x, y, z]] [x, y, z] ∈ Cyc ∧ (ht 40 [x, y, z] ≤ 5 ∨ ht 40 [x, y, z] % 2 = 0) := by
-  decide
-
--- The parametric families.
-
-theorem even_m2 (m : ℕ) : EvenH [m, 2] := by
-  induction m with
-  | zero => exact even_of_check _ (base_m2 0 (by norm_num))
-  | succ m ih =>
-    rcases Nat.lt_or_ge (m + 1) 4 with hm | hm
-    · exact even_of_check _ (base_m2 (m + 1) hm)
-    · refine even_two_big (V := [m + 1, 2]) (x := m + 1) (by simp) hm ?_
-      rw [FF2 (p := m + 1) (q := 2) (M := m + 1) (by omega) le_rfl (by omega) (Or.inl rfl)]
-      simpa using ih
-
-theorem even_x3 (x : ℕ) : EvenH [x, 3] := by
-  rcases Nat.lt_or_ge x 4 with hx | hx
-  · exact even_of_check _ (base_x3 x hx)
-  · refine even_two_big (V := [x, 3]) (x := x) (by simp) hx ?_
-    rw [FF2 (p := x) (q := 3) (M := x) (by omega) le_rfl (by omega) (Or.inl rfl)]
-    exact even_m2 _
-
-theorem even_r11 (r : ℕ) : EvenH [r, 1, 1] := by
-  induction r with
-  | zero => exact even_of_check _ (base_r11 0 (by norm_num))
-  | succ r ih =>
-    rcases Nat.lt_or_ge (r + 1) 4 with hr | hr
-    · exact even_of_check _ (base_r11 (r + 1) hr)
-    · refine even_two_big (V := [r + 1, 1, 1]) (x := r + 1) (by simp) hr ?_
-      rw [FF4' (perm_qpp 1 (r + 1)) (p := 1) (q := r + 1) (M := r + 1) (by omega) (by omega) le_rfl
-        (Or.inr rfl)]
-      simpa using ih
-
-theorem even_x21 (x : ℕ) (hx : 1 ≤ x) : EvenH [x, 2, 1] := by
-  rcases Nat.lt_or_ge x 4 with h | h
-  · exact even_of_check _ (base_x21 x h hx)
-  · refine even_two_big (V := [x, 2, 1]) (x := x) (by simp) h ?_
-    rw [FF3 (x := x) (y := 2) (z := 1) (M := x) (by omega) (by omega) (by omega) le_rfl (by omega)
-      (by omega) (Or.inl rfl)]
-    exact even_x3 _
-
+set_option maxRecDepth 8000 in
 theorem good_2 (p q : ℕ) : GoodP [p, q] := by
-  by_cases hs : 4 ≤ max p q
+  by_cases h : 4 ≤ max p q
   · apply good_of_even
-    by_cases hpq : p = q
-    · rw [← hpq]
-      have hp : 4 ≤ p := by omega
-      refine even_two_big (V := [p, p]) (x := p) (by simp) hp ?_
-      rw [FF2e]
-      refine even_two_big (V := [p, 0, 1]) (x := p) (by simp) hp ?_
-      rw [FF3 (x := p) (y := 0) (z := 1) (M := p) (by omega) (by omega) (by omega) le_rfl (by omega)
-        (by omega) (Or.inl rfl)]
-      exact even_x3 _
-    · rcases le_total p q with h | h
-      · refine even_two_big (V := [p, q]) (x := q) (by simp) (by omega) ?_
-        rw [FF2 (p := p) (q := q) (M := q) hpq h le_rfl (Or.inr rfl)]
-        exact even_m2 _
-      · refine even_two_big (V := [p, q]) (x := p) (by simp) (by omega) ?_
-        rw [FF2 (p := p) (q := q) (M := p) hpq le_rfl h (Or.inl rfl)]
-        exact even_m2 _
-  · exact good_of_check _ (base_2 p (by omega) q (by omega))
+    refine even_two_big (by simp; omega) h ?_
+    by_cases e : p = q
+    · subst q; rw [FF2e]; exact big3 (by omega)
+    · rw [FF2 e]; exact (families _).1
+  have base : ∀ p < 4, ∀ q < 4, ∃ k < 7, Hit [p,q] k := by decide +kernel
+  exact good6 (base p (by omega) q (by omega))
 
-theorem even_3_big (x y z M : ℕ) (hxM : x ≤ M) (hyM : y ≤ M) (hzM : z ≤ M)
-    (hM : x = M ∨ y = M ∨ z = M) (hs : 4 ≤ M) : EvenH [x, y, z] := by
-  have hMmem : M ∈ [x, y, z] := by rcases hM with h | h | h <;> simp [h]
-  refine even_two_big (V := [x, y, z]) (x := M) hMmem hs ?_
-  by_cases hxy : x = y
-  · by_cases hyz : y = z
-    · rw [← hyz, ← hxy, FF5]
-      refine even_two_big (V := [x, 0, 0, 1]) (x := x) (by simp) (by omega) ?_
-      rw [FF6 (p := x) (by omega)]
-      exact even_x21 _ (by omega)
-    · rw [← hxy, FF4 (p := x) (q := z) (M := M) (by omega) hxM hzM (by omega)]
-      exact even_r11 _
-  · by_cases hxz : x = z
-    · rw [← hxz, FF4' (perm_pqp x y) (p := x) (q := y) (M := M) hxy hxM hyM (by omega)]
-      exact even_r11 _
-    · by_cases hyz : y = z
-      · rw [← hyz, FF4' (perm_qpp y x) (p := y) (q := x) (M := M) (by omega) hyM hxM (by omega)]
-        exact even_r11 _
-      · rw [FF3 (x := x) (y := y) (z := z) (M := M) hxy hxz hyz hxM hyM hzM hM]
-        exact even_x3 _
-
+set_option maxRecDepth 8000 in
 theorem good_3 (x y z : ℕ) : GoodP [x, y, z] := by
-  by_cases hs : 4 ≤ max x (max y z)
-  · exact good_of_even (even_3_big x y z (max x (max y z)) (by omega) (by omega) (by omega)
-      (by omega) hs)
-  · exact good_of_check _ (base_3 x (by omega) y (by omega) z (by omega))
+  by_cases h : 4 ≤ max x (max y z)
+  · exact good_of_even (big3 h)
+  have base : ∀ x < 4, ∀ y < 4, ∀ z < 4, ∃ k < 7, Hit [x,y,z] k := by decide +kernel
+  exact good6 (base x (by omega) y (by omega) z (by omega))
 
 -- The digit vector.
 
@@ -517,3 +380,5 @@ end OMA.A225661Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a225661.main := by
   exact OMA.A225661Proof.main_proof
+
+

@@ -2,11 +2,12 @@ import OMAStatements.S_oeis_a273337
 
 namespace OMA.S_oeis_a273337
 
-def W : ℕ := 4
+def W : ℕ := 1
 
 def decode (s : Bool × List ℕ) (p : ℤ × ℤ) : Bool :=
   if -(W : ℤ) ≤ p.1 ∧ p.1 ≤ W ∧ -(W : ℤ) ≤ p.2 ∧ p.2 ≤ W then
-    (s.2.getD (p.2 + W).toNat 0).testBit (p.1 + W).toNat
+    if s.2.isEmpty then decide (p = (0, 0)) else
+      (s.2.getD (p.2 + W).toNat 0).testBit (p.1 + W).toNat
   else s.1
 
 lemma dout (s : Bool × List ℕ) (x y : ℤ) (h : x < -W ∨ W < x ∨ y < -W ∨ W < y) :
@@ -24,39 +25,32 @@ lemma stp {s s' : Bool × List ℕ} (h : ok s s' = true) (x y : ℤ) :
   · have := h.2 (x + W + 1).toNat (by omega) (y + W + 1).toNat (by omega)
     rwa [show ((x + W + 1).toNat : ℤ) - W - 1 = x by omega,
       show ((y + W + 1).toNat : ℤ) - W - 1 = y by omega, eq_comm] at this
-  · simp only [nbrs, List.countP_cons, List.countP_nil, dout s x y (by omega), dout s' x y (by omega),
-      dout s (x + 1) y (by omega), dout s (x - 1) y (by omega), dout s x (y + 1) (by omega),
-      dout s x (y - 1) (by omega), h.1]
+  · simp (disch := omega) only [nbrs, List.countP_cons, List.countP_nil, dout, h.1]
     cases s.1 <;> rfl
 
 def stages : List (Bool × List ℕ) :=
-  [(false, [0, 0, 0, 0, 16, 0, 0, 0, 0]),
-    (true, [511, 511, 511, 495, 455, 495, 511, 511, 511]),
-    (true, [511, 511, 511, 455, 471, 455, 511, 511, 511]),
-    (true, [511, 511, 511, 511, 495, 511, 511, 511, 511])]
+  [(false, []),
+   (true, [5, 0, 5]),
+   (true, [0, 2, 0]),
+   (true, [7, 5, 7])]
 
 def ix (t : ℕ) : ℕ := if t < 3 then t else 3 + (t - 3) % 1
 
-lemma hok : ((List.range (2 * W + 1)).all fun i => (List.range (2 * W + 1)).all fun j =>
-    decode (stages.getD 0 default) (i - W, j - W) == decide (((i : ℤ) - W, (j : ℤ) - W) = (0, 0))) ∧
-    ∀ i < 4, ok (stages.getD i default) (stages.getD (ix (i + 1)) default) := by
-  decide +kernel
+lemma hok : ∀ i < 4, ok (stages.getD i default) (stages.getD (ix (i + 1)) default) := by decide +kernel
 
 lemma key (t : ℕ) : state t = decode (stages.getD (ix t) default) := by
   induction t with
   | zero =>
     funext ⟨x, y⟩
-    have h := hok.1
-    simp only [beq_iff_eq, List.all_eq_true, List.mem_range] at h
-    by_cases hw : -(W : ℤ) ≤ x ∧ x ≤ W ∧ -(W : ℤ) ≤ y ∧ y ≤ W
-    · have := h (x + W).toNat (by omega) (y + W).toNat (by omega)
-      rwa [show ((x + W).toNat : ℤ) - W = x by omega, show ((y + W).toNat : ℤ) - W = y by omega, eq_comm] at this
-    · rw [dout _ _ _ (by omega)]
-      simp [state, ix, stages]
+    change decide ((x,y) = (0,0)) = decode (false,[]) (x,y)
+    unfold decode
+    split
+    · rfl
+    · simp_all
       omega
   | succ t ih =>
     funext ⟨x, y⟩
-    have := stp (hok.2 (ix t) (by unfold ix; split_ifs <;> omega)) x y
+    have := stp (hok (ix t) (by unfold ix; split_ifs <;> omega)) x y
     rwa [show ix (ix t + 1) = ix (t + 1) by unfold ix; split_ifs <;> omega, ← ih] at this
 
 def stageOf (t : ℕ) : Bool × List ℕ :=
@@ -86,8 +80,6 @@ lemma v1 : a 1 = 13 := vals 1 (by norm_num)
 lemma v2 : a 2 = 31 := vals 2 (by norm_num)
 lemma v3 : a 3 = 32 := vals 3 (by norm_num)
 lemma v4 : a 4 = 40 := vals 4 (by norm_num)
-lemma v5 : a 5 = 48 := vals 5 (by norm_num)
-lemma v6 : a 6 = 56 := vals 6 (by norm_num)
 /- ## Counting ON cells: outside the window every cell shows the background -/
 
 /-- The number of ON cells of stage `n` in the square `[-n, n]²`. -/
@@ -181,63 +173,25 @@ lemma cfn0 (n : ℕ) (h1 : 4 ≤ n) (h2 : n % 1 = 0) :
 /-- a(n) = 8*(1+n) for n>2 -/
 theorem closed0 (n : ℕ) (hn : 3 ≤ n) : (a n : ℚ) = ((8 : ℚ) * ((1 : ℚ) + (n : ℚ))) := by
   rcases Nat.lt_or_ge n 4 with hlt | hge
-  · interval_cases n <;> norm_num [v0, v1, v2, v3, v4] at *
-  · linear_combination (1 / (1 : ℚ)) * cfn0 n (by omega) (by omega)
-
-/-- a(n) = 2*a(n-1)-a(n-2) for n>4 -/
-theorem recurrence1 (n : ℕ) (hn : 5 ≤ n) : (a n : ℤ) = (((2 : ℤ) * (a (n - 1) : ℤ)) - (a (n - 2) : ℤ)) := by
-  rcases Nat.lt_or_ge n 6 with hlt | hge
-  · interval_cases n <;> norm_num [v0, v1, v2, v3, v4, v5, v6] at *
-  · suffices hq : (a n : ℚ) = (((2 : ℚ) * (a (n - 1) : ℚ)) - (a (n - 2) : ℚ)) by exact_mod_cast hq
-    obtain ⟨q, rfl⟩ : ∃ q, n = 6 + q := ⟨n - 6, by omega⟩
-    have c0 := cfn0 (6 + q) (by omega) (by omega)
-    rw [show 6 + q - 1 = 5 + q by omega]
-    have c1 := cfn0 (5 + q) (by omega) (by omega)
-    rw [show 6 + q - 2 = 4 + q by omega]
-    have c2 := cfn0 (4 + q) (by omega) (by omega)
-    try simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul] at c0 c1 c2 ⊢
-    push_cast at c0 c1 c2 ⊢
-    linear_combination (1 / (1 : ℚ)) * c0 + (-((2 : ℚ)) / (1 : ℚ)) * c1 + (-((-1 : ℚ)) / (1 : ℚ)) * c2
-
-lemma gfrec2 (n : ℕ) (hn : 5 ≤ n) : (a n : ℚ) = ((2 : ℚ)) * (a (n - 1) : ℚ) + ((-1 : ℚ)) * (a (n - 2) : ℚ) := by
-  rcases Nat.lt_or_ge n 6 with hlt | hge
-  · interval_cases n <;> norm_num [v0, v1, v2, v3, v4, v5, v6] at *
-  · obtain ⟨q, rfl⟩ : ∃ q, n = 6 + q := ⟨n - 6, by omega⟩
-    have c0 := cfn0 (6 + q) (by omega) (by omega)
-    rw [show 6 + q - 1 = 5 + q by omega]
-    have c1 := cfn0 (5 + q) (by omega) (by omega)
-    rw [show 6 + q - 2 = 4 + q by omega]
-    have c2 := cfn0 (4 + q) (by omega) (by omega)
-    try simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul] at c0 c1 c2 ⊢
-    push_cast at c0 c1 c2 ⊢
-    linear_combination (1 / (1 : ℚ)) * c0 + (-((2 : ℚ)) / (1 : ℚ)) * c1 + (-((-1 : ℚ)) / (1 : ℚ)) * c2
-
-open PowerSeries in
-/-- G.f.: (3+7*x+8*x^2-17*x^3+7*x^4) / (1-x)^2 -/
-theorem gf2 : PowerSeries.mk (fun n => (a n : ℚ)) = ((3+7*X+8*X ^ 2-17*X ^ 3+7*X ^ 4)) * ((1-X) ^ 2)⁻¹ := by
-  rw [eq_mul_inv_iff_mul_eq (by simp), show ((1-X) ^ 2 : ℚ⟦X⟧) = 1 - 2 * X ^ 1 + X ^ 2 by ring]
-  ext n
-  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
-    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_C, coeff_one, coeff_mk]
-  rcases Nat.lt_or_ge n 5 with hn | hn
-  · interval_cases n <;> norm_num [v0, v1, v2, v3, v4, v5, v6]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-    have hr := gfrec2 _ hn
-    simp at hr ⊢
-    linear_combination hr
-
-/- ## The statement's definitions and the bridge -/
-
-open PowerSeries
-
-/-- The site's problem, as stated in `main`. -/
-theorem conj : type_of% @main := by
-  rw [show A = PowerSeries.mk (fun n => (a n : ℚ)) from rfl]
-  exact ⟨fun n hn => (closed0 n (by omega)).trans (by ring),
-    fun n hn => (recurrence1 n (by omega)).trans (by ring),
-    gf2⟩
+  · interval_cases n; norm_num [v3]
+  · linear_combination cfn0 n (by omega) (by omega)
 
 end OMA.S_oeis_a273337
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a273337.main :=
-  OMA.S_oeis_a273337.conj
+open PowerSeries OMA.S_oeis_a273337 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a273337.main := by
+  have recn (n : ℕ) (h : 5 ≤ n) : (a n : ℤ) = 2 * a (n - 1) - a (n - 2) := by
+    qify
+    obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' h
+    simp (disch := decide) only [Nat.add_sub_assoc,Nat.reduceSub]
+    simp (disch := omega) only [closed0,Nat.cast_add,Nat.cast_ofNat]
+    ring
+  refine ⟨closed0, recn, ?_⟩
+  apply (PowerSeries.eq_mul_inv_iff_mul_eq (by simp)).2
+  ring_nf
+  ext (_|_|_|_|_|m) <;>
+    simp [A,← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,v0,v1,v2,v3,v4] <;> try norm_num
+  have h := recn (m+5) (by omega)
+  qify at h
+  simp at h
+  linear_combination h

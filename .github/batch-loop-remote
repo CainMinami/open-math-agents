@@ -1,0 +1,6 @@
+# The [batch] loop's checks on the checking server (tools/batch_pr.sh, loop_remote_read): read on main for every batch.
+#   off                 nothing is sent: every file is checked on the runner, as before
+#   shards 1 2 3        these shards of the loop ask the checking server first; and, optionally, on a second line:
+#   lanes 8             how many files one of them has there at once (1 to 16; 8 without the line)
+# Anything else, or no such file: off. Only a clear accept is kept; every other file is checked on the runner.
+off

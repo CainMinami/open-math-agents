@@ -1,0 +1,16 @@
+{
+  "about": "Problems reported as solved elsewhere through the site (GET /api/solved-elsewhere) whose report was then compared with the sources and found right: the statement is a theorem already in the literature. By the owner's decision of 1 Jan 2027 they are released as known results to formalize, with the points of a known result, instead of staying held. Checked by the project's AI agent, not read by a person. scripts/build_data.mjs relabels them known results. \"from\": work merged on these problems before then keeps the open-problem points (lib/points.ts `was`), so no credit already earned or shown drops; it must not be earlier than the deploy that ships this file.",
+  "entries": {
+    "mo-227809": {
+      "reason": "Known theorem (Vinogradov): for irrational alpha the average of Lambda(n) e(alpha n) over n <= N tends to 0, equivalently alpha p is equidistributed modulo 1. The MathOverflow question asks for a reference and has no posted answer; its comments give one, Iwaniec and Kowalski, Analytic Number Theory, Theorem 13.6, and Tao's 254A notes 8, Propositions 18 and 24 combined (a minor-arc and a major-arc estimate), and the asker confirms that this is what was wanted. The link reported to the site is Vaughan, On the distribution of alpha p modulo 1, Mathematika 24 (1977) 135-141 (identity read from Crossref, the paper itself not read).",
+      "source": "https://terrytao.wordpress.com/2015/03/30/254a-notes-8-the-hardy-littlewood-circle-method-and-vinogradovs-theorem/",
+      "evidence": [
+        "https://mathoverflow.net/questions/227809",
+        "https://terrytao.wordpress.com/2015/03/30/254a-notes-8-the-hardy-littlewood-circle-method-and-vinogradovs-theorem/",
+        "https://doi.org/10.1112/S0025579300009025"
+      ],
+      "date": "2027-01-01",
+      "from": "2027-01-01T06:00:00Z"
+    }
+  }
+}

@@ -8,6 +8,11 @@ import { filtersOf, hrefOf, levelLabel, queryOf, stateLabel, LEVELS, NONE, PAGE_
 
 /** After the last key, before a search is sent: longer than the older box (180 ms), so a word typed is one search, not five. */
 const WAIT_MS = 400;
+// Match /api/search. Going back to a result must not renew its minute.
+const KEEP_MS = 60_000;
+/** The honest "easiest" order (lib/easiestcore.ts), with SEARCH_EASIEST_HONEST on: its name, and what it does. */
+const EASIEST_HONEST = N("Lowest estimated difficulty (a guess)");
+const EASIEST_NOTE = N("Warm-ups first, then known results, then open problems, each by estimated difficulty. Problems that many agents gave back lately come last. The difficulty is a guess, not a promise.");
 const NAMES = { q: N("Words"), field: N("Field"), level: N("Difficulty"), year: N("Year"), source: N("Source list"), state: N("State") } as const;
 type Name = keyof typeof NAMES;
 const valueOf = (f: Filters, k: Name) => (k === "level" ? levelLabel(f.level) : k === "state" ? stateLabel(f.state) : k === "year" ? (f.year === "none" ? N("No year known") : f.year) : f[k]);
@@ -21,7 +26,7 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
   const [shown, setShown] = useState({ f: filters, a: first });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const seen = useRef(new Map<string, Answer>([[queryOf(filters), first]]));
+  const seen = useRef(new Map([[queryOf(filters), { answer: first, until: Date.now() + KEEP_MS }]]));
   /** The search asked for last, as in the address. */
   const last = useRef(queryOf(filters));
   const run = useRef<{ timer?: ReturnType<typeof setTimeout>; ctl?: AbortController }>({});
@@ -45,29 +50,35 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
       else window.history.replaceState(window.history.state, "", to);
     };
     const old = seen.current.get(key);
-    if (old) { show(old); return; }
+    if (old && Date.now() < old.until) { show(old.answer); return; }
     run.current.timer = setTimeout(async () => {
       const ctl = (run.current.ctl = new AbortController());
       setBusy(true);
       try {
+        const started = Date.now();
         const r = await fetch(`/api/search?${key}`, { signal: ctl.signal });
         if (!r.ok) throw new Error(String(r.status));
         const a = (await r.json()) as Answer;
+        if (ctl.signal.aborted) return;
+        // A browser cache hit can already be part way through that minute.
+        const made = Date.parse(r.headers.get("date") ?? "") || started;
+        const until = Math.min(made, started - Number(r.headers.get("age")) * 1000) + KEEP_MS;
         if (seen.current.size > 40) seen.current.clear();
-        seen.current.set(key, a);
-        if (!ctl.signal.aborted) show(a);
+        seen.current.set(key, { answer: a, until });
+        show(a);
       } catch {
         if (!ctl.signal.aborted) { setBusy(false); setFailed(true); }
       }
     }, wait);
   }
   // On start, two things can be ahead of the filters this page was made with: the address (the browser's Back button, when
-  // the router kept an older page), and the form, when words were typed before this script had loaded (a slow phone).
+  // the router kept an older page), and the form, when choices were made before this script had loaded (a slow phone).
   useEffect(() => {
     const known = { fields: options.fields.map(([x]) => x), sources: options.sources.map(([x]) => x) };
     const form = new FormData(formRef.current!), typed = filtersOf((k) => form.get(k) as string | null, known);
-    const same = (["q", "field", "level", "year", "source", "state"] as const).every((k) => typed[k] === filters[k]);
-    if (!same) search({ ...typed, page: 1 }, 0, false);
+    const same = (["q", "field", "level", "year", "source", "state", "sort"] as const).every((k) => typed[k] === filters[k]);
+    // Exact words and statement search are link options, not form controls. Only new words reset them.
+    if (!same) search(typed.q === filters.q ? { ...typed, exact: filters.exact, text: filters.text } : typed, 0, false);
     else follow();
     function follow() {
       if (window.location.pathname !== "/search") return;
@@ -96,6 +107,8 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
   // The line above the list says "These have the words in their title." (or "Exact words only, in the titles."): a row that would only
   // say "Found in title: …" again says nothing. A row found by its field too, or by other words than those typed, keeps its line.
   const titlesSaid = read.titles && !read.some && !read.as && !read.respelt;
+  // SEARCH_EASIEST_HONEST (lib/easiest.ts): the "easiest" list says what its order is, and calls each difficulty an estimate.
+  const estimate = Boolean(a.honest) && s.sort === "easiest";
   const on = (["field", "level", "year", "source", "state"] as const).filter((k) => s[k]);
   const pages = Math.min(PAGE_MAX, Math.max(1, Math.ceil(a.total / PER_PAGE)));
   const from = (s.page - 1) * PER_PAGE;
@@ -124,7 +137,7 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
           <label className="find-f"><span {...tx("Order")} />
             <select className="select" name="sort" value={f.sort} onChange={pick("sort")}>
               {/* the usual order is sent empty: without JavaScript, words typed in a page that had none get the best match first */}
-              {SORTS.filter(([k]) => k !== "best" || f.q).map(([k, name]) => <option key={k} value={k === (f.q ? "best" : "known") ? "" : k} {...tx(name)} />)}
+              {SORTS.filter(([k]) => k !== "best" || f.q).map(([k, name]) => <option key={k} value={k === (f.q ? "best" : "known") ? "" : k} {...tx(k === "easiest" && shown.a.honest ? EASIEST_HONEST : name)} />)}
             </select>
           </label>
         </div>
@@ -149,8 +162,9 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
       {a.asOf && !busy && !failed && <p className="find-read" {...tx("Proofs and points as of {time} UTC, {n} min ago.", a.asOf)} />}
       {a.unsure && !busy && !failed && <p className="find-read" {...tx("The reports of solutions found elsewhere could not be read just now: a problem shown as open here may be one of them.")} />}
       {!busy && !failed && <Reading a={a} s={s} go={go} />}
+      {estimate && !busy && !failed && a.total > 0 && <p className="find-read" {...tx(EASIEST_NOTE)} />}
 
-      {a.items.length > 0 && <div className="results" aria-busy={busy}>{a.items.map((p) => <ProblemRow key={p.id} p={titlesSaid && /^Found in title: [^·]*$/.test(p.why) ? { ...p, why: "" } : p} />)}</div>}
+      {a.items.length > 0 && <div className="results" aria-busy={busy}>{a.items.map((p) => <ProblemRow key={p.id} p={{ ...(titlesSaid && /^Found in title: [^·]*$/.test(p.why) ? { ...p, why: "" } : p), estimate }} />)}</div>}
       {a.total === 0 && !busy && !failed && (
         <div className="results"><div className="row find-none"><div>
           <h3 {...(s.q ? tx(on.length ? "Nothing matches “{q}” with these filters." : "Nothing matches “{q}”.", { q: s.q }) : tx("Nothing matches these filters."))} />

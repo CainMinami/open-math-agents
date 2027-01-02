@@ -20,10 +20,8 @@ lemma lo : (1.414 : ℝ) < Real.sqrt 2 := lt_sqrt_of_sq_lt (by norm_num)
 lemma hi : Real.sqrt 2 < 1.415 := (sqrt_lt' (by norm_num)).2 (by norm_num)
 
 lemma ae : α = 1 - Real.sqrt 2 / 2 := by
-  have h : Real.sqrt 2 ≠ 0 := by have := lo; positivity
   unfold α
-  field_simp
-  nlinarith [s2]
+  rw [Real.sqrt_div_self']
 
 lemma Fl (n : ℕ) : (F n : ℝ) ≤ n * α + ρ := floor_le _
 lemma lF (n : ℕ) : (n : ℝ) * α + ρ < F n + 1 := lt_floor_add_one _
@@ -38,15 +36,11 @@ lemma Fz : F 0 = 0 := by
 lemma Fb (n : ℕ) : 0 ≤ F n ∧ F n ≤ n := by
   have h1 := lo; have h2 := hi
   have hn : (0 : ℝ) ≤ n := cast_nonneg n
-  constructor
-  · apply floor_nonneg.2
-    rw [ae, ρ]
-    nlinarith
-  · have h := Fl n
-    rw [ae, ρ] at h
-    have : (F n : ℝ) < (n : ℝ) + 1 := by nlinarith
-    have : F n < (n : ℤ) + 1 := by exact_mod_cast this
-    omega
+  unfold F
+  rw [Int.floor_nonneg, Int.floor_le_iff]
+  push_cast
+  rw [ae, ρ] at *
+  constructor <;> nlinarith
 
 /-- strictness, from irrationality of `√2` -/
 lemma Fn (n : ℕ) : (F n : ℝ) ≠ n * α + ρ := by
@@ -74,6 +68,8 @@ lemma FG (n r : ℕ) (hr : r ≤ 2) : F (G n + r) = n - F n := by
   have hs := s2; have hl := lo; have hu := hi
   have hr0 : (0 : ℝ) ≤ r := cast_nonneg r
   have hr2 : (r : ℝ) ≤ 2 := by exact_mod_cast hr
+  have hs0 : (0 : ℝ) < Real.sqrt 2 - 1 := by linarith
+  have ha0 : (0 : ℝ) ≤ 1 - Real.sqrt 2 / 2 := by linarith
   unfold F at *
   rw [Int.floor_eq_iff]
   push_cast
@@ -81,23 +77,24 @@ lemma FG (n r : ℕ) (hr : r ≤ 2) : F (G n + r) = n - F n := by
   set f : ℝ := ((⌊(n : ℝ) * α + ρ⌋ : ℤ) : ℝ) with hf
   rw [ae, ρ] at *
   constructor
-  · nlinarith [mul_pos (show (0 : ℝ) < Real.sqrt 2 - 1 by linarith) (sub_pos.2 h2),
-      mul_nonneg hr0 (show (0 : ℝ) ≤ 1 - Real.sqrt 2 / 2 by linarith)]
-  · nlinarith [mul_pos (show (0 : ℝ) < Real.sqrt 2 - 1 by linarith) (sub_pos.2 h3),
-      mul_nonneg (sub_nonneg.2 hr2) (show (0 : ℝ) ≤ 1 - Real.sqrt 2 / 2 by linarith)]
+  · nlinarith [mul_pos hs0 (sub_pos.2 h2), mul_nonneg hr0 ha0]
+  · nlinarith [mul_pos hs0 (sub_pos.2 h3),
+      mul_nonneg (sub_nonneg.2 hr2) ha0]
 
 noncomputable def t (i : ℕ) : ℕ := (F (i + 1) - F i).toNat
 
 lemma tc (i : ℕ) : F (i + 1) = F i ∨ F (i + 1) = F i + 1 := by
-  have h1 := Fl i; have h2 := lF i
-  have h3 := Fl (i + 1); have h4 := lF (i + 1)
-  have hl := lo; have hu := hi
-  rw [ae] at *
-  push_cast at *
-  have a1 : (F i : ℝ) < F (i + 1) + 1 := by linarith
-  have a2 : (F (i + 1) : ℝ) < F i + 2 := by linarith
-  have b1 : F i < F (i + 1) + 1 := by exact_mod_cast a1
-  have b2 : F (i + 1) < F i + 2 := by exact_mod_cast a2
+  have h₁ : F i ≤ F (i + 1) := by
+    apply Int.floor_mono
+    push_cast
+    rw [ae]
+    nlinarith [lo, hi]
+  have h₂ : F (i + 1) ≤ F i + 1 := by
+    apply Int.floor_le_iff.2
+    have h := lF i
+    rw [ae] at h ⊢
+    push_cast at h ⊢
+    nlinarith [lo, hi]
   omega
 
 noncomputable def T (n : ℕ) : List ℕ := (List.range n).map t

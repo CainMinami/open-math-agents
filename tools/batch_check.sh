@@ -57,8 +57,17 @@ stage_submission() {
 stage_proposal() {
   local W="$1" id="${2#*/}" path entry
   id="${id%%.*}"
-  [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]] || return 0
-  for path in "content/proposals/$id.json" "content/physics/problems/$id.json"; do
+  local -a files=()
+  if [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}-c([2-9]|[1-9][0-9])$ ]]; then
+    # Both lint modes need the same catalogue as individual checkout. Reuse the list for fast lint.
+    python3 -I "$WS/tools/proof_checkout.py" --prerequisites "$2" > "$W/prerequisites" || return 1
+    while IFS= read -r path; do
+      [[ $path == content/proposals/* || $path == content/physics/problems/* ]] && files+=("$path")
+    done < "$W/prerequisites"
+  elif [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]]; then
+    files=("content/proposals/$id.json" "content/physics/problems/$id.json")
+  fi
+  for path in "${files[@]}"; do
     entry=$(git -C "$WS" ls-tree HEAD -- "$path") || return 1
     [[ $entry == "100644 blob "* || $entry == "100755 blob "* ]] || continue
     mkdir -p "$W/root/$(dirname "$path")" &&
@@ -68,7 +77,8 @@ stage_proposal() {
 
 stage_lint_inputs() {
   local W="$1" F="$2" paths path
-  paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1
+  if [[ -f $W/prerequisites ]]; then paths=$(< "$W/prerequisites")
+  else paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1; fi
   mkdir -p "$W/root/reductions" "$W/root/statements" || return 1
   while IFS= read -r path; do
     [[ -n "$path" && $path != content/proposals/* && $path != content/physics/* ]] || continue
@@ -203,8 +213,8 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
 }
 
 # ---- the checking server (BATCH_REMOTE=1) ---------------------------------------------------------------------------
-# With BATCH_REMOTE=1 and LEANFAST_URL, LEANFAST_KEY_ID, LEANFAST_SECRET set, the worker's checks (not `commit`, `early`
-# or a check repeated alone) first go to the checking server (tools/leanfast.py, the server the site lanes use in land
+# With BATCH_REMOTE=1 and LEANFAST_URL, LEANFAST_KEY_ID, LEANFAST_SECRET set, the worker's checks (not `early` or a
+# check repeated alone; `commit`, tools/batch_pr.sh's, only as said at remote_base below) first go to the checking server (tools/leanfast.py, the server the site lanes use in land
 # mode), against the main prepare() read the file on ($W/main_commit: a new file, not on that main). ONLY a clear accept
 # is kept; anything else (a rejection, no answer, a fault, a timeout, a 429, a main this worker cannot place, no parity
 # checks, a proof replacing one on main, a check without the batch lint's result) is checked here as before, so the
@@ -244,19 +254,63 @@ land_stopped() {  # $1 the main the file was prepared on: 0 when the stop holds
   done
   return 1
 }
+# `commit` (tools/batch_pr.sh: one file of a [batch] pull request, as a commit of main plus that file; the loop's shards
+# named in .github/batch-loop-remote pass BATCH_REMOTE=1): prepare() read main at the phase's tip, which is main plus
+# the files of the batch accepted so far, a commit GitHub does not have. The server is asked on BATCH_REMOTE_MAIN, the
+# main the batch was taken on, and only when the tip is that commit, or differs from it by Lean files of the three
+# folders none of which this file is checked against: not its prerequisite, nor that one's, up the chain (the rule of
+# tools/batch_lib.sh prerequisite_of, written again here: this script loads nothing of the lanes'). A file whose
+# prerequisite came in its own batch is therefore always checked here. Sets RBASE, the commit to send.
+remote_base() {  # $1 the file, $2 the commit prepare() read main at
+  local F=$1 H=$2 M=${BATCH_REMOTE_MAIN:-} chg p id t
+  RBASE=""
+  [[ $M =~ ^[0-9a-f]{40}$ ]] || return 1
+  if [[ $M != "$H" ]]; then
+    GIT_NO_LAZY_FETCH=1 git -C "$WS" merge-base --is-ancestor "$M" "$H" 2>/dev/null || return 1
+    chg=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" diff-tree -r --no-renames --name-only "$M" "$H" 2>/dev/null) && [[ -n $chg ]] || return 1
+    ! LC_ALL=C grep -qvE '^(proofs|reductions|statements)/[^/]+\.lean$' <<< "$chg" || return 1
+    p=$F
+    while [[ $p != statements/* ]]; do
+      id=${p##*/}; id=${id%.lean}
+      case "$p" in
+        reductions/*) t=${id%.R*}
+          if [[ $t =~ ^(.+\.R[0-9]+)\.H[0-9]+$ ]]; then p="reductions/${BASH_REMATCH[1]}.lean"; else p="statements/$t.lean"; fi ;;
+        proofs/*)
+          if [[ $id =~ ^(.+\.R[0-9]+)\.H[0-9]+$ ]]; then p="reductions/${BASH_REMATCH[1]}.lean"; else p="statements/$id.lean"; fi ;;
+        *) return 1 ;;
+      esac
+      ! LC_ALL=C grep -qxF -- "$p" <<< "$chg" || return 1
+    done
+  fi
+  RBASE=$M
+}
+# RNOTE: why the server's accept was not kept, in fixed words (never the server's own text, nor its address): the one
+# line a file gets in the loop's log (commit_check).
 remote_check() {  # $1 work dir; 0: $1/verdict.json is the server's accept; 1: check here
   rm -f -- "$1/remote.accept"   # (record's only source of "checker": written below, outside any sandbox's reach)
-  [[ ${CMD:-} == worker && ${BATCH_REMOTE:-0} == 1 && -n ${LEANFAST_URL:-} && -n ${LEANFAST_KEY_ID:-} && -n ${LEANFAST_SECRET:-} ]] || return 1
+  RNOTE="the checking server is not set for this check"
+  [[ ${CMD:-} == worker || ${CMD:-} == commit ]] || return 1
+  [[ ${BATCH_REMOTE:-0} == 1 && -n ${LEANFAST_URL:-} && -n ${LEANFAST_KEY_ID:-} && -n ${LEANFAST_SECRET:-} ]] || return 1
   local W="$1" F C D out left wait
+  RNOTE="not a new file the server can check"
   [[ $W == /* && -s $W/submission.lean && -s $W/lint.json && -s $W/main_commit && -f $W/root/tools/leanfast.py ]] || return 1
   F=$(<"$W/file") || return 1
   C=$(<"$W/main_commit"); [[ $C =~ ^[0-9a-f]{40}$ ]] || return 1
+  if [[ $CMD == commit ]]; then
+    RNOTE="its prerequisite is in this batch, not on main"
+    remote_base "$F" "$C" || return 1
+    C=$RBASE
+  fi
+  RNOTE="the land audit's stop"
   ! land_stopped "$C" || return 1
+  RNOTE="not a new file the server can check"
   jq -e --arg f "$F" '.ok == true and .file == $f' "$W/lint.json" > /dev/null 2>&1 || return 1
   # (never past the run's deadline by much: a check here still has its own time after it)
   wait=${BATCH_REMOTE_WAIT:-420}; [[ $wait =~ ^[0-9]{1,5}$ ]] || wait=420
   if [[ ${BATCH_DEADLINE:-} =~ ^[0-9]+$ ]]; then left=$(( BATCH_DEADLINE - $(date -u +%s) )); (( left < wait )) && wait=$left; fi
+  RNOTE="no time left for it"
   (( wait >= 30 )) || return 1
+  RNOTE="the file could not be staged"
   D="$W/remote"; rm -rf "$D"; mkdir -p "$D/$(dirname "$F")" && cp "$W/submission.lean" "$D/$F" || return 1
   # (order: the server hands out jobs by order, then batch time, with no priority by key (Julian, 20 Dec). A pull
   # request's file goes as order = its created_at in ms * 1000 + its place in the batch, or 0 when created_at is not
@@ -265,10 +319,14 @@ remote_check() {  # $1 work dir; 0: $1/verdict.json is the server's accept; 1: c
   # (the server's own, as received now) before: such a file waited behind every site file. BATCH_REMOTE_ORDER=now:
   # no order sent, as before.)
   local ORD=(--order 0); [[ ${BATCH_REMOTE_ORDER:-} == now ]] && ORD=()
+  # (`commit`: tools/batch_pr.sh knows when the pull request was opened: its key, as the site's files' (receipt time in
+  # ms * 1000 + place), so the server takes the oldest first whoever sent it)
+  [[ $CMD == commit && ${BATCH_REMOTE_ORDER_KEY:-} =~ ^[1-9][0-9]{12,17}$ ]] && ORD=(--order "$BATCH_REMOTE_ORDER_KEY")
   local T0=${EPOCHREALTIME/[.,]/}
   out=$( (cd "$D" && timeout -k 5 "$wait" python3 -I "$W/root/tools/leanfast.py" batch --commit "$C" "${ORD[@]}" "$F") 2> "$W/remote.err" | tail -n 1)
   local T1=${EPOCHREALTIME/[.,]/}
   safe() { LC_ALL=C tr -c '[:print:]' ' ' | LC_ALL=C sed 's/::/:%3A/g; s/##/#%23/g' | head -c 200; }
+  RNOTE="no answer in ${wait}s"
   [[ -n $out ]] || { log "remote: $F: no answer ($(tail -c 200 "$W/remote.err" 2>/dev/null | safe)): checked here"; return 1; }
   # (the server checks against the newest main it fetched when only proofs changed since the one sent: env_commit then
   # counts when it is on main's first-parent line after the main sent and the two trees differ in proofs/ only, so
@@ -277,17 +335,25 @@ remote_check() {  # $1 work dir; 0: $1/verdict.json is the server's accept; 1: c
   local EC EC_OK=0
   EC=$(printf '%s' "$out" | jq -r '.env_commit // "" | strings' 2>/dev/null)
   if [[ $EC =~ ^[0-9a-f]{40}$ && $EC != "$C" ]]; then
-    local R="$BC/rmain.git" url chg line fp
+    # (BATCH_RMAIN_DIR: tools/batch_pr.sh's loop gives one folder for its whole run, its BC being a new one per batch)
+    local RD=${BATCH_RMAIN_DIR:-$BC}; [[ $RD == /* ]] && mkdir -p "$RD" 2>/dev/null || RD=$BC
+    local R="$RD/rmain.git" url chg line fp last
     url=$(git -C "$WS" remote get-url origin 2>/dev/null)
     if [[ -n $url ]]; then
       EC_OK=$(
-        exec 9> "$BC/rmain.lock"; flock -w 150 9 || { echo 0; exit; }
+        exec 9> "$RD/rmain.lock"; flock -w 150 9 || { echo 0; exit; }
         [[ -f $R/HEAD ]] || { rm -rf "$R"; git init -q --bare "$R" 2>/dev/null; } || { echo 0; exit; }
         fp=$(git --no-lazy-fetch -C "$R" rev-list --first-parent refs/oma/rmain 2>/dev/null)
         # (main's first-parent history, commits only, at most once a minute)
+        # (`commit`: several files of one batch end within the minute, on a main one fetch behind: the read waits for
+        # its minute, at most 60 s, rather than send the file to a Lean check here)
+        if [[ $CMD == commit ]] && ! LC_ALL=C grep -qxF "$EC" <<< "$fp"; then
+          last=$(( 60 - ($(date -u +%s) - $(cat "$RD/rmain.at" 2>/dev/null || echo 0)) ))
+          (( last <= 0 || last > 60 )) || sleep "$last"
+        fi
         if ! LC_ALL=C grep -qxF "$EC" <<< "$fp" &&
-           (( $(date -u +%s) - $(cat "$BC/rmain.at" 2>/dev/null || echo 0) >= 60 )); then
-          date -u +%s > "$BC/rmain.at"
+           (( $(date -u +%s) - $(cat "$RD/rmain.at" 2>/dev/null || echo 0) >= 60 )); then
+          date -u +%s > "$RD/rmain.at"
           GIT_TERMINAL_PROMPT=0 timeout -k 5 90 git -C "$R" fetch -q --no-tags --filter=tree:0 --depth 400 "$url" +refs/heads/main:refs/oma/rmain 2>/dev/null
           fp=$(git --no-lazy-fetch -C "$R" rev-list --first-parent refs/oma/rmain 2>/dev/null)
         fi
@@ -318,14 +384,19 @@ lint.update(verdict="accepted", reason="", checker="remote", env_commit=r.get("e
 json.dump(lint, open(sys.argv[3], "w"))
 ' "$W/submission.lean" "$W/lint.json" "$W/verdict.json.remote" 2>/dev/null; then
     log "remote: $F: $(printf '%s' "$out" | jq -r '"\(.verdict // "?") \(.reason // "" | tostring | .[0:120])"' 2>/dev/null | safe): checked here"
+    RNOTE="no clear accept ($(printf '%s' "$out" | jq -r '.verdict // "none" | tostring' 2>/dev/null | LC_ALL=C tr -cd 'a-z_' | head -c 20))"
+    [[ $(printf '%s' "$out" | jq -r '.verdict // ""' 2>/dev/null) != accepted ]] || RNOTE="an accept that is not clear (its bytes, main, parity or checks)"
     rm -f "$W/verdict.json.remote"; return 1
   fi
   # (the stop, again, now the server has answered: it may have reached main, or a refresh failed, while it checked)
   if land_stopped "$C"; then
     log "remote: $F: accepted, but the land audit stop holds now: checked here"
+    RNOTE="the land audit's stop"
     rm -f "$W/verdict.json.remote"; return 1
   fi
+  RNOTE="its accept could not be written"
   mv "$W/verdict.json.remote" "$W/verdict.json" || return 1
+  RNOTE=""
   # (the only source of a record's "checker" and "env_commit" (record): written here, outside any sandbox (whose only
   # writable bind is $W/out); a verdict.json that names them, as a check's sandbox could write it, is not believed)
   jq -r '.env_commit // "" | strings | select(test("^[0-9a-f]{40}$"))' "$W/verdict.json" > "$W/remote.accept" 2>/dev/null ||
@@ -1786,6 +1857,13 @@ worker() {
   if [[ -n ${BATCH_ROUND:-} ]]; then   # (what an earlier round handed on: alone, before anything else)
     mapfile -t SOLO < <(awk -v job="$SHARD" '$1 == job && $6 == "alone" { print $2, $3, $4 }' "$BATCH_ROUND")
   fi
+  # (sent straight to a check alone for its size, .github/batch_round.py BATCH_ALONE_LINES, "alone big": once checked
+  # alone, never again in a shared lane of this round, whatever its verdict: the next round decides a fault)
+  local -A BIG_SOLO=()
+  if [[ -n ${BATCH_ROUND:-} ]]; then
+    local big_p
+    while read -r big_p; do [[ $big_p =~ ^[0-9]+$ ]] && BIG_SOLO[$big_p]=1; done < <(awk -v job="$SHARD" '$1 == job && $6 == "alone" && $7 == "big" { print $2 }' "$BATCH_ROUND")
+  fi
   local -A HF_SOLO=()
   local hf_rc
   local -A LANE_OVERLAP=() SHARED_EXTRA=()
@@ -1851,6 +1929,7 @@ worker() {
       t=$(check_tail "$BC/w0") && log "#$P ${H:0:10} $t"
       t=$(check_reuse "$BC/w0") && log "#$P ${H:0:10} $t"
       record "$BC/w0" "$P" "$M" "$H"; unset "LANE_ITEM[0]"
+      [[ -z ${BIG_SOLO[$P]:-} ]] || ROUND_RUNS[$P]=3
       log "#$P checked alone in $(( $(date -u +%s) - T0 )) s"; continue
     fi
     local NOW limit=$LANES
@@ -2053,11 +2132,34 @@ once() {  # $1 PR
 
 # One commit's single added file through the same check (tools/batch_pr.sh: each file of a [batch] pull request, as a
 # commit of main plus that file). $2 work dir, $3 PR, $4 commit. Prints the verdict without its log.
+# BATCH_REMOTE_ONLY=1 (the loop's first round under .github/batch-loop-remote): the rules and the lint here, as ever,
+# then the checking server alone (remote_check). What it does not clearly accept gets {"verdict": "local"}, which is no
+# verdict: no Lean runs in this call, and the loop checks that file here in its second round, as before. One line says
+# which, with the seconds the server took ("check remote: ...", standard error: the loop's log, no address in it).
+# The verdict printed names the server ("checker": "remote", "env_commit") only from remote_check's own mark
+# ($W/remote.accept): a verdict file that names them without it, as a check's sandbox could write one, loses them.
 commit_check() {
-  local W="$1" P="$2" C="$3"
-  prepare "$W" "$P" "$C" || sandbox "$W"
+  local W="$1" P="$2" C="$3" t0 t1 mark=0
+  if [[ ${BATCH_REMOTE_ONLY:-0} == 1 ]]; then
+    if ! prepare "$W" "$P" "$C"; then
+      rm -f "$W/times" "$W/tail" "$W/reuse.note"
+      t0=${EPOCHREALTIME/[.,]/}
+      if remote_check "$W" > /dev/null; then t1=${EPOCHREALTIME/[.,]/}; echo "check remote: accept $(secs "$t0" "$t1")" >&2
+      else
+        t1=${EPOCHREALTIME/[.,]/}; echo "check remote: local $(secs "$t0" "$t1") ${RNOTE:-no clear accept}" >&2
+        rm -f -- "$W/remote.accept"
+        echo '{"verdict":"local","reason":"not decided by the checking server: checked here"}' > "$W/verdict.json"
+      fi
+    fi
+  else
+    prepare "$W" "$P" "$C" || sandbox "$W"
+  fi
   check_times "$W" >&2; check_tail "$W" >&2; check_reuse "$W" >&2
-  python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));d.pop("log",None);print(json.dumps(d))' "$W/verdict.json"
+  [[ ! -e $W/remote.accept ]] || mark=1
+  python3 -I -c 'import json,sys
+d=json.load(open(sys.argv[1]));d.pop("log",None)
+if sys.argv[2] != "1" or d.get("verdict") != "accepted": d.pop("checker",None);d.pop("env_commit",None)
+print(json.dumps(d))' "$W/verdict.json" "$mark"
 }
 
 case "$CMD" in

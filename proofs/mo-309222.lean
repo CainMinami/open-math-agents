@@ -91,51 +91,24 @@ private theorem test_order (k n : ℕ) : test orderCode.{u} (quant k) n ↔ n < 
 
 private theorem detect (a : Set ℕ) (k : ℕ) :
     quant (k+1) ∈ (transform.{u} a).val N orderCode ↔ k ∈ a := by
-  change (∃ n ∈ a, test orderCode (quant (k+1)) n ∧ ¬ test orderCode (quant (k+1)) (n+1)) ↔ _
+  change (∃ n ∈ a, test orderCode.{u} (quant (k+1)) n ∧ ¬ test orderCode.{u} (quant (k+1)) (n+1)) ↔ _
+  simp only [test_order.{u} (k+1)]
   constructor
-  · rintro ⟨n, ha, h1, h2⟩
-    have h₁ := (test_order.{u} (k+1) n).mp h1
-    have h₂ := mt (test_order.{u} (k+1) (n+1)).mpr h2
-    have : n = k := by omega
-    simpa [this] using ha
-  · intro ha
-    exact ⟨k, ha, (test_order _ _).mpr (Nat.lt_succ_self k),
-      mt (test_order _ _).mp (lt_irrefl _)⟩
+  · rintro ⟨n,ha,h₁,h₂⟩
+    rwa [show k = n by omega]
+  · exact fun h => ⟨k, h, by omega⟩
 
-private def chainEmbedding (k : ℕ) (x : ULift.{u} (Fin (k+1))) : N.{u} :=
-  ULift.up x.down.val
-
-private def nonemptyQuant (k : ℕ) : EvenPow 1 (ULift.{u} (Fin (k+1))) :=
-  {s | s.Nonempty}
-
-private theorem chainQuant (k : ℕ) :
-    evenMap (chainEmbedding.{u} k) 1 (nonemptyQuant.{u} k) = quant (k+1) := by
-  ext s
-  change ((chainEmbedding.{u} k) ⁻¹' s).Nonempty ↔ ∃ x : N, x.down < k+1 ∧ x ∈ s
-  constructor
-  · rintro ⟨x, hx⟩
-    exact ⟨chainEmbedding k x, x.down.isLt, hx⟩
-  · rintro ⟨x, hx, hm⟩
-    exact ⟨ULift.up ⟨x.down, hx⟩, by simpa [chainEmbedding] using hm⟩
-
-private theorem finite_detect (a : Set ℕ) (k : ℕ) :
-    nonemptyQuant.{u} k ∈ (transform.{u} a).val (ULift.{u} (Fin (k+1)))
-      (oddMap (chainEmbedding.{u} k) 1 orderCode) ↔ k ∈ a := by
-  rw [(transform.{u} a).property _ _ (chainEmbedding.{u} k) orderCode]
-  change evenMap (chainEmbedding.{u} k) 1 (nonemptyQuant.{u} k) ∈
-    (transform.{u} a).val N orderCode ↔ k ∈ a
-  rw [chainQuant]
-  exact detect a k
-
+-- Evaluating a natural transformation on the lifted natural numbers
+-- already separates any two different sets of path lengths.
 theorem injective_transform : Function.Injective transform.{u} := by
   intro a b hab
   ext k
-  rw [← finite_detect.{u} a k, hab, finite_detect]
+  rw [← detect.{u} a k, hab, detect]
 
 end OMA.PowerSetPaths
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_309222.main) := by
   intro h
-  haveI := (h 1 1).2
-  haveI := Finite.of_injective _ OMA.PowerSetPaths.injective_transform
+  have := (h 1 1).2
+  have := Finite.of_injective _ OMA.PowerSetPaths.injective_transform
   exact not_finite (Set ℕ)

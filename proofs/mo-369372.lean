@@ -1,78 +1,50 @@
 import OMAStatements.S_mo_369372
-import Mathlib
+import Mathlib.Analysis.Fourier.PoissonSummation
 
--- Weierstrass M-test on each interval `[t₀ - 1, t₀ + 1]`: for all but finitely many `n`,
--- `|t - n T| ≥ |n| T / 2` there, so `|f (t - n T)| ≤ C (|n| T / 2)^(-p)`, which is summable
--- over `ℤ` because `p > 1`.
+open Filter Topology Asymptotics ContinuousMap
+open scoped Real
 
-namespace OMA.P369372
+private theorem period_one {g : ℝ → ℝ} (hg : Continuous g) {p : ℝ} (hp : 1 < p)
+    (hdecay : g =O[cocompact ℝ] fun x : ℝ => |x| ^ (-p)) :
+    Continuous (fun x : ℝ => ∑' n : ℤ, g (x + n)) := by
+  let G : C(ℝ, ℝ) := ⟨g, hg⟩
+  have hsum : Summable (fun n : ℤ => G.comp (ContinuousMap.addRight (n : ℝ))) :=
+    summable_of_locally_summable_norm (fun K =>
+      summable_of_isBigO (Real.summable_abs_int_rpow hp)
+        ((isBigO_norm_restrict_cocompact G (by linarith) hdecay K).comp_tendsto
+          Int.tendsto_coe_cofinite))
+  convert (∑' n : ℤ, G.comp (ContinuousMap.addRight (n : ℝ))).continuous using 1
+  funext x
+  exact ContinuousMap.tsum_apply hsum x
 
-theorem term_bound {T C p A t y : ℝ} {f : ℝ → ℝ} (hT : 0 < T) (hp : 1 < p) (hC : ∀ x : ℝ, |x| ^ p * |f x| ≤ C)
-    (hA : 1 ≤ A) (ht : |t| ≤ A) (hn : 2 * A ≤ |y| * T) :
-    |f (t - y * T)| ≤ C * (|y| * T / 2) ^ (-p) := by
-  have hm : 0 < |y| * T / 2 := by linarith
-  have hy : |y| * T / 2 ≤ |t - y * T| := by
-    have h1 : |y * T| ≤ |t - y * T| + |t| := by
-      have := abs_sub (y * T) (t - y * T)
-      have e : y * T - (t - y * T) = 2 * (y * T) - t := by ring
-      have := abs_sub_abs_le_abs_sub (y * T) t
-      have e2 : |t - y * T| = |y * T - t| := abs_sub_comm _ _
-      linarith
-    have h2 : |y * T| = |y| * T := by
-      rw [abs_mul]
-      congr 1
-      exact abs_of_pos hT
-    linarith
-  have hpow : (|y| * T / 2) ^ p ≤ |t - y * T| ^ p :=
-    Real.rpow_le_rpow hm.le hy (by linarith)
-  have hpos : 0 < (|y| * T / 2) ^ p := Real.rpow_pos_of_pos hm p
-  rw [Real.rpow_neg hm.le, ← div_eq_mul_inv, le_div_iff₀ hpos]
-  calc |f (t - y * T)| * (|y| * T / 2) ^ p ≤ |f (t - y * T)| * |t - y * T| ^ p :=
-        mul_le_mul_of_nonneg_left hpow (abs_nonneg _)
-    _ = |t - y * T| ^ p * |f (t - y * T)| := mul_comm _ _
-    _ ≤ C := hC _
-
-theorem summable_u {T C p : ℝ} (hT : 0 < T) (hp : 1 < p) :
-    Summable (fun n : ℤ => C * (|(n : ℝ)| * T / 2) ^ (-p)) := by
-  have h := ((Real.summable_abs_int_rpow hp).mul_left (C * (T / 2) ^ (-p)))
-  refine h.congr fun n => ?_
-  rw [mul_div_assoc, Real.mul_rpow (abs_nonneg _) (by positivity)]
-  ring
-
-theorem eventually_big {T A : ℝ} (hT : 0 < T) :
-    ∀ᶠ n : ℤ in Filter.cofinite, 2 * A ≤ |(n : ℝ)| * T := by
-  rw [Filter.eventually_cofinite]
-  refine (Set.finite_Icc (-⌈2 * A / T⌉) ⌈2 * A / T⌉).subset ?_
-  intro n hn
-  simp only [Set.mem_ofPred_eq, not_le] at hn
-  have h1 : |(n : ℝ)| < 2 * A / T := by rw [lt_div_iff₀ hT]; exact hn
-  have h2 : |(n : ℝ)| ≤ (⌈2 * A / T⌉ : ℝ) := h1.le.trans (Int.le_ceil _)
-  rw [abs_le] at h2
-  constructor
-  · exact_mod_cast h2.1
-  · exact_mod_cast h2.2
-
-end OMA.P369372
-
-open OMA.P369372 in
 theorem OMA.solution : type_of% @OMA.S_mo_369372.main := by
-  intro T hT f hf p hp C hC
-  rw [continuous_iff_continuousAt]
-  intro t₀
-  set A : ℝ := |t₀| + 1 with hAdef
-  have hA : 1 ≤ A := by linarith [abs_nonneg t₀]
-  set s : Set ℝ := Set.Icc (t₀ - 1) (t₀ + 1)
-  have hs : ∀ t ∈ s, |t| ≤ A := by
-    intro t ht
-    rw [abs_le]
-    obtain ⟨h1, h2⟩ := ht
-    constructor <;> linarith [abs_le.mp (le_refl |t₀|)]
-  have hU := tendstoUniformlyOn_tsum_of_cofinite_eventually (f := fun (n : ℤ) (t : ℝ) => f (t - n * T))
-    (summable_u (C := C) hT hp) (s := s)
-    ((eventually_big (A := A) hT).mono fun n hn t ht => by
-      rw [Real.norm_eq_abs]
-      exact term_bound hT hp hC hA (hs t ht) hn)
-  have hcont : ContinuousOn (fun t => ∑' n : ℤ, f (t - n * T)) s := by
-    refine hU.continuousOn (Filter.Frequently.of_forall fun F => ?_)
-    exact (continuous_finsetSum _ fun n _ => hf.comp (by fun_prop)).continuousOn
-  exact hcont.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
+  intro T hT f hf p hp C hbound
+  have hTp : 0 < T ^ p := Real.rpow_pos_of_pos hT p
+  let g (x : ℝ) := f (T * x)
+  have hg : Continuous g := hf.comp (continuous_const.mul continuous_id)
+  have hzero : ∀ᶠ x : ℝ in cocompact ℝ, x ≠ 0 := by
+    simpa using (isCompact_singleton : IsCompact ({0} : Set ℝ)).compl_mem_cocompact
+  have hdecay : g =O[cocompact ℝ] fun x : ℝ => |x| ^ (-p) := by
+    apply Asymptotics.IsBigO.of_bound (C / T ^ p)
+    filter_upwards [hzero] with x hx
+    have hxp : 0 < |x| ^ p := Real.rpow_pos_of_pos (abs_pos.mpr hx) p
+    have hnorm : ‖(|x| ^ (-p) : ℝ)‖ = (|x| ^ p)⁻¹ := by
+      rw [Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg (abs_nonneg _) _), Real.rpow_neg (abs_nonneg _)]
+    rw [hnorm, Real.norm_eq_abs, ← div_eq_mul_inv, le_div_iff₀ hxp, le_div_iff₀ hTp]
+    have hh := hbound (T * x)
+    rw [abs_mul, abs_of_pos hT, Real.mul_rpow hT.le (abs_nonneg _)] at hh
+    simpa [g, mul_comm, mul_left_comm, mul_assoc] using hh
+  have hcont := (period_one hg hp hdecay).comp (continuous_id.div_const T)
+  convert hcont using 1
+  funext t
+  change (∑' n : ℤ, f (t - n * T)) = ∑' n : ℤ, g (t / T + n)
+  calc
+    (∑' n : ℤ, f (t - n * T)) = ∑' n : ℤ, f (t - (-n : ℤ) * T) :=
+      ((Equiv.neg ℤ).tsum_eq (fun n : ℤ => f (t - n * T))).symm
+    _ = ∑' n : ℤ, g (t / T + n) := by
+      congr 1
+      funext n
+      congr 1
+      push_cast
+      field_simp
+      ring

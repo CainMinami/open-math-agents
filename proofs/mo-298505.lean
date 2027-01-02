@@ -1,247 +1,123 @@
 import OMAStatements.S_mo_298505
 
 /-! Independent regenerative cycles with arbitrarily long sojourns. -/
-noncomputable section
-namespace RegenCycles
+section
 open MeasureTheory ProbabilityTheory Set Filter OMA.S_mo_298505
 open scoped Topology ENNReal BoundedContinuousFunction
-theorem windows : ∃ N : ℕ → ℕ, ∀ᵐ u ∂levels, ∀ᶠ k in atTop, ∃ i < N k, k ≤ u i := by
-  classical
-  have pm (k : ℕ) : 0 < lawLevel {k} := by
-    change 0<geometricMeasure half {k}
-    rw [geometricMeasure_singleton (p:=half) (by intro h; have := congrArg Subtype.val h; norm_num [half] at this)]
-    apply ENNReal.ofReal_pos.mpr
-    dsimp [half]
-    positivity
-  have ltone (k : ℕ) : lawLevel (Iio k)<1 := by
-    have sub : Iio k ⊆ ({k} : Set ℕ)ᶜ := fun a h => ne_of_lt h
-    apply (measure_mono sub).trans_lt
-    rw [measure_compl (measurableSet_singleton _) (measure_ne_top _ _),measure_univ]
-    exact ENNReal.sub_lt_self (by norm_num) (by norm_num) (pm _).ne'
-  have existsN (k : ℕ) : ∃ n : ℕ, (lawLevel (Iio k))^n ≤ (2:ℝ≥0∞)⁻¹^k := by
-    have lim := ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (ltone k)
-    obtain ⟨n,hn⟩ := (lim.eventually (gt_mem_nhds (show (0:ℝ≥0∞)<2⁻¹^k by exact pos_iff_ne_zero.mpr (pow_ne_zero _ (by norm_num))))).exists
-    exact ⟨n,hn.le⟩
-  choose N hN using existsN
-  let E (k : ℕ) : Set Levels := Set.pi (Finset.range (N k) : Set ℕ) (fun _ => Iio k)
-  have prob (k : ℕ) : levels (E k) ≤ (2:ℝ≥0∞)⁻¹^k := by
-    change Measure.infinitePi _ (Set.pi (Finset.range (N k) : Set ℕ) (fun _ => Iio k)) ≤ _
-    rw [Measure.infinitePi_pi (fun _ : ℕ => lawLevel) (fun _ _ => MeasurableSet.of_discrete)]
+
+theorem rcWin : ∃ N : ℕ → ℕ, ∀ᵐ u ∂levels, ∀ᶠ k in atTop, ∃ i < N k, k ≤ u i := by
+  have lt1 (k : ℕ) : lawLevel (Iio k) < 1 := by
+    have h : lawLevel {k} ≠ 0 := by
+      rw [lawLevel, geometricMeasure_singleton (by norm_num [half, Subtype.ext_iff])]
+      norm_num [half]
+    exact (ENNReal.lt_add_right (measure_ne_top _ _) h).trans_le
+      ((measure_union (by simp) (measurableSet_singleton k)).symm.trans_le prob_le_one)
+  choose N hN using fun k => ((ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (lt1 k)).eventually_le_const
+    (pos_iff_ne_zero.mpr (show (2⁻¹:ℝ≥0∞)^k ≠ 0 by simp))).exists
+  have fin : ∑' k, levels (Set.pi (Finset.range (N k) : Set ℕ) fun _ => Iio k) ≠ ∞ := by
+    refine ne_top_of_le_ne_top (b := ∑' k, (2⁻¹:ℝ≥0∞)^k) (by simp) (ENNReal.tsum_le_tsum fun k => ?_)
+    rw [levels, Measure.infinitePi_pi _ fun _ _ => .of_discrete]
     simpa using hN k
-  have fin : (∑' k, levels (E k)) ≠ ∞ := by
-    apply ne_top_of_le_ne_top _ (ENNReal.tsum_le_tsum prob)
-    simp [ENNReal.tsum_geometric,ENNReal.one_sub_inv_two]
-  refine ⟨N,?_⟩
+  refine ⟨N, ?_⟩
   filter_upwards [ae_eventually_notMem fin] with u hu
   filter_upwards [hu] with k hk
-  by_contra! h
-  exact hk (fun i hi => h i (by simpa using hi))
+  simpa using hk
 
-def scale (N : ℕ → ℕ) : ℕ → ℕ
+def rcScale (N : ℕ → ℕ) : ℕ → ℕ
   | 0 => 1
-  | k+1 => 8*(N (k+1)+1)*scale N k
+  | k+1 => 8*(N (k+1)+1)*rcScale N k
 
-def horizon (N : ℕ → ℕ) (k : ℕ) : ℕ := 4*(N (k+1)+1)*scale N k
+theorem rcPos (N : ℕ → ℕ) (k : ℕ) : 0 < rcScale N k := by
+  induction k <;> simp [rcScale, *]
 
-theorem positive (N : ℕ → ℕ) (k : ℕ) : 0<scale N k := by
-  induction k with
-  | zero => exact Nat.zero_lt_one
-  | succ k ih => simp only [scale]; positivity
+theorem rcMono (N : ℕ → ℕ) : StrictMono (rcScale N) :=
+  strictMono_nat_of_lt_succ fun k => lt_mul_of_one_lt_left (rcPos N k) (by omega)
 
-theorem scaleMono (N : ℕ → ℕ) : StrictMono (scale N) := by
-  apply strictMono_nat_of_lt_succ
-  intro k
-  have hp := positive N k
-  simp only [scale]
-  nlinarith [Nat.zero_le (N (k+1)*scale N k)]
-
-theorem horizonLimit (N : ℕ → ℕ) : Tendsto (fun k => (horizon N k : ℝ)) atTop atTop := by
-  apply tendsto_natCast_atTop_atTop.comp
-  apply tendsto_atTop_mono' atTop (f₁:=scale N) _ (scaleMono N).tendsto_atTop
-  exact Eventually.of_forall (fun k => by dsimp [horizon]; exact Nat.le_mul_of_pos_left _ (by positivity))
-
-theorem startMono {L : ℕ → ℕ} (hL : ∀ i, 0<L i) (u : Levels) : StrictMono (start L u) := by
-  apply strictMono_nat_of_lt_succ
-  intro j
-  simp [start,Finset.sum_range_succ,hL]
-
-theorem slot_eq {L : ℕ → ℕ} (hL : ∀ i, 0<L i) (u : Levels) {j n : ℕ}
-    (lo : start L u j ≤ n) (hi : n<start L u (j+1)) : slot L u n=j := by
-  rw [slot,Nat.findGreatest_eq_iff]
-  have hm := startMono hL u
-  exact ⟨(hm.id_le _).trans lo,fun _ => lo,fun b hb _ h => hi.not_ge ((hm.monotone hb).trans h)⟩
-end RegenCycles
-end
-
-noncomputable section
-namespace RegenCycles
-open MeasureTheory ProbabilityTheory Set Filter OMA.S_mo_298505
-open scoped Topology BoundedContinuousFunction
-theorem measurableSlot (L : ℕ → ℕ) (n : ℕ) : Measurable (fun u => slot L u n) := by
-  apply measurable_findGreatest
-  intro j _
-  apply measurableSet_le _ measurable_const
-  exact Finset.measurable_fun_sum _ (fun i _ => (measurable_of_countable L).comp (measurable_pi_apply i))
-
-theorem measurableSample (L : ℕ → ℕ) (t : ℝ) : Measurable (fun ω => path L ω t) := by
-  have eval : Measurable (fun p : Labels × ℕ => p.1 p.2) :=
-    measurable_from_prod_countable_left fun k => measurable_pi_apply k
-  have event := eval.comp (measurable_snd.prodMk ((measurableSlot L ⌊t⌋₊).comp measurable_fst))
-  exact (measurable_of_countable (fun b : Bool => if b then (1:ℝ) else 0)).comp event
-
-theorem meanLaw (L : ℕ → ℕ) (f : ℝ →ᵇ ℝ) (t : ℝ) :
-    (∫ ω, f (path L ω t) ∂samples)=(f 0+f 1)/2 := by
-  have hi : Integrable (fun ω => f (path L ω t)) (levels.prod labels) := by
-    apply Integrable.of_bound ((map_continuous f).measurable.comp (measurableSample L t)).aestronglyMeasurable ‖f‖
-    exact Eventually.of_forall fun _ => f.norm_coe_le_norm _
-  rw [samples,integral_prod _ hi]
-  have inner (u : Levels) : (∫ v : Labels, f (path L (u,v) t) ∂labels)=(f 0+f 1)/2 := by
-    let eval := Function.eval (slot L u ⌊t⌋₊) (β:=fun _ : ℕ => Bool)
-    let obs (b : Bool) := f (if b then 1 else 0)
-    have mp : MeasurePreserving eval labels lawLabel := measurePreserving_eval_infinitePi _ _
-    change (∫ v, obs (eval v) ∂labels)=_
-    have tr : (∫ v, obs (eval v) ∂labels) = ∫ y, obs y ∂lawLabel := by
-      conv_rhs => rw [←mp.map_eq]
-      exact (integral_map mp.measurable.aemeasurable (measurable_of_countable obs).aestronglyMeasurable).symm
-    rw [tr]
-    rw [lawLabel,integral_bernoulliMeasure]
-    simp [obs,half]
-    <;> ring
-  simpa only [inner,integral_const,probReal_univ,one_smul]
-
-theorem avgConstant (a : ℝ) : Tendsto (avg (fun _ => a)) atTop (𝓝 a) := by
-  apply tendsto_const_nhds.congr'
-  filter_upwards [eventually_gt_atTop (0:ℝ)] with x hx
-  simp [avg]
-  field_simp
-end RegenCycles
-end
-
-noncomputable section
-namespace RegenCycles
-open MeasureTheory ProbabilityTheory Set Filter OMA.S_mo_298505
-open scoped Topology BoundedContinuousFunction
-theorem timeMeas (L : ℕ → ℕ) (ω : Sample) : Measurable (path L ω) :=
-  (measurable_of_countable (fun n : ℕ => if ω.2 (slot L ω.1 n) then (1:ℝ) else 0)).comp
-    Nat.measurable_floor
-
-theorem pathBound (L : ℕ → ℕ) (ω : Sample) (t : ℝ) : 0 ≤ path L ω t ∧ path L ω t ≤ 1 := by
+theorem rcBound (L : ℕ → ℕ) (ω : Sample) (t : ℝ) : 0 ≤ path L ω t ∧ path L ω t ≤ 1 := by
   unfold path
   split <;> norm_num
 
-theorem integ (L : ℕ → ℕ) (ω : Sample) (a b : ℝ) : IntervalIntegrable (path L ω) volume a b := by
-  rw [intervalIntegrable_iff]
-  apply Integrable.mono' (g:=fun _ => (1:ℝ)) (intervalIntegrable_iff.mp
-    (intervalIntegrable_const : IntervalIntegrable (fun _ => (1:ℝ)) volume a b)) (timeMeas L ω).aestronglyMeasurable
-  exact Eventually.of_forall fun x => by simpa [abs_of_nonneg (pathBound L ω x).1] using (pathBound L ω x).2
+theorem rcInteg (L : ℕ → ℕ) (ω : Sample) (a b : ℝ) : IntervalIntegrable (path L ω) volume a b :=
+  (intervalIntegrable_const (c := (1:ℝ))).mono_fun'
+    ((measurable_of_countable fun n : ℕ => if ω.2 (slot L ω.1 n) then (1:ℝ) else 0).comp
+      Nat.measurable_floor).aestronglyMeasurable
+    (.of_forall fun x => (abs_of_nonneg (rcBound L ω x).1).trans_le (rcBound L ω x).2)
 
-theorem farMean (N : ℕ → ℕ) (u : Levels) (v : Labels) (k : ℕ)
-    (event : ∃ i < N (k+1), k+1 ≤ u i) :
-    1/4 ≤ |avg (path (scale N) (u,v)) (horizon N k) - 1/2| := by
+theorem rcFar (N : ℕ → ℕ) (u : Levels) (v : Labels) (k : ℕ) (event : ∃ i < N (k+1), k+1 ≤ u i) :
+    1/4 ≤ |avg (path (rcScale N) (u,v)) (rcScale N (k+1) / 2) - 1/2| := by
   obtain ⟨i,hi,hui⟩ := event
   have ex : ∃ j, k+1 ≤ u j := ⟨i,hui⟩
   let j := Nat.find ex
-  have hj : k+1 ≤ u j := Nat.find_spec ex
-  have hjle : j ≤ i := Nat.find_min' ex hui
-  let a := start (scale N) u j
-  let t := horizon N k
-  let X := path (scale N) (u,v)
-  have short : a ≤ j*scale N k := by
-    change (∑ l ∈ Finset.range j, scale N (u l)) ≤ _
-    calc
-      _ ≤ ∑ _l ∈ Finset.range j, scale N k := by
-        apply Finset.sum_le_sum
-        intro l hl
-        have h := Nat.find_min ex (Finset.mem_range.mp hl)
-        exact (scaleMono N).monotone (by omega)
-      _ = _ := by simp
-  have small : 4*a ≤ t := by
-    have cap : j ≤ N (k+1) := by omega
-    have bound := Nat.mul_le_mul_right (scale N k) cap
-    dsimp [t,horizon]
-    nlinarith
-  have positiveT : 0<t := by dsimp [t,horizon]; have := positive N k; positivity
-  have positiveT' : (0:ℝ)<t := by exact_mod_cast positiveT
-  have small' : 4*(a:ℝ) ≤ t := by exact_mod_cast small
-  have atle : (a:ℝ) ≤ t := by linarith [Nat.cast_nonneg (α:=ℝ) a]
-  have long : t < start (scale N) u (j+1) := by
-    have grow := (scaleMono N).monotone hj
-    have hp := positive N k
-    simp only [scale] at grow
-    simp only [start,Finset.sum_range_succ]
-    dsimp [t,horizon]
-    have strict : 4*(N (k+1)+1)*scale N k < 8*(N (k+1)+1)*scale N k := by
-      exact Nat.mul_lt_mul_of_pos_right (Nat.mul_lt_mul_of_pos_right (by decide) (Nat.succ_pos _)) hp
-    omega
-  let b : ℝ := if v j then 1 else 0
-  have flat : EqOn X (fun _ => b) (uIcc (a:ℝ) (t:ℝ)) := by
-    rw [uIcc_of_le atle]
+  let a := start (rcScale N) u j
+  have small : 8*a ≤ rcScale N (k+1) := by
+    have h1 : a ≤ j * rcScale N k :=
+      (Finset.sum_le_card_nsmul (Finset.range j) (fun l => rcScale N (u l)) _ fun l hl =>
+        (rcMono N).monotone (Nat.lt_succ_iff.mp (not_le.mp (Nat.find_min ex (Finset.mem_range.mp hl))))).trans_eq
+        (by simp)
+    have h2 := Nat.mul_le_mul_right (rcScale N k)
+      (show j ≤ N (k+1)+1 from (Nat.find_min' ex hui).trans (by omega))
+    simp only [rcScale]
+    linarith
+  have small' : 8*(a:ℝ) ≤ rcScale N (k+1) := by exact_mod_cast small
+  have pt : (0:ℝ) < rcScale N (k+1) / 2 := half_pos (Nat.cast_pos.mpr (rcPos N (k+1)))
+  have ha : (a:ℝ) ≤ rcScale N (k+1) / 2 := by linarith
+  have flat : EqOn (path (rcScale N) (u,v)) (fun _ => if v j then 1 else 0)
+      (uIcc (a:ℝ) (rcScale N (k+1) / 2)) := by
     intro s hs
-    have nonneg : 0 ≤ s := (Nat.cast_nonneg _).trans hs.1
-    have lo : a ≤ ⌊s⌋₊ := (Nat.le_floor_iff nonneg).mpr hs.1
-    have up : ⌊s⌋₊ < start (scale N) u (j+1) := (Nat.floor_lt nonneg).mpr
-      (hs.2.trans_lt (by exact_mod_cast long))
-    change (if v (slot (scale N) u ⌊s⌋₊) then 1 else 0) = b
-    rw [slot_eq (positive N) u lo up]
-  let J := ∫ s in (0:ℝ)..a, X s
-  have jBound : 0 ≤ J ∧ J ≤ a := by
-    have le0 : (0:ℝ) ≤ a := Nat.cast_nonneg _
-    constructor
-    · exact intervalIntegral.integral_nonneg_of_forall le0 (fun s => (pathBound _ _ _).1)
-    · have e := intervalIntegral.integral_mono_on le0 (integ _ _ _ _) intervalIntegrable_const
-          (g:=fun _ => (1:ℝ)) (fun s _ => (pathBound (scale N) (u,v) s).2)
-      simpa [J,X] using e
-  have split : (∫ s in (0:ℝ)..t, X s)=J+((t:ℝ)-a)*b := by
-    rw [←intervalIntegral.integral_add_adjacent_intervals (integ _ _ 0 a) (integ _ _ a t),
-      intervalIntegral.integral_congr flat,intervalIntegral.integral_const]
-    rfl
-  change 1/4 ≤ |(∫ s in (0:ℝ)..t, X s)/(t:ℝ)-1/2|
-  rw [split]
-  by_cases hb : v j
-  · simp [b,hb]
-    apply le_trans _ (le_abs_self _)
-    have hdiv : (3/4:ℝ) ≤ (J+((t:ℝ)-a))/t := (le_div_iff₀ positiveT').mpr (by linarith [jBound.1])
-    linarith
-  · simp [b,hb]
-    apply le_trans _ (neg_le_abs _)
-    have hdiv : J/(t:ℝ) ≤ 1/4 := (div_le_iff₀ positiveT').mpr (by linarith [jBound.2])
-    linarith
-end RegenCycles
+    rw [uIcc_of_le ha] at hs
+    have up : ⌊s⌋₊ < start (rcScale N) u (j+1) := by
+      refine (Nat.floor_lt ((Nat.cast_nonneg a).trans hs.1)).mpr (hs.2.trans_lt
+        ((half_lt_self (by linarith)).trans_le (Nat.cast_le.mpr ?_)))
+      exact ((rcMono N).monotone (Nat.find_spec ex)).trans (Finset.single_le_sum
+        (f := fun l => rcScale N (u l)) (fun _ _ => Nat.zero_le _) (Finset.self_mem_range_succ j))
+    have hm : StrictMono (start (rcScale N) u) := strictMono_nat_of_lt_succ fun j => by
+      simp [start, Finset.sum_range_succ, rcPos]
+    have lo : a ≤ ⌊s⌋₊ := Nat.le_floor hs.1
+    have : slot (rcScale N) u ⌊s⌋₊ = j := by
+      rw [slot, Nat.findGreatest_eq_iff]
+      exact ⟨(hm.id_le _).trans lo, fun _ => lo, fun b hb _ h => up.not_ge ((hm.monotone hb).trans h)⟩
+    simp [path, this]
+  have j0 : 0 ≤ ∫ s in (0:ℝ)..a, path (rcScale N) (u,v) s :=
+    intervalIntegral.integral_nonneg (Nat.cast_nonneg _) fun s _ => (rcBound _ _ _).1
+  have j1 : ∫ s in (0:ℝ)..a, path (rcScale N) (u,v) s ≤ a :=
+    (intervalIntegral.integral_mono_on (Nat.cast_nonneg _) (rcInteg _ _ _ _) intervalIntegrable_const
+      fun s _ => (rcBound _ _ _).2).trans_eq (by simp)
+  rw [avg, ← intervalIntegral.integral_add_adjacent_intervals (rcInteg _ _ 0 a) (rcInteg _ _ a _),
+    intervalIntegral.integral_congr flat, intervalIntegral.integral_const, smul_eq_mul, le_abs]
+  split_ifs
+  · left; rw [le_sub_iff_add_le, le_div_iff₀ pt]; linarith
+  · right; rw [neg_sub, le_sub_comm, div_le_iff₀ pt]; linarith
+
+theorem rcMeas (L : ℕ → ℕ) (t : ℝ) : Measurable (fun ω => path L ω t) := by
+  have hs : Measurable (fun u => slot L u ⌊t⌋₊) :=
+    measurable_findGreatest fun j _ => measurableSet_le (by unfold start; fun_prop) measurable_const
+  exact (measurable_of_countable fun b : Bool => if b then (1:ℝ) else 0).comp <|
+    (measurable_from_prod_countable_left fun k => measurable_pi_apply k :
+      Measurable fun p : Labels × ℕ => p.1 p.2).comp <| measurable_snd.prodMk <| hs.comp measurable_fst
+
+theorem rcMean (L : ℕ → ℕ) (f : ℝ →ᵇ ℝ) (t : ℝ) : (∫ ω, f (path L ω t) ∂samples) = (f 0+f 1)/2 := by
+  rw [samples, integral_prod]
+  · have inner (u : Levels) : (∫ v, f (path L (u,v) t) ∂labels) = (f 0+f 1)/2 := by
+      have mp := measurePreserving_eval_infinitePi (fun _ : ℕ => lawLabel) (slot L u ⌊t⌋₊)
+      refine (integral_map (f := fun b : Bool => f (if b then 1 else 0)) mp.measurable.aemeasurable
+        .of_discrete).symm.trans ?_
+      rw [labels, mp.map_eq, lawLabel, integral_bernoulliMeasure]
+      simp [half]
+      ring
+    simp [inner]
+  · exact .of_bound ((map_continuous f).measurable.comp (rcMeas L t)).aestronglyMeasurable _
+      (.of_forall fun _ => f.norm_coe_le_norm _)
+
+theorem OMA.solution : type_of% @OMA.S_mo_298505.main := by
+  obtain ⟨N,hN⟩ := rcWin
+  refine ⟨rcScale N, rcMono N, rcPos N, fun f => ⟨rcMean _ f, tendsto_const_nhds.congr' <|
+      (eventually_ne_atTop 0).mono fun x hx => by simp [avg, rcMean]; field_simp⟩,
+    .ofNormedAddCommGroup (fun x => Real.sin (Real.pi/2*x)) (by fun_prop) 1 fun _ => Real.abs_sin_le_one _,
+    by simp, by simp, ?_⟩
+  filter_upwards [Measure.quasiMeasurePreserving_fst.ae hN] with ω hw h
+  simp [path, apply_ite] at h
+  have := ge_of_tendsto ((h.comp ((tendsto_natCast_atTop_atTop.comp ((rcMono N).tendsto_atTop.comp
+    (tendsto_add_atTop_nat 1))).atTop_div_const two_pos)).sub_const (1/2)).abs
+    (((tendsto_add_atTop_nat 1).eventually hw).mono fun k hk => rcFar N ω.1 ω.2 k hk)
+  norm_num at this
 end
-
-noncomputable section
-namespace RegenCycles
-open MeasureTheory ProbabilityTheory Set Filter OMA.S_mo_298505
-open scoped Topology BoundedContinuousFunction
-def test : ℝ →ᵇ ℝ := BoundedContinuousFunction.mkOfBound
-  ⟨fun x => min 1 (max 0 x), continuous_const.min (continuous_const.max continuous_id)⟩ 1 <| by
-    intro x y
-    change dist (min 1 (max 0 x)) (min 1 (max 0 y)) ≤ 1
-    rw [Real.dist_eq]
-    have h (z : ℝ) : 0 ≤ min 1 (max 0 z) ∧ min 1 (max 0 z) ≤ 1 :=
-      ⟨le_min (by norm_num) (le_max_left _ _),min_le_left _ _⟩
-    exact abs_le.mpr ⟨by linarith [(h x).1,(h y).2],by linarith [(h x).2,(h y).1]⟩
-
-theorem done : type_of% @OMA.S_mo_298505.main := by
-  obtain ⟨N,hn⟩ := windows
-  refine ⟨scale N,scaleMono N,positive N,fun f => ⟨meanLaw _ f,?_⟩,test,?_,?_,?_⟩
-  · simpa only [meanLaw] using avgConstant ((f 0+f 1)/2)
-  · change min 1 (max 0 (0:ℝ))=0; norm_num
-  · change min 1 (max 0 (1:ℝ))=1; norm_num
-  · have a : ∀ᵐ ω ∂samples, ∀ᶠ k in atTop, ∃ i < N k, k ≤ ω.1 i :=
-      (measurePreserving_fst (μ:=levels) (ν:=labels)).quasiMeasurePreserving.ae hn
-    filter_upwards [a] with ω hw
-    have same (t : ℝ) : test (path (scale N) ω t) = path (scale N) ω t := by
-      change min 1 (max 0 (path (scale N) ω t))=_
-      rw [max_eq_right (pathBound _ _ _).1,min_eq_right (pathBound _ _ _).2]
-    have eq : (test 0+test 1)/2=(1/2:ℝ) := by change (min 1 (max 0 (0:ℝ))+min 1 (max 0 (1:ℝ)))/2=_; norm_num
-    intro converge
-    simp only [same,eq] at converge
-    have close := Metric.tendsto_nhds.mp (converge.comp (horizonLimit N)) (1/4) (by norm_num)
-    have ev := (tendsto_add_atTop_nat 1).eventually hw
-    obtain ⟨k,hk,hb⟩ := (ev.and close).exists
-    exact (farMean N ω.1 ω.2 k hk).not_gt (by simpa [Real.dist_eq] using hb)
-end RegenCycles
-end
-
-theorem OMA.solution : type_of% @OMA.S_mo_298505.main := RegenCycles.done

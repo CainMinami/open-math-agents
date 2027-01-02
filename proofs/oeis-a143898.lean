@@ -5,14 +5,14 @@ import OMAStatements.S_oeis_a143898
 open Real OMA.S_oeis_a143898 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a143898.main) := fun h => by
   obtain ⟨p, hp, h1, h2⟩ := h.1 94 (by simp)
-  have a := log_lt_log (by simp) (show (1151:ℝ)^3 < 95^5 by norm_num)
-  have b := log_lt_log (by simp) (show (1129:ℝ)^3 * 95^5 < 1151^3 * 94^5 by norm_num)
-  simp [log_mul] at a b
+  have a := log_lt_log (by simp) (show (1129:ℝ)^42 < 94^65 by norm_num)
+  have b := log_lt_log (by simp) (show (95:ℝ)^65 < 1151^42 by norm_num)
+  simp at a b
   norm_num at h1
   have : (1129:ℝ) < p := by
     refine lt_trans ?_ h1
-    rw [lt_rpow_iff_log_lt (by simp) (by simp)]
+    refine lt_rpow_of_log_lt (by simp) ?_
     field_simp
-    nlinarith [log_lt_log (by simp) (show (94:ℝ) < 95 by norm_num), (by positivity : 0 < log 95)]
+    nlinarith [(by positivity : 0 < log 94), (by positivity : 0 < log 95)]
   norm_num [log_div_log] at h2 this
   interval_cases p <;> norm_num at hp
