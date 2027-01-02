@@ -216,6 +216,11 @@ cat > "$T/bin/git" <<'P'
 for a in "$@"; do [[ $a == push ]] || continue
   read -r how < "$T/push"; echo "$how" >> "$T/pushes"
   case $how in
+    hang*)   # (GitHub takes the connection and never answers; "hangsite": a lane moves main meanwhile)
+      [[ $how != hangsite ]] || "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main \
+        "$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")"
+      b=(); for a in "$@"; do [[ $a != origin ]] || a="http://127.0.0.1:$(< "$T/deaf")/o/r"; b+=("$a"); done
+      no_proxy='*' exec "$real_git" "${b[@]}" ;;
     once) echo real > "$T/push"; echo "error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429" >&2; exit 128 ;;
     429) echo "error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429" >&2; exit 128 ;;
     late) "$real_git" "$@" > /dev/null 2>&1; echo "fatal: the remote end hung up unexpectedly" >&2; exit 128 ;;
@@ -223,6 +228,8 @@ for a in "$@"; do [[ $a == push ]] || continue
     site) c=$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")
       "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main "$c"
       echo " ! [remote rejected] main -> main (fatal error in commit_refs)" >&2; exit 1 ;;
+    quiet) c=$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")
+      "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main "$c"; exit 124 ;;   # (no answer; timeout's own code)
     rule) echo " ! [remote rejected] main (repository rule violations found)" >&2; exit 1 ;;
   esac; done
 exec "$real_git" "$@"
@@ -317,6 +324,9 @@ echo "ok 2 the next group goes through REST at once"
 what="ref failure while a site lane moved main"; setup site "on $far 8"; run 11 12 13; landed 11 12 13
 [[ $(puts) == 3 && $(wc -l < pushes) == 1 ]] && grep -q 'kind=commit-refs main=moved' ws/merger_out.txt || fail "$what"
 echo "ok 2b the same when another writer moved main during the failed push: the next turn goes through REST"
+what="no answer while a site lane moved main"; setup quiet "on $far 8"; run 11 12 13; landed 11 12 13
+[[ $(puts) == 3 && $(wc -l < pushes) == 1 ]] && grep -q 'kind=timeout main=moved' ws/merger_out.txt || fail "$what"
+echo "ok 2c the same after a push without an answer"
 
 for line in "" off on "on 1600000000" "use $far" "on $far 0" "on $far 9" "on $far 2 x" "on $far"$'\n'"off" "ON $far"; do
   what="switch '$line'"; setup 429 "$line"; run 11
@@ -687,4 +697,39 @@ what="window with the whole-group route"; LAND="on $far" setup 429 "on $far 8"; 
 [[ $(whole) == "landed " && $(row) == 1 ]] || fail "$what: $(whole) $(row)"
 again; ago 200; echo real > push; run 13 14; by_git 13 14; [[ $(sent POST) == 0 && $(sent PATCH) == 0 && $(row) == none ]] || fail "$what: the route was asked first"
 echo "ok 32 the same before the whole-group route; a landing of that route does not end the count"
+
+# --- .github/merger-first-answer: a push without an answer to its first request is stopped early
+LAND=""
+first() { printf '%s\n' "$1" > ws/base/.github/merger-first-answer; }
+setup real ""
+( export GITHUB_WORKSPACE="$T/ws"; source <(sed -n '/^first_answer_limit() {/,/^}/p' "$here/tools/git_merge.sh")
+  t() { first "$2"; [[ $(first_answer_limit) == "$1" ]] || fail "first answer '$2': $(first_answer_limit)"; }
+  t 45 "on $far 45"; t 120 "on $far 120"; for line in "" off on "on $far" "on $far 44" "on $far 121" "on $far 045" "on $far 45 x" "on 1600000000 45" "use $far 45" "on $far 45"$'\n'"off"; do t "" "$line"; done
+  rm ws/base/.github/merger-first-answer; [[ -z $(first_answer_limit) ]] || fail "first answer without its file" ) || exit 1
+echo "ok 33 merger-first-answer: 45 to 120 seconds, anything else is off"
+sed -i 's/BASH_REMATCH\[2\] >= 45/BASH_REMATCH[2] >= 2/; s/(\[1-9\]\[0-9\]{1,2})\$/([1-9][0-9]{0,2})$/' "$T/own/tools/git_merge.sh"   # (4 seconds here)
+python3 - "$T/deaf" <<'P' & DEAF=$!
+import os, socket, sys
+s = socket.create_server(("127.0.0.1", 0)); held = []
+open(sys.argv[1] + ".tmp", "w").write(str(s.getsockname()[1])); os.rename(sys.argv[1] + ".tmp", sys.argv[1])
+while True: held.append(s.accept())
+P
+trap 'kill "$SERVER" "$DEAF" 2>/dev/null || :; rm -rf -- "$T"' EXIT
+for _ in {1..50}; do [[ -s $T/deaf ]] && break; sleep 0.1; done
+stopped() { grep -c 'group push: no answer to its first request in 4 s, stopped' ws/merger_out.txt || :; }
+
+what="no first answer"; LAND="on $far" setup hang "on $far 8"; window "on $far 3"; first "on $far 4"; run 11 12 13 14; credited 11 12 13 14
+[[ $(stopped) == 1 && $(cat pushes) == hang && $(whole) == "landed " && $(row) == 1 ]] && (( $(date +%s) - began < 60 )) || fail "$what: $(stopped) $(whole) $(row) $(( $(date +%s) - began )) s"
+grep -q 'rc=124 git-ms=open refs-ms=open' ws/merger_out.txt || fail "$what: not seen as unanswered"
+echo "ok 34 a push without a first answer is stopped after the switch's seconds, and its group lands through the API at once"
+
+what="no first answer, main moved, no other route"; setup hangsite ""; first "on $far 4"; LIMIT=40 run 11 12 13 14
+[[ $(stopped) == 1 && $(cat pushes) == hangsite ]] || fail "$what: $(wc -l < pushes) pushes"
+at=$(cat ws/git-push-cut-at); [[ $(cat clock) == "$at" ]] && (( at >= began && at <= began + 30 )) || fail "$what: the clock says $(cat clock), not $at"
+echo "ok 35 the next push still waits for the whole gap from the stopped one's start"
+
+what="a slow push that was answered"; printf '#!/bin/sh\nsleep 7\n' > "$O/hooks/pre-receive"; chmod +x "$O/hooks/pre-receive"
+setup real ""; first "on $far 4"; run 11 12 13 14; rm "$O/hooks/pre-receive"; by_git 11 12 13 14
+[[ $(stopped) == 0 && ! -e ws/git-push-cut-at ]] || fail "$what: stopped"
+echo "ok 36 a push that GitHub answered keeps its whole time"
 echo "test_rest_merge: ok"

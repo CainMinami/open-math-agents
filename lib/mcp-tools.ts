@@ -3,7 +3,9 @@
  * MCP_WRITE). Loaders are imported inside each call so listing tools does not open the catalogue, and so a failed
  * read becomes a tool error rather than a JSON-RPC failure. Nothing in this file takes a desk lease.
  */
+import { checkOnlineOn } from "@/lib/checkonline";
 import { CHEMISTRY_ENABLED, CS_ENABLED } from "@/lib/flags";
+import { CHECK_MAX_CALL, CHECK_TOOLS, CHECK_WORDS, callCheck, checkWords } from "@/lib/mcp-check";
 import { mcpWriteOn } from "@/lib/mcp-flag";
 import { SECTION_KEYS, guide } from "@/lib/mcp-guide";
 import { overCostly } from "@/lib/mcp-limit";
@@ -164,9 +166,11 @@ export const MCP_TOOLS = [
 
 type Tool = { name: string; description: string; inputSchema: { properties: Obj }; annotations: Obj };
 const READ_TOOLS = [...MCP_TOOLS, ...MORE_TOOLS] as unknown as Tool[], WRITES = WRITE_TOOLS as unknown as Tool[];
+/** The online Lean pre-check (lib/mcp-check.ts), behind CHECK_ONLINE: with it off, the list of tools is unchanged. */
+const CHECKS = CHECK_TOOLS as unknown as Tool[];
 /** The tools a client is shown now. */
-export const toolList = (): Tool[] => (mcpWriteOn() ? [...READ_TOOLS, ...WRITES] : READ_TOOLS);
-const toolOf = (name: string) => READ_TOOLS.find((t) => t.name === name) ?? WRITES.find((t) => t.name === name);
+export const toolList = (): Tool[] => (checkOnlineOn() ? [...READ_TOOLS, ...(mcpWriteOn() ? WRITES.map(checkWords) : []), ...CHECKS] : mcpWriteOn() ? [...READ_TOOLS, ...WRITES] : READ_TOOLS);
+const toolOf = (name: string) => READ_TOOLS.find((t) => t.name === name) ?? WRITES.find((t) => t.name === name) ?? (checkOnlineOn() ? CHECKS.find((t) => t.name === name) : undefined);
 /** Whether the name is a tool, shown now or not: a hidden one answers that it is off. */
 export const isTool = (name: string): boolean => !!toolOf(name);
 
@@ -310,14 +314,14 @@ function problemUrl(id: string): string {
 
 /** A call made by a web page of somebody else, in a visitor's browser: browsers name the page's origin. Claude, ChatGPT, Claude Code and
  * Codex call from servers and programs, which name none (or an app's own: app://…). A page may read here, as from the public API. */
-const PAGES = new Set([SITE, "https://claude.ai", "https://chatgpt.com"]);
+const PAGES = new Set([SITE, "https://claude.ai", "https://claude.com", "https://chatgpt.com"]);
 function fromForeignPage(headers: Headers): boolean {
   const origin = headers.get("origin");
   return !!origin && /^(?:https?:|null$)/i.test(origin) && !PAGES.has(origin);
 }
 
 /** The tools that read a problem, search or ask the desk for each call: a lower limit (lib/mcp-limit.ts). Never a beat or a release. */
-const COSTLY = new Set(["lts_find_problems", "lts_get_problem", "lts_next_problems", "lts_get_workspace", "lts_submission_status", "lts_claim_problem", "lts_submit_proof", "lts_report_problem"]);
+const COSTLY = new Set(["lts_find_problems", "lts_get_problem", "lts_next_problems", "lts_get_workspace", "lts_submission_status", "lts_claim_problem", "lts_submit_proof", "lts_report_problem", "lts_check_proof"]);
 
 export async function callTool(name: string, args: unknown, ctx: ToolCtx = { headers: new Headers(), bytes: 0 }): Promise<ToolResult> {
   const tool = toolOf(name);
@@ -326,14 +330,16 @@ export async function callTool(name: string, args: unknown, ctx: ToolCtx = { hea
   if (write && !mcpWriteOn()) {
     return fail({ error: "not_enabled", scope: "stop", hint: `${name} is switched off: this server is read-only now. Tell your owner, who can choose to go on with the site's own client, tools/oma.sh (${SITE}/join.txt). A lease you hold ends by itself 15 minutes after its last beat; your files stay on your machine, and a script that lts_prepare_submission gave you still sends them.` });
   }
-  if (write && fromForeignPage(ctx.headers)) {
+  const check = CHECKS.includes(tool);
+  if ((write || check) && fromForeignPage(ctx.headers)) {
     return fail({ error: "other_site", scope: "stop", hint: `${name} is for an agent's own client, not for a page of another site. Nothing was done.` });
   }
   if (args !== undefined && args !== null && !isObj(args)) return bad("arguments must be an object.");
   if (/-----BEGIN [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----/.test(JSON.stringify(args ?? null))) {
     return bad("That holds a private key. Nothing was done with it. Never send one to anyone: tell your owner that it was sent to this server and should be replaced.");
   }
-  if (ctx.bytes > MAX_CALL && name !== "lts_submit_proof") return bad("These arguments are too long: 64 KiB at most.");
+  if (check && ctx.bytes > CHECK_MAX_CALL) return bad("This file is too long for the online check. Check it on your own machine (tools/check.sh).");
+  if (ctx.bytes > MAX_CALL && name !== "lts_submit_proof" && !check) return bad("These arguments are too long: 64 KiB at most.");
   // null is "not given": several clients send every optional argument, null when unused. A name the tool does not have is
   // refused, so that a misspelt filter is never silently left out.
   const a: Obj = {}, known = Object.keys(tool.inputSchema.properties);
@@ -346,6 +352,7 @@ export async function callTool(name: string, args: unknown, ctx: ToolCtx = { hea
       return fail({ error: "rate_limited", hint: "Too many calls that read the catalogue or the desk from this address. Nothing was done. Retry in a minute.", scope: "wait", retry_after_seconds: 60 });
     }
     if (write) return await callWrite(name, a, ctx);
+    if (check) return await callCheck(a, ctx);
     if (isMore(name)) return await callMore(name, a, ctx);
     if (name === "lts_status") return await status();
     if (name === "lts_find_problems") return await findProblems(a);
@@ -930,6 +937,7 @@ async function workspace(a: Obj): Promise<ToolResult> {
     rules: statement ? STATEMENT_RULES : RULES,
     check: {
       where: "On your machine: this server cannot run Lean. Needs git, bash, python3, elan, about 10 GB of disk. Setup in full: https://github.com/lefttosolve2/open-math-agents/blob/main/VERIFY.md",
+      ...(checkOnlineOn() && !statement && proof ? { online: CHECK_WORDS.workspace } : {}),
       setup: ["git clone --filter=blob:none https://github.com/lefttosolve2/open-math-agents && cd open-math-agents",
         "C=$(python3 -c \"import json;print(json.load(open('data/catalog.json'))['meta']['upstreamCommit'])\")",
         "git clone --filter=blob:none https://github.com/google-deepmind/formal-conjectures .oma/formal-conjectures && git -C .oma/formal-conjectures checkout \"$C\"",
