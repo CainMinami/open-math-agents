@@ -4,7 +4,7 @@ import OMAStatements.S_mo_97728
 # Central invariance without amenability
 
 Starting from the free group on two generators, we embed each countable stage
-in a permutation group where disjoint commuting copies of every finite tuple
+in a wreath product where disjoint commuting copies of every finite tuple
 can be conjugated onto the diagonal copy on any nonempty finite union of
 blocks. The limit therefore realizes combinatorial lines as two-sided
 translates. Hales–Jewett produces a monochromatic translate of every finite
@@ -15,542 +15,180 @@ embedded free group supplies a uniform obstruction to the Følner condition.
 
 section
 
+open OMA.S_mo_97728 CategoryTheory Limits Filter Function Equiv SemidirectProduct
+
 namespace CentralRamsey
 
-structure Stage where
-  Carrier : Type
-  group : Group Carrier
-  countable : Countable Carrier
+abbrev Stage := {G : GrpCat.{0} // Countable G}
 
-instance (H : Stage) : Group H.Carrier := H.group
-instance (H : Stage) : Countable H.Carrier := H.countable
+instance (H : Stage) : Countable H.1 := H.2
 
 /-- Every combinatorial line on a finite list of old group elements becomes one two-sided translate. -/
-def Lifts (H K : Stage) (ι : H.Carrier →* K.Carrier) : Prop :=
-  ∀ (n : ℕ) (a : Fin n → H.Carrier) (m : ℕ),
-    ∃ P : (Fin m → Fin n) → K.Carrier,
-      ∀ line : Combinatorics.Line (Fin n) (Fin m),
-        ∃ x y : K.Carrier, ∀ i, P (line i) = x * ι (a i) * y
+def Lifts (H K : Type) [Group H] [Group K] (ι : H →* K) : Prop :=
+  ∀ (α : Type) [Finite α] (a : α → H) (m : ℕ), ∃ P : (Fin m → α) → K,
+    ∀ l : Combinatorics.Subspace Unit α (Fin m), ∃ x y : K, ∀ i, P (l fun _ => i) = x * ι (a i) * y
 
-end CentralRamsey
+/-- Relabel the pairs so the zeroth row maps onto exactly the selected rows. -/
+theorem shuffle (s : List Bool) (hs : true ∈ s) :
+    ∃ e : Perm (ℕ × ℕ), ∀ u, s.getD (e u).1 false ↔ u.1 = 0 := by
+  have h (p : ℕ × ℕ → Prop) (a : ℕ) (h : ∀ n, p (a, n)) : Infinite {u // p u} :=
+    .of_injective (fun n => ⟨(a, n), h n⟩) fun _ _ h => by simpa using h
+  obtain ⟨a, ha⟩ := List.getElem?_of_mem hs
+  have := h (·.1 = 0) 0 fun _ => rfl
+  have := h (s.getD ·.1 false) a fun _ => by simp [ha]
+  have := h (¬·.1 = 0) 1 fun _ => one_ne_zero
+  have := h (¬s.getD ·.1 false) s.length fun _ => by simp
+  obtain ⟨f⟩ : Nonempty ({u : ℕ × ℕ // u.1 = 0} ≃ {u : ℕ × ℕ // s.getD u.1 false}) :=
+    nonempty_equiv_of_countable
+  obtain ⟨g⟩ : Nonempty ({u : ℕ × ℕ // ¬u.1 = 0} ≃ {u : ℕ × ℕ // ¬s.getD u.1 false}) :=
+    nonempty_equiv_of_countable
+  refine ⟨f.subtypeCongr g, fun u => ?_⟩
+  by_cases hu : u.1 = 0
+  · simpa [subtypeCongr, hu] using (f _).2
+  · simpa [subtypeCongr, hu] using (g _).2
 
-end
-
-section
-
-namespace CentralRamsey
-
-noncomputable section
-
-variable (H : ℕ → Stage) (e : ∀ i : ℕ, (H i).Carrier →* (H (i + 1)).Carrier)
-
-/-- The structure homomorphism is the composite of the consecutive inclusions. -/
-private def chainHom (i j : ℕ) (h : i ≤ j) : (H i).Carrier →* (H j).Carrier where
-  toFun := Nat.leRecOn (C := fun k => (H k).Carrier) h (fun {k} => e k)
-  map_one' := by
-    induction j, h using Nat.le_induction with
-    | base => exact Nat.leRecOn_self _
-    | succ j hj ih => rw [Nat.leRecOn_succ hj, ih, map_one]
-  map_mul' x y := by
-    induction j, h using Nat.le_induction with
-    | base => simp only [Nat.leRecOn_self]
-    | succ j hj ih => simp only [Nat.leRecOn_succ hj, ih, map_mul]
-
-private instance : DirectedSystem (fun i => (H i).Carrier) (fun i j h => chainHom H e i j h) := by
-  constructor
-  · intro i x
-    exact Nat.leRecOn_self (C := fun k => (H k).Carrier) (next := fun {k} => e k) x
-  · intro k j i hij hjk x
-    exact (Nat.leRecOn_trans (C := fun k => (H k).Carrier) (next := fun {k} => e k) hij hjk x).symm
-
-private theorem chainHom_injective (inj : ∀ n, Function.Injective (e n)) (i j : ℕ) (h : i ≤ j) :
-    Function.Injective (chainHom H e i j h) := by
-  intro x y he
-  change Nat.leRecOn (C := fun k => (H k).Carrier) h (fun {k} => e k) x =
-    Nat.leRecOn h (fun {k} => e k) y at he
-  induction j, h using Nat.le_induction with
-  | base => simpa only [Nat.leRecOn_self] using he
-  | succ j hj ih =>
-    simp only [Nat.leRecOn_succ hj] at he
-    exact ih (inj j he)
-
-private abbrev LimitGroup := DirectLimit (fun i => (H i).Carrier) (chainHom H e)
-
-private def toLimit (n : ℕ) : (H n).Carrier →* LimitGroup H e where
-  toFun x := ⟦⟨n, x⟩⟧
-  map_one' := (DirectLimit.one_def n).symm
-  map_mul' x y := (DirectLimit.mul_def (G := fun k => (H k).Carrier) (f := chainHom H e) n x y).symm
-
-private theorem toLimit_injective (inj : ∀ n, Function.Injective (e n)) (i : ℕ) :
-    Function.Injective (toLimit H e i) := by
-  change Function.Injective (fun x => (⟦⟨i, x⟩⟧ : LimitGroup H e))
-  exact DirectLimit.mk_injective (chainHom H e) (chainHom_injective H e inj) i
-
-private theorem successor_agrees (n : ℕ) (x : (H n).Carrier) :
-    toLimit H e (n+1) (e n x) = toLimit H e n x := by
-  have ht : chainHom H e n (n+1) (Nat.le_succ _) x = e n x :=
-    Nat.leRecOn_succ' (C := fun k => (H k).Carrier) (next := fun {k} => e k) x
-  rw [← ht]
-  exact DirectLimit.mk_apply (F := fun k => (H k).Carrier) (f := chainHom H e) _ _ x _
-
-/-- Every finite family in the limit has representatives in a common stage. -/
-private theorem tuple_stage (n : ℕ) (a : Fin n → LimitGroup H e) :
-    ∃ k, ∃ b : Fin n → (H k).Carrier, ∀ i, toLimit H e k (b i) = a i := by
-  classical
-  choose j v hv using fun i => DirectLimit.exists_eq_mk (chainHom H e) (a i)
-  let k := Finset.univ.sup j
-  have hj (i : Fin n) : j i ≤ k := Finset.le_sup (f := j) (Finset.mem_univ i)
-  refine ⟨k, fun i => chainHom H e (j i) k (hj i) (v i), ?_⟩
-  intro i
-  exact (DirectLimit.mk_apply (F := fun k => (H k).Carrier) (f := chainHom H e) (j i) k (v i) (hj i)).trans (hv i).symm
-
-private theorem chain_limit (inj : ∀ n, Function.Injective (e n))
-    (line : ∀ n, Lifts (H n) (H (n+1)) (e n)) :
-    ∃ (G : Stage) (ι : (H 0).Carrier →* G.Carrier),
-      Function.Injective ι ∧ Lifts G G (MonoidHom.id G.Carrier) := by
-  let G : Stage := ⟨LimitGroup H e, inferInstance, inferInstance⟩
-  refine ⟨G, toLimit H e 0, toLimit_injective H e inj 0, ?_⟩
-  intro n a m
-  obtain ⟨k, b, hb⟩ := tuple_stage H e n a
-  obtain ⟨P, hP⟩ := line k n b m
-  refine ⟨fun w => toLimit H e (k+1) (P w), ?_⟩
-  intro l
-  obtain ⟨x, y, hxy⟩ := hP l
-  refine ⟨toLimit H e (k+1) x, toLimit H e (k+1) y, ?_⟩
-  intro i
-  change toLimit H e (k+1) (P (l i)) = _ * a i * _
-  rw [hxy, map_mul, map_mul, successor_agrees, hb]
-
-/-- Iterating countable one-stage enlargements gives a countable group containing the seed
-in which every finite tuple enjoys the line property. -/
-theorem exists_lifting_group (seed : Stage)
-    (ext : ∀ H : Stage, ∃ (K : Stage) (ι : H.Carrier →* K.Carrier),
-      Function.Injective ι ∧ Lifts H K ι) :
-    ∃ (G : Stage) (ι : seed.Carrier →* G.Carrier),
-      Function.Injective ι ∧ Lifts G G (MonoidHom.id G.Carrier) := by
-  classical
-  choose next emb hinj hline using ext
-  let H : ℕ → Stage := Nat.rec seed (fun _ K => next K)
-  exact chain_limit H (fun i => emb (H i)) (fun i => hinj (H i)) (fun i => hline (H i))
-
-end
-end CentralRamsey
-
-end
-
-section
-
-namespace CentralRamsey
-
-/-- Each combinatorial line maps to a common left and right translate of the alphabet. -/
-def Copies (G : Type) [Group G] : Prop :=
-  ∀ (n : ℕ) (a : Fin n → G) (m : ℕ), ∃ P : (Fin m → Fin n) → G,
-    ∀ line : Combinatorics.Line (Fin n) (Fin m), ∃ x y : G,
-      ∀ i, P (line i) = x * a i * y
-
-private theorem exists_mono_line_fin (n r : ℕ) :
-    ∃ m, ∀ c : (Fin m → Fin n) → Fin r,
-      ∃ l : Combinatorics.Line (Fin n) (Fin m), l.IsMono c := by
-  classical
-  obtain ⟨ι, _, hι⟩ := Combinatorics.Line.exists_mono_in_high_dimension (Fin n) (Fin r)
-  let e := Fintype.equivFin ι
-  refine ⟨Fintype.card ι, fun c => ?_⟩
-  obtain ⟨l, color, hc⟩ := hι (fun w => c (w ∘ e.symm))
-  refine ⟨⟨l.idxFun ∘ e.symm, ?_⟩, color, hc⟩
-  obtain ⟨j, hj⟩ := l.proper
-  exact ⟨e j, by simpa using hj⟩
-
-/-- A finite coloring admits a two-sided translate on which the finite set and identity agree. -/
-theorem mono_sandwich {G : Type} [Group G] (hG : Copies G) (S : Finset G)
-    (r : ℕ) (c : G → Fin r) :
-    ∃ x y : G, ∀ g ∈ S, c (x * g * y) = c (x * 1 * y) := by
-  classical
-  let T : Finset G := insert 1 S
-  let e := Fintype.equivFin ↥T
-  let a : Fin (Fintype.card ↥T) → G := fun j => e.symm j
-  obtain ⟨m, hm⟩ := exists_mono_line_fin (Fintype.card ↥T) r
-  obtain ⟨P, hP⟩ := hG _ a m
-  obtain ⟨l, color, hl⟩ := hm (fun w => c (P w))
-  obtain ⟨x, y, hxy⟩ := hP l
-  have hcolor (g : G) (hg : g ∈ T) : c (x * g * y) = color := by
-    have hi := hl (e ⟨g, hg⟩)
-    change c (P (l (e ⟨g, hg⟩))) = color at hi
-    simpa [hxy, a] using hi
-  exact ⟨x, y, fun g hg => (hcolor g (Finset.mem_insert_of_mem hg)).trans
-    (hcolor 1 (Finset.mem_insert_self 1 S)).symm⟩
-
-end CentralRamsey
-
-end
-
-section
-
-namespace CentralRamsey
-
-open OMA.S_mo_97728 Filter Set
-open scoped Topology
-
-private theorem mean_of_ultrafilter {A : Type} (u : Ultrafilter A) :
-    IsMean (fun h => limUnder (u : Filter A) h) := by
-  have hlim (f : A → ℝ) (hf : Bdd f) :
-      Tendsto f (u : Filter A) (𝓝 (limUnder (u : Filter A) f)) := by
-    obtain ⟨C, hC⟩ := hf
-    have hI : Set.Icc (-C) C ∈ u.map f := by
-      change ∀ᶠ a in (u : Filter A), f a ∈ Set.Icc (-C) C
-      apply Filter.Eventually.of_forall
-      exact fun a => abs_le.mp (hC a)
-    obtain ⟨x, _, hx⟩ := isCompact_Icc.ultrafilter_le_nhds' _ hI
-    exact tendsto_nhds_limUnder ⟨x, hx⟩
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro f g hf hg
-    exact ((hlim f hf).add (hlim g hg)).limUnder_eq
-  · intro c f hf
-    exact ((hlim f hf).const_mul c).limUnder_eq
-  · intro f hf hpos
-    exact le_of_tendsto_of_tendsto' tendsto_const_nhds (hlim f hf) hpos
-  · exact tendsto_const_nhds.limUnder_eq
-
-/-- A single ultrafilter mean works simultaneously for all sandwich translates and functions. -/
-theorem universal_mean_of_sandwich {G : Type} [Group G]
-    (hG : ∀ (S : Finset G) (r : ℕ) (c : G → Fin r),
-      ∃ x y : G, ∀ g ∈ S, c (x * g * y) = c (x * 1 * y)) :
-    ∃ μ : (G × G → ℝ) → ℝ, IsMean μ ∧
-      ∀ (f : G → ℝ) (g : G), μ (fun p => f (p.1 * g * p.2)) =
-        μ (fun p => f (p.1 * p.2)) := by
-  classical
-  let I := Finset G × Finset (Set G)
-  have hex (i : I) : ∃ w : G × G, ∀ g ∈ i.1, ∀ B ∈ i.2,
-      w.1 * g * w.2 ∈ B ↔ w.1 * w.2 ∈ B := by
-    let color (z : G) (B : ↥i.2) : Bool := decide (z ∈ B.val)
-    let e := Fintype.equivFin (↥i.2 → Bool)
-    obtain ⟨x, y, hxy⟩ := hG i.1 _ (fun z => e (color z))
-    refine ⟨(x, y), fun g hg B hB => ?_⟩
-    have hv := congrFun (e.injective (hxy g hg)) ⟨B, hB⟩
-    simpa [color] using hv
-  choose w hw using hex
-  let v := Ultrafilter.of (atTop : Filter I)
-  let u := v.map w
-  refine ⟨fun h => limUnder (u : Filter (G × G)) h, mean_of_ultrafilter u, ?_⟩
-  intro f g
-  let t : G × G → G := fun p => p.1 * g * p.2
-  let t₀ : G × G → G := fun p => p.1 * p.2
-  have hmap : Filter.map t (u : Filter (G × G)) = Filter.map t₀ (u : Filter (G × G)) := by
-    ext B
-    change (∀ᶠ i in (v : Filter I), t (w i) ∈ B) ↔
-      (∀ᶠ i in (v : Filter I), t₀ (w i) ∈ B)
-    apply eventually_congr
-    apply (Ultrafilter.of_le (atTop : Filter I))
-    filter_upwards [eventually_ge_atTop (({g}, {B}) : I)] with i hi
-    exact hw i g (hi.1 (Finset.mem_singleton_self _)) B (hi.2 (Finset.mem_singleton_self _))
-  have heq := congrArg (Filter.map f) hmap
-  simpa only [Filter.limUnder, Filter.map_map, Function.comp_def, t, t₀] using
-    congrArg (fun l : Filter ℝ => lim l) heq
-
-end CentralRamsey
-
-end
-
-section
-
-namespace CentralRamsey
-
-private def other (w : FreeGroup Bool) : Bool :=
-  match w.toWord with
-  | [] => false
-  | (a, _) :: _ => !a
-
-private def letter (p : Bool × Bool) : FreeGroup Bool := FreeGroup.mk [p]
-
-private theorem prepend (w : FreeGroup Bool) (b : Bool) :
-    (letter (other w, b) * w).toWord = (other w, b) :: w.toWord := by
-  rw [FreeGroup.toWord_mul, letter, FreeGroup.toWord_mk, FreeGroup.reduce_singleton]
-  simp only [List.singleton_append, FreeGroup.reduce.cons, FreeGroup.reduce_toWord]
-  cases h : w.toWord with
-  | nil => rfl
-  | cons p l =>
-    rcases p with ⟨a, c⟩
-    cases a <;> simp [other, h]
-
-/-- Equivariant free coordinates obtained by choosing one point in each right coset. -/
-private theorem free_coordinates {G : Type} [Group G] (f : FreeGroup Bool →* G)
-    (hf : Function.Injective f) :
-    ∃ u : G → FreeGroup Bool, ∀ g x, u (f g * x) = g * u x := by
-  classical
-  let q : G → Quotient (QuotientGroup.rightRel f.range) := Quotient.mk _
-  have hmem (x : G) : x * (q x).out⁻¹ ∈ f.range :=
-    QuotientGroup.rightRel_apply.mp (Quotient.exact (Quotient.out_eq (q x)))
-  let u (x : G) : FreeGroup Bool := (hmem x).choose
-  have hu (x : G) : f (u x) = x * (q x).out⁻¹ := (hmem x).choose_spec
-  have hq (g : FreeGroup Bool) (x : G) : q (f g * x) = q x := by
-    symm
-    apply Quotient.sound
-    apply QuotientGroup.rightRel_apply.mpr
-    simp [mul_assoc]
-  refine ⟨u, fun g x => hf ?_⟩
-  rw [hu, hq, map_mul, hu, mul_assoc]
+/-- Every countable group embeds in one realizing all finite combinatorial lines. -/
+theorem exists_extension (H : Stage) :
+    ∃ (K : Stage) (ι : H.1 →* K.1), Injective ι ∧ Lifts H.1 K.1 ι := by
+  choose σ hσ using shuffle
+  let g : List H.1 ⊕ {s : List Bool // true ∈ s} → (ℕ × ℕ → H.1) ⋊[mulAutArrow] Perm (ℕ × ℕ) :=
+    Sum.elim (fun L => inl fun u => L.getD u.1 1) fun s => inr (σ _ s.2)
+  let K := (FreeGroup.lift g).range
+  have hg k : g k ∈ K := ⟨.of k, FreeGroup.lift_apply_of⟩
+  have : Countable K := (Set.countable_range (FreeGroup.lift g)).to_subtype
+  refine ⟨⟨.of K, this⟩, .mk' (fun c => ⟨_, hg (.inl [c])⟩) fun c d => Subtype.ext ?_,
+    fun c d h => congrFun (inl_injective (congrArg Subtype.val h)) (0, 0), fun α _ a m => ?_⟩
+  · refine (congrArg _ (funext fun ⟨k, _⟩ => ?_)).trans (map_mul ..)
+    cases k <;> simp
+  · refine ⟨fun v => ⟨_, hg (.inl (.ofFn (a ∘ v)))⟩, fun l => ?_⟩
+    obtain ⟨j, hj⟩ := l.proper ()
+    let s := List.ofFn fun j => (l.idxFun j).isRight
+    have hs : true ∈ s := List.mem_ofFn.2 ⟨j, by simp [hj]⟩
+    let h : K := ⟨_, hg (.inr ⟨s, hs⟩)⟩
+    refine ⟨⟨_, hg (.inl (.ofFn fun j => (l.idxFun j).elim a 1))⟩ * h, h⁻¹, fun i => Subtype.ext ?_⟩
+    change inl _ = inl _ * inr (σ s hs) * inl _ * (inr (σ s hs))⁻¹
+    rw [mul_assoc (inl _), mul_assoc (inl _), ← map_inv, ← inl_aut, ← map_mul]
+    refine congrArg _ (funext fun u => ?_)
+    have h0 := hσ s hs ((σ s hs).symm u)
+    rw [apply_symm_apply] at h0
+    have h1 (k) : [a i].getD k 1 = if k = 0 then a i else 1 := by cases k <;> simp
+    change _ = _ * [a i].getD ((σ s hs).symm u).1 1
+    rw [h1, ← if_congr h0 rfl rfl]
+    by_cases hu : u.1 < m <;> simp [s, hu]
+    cases h : l.idxFun ⟨u.1, hu⟩ <;> simp [Combinatorics.Subspace.apply_def, h]
 
 /-- Four free translations cannot have arbitrarily small boundary on one finite set.
 The proof works simultaneously in all right cosets of the embedded free group. -/
-theorem not_folner_of_free {G : Type} [Group G] (f : FreeGroup Bool →* G)
-    (hf : Function.Injective f) : ¬ OMA.S_mo_97728.Folner G := by
+theorem not_folner_of_free {G : Type} [Group G] (f : FreeGroup Bool →* G) (hf : Injective f) :
+    ¬ Folner G := by
   classical
-  obtain ⟨u, hu⟩ := free_coordinates f hf
-  let color (x : G) (b : Bool) := (other (u x), b)
-  let shift (p : Bool × Bool) := f (letter p)
-  let e (z : Bool × G) := shift (color z.2 z.1) * z.2
-  have he (b : Bool) (x : G) : (u (e (b,x))).toWord = color x b :: (u x).toWord :=
-    (congrArg FreeGroup.toWord (hu (letter (color x b)) x)).trans (prepend _ _)
-  have hinj : Function.Injective e := by
-    rintro ⟨a,x⟩ ⟨b,y⟩ h
-    have hh := congrArg (fun t => (u t).toWord) h
-    change (u (e (a,x))).toWord = (u (e (b,y))).toWord at hh
-    rw [he, he, List.cons.injEq] at hh
-    have hcol := hh.1
-    have hab : a = b := congrArg Prod.snd hcol
-    change shift (color x a) * x = shift (color y b) * y at h
-    rw [hcol] at h
-    exact Prod.ext hab (mul_left_cancel h)
-  intro hFol
-  obtain ⟨F, _hF, hbound⟩ := hFol (Finset.univ.image shift) (1/4) (by norm_num)
-  let extra (p : Bool × Bool) := F.image (fun x => shift p * x) \ F
-  let all := F ∪ Finset.univ.biUnion extra
-  have hb (p : Bool × Bool) : ((extra p).card : ℝ) < (1/4:ℝ) * F.card := by
-    have hp := hbound (shift p) (Finset.mem_image_of_mem _ (Finset.mem_univ p))
-    simpa only [extra, ← Set.ncard_coe_finset, Finset.coe_sdiff, Finset.coe_image] using hp
-  have lower : 2 * F.card ≤ all.card := by
-    have hmaps : Set.MapsTo e (((Finset.univ : Finset Bool) ×ˢ F : Finset (Bool × G)) : Set _) all := by
-      rintro ⟨b,x⟩ hx
-      have hxF := (Finset.mem_product.mp hx).2
-      by_cases h : e (b,x) ∈ F
+  intro hF
+  obtain ⟨T, hT, -⟩ := f.range.exists_isComplement_right 1
+  let u x := (MonoidHom.ofInjective hf).symm (hT.equiv x).1
+  have hu g x : u (f g * x) = g * u x := by
+    change (MonoidHom.ofInjective hf).symm (hT.equiv (MonoidHom.ofInjective hf g * x)).1 = _
+    rw [hT.equiv_mul_left]
+    exact (map_mul ..).trans (by simp [u])
+  let s p := f (FreeGroup.mk [p])
+  let o x := !((u x).toWord.headD (true, true)).1
+  let e (z : Bool × G) := s (o z.2, z.1) * z.2
+  have he b x : u (e (b, x)) ∈ FreeGroup.startsWith (o x, b) := by
+    rw [hu]
+    apply FreeGroup.startsWith_mk_mul
+    cases h : (u x).toWord <;> simp [FreeGroup.startsWith, o, h, Prod.ext_iff]
+  have hinj : Injective e := by
+    rintro ⟨a, x⟩ ⟨b, y⟩ h
+    have hb := he b y
+    rw [← h] at hb
+    obtain ⟨h1, rfl⟩ := Prod.mk.inj (Option.some.inj ((he a x).symm.trans hb))
+    simp only [e, h1] at h
+    rw [mul_left_cancel h]
+  obtain ⟨F, -, hb⟩ := hF (Finset.univ.image s) (1/4) (by norm_num)
+  let D p := F.image (s p * ·) \ F
+  have hD p : ((D p).card : ℝ) < 1/4 * F.card := by
+    simpa [D, ← Set.ncard_coe_finset] using hb (s p) (Finset.mem_image_of_mem _ (Finset.mem_univ p))
+  have h1 := Finset.card_le_card_of_injOn e (s := Finset.univ ×ˢ F) (t := F ∪ Finset.univ.biUnion D)
+    (fun z hz => by
+      by_cases h : e z ∈ F
       · exact Finset.mem_union_left _ h
-      · refine Finset.mem_union_right _ (Finset.mem_biUnion.mpr
-          ⟨color x b, Finset.mem_univ _, Finset.mem_sdiff.mpr ⟨?_, h⟩⟩)
-        exact Finset.mem_image_of_mem _ hxF
-    simpa only [Finset.card_product, Finset.card_univ, Fintype.card_bool] using
-      Finset.card_le_card_of_injOn e hmaps hinj.injOn
-  have upper : all.card ≤ F.card + ∑ p, (extra p).card :=
-    (Finset.card_union_le ..).trans (Nat.add_le_add_left Finset.card_biUnion_le _)
-  have hsum : (∑ p, ((extra p).card : ℝ)) < ∑ _p : Bool × Bool, (1/4:ℝ) * F.card :=
-    Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty (fun p _ => hb p)
-  have hn : (2:ℝ) * F.card ≤ F.card + ∑ p, ((extra p).card : ℝ) := by
-    rw [← Nat.cast_sum]
-    exact_mod_cast lower.trans upper
-  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_bool,
-    nsmul_eq_mul] at hsum
-  norm_num at hsum
-  linarith
+      · exact Finset.mem_union_right _ (Finset.mem_biUnion.2 ⟨_, Finset.mem_univ (o z.2, z.1),
+          Finset.mem_sdiff.2 ⟨Finset.mem_image_of_mem _ (Finset.mem_product.1 hz).2, h⟩⟩))
+    hinj.injOn
+  have h2 := (Nat.cast_le (α := ℝ)).2 <| h1.trans <|
+    (Finset.card_union_le ..).trans <| Nat.add_le_add_left Finset.card_biUnion_le _
+  simp [Fintype.sum_prod_type] at h2
+  linarith [hD (true, true), hD (true, false), hD (false, true), hD (false, false)]
 
 end CentralRamsey
 
-end
-
-section
-
-namespace CentralRamsey
-
-/-- Iterating the finite extension property gives the counterexample starting from the two
-free generators. The same normalized positive functional witnesses central invariance for
-every bounded function on the resulting group. -/
-theorem neg_of_extensions
-    (hext : ∀ H : Stage, ∃ (K : Stage) (ι : H.Carrier →* K.Carrier),
-      Function.Injective ι ∧ Lifts H K ι) : ¬ (type_of% @OMA.S_mo_97728.main) := by
-  let seed : Stage := ⟨FreeGroup Bool, inferInstance, inferInstance⟩
-  obtain ⟨G, e, he, hG⟩ := exists_lifting_group seed hext
-  have hcopies : Copies G.Carrier := hG
-  obtain ⟨μ, hμ, hinv⟩ := universal_mean_of_sandwich (mono_sandwich hcopies)
-  intro hall
-  apply not_folner_of_free (G := G.Carrier) (f := e) he
-  apply hall G.Carrier
-  exact fun f _ => ⟨μ, hμ, hinv f⟩
-
-end CentralRamsey
-
-end
-
-section
-
-namespace CentralRamsey.Amplification
-open Equiv
-
-abbrev Index := ℕ × ℕ
-abbrev Ambient (G : Type) := Equiv.Perm (Index × G)
-
-variable {G : Type} [Group G]
-
-/-- Left translation varying with the block index. -/
-private def act (f : Index → G) : Ambient G where
-  toFun z := (z.1, f z.1 * z.2)
-  invFun z := (z.1, (f z.1)⁻¹ * z.2)
-  left_inv := by rintro ⟨u,g⟩; simp
-  right_inv := by rintro ⟨u,g⟩; simp
-
-private def base (G : Type) [Group G] : G →* Ambient G where
-  toFun g := act fun u => if u.1 = 0 then g else 1
-  map_one' := by
-    apply Equiv.ext
-    rintro ⟨u,h⟩
-    change (u,(if u.1 = 0 then (1 : G) else 1) * h) = (u,h)
-    simp
-  map_mul' g h := by
-    apply Equiv.ext
-    rintro ⟨u,k⟩
-    by_cases hu : u.1 = 0 <;> simp [act, Equiv.Perm.mul_apply, hu, mul_assoc]
-
-private theorem base_injective : Function.Injective (base G) := by
-  intro g h he
-  have h' := congrArg (fun e : Ambient G => (e ((0,0),1)).2) he
-  simpa [base, act] using h'
-
-private def blockVal {m : ℕ} (word : Fin m → G) (u : Index) : G :=
-  if h : u.1 < m then word ⟨u.1,h⟩ else 1
-
-private def letters {m : ℕ} (word : Fin m → G) : Ambient G := act (blockVal word)
-
-/-- Coordinate permutations leave group labels intact. -/
-private def move (e : Equiv.Perm Index) : Ambient G :=
-  e.prodCongr (Equiv.refl G)
-
-private lemma conj_base {s : Finset ℕ} (e : Equiv.Perm Index)
-    (he : ∀ u : Index, (e u).1 ∈ s ↔ u.1 = 0) (a g : G) (u : Index) :
-    (move e * base G a * (move e)⁻¹ : Ambient G) (u,g) =
-      (u, (if u.1 ∈ s then a else 1) * g) := by
-  have hu : (e.symm u).1 = 0 ↔ u.1 ∈ s := by simpa using (he (e.symm u)).symm
-  change (e (e.symm u), (if (e.symm u).1 = 0 then a else 1) * g) = _
-  simp [hu]
-
-/-- The wildcard blocks of a combinatorial line. -/
-private def wilds {n m : ℕ} (l : Combinatorics.Line (Fin n) (Fin m)) : Finset ℕ :=
-  (Finset.range m).filter fun k => if h : k < m then l.idxFun ⟨k,h⟩ = none else False
-
-private theorem wilds_nonempty {n m : ℕ} (l : Combinatorics.Line (Fin n) (Fin m)) :
-    (wilds l).Nonempty := by
-  obtain ⟨j,hj⟩ := l.proper
-  exact ⟨j.val, by simp [wilds, j.isLt, hj]⟩
-
-private def fixedLetters {n m : ℕ} (a : Fin n → G) (l : Combinatorics.Line (Fin n) (Fin m)) :
-    Fin m → G := fun j => (l.idxFun j).elim 1 a
-
-private theorem letter_eq {n m : ℕ} (a : Fin n → G) (l : Combinatorics.Line (Fin n) (Fin m))
-    (e : Equiv.Perm Index) (he : ∀ u : Index, (e u).1 ∈ wilds l ↔ u.1 = 0) (i : Fin n) :
-    letters (fun j => a (l i j)) =
-      letters (fixedLetters a l) * move e * base G (a i) * (move e)⁻¹ := by
-  rw [mul_assoc (letters _) (move e) _, mul_assoc (letters _) _ _]
-  apply Equiv.ext
-  rintro ⟨u,g⟩
-  rw [Equiv.Perm.mul_apply, conj_base e he]
-  change (u, blockVal (fun j => a (l i j)) u * g) =
-    (u, blockVal (fixedLetters a l) u * ((if u.1 ∈ wilds l then a i else 1) * g))
-  by_cases h : u.1 < m
-  · cases hl : l.idxFun ⟨u.1,h⟩ <;>
-      simp [blockVal, h, Combinatorics.Line.coe_apply, fixedLetters, wilds, hl]
-  · simp [blockVal, wilds, h]
-
-/-- Only countably many reindexings and finite words are needed in the ambient permutation group. -/
-private abbrev Generators (G : Type) := G ⊕ ((Σ m : ℕ, Fin m → G) ⊕ Finset ℕ)
-
-private def generator (σ : Finset ℕ → Equiv.Perm Index) : Generators G → Ambient G
-  | .inl g => base G g
-  | .inr (.inl ⟨_,w⟩) => letters w
-  | .inr (.inr s) => move (σ s)
-
-private def generated (G : Type) [Group G] (σ : Finset ℕ → Equiv.Perm Index) :
-    Subgroup (Ambient G) := (FreeGroup.lift (generator σ : Generators G → Ambient G)).range
-
-private theorem generator_mem (σ : Finset ℕ → Equiv.Perm Index) (k : Generators G) :
-    generator σ k ∈ generated G σ :=
-  ⟨FreeGroup.of k, FreeGroup.lift_apply_of⟩
-
-private def inside (σ : Finset ℕ → Equiv.Perm Index) (k : Generators G) : generated G σ :=
-  ⟨generator σ k, generator_mem σ k⟩
-
-private def embedding (σ : Finset ℕ → Equiv.Perm Index) : G →* generated G σ :=
-  (base G).codRestrict _ (fun g => generator_mem σ (.inl g))
-
-private theorem generated_countable [Countable G] (σ : Finset ℕ → Equiv.Perm Index) :
-    Countable (generated G σ) := by
-  let f := FreeGroup.lift (generator σ : Generators G → Ambient G)
-  let f' : FreeGroup (Generators G) → generated G σ := fun w => ⟨f w, ⟨w,rfl⟩⟩
-  apply Function.Surjective.countable (f := f')
-  rintro ⟨y,w,hw⟩
-  exact ⟨w, Subtype.ext hw⟩
-
-theorem extension_from_shuffles (H : Stage) (σ : Finset ℕ → Equiv.Perm Index)
-    (hσ : ∀ s : Finset ℕ, s.Nonempty → ∀ u : Index, (σ s u).1 ∈ s ↔ u.1 = 0) :
-    ∃ (K : Stage) (ι : H.Carrier →* K.Carrier), Function.Injective ι ∧ Lifts H K ι := by
-  let K : Stage := ⟨generated H.Carrier σ, inferInstance, generated_countable σ⟩
-  refine ⟨K, embedding σ, ?_, ?_⟩
-  · intro g h he
-    exact base_injective (congrArg Subtype.val he)
-  · intro n a m
-    refine ⟨fun w => inside σ (.inr (.inl ⟨m, fun j => a (w j)⟩)), ?_⟩
-    intro l
-    let h := inside (G := H.Carrier) σ (.inr (.inr (wilds l)))
-    refine ⟨inside σ (.inr (.inl ⟨m, fixedLetters a l⟩)) * h, h⁻¹, ?_⟩
-    intro i
-    exact Subtype.ext (letter_eq a l (σ (wilds l)) (hσ _ (wilds_nonempty l)) i)
-
-end CentralRamsey.Amplification
-
-end
-
-section
-
-namespace CentralRamsey
-
-private theorem infiniteRows {p : ℕ → Prop} {a : ℕ} (ha : p a) :
-    Infinite {u : ℕ × ℕ // p u.1} :=
-  Infinite.of_injective (fun n : ℕ => (⟨(a, n), ha⟩ : {u : ℕ × ℕ // p u.1}))
-    (fun _ _ h => congrArg (fun u : {u : ℕ × ℕ // p u.1} => u.val.2) h)
-
-/-- Relabel the pairs so the zeroth row maps onto exactly the selected rows. -/
-theorem indexShuffle (s : Finset ℕ) (hs : s.Nonempty) :
-    ∃ e : Equiv.Perm (ℕ × ℕ), ∀ u, (e u).1 ∈ s ↔ u.1 = 0 := by
-  classical
-  obtain ⟨a, ha⟩ := hs
-  obtain ⟨b, hb⟩ := s.exists_notMem
-  let P := fun u : ℕ × ℕ => u.1 = 0
-  let Q := fun u : ℕ × ℕ => u.1 ∈ s
-  let _ : Infinite (Subtype P) := infiniteRows (p := (· = 0)) (a := 0) rfl
-  let _ : Infinite (Subtype Q) := infiniteRows ha
-  let _ : Infinite {u // ¬P u} := infiniteRows (p := (· ≠ 0)) (a := 1) Nat.one_ne_zero
-  let _ : Infinite {u // ¬Q u} := infiniteRows (p := (· ∉ s)) hb
-  let f : Subtype P ≃ Subtype Q := Classical.choice inferInstance
-  let g : {u // ¬P u} ≃ {u // ¬Q u} := Classical.choice inferInstance
-  let e := (Equiv.sumCompl P).symm.trans ((Equiv.sumCongr f g).trans (Equiv.sumCompl Q))
-  refine ⟨e, fun u => ?_⟩
-  change Q ((Equiv.sumCompl Q) ((Equiv.sumCongr f g) ((Equiv.sumCompl P).symm u))) ↔ P u
-  by_cases hu : P u
-  · rw [Equiv.sumCompl_symm_apply_of_pos hu, iff_true_intro hu, iff_true]
-    exact (f ⟨u, hu⟩).property
-  · rw [Equiv.sumCompl_symm_apply_of_neg hu, iff_false_intro hu, iff_false]
-    exact (g ⟨u, hu⟩).property
-
-end CentralRamsey
-
-end
-
-section
-
-namespace CentralRamsey
-
-/-- Every countable group embeds in one realizing all finite combinatorial lines
-as two-sided translates of their alphabets. -/
-theorem exists_extension (H : Stage) : ∃ (K : Stage) (ι : H.Carrier →* K.Carrier),
-    Function.Injective ι ∧ Lifts H K ι := by
-  classical
-  let σ (s : Finset ℕ) : Equiv.Perm (ℕ × ℕ) :=
-    if hs : s.Nonempty then (indexShuffle s hs).choose else 1
-  apply Amplification.extension_from_shuffles H σ
-  intro s hs
-  simpa only [σ, dif_pos hs] using (indexShuffle s hs).choose_spec
-
-end CentralRamsey
-
-end
-
-section
+open CentralRamsey
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_97728.main) :=
-  CentralRamsey.neg_of_extensions CentralRamsey.exists_extension
+  by
+  classical
+  intro hall
+  choose K e hinj hline using exists_extension
+  let H : ℕ → Stage :=
+    Nat.rec ⟨.of (FreeGroup Bool), inferInstanceAs (Countable (FreeGroup Bool))⟩ fun _ => K
+  let F := Functor.ofSequence (X := fun n => (H n).1) fun n => GrpCat.ofHom (e (H n))
+  have := HasColimit.mk ⟨_, GrpCat.FilteredColimits.colimitCoconeIsColimit F⟩
+  let t n : (H n).1 →* ↑(colimit F) := (colimit.ι F n).hom
+  have hw {i j} (h : i ≤ j) (x) : t j (F.map (homOfLE h) x) = t i x :=
+    ConcreteCategory.congr_hom (colimit.w F (homOfLE h)) x
+  have hrep := Concrete.colimit_exists_rep F
+  have : Countable ↑(colimit F) := Set.countable_univ_iff.1 <|
+    (Set.countable_iUnion fun n => @Set.countable_range _ _ (H n).2 (t n)).mono
+      fun a _ => Set.mem_iUnion.2 (hrep a)
+  have ht : Injective (t 0) := fun x y h => by
+    obtain ⟨k, f, g, hk⟩ := Concrete.colimit_exists_of_rep_eq F (i := 0) (j := 0) x y h
+    have hm (n : ℕ) : Injective (F.map (homOfLE n.zero_le)) := by
+      induction n with
+      | zero => exact fun _ _ h => by simpa using h
+      | succ n ih =>
+        rw [show homOfLE (n+1).zero_le = homOfLE n.zero_le ≫ homOfLE n.le_succ from rfl, F.map_comp]
+        simp only [F, Functor.ofSequence_map_homOfLE_succ]
+        exact (hinj _).comp ih
+    exact hm k hk
+  have hG : Lifts (colimit F : GrpCat) (colimit F : GrpCat) (.id _) := fun α _ a m => by
+    obtain ⟨k, hk⟩ := (eventually_all.2 fun i => show ∀ᶠ k in atTop, a i ∈ (t k).range by
+      obtain ⟨j, x, h⟩ := hrep (a i)
+      filter_upwards [eventually_ge_atTop j] with k hk using ⟨_, (hw hk x).trans h⟩).exists
+    choose b hb using hk
+    obtain ⟨P, hP⟩ := hline (H k) α b m
+    refine ⟨fun v => t (k+1) (P v), fun l => ?_⟩
+    obtain ⟨x, y, h⟩ := hP l
+    have hsucc z : t (k+1) (e (H k) z) = t k z := by
+      have := hw k.le_succ z
+      simp [F] at this
+      exact this
+    exact ⟨t (k+1) x, t (k+1) y, fun i => by simp [h, hsucc, hb]⟩
+  refine not_folner_of_free (t 0) ht (hall _ fun f _ => ?_)
+  have hex (i : Finset (↑(colimit F) × Set ↑(colimit F))) : ∃ w : ↑(colimit F) × ↑(colimit F),
+      ∀ q ∈ i, w.1 * q.1 * w.2 ∈ q.2 ↔ w.1 * w.2 ∈ q.2 := by
+    obtain ⟨m, hm⟩ := Combinatorics.Subspace.exists_mono_in_high_dimension_fin (Option i) (i → Prop) Unit
+    obtain ⟨P, hP⟩ := hG _ (fun o : Option i => o.elim 1 (·.1.1)) m
+    obtain ⟨l, c, hc⟩ := hm fun v q => P v ∈ q.1.2
+    obtain ⟨x, y, h⟩ := hP l
+    have hc' (o : Option i) : (fun q : i => x * o.elim 1 (·.1.1) * y ∈ q.1.2) = c := by
+      have := hc fun _ => o
+      simp only [h] at this
+      exact this
+    exact ⟨(x, y), fun q hq => by
+      simpa using (congrFun ((hc' (some ⟨q, hq⟩)).trans (hc' none).symm) ⟨q, hq⟩).to_iff⟩
+  choose w hw using hex
+  let v := Ultrafilter.of (atTop : Filter (Finset (↑(colimit F) × Set ↑(colimit F))))
+  have hlim (h : _ → ℝ) (hh : Bdd h) : Tendsto (h ∘ w) v (nhds (limUnder ↑v (h ∘ w))) := by
+    obtain ⟨C, hC⟩ := hh
+    obtain ⟨x, -, hx⟩ := (isCompact_Icc (a := -C) (b := C)).ultrafilter_le_nhds' (v.map (h ∘ w))
+      (mem_map.2 <| univ_mem' fun _ => abs_le.1 (hC _))
+    exact tendsto_nhds_limUnder ⟨x, hx⟩
+  refine ⟨fun h => limUnder ↑v (h ∘ w), ⟨fun f g hf hg => ((hlim f hf).add (hlim g hg)).limUnder_eq,
+    fun c f hf => ((hlim f hf).const_mul c).limUnder_eq,
+    fun f hf h => ge_of_tendsto' (hlim f hf) fun _ => h _, tendsto_const_nhds.limUnder_eq⟩, fun g => ?_⟩
+  have : map (fun i => (w i).1 * g * (w i).2) v = map (fun i => (w i).1 * (w i).2) v := by
+    ext B
+    exact eventually_congr <| Eventually.mono (Ultrafilter.of_le _ (eventually_ge_atTop {(g, B)}))
+      fun i hi => hw i _ (hi (Finset.mem_singleton_self _))
+  exact congrArg (fun l => lim (map f l)) this
 
 end
