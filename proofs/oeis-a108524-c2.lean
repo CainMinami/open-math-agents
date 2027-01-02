@@ -1,6 +1,9 @@
 import OMAStatements.S_oeis_a108524_c2
 import Mathlib
 
+-- Source: https://oeis.org/A108524
+-- Credit: R. J. Mathar; Peter Bala; merged proof by pankajarm; former edition by vivanpoddar and pattie7703
+
 /-!
 Proof of the g.f. and of Mathar's recurrence for A108524 (ordered trees with n generators).
 
@@ -370,46 +373,10 @@ lemma a_eq (n : ℕ) : (a n : ℚ) = Tc n := by
     simp only [Set.mem_ofPred_eq, Finset.mem_coe, mem_Tf]
   rw [a, hs, Set.ncard_coe_finset, Tc]
 
-/-! ## The series of the former edition -/
+/-! ## Square root from the combinatorial equation, then the recurrence -/
 
-noncomputable def R : PowerSeries ℚ := 1 - 8 * X + 4 * X ^ 2
-noncomputable def S : PowerSeries ℚ := (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ)).subst (R - 1)
-
-noncomputable def aP (n : ℕ) : ℚ := coeff n ((1 - S) * (4 - 2 * X : PowerSeries ℚ)⁻¹)
-
-theorem hR1 : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
-
-theorem S_sq : S ^ 2 = R := by
-  have h : (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ)) ^ 2 = 1 + X := by
-    rw [sq, ← PowerSeries.binomialSeries_add]
-    have h12 : (1 / 2 + 1 / 2 : ℚ) = ((1 : ℕ) : ℚ) := by norm_num
-    rw [h12, PowerSeries.binomialSeries_nat, pow_one]
-  unfold S
-  rw [← coe_substAlgHom hR1, ← map_pow, h, map_add, map_one, substAlgHom_X]
-  ring
-
-theorem S_const : constantCoeff S = 1 := by
-  have h0 : constantCoeff (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ) - 1) = 0 := by simp
-  have hc : constantCoeff (R - 1) = 0 := by simp [R]
-  have h1 := constantCoeff_subst_eq_zero (a := (R - 1 : ℚ⟦X⟧)) hc _ h0
-  have h2 : (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ) - 1).subst (R - 1) = S - 1 := by
-    unfold S
-    rw [← coe_substAlgHom hR1, map_sub, map_one]
-  rw [h2] at h1
-  have h3 : constantCoeff (S - 1) = 0 := h1
-  rw [map_sub, map_one, sub_eq_zero] at h3
-  exact h3
-
-lemma aP_eq (n : ℕ) : aP n = Tc n := by
-  have hu : (4 - 2 * X : PowerSeries ℚ) * (4 - 2 * X : PowerSeries ℚ)⁻¹ = 1 :=
-    PowerSeries.mul_inv_cancel _ (by
-      simp only [map_sub, map_mul, constantCoeff_X]
-      rw [map_ofNat]; norm_num)
-  have hS := root_unique S (by rw [S_sq, R]) S_const
-  rw [aP, show (1 - S) = (4 - 2 * X) * As by rw [hS]; ring, mul_comm (4 - 2 * X : ℚ⟦X⟧) As,
-    mul_assoc, hu, mul_one, As, coeff_mk]
-
-/-! ## The former proof of the recurrence, for the coefficients of the series -/
+lemma S_sq : (1 - (4 - 2 * X) * As) ^ 2 = 1 - 8 * X + 4 * X ^ 2 := by
+  linear_combination 4 * (2 - X) * rev
 
 noncomputable abbrev D := d⁄dX ℚ
 
@@ -417,28 +384,21 @@ lemma ode (S V T : ℚ⟦X⟧) (q : T = V * S) :
     2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
   rw [q]; simp; ring
 
-theorem former_rec : ∀ n : ℕ, 4 ≤ n →
-    (2 * (n : ℚ)) * aP n + (-17 * (n : ℚ) + 24) * aP (n - 1)
-      + (16 * (n : ℚ) - 36) * aP (n - 2) + (-4 * (n : ℚ) + 12) * aP (n - 3) = 0 := by
-  have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
-  have s : S ^ 2 = R := by
-    rw [S, ← coe_substAlgHom u, ← map_pow, sq, ← binomialSeries_add,
-      show (1 / 2 : ℚ) + 1 / 2 = (1 : ℕ) by norm_num,
-      binomialSeries_nat, pow_one, map_add, map_one, substAlgHom_X]
-    ring
+theorem rec_tc : ∀ n : ℕ, 4 ≤ n →
+    (2 * (n : ℚ)) * Tc n + (-17 * (n : ℚ) + 24) * Tc (n - 1)
+      + (16 * (n : ℚ) - 36) * Tc (n - 2) + (-4 * (n : ℚ) + 12) * Tc (n - 3) = 0 := by
   intro n hn
   obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
-  unfold aP
-  generalize e : (_ * _⁻¹ : ℚ⟦X⟧) = A
-  have q : -C 8 * D A + C 68 * D A * X - C 64 * D A * X ^ 2 + C 16 * D A * X ^ 3 - C 28 * A + C 16 * A * X =
+  have s := S_sq
+  have q : -C 8 * D As + C 68 * D As * X - C 64 * D As * X ^ 2 + C 16 * D As * X ^ 3 - C 28 * As + C 16 * As * X =
       -C 8 + C 8 * X := by
-    have h := ode S (-1) (A * (4 - 2 * X) - (1)) (by rw [← e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    -- Differentiate numerals as constant series before normalizing the coefficients.
-    simp [s, R, ← map_ofNat C] at h
+    have h := ode (1 - (4 - 2 * X) * As) (-1) (As * (4 - 2 * X) - 1) (by ring)
+    rw [s] at h
+    simp [← map_ofNat C] at h
     simp only [map_ofNat] at h ⊢
     linear_combination h
   have c := congrArg (coeff (k + 3)) q
-  simp [coeff_mul_X_pow', coeff_derivative] at c ⊢
+  simp [coeff_mul_X_pow', coeff_derivative, As, coeff_mk] at c ⊢
   linear_combination -1 / 4 * c
 
 end OMA.P_oeis_a108524_c2
@@ -451,6 +411,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a108524_c2.main := by
   refine ⟨fun Q hQ hc => ?_, fun n hn => ?_⟩
   · rw [hmk, root_unique Q hQ hc]
     ring
-  · have h := former_rec n hn
-    simp only [aP_eq, ← a_eq] at h
+  · have h := rec_tc n hn
+    simp only [← a_eq] at h
     exact h

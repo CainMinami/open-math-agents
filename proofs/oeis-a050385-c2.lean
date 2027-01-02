@@ -1,5 +1,8 @@
 import OMAStatements.S_oeis_a050385_c2
 
+-- Source: https://oeis.org/A050385
+-- Credit: Jeffrey Shallit; I. P. Goulden, A. Granville, L. B. Richmond, J. Shallit; original disproof authors on main
+
 namespace OMA.S_oeis_a050385_c2
 
 private instance instDecidableResidueClassMem (c : ResidueClass) (x : ℤ) :
@@ -108,200 +111,6 @@ private lemma exactCovering_sum_inv_eq_one {S : Finset ResidueClass} (hS : IsExa
       _ = (L : ℚ) * ∑ c ∈ S, (1 : ℚ) / (c.m : ℚ) := by rw [Finset.mul_sum]
   have h3 : (L : ℚ) * (∑ c ∈ S, (1 : ℚ) / (c.m : ℚ)) = (L : ℚ) * 1 := by linarith
   exact mul_left_cancel₀ hLq h3
-
-private def invSum (l : List ℕ) : ℚ :=
-  (l.map fun m : ℕ => (1 : ℚ) / (m : ℚ)).sum
-
-private lemma invSum_nil : invSum [] = 0 := rfl
-
-private lemma invSum_cons (a : ℕ) (l : List ℕ) :
-    invSum (a :: l) = (1 : ℚ) / (a : ℚ) + invSum l := rfl
-
-private lemma invSum_append (l₁ l₂ : List ℕ) :
-    invSum (l₁ ++ l₂) = invSum l₁ + invSum l₂ := by
-  simp [invSum]
-
-private lemma invSum_nonneg (l : List ℕ) : 0 ≤ invSum l := by
-  induction l with
-  | nil => simp [invSum_nil]
-  | cons a l ih =>
-    rw [invSum_cons]
-    have ha : (0 : ℚ) ≤ (1 : ℚ) / (a : ℚ) := by positivity
-    linarith
-
-private lemma egyptian_bound :
-    ∀ (k : ℕ) (q : ℚ), 0 < q →
-      ∃ B : ℕ, ∀ (l : List ℕ), l.length = k → (∀ m ∈ l, 0 < m) →
-        invSum l = q → ∀ m ∈ l, m ≤ B := by
-  intro k
-  induction k with
-  | zero =>
-    intro q hq
-    refine ⟨0, ?_⟩
-    intro l hl _ hsum
-    have : l = [] := List.eq_nil_of_length_eq_zero hl
-    subst this
-    rw [invSum_nil] at hsum
-    linarith
-  | succ k ih =>
-    intro q hq
-    let M : ℕ := Nat.floor ((k + 1 : ℚ) / q)
-    have hbound_each : ∀ a ∈ Finset.Icc 1 M,
-        ∃ B : ℕ, ∀ (l : List ℕ), l.length = k → (∀ m ∈ l, 0 < m) →
-          invSum l = q - (1 : ℚ) / (a : ℚ) → ∀ m ∈ l, m ≤ B := by
-      intro a _
-      by_cases hpos : 0 < q - (1 : ℚ) / (a : ℚ)
-      · exact ih (q - (1 : ℚ) / (a : ℚ)) hpos
-      · refine ⟨0, ?_⟩
-        intro l hl hposl hsum
-        by_cases hk0 : k = 0
-        · subst hk0
-          have : l = [] := List.eq_nil_of_length_eq_zero hl
-          subst this; intro m hm; simp at hm
-        · have hne : l ≠ [] := by intro h; subst h; simp at hl; exact hk0 hl.symm
-          rcases List.exists_cons_of_ne_nil hne with ⟨hd, tl, rfl⟩
-          have hhd0 : (0 : ℚ) < (hd : ℚ) := by exact_mod_cast hposl hd (by simp)
-          have hhd : (0 : ℚ) < (1 : ℚ) / (hd : ℚ) := one_div_pos.mpr hhd0
-          have htl : 0 ≤ invSum tl := invSum_nonneg tl
-          rw [invSum_cons] at hsum
-          linarith
-    choose f hf using hbound_each
-    let B : ℕ := max M ((Finset.Icc 1 M).attach.sup fun a => f a.1 a.2)
-    refine ⟨B, ?_⟩
-    intro l hl hposl hsum
-    have hne : l ≠ [] := by intro h; subst h; simp at hl
-    let a : ℕ := l.foldr min (l.head hne)
-    have ha_mem : a ∈ l := by
-      have hfold : ∀ (xs : List ℕ) (init : ℕ), init ∈ l → (∀ x ∈ xs, x ∈ l) →
-          xs.foldr min init ∈ l := by
-        intro xs init hinit hxs
-        induction xs with
-        | nil => exact hinit
-        | cons x xs ihxs =>
-          simp only [List.foldr_cons]
-          rcases min_cases x (xs.foldr min init) with ⟨h, _⟩ | ⟨h, _⟩
-          · rw [h]; exact hxs x (by simp)
-          · rw [h]; exact ihxs (fun y hy => hxs y (by simp [hy]))
-      exact hfold l (l.head hne) (List.head_mem hne) (fun _ h => h)
-    have ha_le : ∀ m ∈ l, a ≤ m := by
-      have hfold : ∀ (xs : List ℕ) (init : ℕ), ∀ m ∈ xs, xs.foldr min init ≤ m := by
-        intro xs init
-        induction xs with
-        | nil => intro m hm; simp at hm
-        | cons x xs ihxs =>
-          intro m hm
-          simp only [List.foldr_cons]
-          rcases List.mem_cons.mp hm with rfl | hm'
-          · exact min_le_left _ _
-          · exact le_trans (min_le_right _ _) (ihxs m hm')
-      exact hfold l (l.head hne)
-    have ha_pos : 0 < a := hposl a ha_mem
-    have ha_le_M : a ≤ M := by
-      have hinv_le : ∀ xs : List ℕ, (∀ m ∈ xs, a ≤ m) →
-          invSum xs ≤ (xs.length : ℚ) * ((1 : ℚ) / (a : ℚ)) := by
-        intro xs hxs
-        induction xs with
-        | nil => simp [invSum_nil]
-        | cons x xs ihxs =>
-          rw [invSum_cons, List.length_cons, Nat.cast_succ]
-          have hax : a ≤ x := hxs x (by simp)
-          have hinv : (1 : ℚ) / (x : ℚ) ≤ (1 : ℚ) / (a : ℚ) :=
-            one_div_le_one_div_of_le (by exact_mod_cast ha_pos) (by exact_mod_cast hax)
-          have iht := ihxs (fun y hy => hxs y (by simp [hy]))
-          linarith
-      have hle : q ≤ (k + 1 : ℚ) / (a : ℚ) := by
-        have h1 := hinv_le l ha_le
-        rw [hsum, hl] at h1
-        have h2 : (((k + 1 : ℕ) : ℚ)) * ((1 : ℚ) / (a : ℚ)) = (k + 1 : ℚ) / (a : ℚ) := by
-          push_cast; ring
-        linarith
-      have haq : (a : ℚ) ≤ (k + 1 : ℚ) / q := by
-        have haq0 : (0 : ℚ) < (a : ℚ) := by exact_mod_cast ha_pos
-        rw [le_div_iff₀ hq]
-        rw [le_div_iff₀ haq0] at hle
-        linarith
-      exact Nat.le_floor haq
-    have ha_icc : a ∈ Finset.Icc 1 M := Finset.mem_Icc.mpr ⟨ha_pos, ha_le_M⟩
-    obtain ⟨l₁, l₂, hl_eq⟩ := List.append_of_mem ha_mem
-    let l' := l₁ ++ l₂
-    have hl'_len : l'.length = k := by
-      have hlen : (l₁ ++ a :: l₂).length = k + 1 := hl_eq ▸ hl
-      simp only [l', List.length_append, List.length_cons] at hlen ⊢
-      omega
-    have hl'_pos : ∀ m ∈ l', 0 < m := fun m hm => by
-      apply hposl m
-      rw [hl_eq]
-      simp only [l', List.mem_append, List.mem_cons] at hm ⊢
-      rcases hm with h1 | h2
-      · exact Or.inl h1
-      · exact Or.inr (Or.inr h2)
-    have hl'_sum : invSum l' = q - (1 : ℚ) / (a : ℚ) := by
-      have hsum' : invSum (l₁ ++ a :: l₂) = q := hl_eq ▸ hsum
-      rw [invSum_append, invSum_cons] at hsum'
-      rw [invSum_append]
-      linarith
-    intro m hm
-    rw [hl_eq] at hm
-    simp only [List.mem_append, List.mem_cons] at hm
-    rcases hm with h1 | rfl | h2
-    · have hmle := hf a ha_icc l' hl'_len hl'_pos hl'_sum m (List.mem_append.mpr (Or.inl h1))
-      have hsup : f a ha_icc ≤ (Finset.Icc 1 M).attach.sup fun x => f x.1 x.2 :=
-        Finset.le_sup (f := fun x : { x // x ∈ Finset.Icc 1 M } => f x.1 x.2)
-          (Finset.mem_attach _ ⟨a, ha_icc⟩)
-      exact le_trans hmle (le_trans hsup (le_max_right _ _))
-    · exact le_trans ha_le_M (le_max_left _ _)
-    · have hmle := hf a ha_icc l' hl'_len hl'_pos hl'_sum m (List.mem_append.mpr (Or.inr h2))
-      have hsup : f a ha_icc ≤ (Finset.Icc 1 M).attach.sup fun x => f x.1 x.2 :=
-        Finset.le_sup (f := fun x : { x // x ∈ Finset.Icc 1 M } => f x.1 x.2)
-          (Finset.mem_attach _ ⟨a, ha_icc⟩)
-      exact le_trans hmle (le_trans hsup (le_max_right _ _))
-
-private instance finite_exactCoveringSystem (n : ℕ) : Finite (ExactCoveringSystem n) := by
-  rcases egyptian_bound n 1 zero_lt_one with ⟨B, hB⟩
-  let pool : Finset ResidueClass :=
-    ((Finset.Icc 1 B).product (Finset.range (B + 1))).attach.filterMap
-      (fun p => if h : 0 < p.1.1 ∧ p.1.2 < p.1.1 then some ⟨p.1.1, p.1.2, h.1, h.2⟩ else none)
-      (by
-        intro a b c ha hb
-        simp only [Option.mem_def] at ha hb
-        split_ifs at ha hb with h1 h2
-        · injection ha with ha'; injection hb with hb'
-          have h12 : (⟨a.1.1, a.1.2, h1.1, h1.2⟩ : ResidueClass) = ⟨b.1.1, b.1.2, h2.1, h2.2⟩ :=
-            ha'.trans hb'.symm
-          apply Subtype.ext
-          ext
-          · exact congrArg ResidueClass.m h12
-          · exact congrArg ResidueClass.r h12)
-  have hsub : ∀ S : ExactCoveringSystem n, S.1 ⊆ pool := by
-    intro ⟨S, hcard, hcov⟩ c hc
-    have hsum := exactCovering_sum_inv_eq_one hcov
-    let l : List ℕ := S.toList.map ResidueClass.m
-    have hllen : l.length = n := by simp [l, hcard]
-    have hlpos : ∀ m ∈ l, 0 < m := by
-      intro m hm
-      rcases List.mem_map.mp hm with ⟨c', _, rfl⟩
-      exact c'.hm
-    have hlsum : invSum l = 1 := by
-      calc invSum l = (S.toList.map fun c' : ResidueClass => (1 : ℚ) / (c'.m : ℚ)).sum := by
-            simp [invSum, l, List.map_map, Function.comp_def]
-        _ = ∑ c' ∈ S, (1 : ℚ) / (c'.m : ℚ) := by
-            rw [← Multiset.sum_coe, ← Multiset.map_coe, Finset.coe_toList]; rfl
-        _ = 1 := hsum
-    have hcm_le : c.m ≤ B :=
-      hB l hllen hlpos hlsum c.m (List.mem_map.mpr ⟨c, Finset.mem_toList.mpr hc, rfl⟩)
-    dsimp only [pool]
-    rw [Finset.mem_filterMap]
-    have hmem_prod : (c.m, c.r) ∈ (Finset.Icc 1 B).product (Finset.range (B + 1)) :=
-      Finset.mem_product.mpr ⟨Finset.mem_Icc.mpr ⟨c.hm, hcm_le⟩,
-        Finset.mem_range.mpr (lt_of_lt_of_le c.hr (Nat.le_succ_of_le hcm_le))⟩
-    refine ⟨⟨(c.m, c.r), hmem_prod⟩, Finset.mem_attach _ _, ?_⟩
-    exact dif_pos ⟨c.hm, c.hr⟩
-  have hinj : Function.Injective (fun S : ExactCoveringSystem n =>
-      (⟨S.1, Finset.mem_powerset.mpr (hsub S)⟩ : { T // T ∈ pool.powerset })) := by
-    rintro ⟨S₁, h₁⟩ ⟨S₂, h₂⟩ h
-    have heq : S₁ = S₂ := congrArg (Subtype.val : { T // T ∈ pool.powerset } → _) h
-    subst heq; rfl
-  exact Finite.of_injective _ hinj
 
 /-! ### Part 2: Natural exact covering systems and the Splitting Invariance Lemma -/
 
@@ -767,13 +576,102 @@ private lemma restrictSystem_isNatural (k : ℕ) (hk : 0 < k) :
 private def NaturalSystem (n : ℕ) : Type :=
   { S : Finset ResidueClass // S.card = n ∧ IsNatural S }
 
+private lemma pow_self_mono {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) : a ^ a ≤ b ^ b :=
+  le_trans (Nat.pow_le_pow_left hab a) (Nat.pow_le_pow_right (by omega) hab)
+
+private lemma isNatural_modulus_le {S : Finset ResidueClass} (hS : IsNatural S) :
+    ∀ c ∈ S, c.m ≤ S.card ^ S.card := by
+  induction hS with
+  | base =>
+    intro c hc
+    simp only [Finset.mem_singleton] at hc
+    subst hc
+    simp
+  | split r hr T hT ih =>
+    intro c hc
+    have hcard := liftSystem_card r (by omega) T
+    have hposj : ∀ j : Fin r, 1 ≤ (T j).card := fun j => isNatural_card_pos (hT j)
+    rcases Finset.mem_biUnion.mp hc with ⟨j, _, hj⟩
+    rcases Finset.mem_image.mp hj with ⟨c', hc', rfl⟩
+    have hsum_ge : (T j).card + 1 ≤ ∑ i : Fin r, (T i).card := by
+      have hj' : ∃ j' : Fin r, j' ≠ j := by
+        by_cases hj0 : j.1 = 0
+        · exact ⟨⟨1, by omega⟩, fun h => by
+            have := congrArg Fin.val h; simp [hj0] at this⟩
+        · exact ⟨⟨0, Nat.pos_of_ne_zero (by omega)⟩, fun h => hj0 (congrArg Fin.val h).symm⟩
+      rcases hj' with ⟨j', hj'⟩
+      have hpair : (T j).card + (T j').card ≤ ∑ i : Fin r, (T i).card := by
+        have hsub : ({j, j'} : Finset (Fin r)) ⊆ Finset.univ := Finset.subset_univ _
+        have := Finset.sum_le_sum_of_subset (f := fun i => (T i).card) hsub
+        rwa [Finset.sum_pair hj'.symm] at this
+      have := hposj j'
+      omega
+    have hlt : (T j).card ≤ (liftSystem r (by omega) T).card - 1 := by
+      rw [hcard]; omega
+    have hm' : c'.m ≤ (T j).card ^ (T j).card := ih j c' hc'
+    have hmono : (T j).card ^ (T j).card ≤
+        ((liftSystem r (by omega) T).card - 1) ^ ((liftSystem r (by omega) T).card - 1) :=
+      pow_self_mono (hposj j) hlt
+    have hrle : r ≤ (liftSystem r (by omega) T).card := by
+      rw [hcard]
+      calc r = ∑ _i : Fin r, 1 := by simp
+        _ ≤ ∑ i : Fin r, (T i).card := Finset.sum_le_sum fun i _ => hposj i
+    have hnpos : 1 ≤ (liftSystem r (by omega) T).card := le_trans (by omega : 1 ≤ r) hrle
+    have hmul : r * c'.m ≤ (liftSystem r (by omega) T).card *
+        (((liftSystem r (by omega) T).card - 1) ^ ((liftSystem r (by omega) T).card - 1)) :=
+      Nat.mul_le_mul hrle (le_trans hm' hmono)
+    have hpow : (liftSystem r (by omega) T).card *
+        (((liftSystem r (by omega) T).card - 1) ^ ((liftSystem r (by omega) T).card - 1)) ≤
+        (liftSystem r (by omega) T).card ^ (liftSystem r (by omega) T).card := by
+      set n := (liftSystem r (by omega) T).card
+      have hn2 : 2 ≤ n := le_trans hr hrle
+      have : n * (n - 1) ^ (n - 1) ≤ n * n ^ (n - 1) :=
+        Nat.mul_le_mul_left n (Nat.pow_le_pow_left (Nat.sub_le n 1) _)
+      have hn : n * n ^ (n - 1) = n ^ n := by
+        rw [← pow_succ', Nat.sub_add_cancel (by omega : 1 ≤ n)]
+      exact le_trans this (le_of_eq hn)
+    exact le_trans (by simpa [liftClass] using hmul) hpow
+
 private instance finite_naturalSystem (n : ℕ) : Finite (NaturalSystem n) := by
-  have hinj : Function.Injective (fun S : NaturalSystem n =>
-      (⟨S.1, S.2.1, isNatural_isExactCovering S.2.2⟩ : ExactCoveringSystem n)) := by
-    rintro ⟨S₁, h₁⟩ ⟨S₂, h₂⟩ h
-    have heq : S₁ = S₂ := congrArg (Subtype.val : ExactCoveringSystem n → _) h
-    subst heq; rfl
-  exact @Finite.of_injective _ _ (finite_exactCoveringSystem n) _ hinj
+  by_cases hn : n = 0
+  · subst hn
+    have : IsEmpty (NaturalSystem 0) :=
+      ⟨fun S => (Nat.ne_of_gt (isNatural_card_pos S.2.2)) S.2.1⟩
+    infer_instance
+  · let B := n ^ n
+    let pool : Finset ResidueClass :=
+      ((Finset.Icc 1 B).product (Finset.range B)).attach.filterMap
+        (fun p => if h : 0 < p.1.1 ∧ p.1.2 < p.1.1 then some ⟨p.1.1, p.1.2, h.1, h.2⟩ else none)
+        (by
+          intro a b c ha hb
+          simp only [Option.mem_def] at ha hb
+          split_ifs at ha hb with h1 h2
+          · injection ha with ha'; injection hb with hb'
+            have h12 : (⟨a.1.1, a.1.2, h1.1, h1.2⟩ : ResidueClass) = ⟨b.1.1, b.1.2, h2.1, h2.2⟩ :=
+              ha'.trans hb'.symm
+            apply Subtype.ext
+            ext
+            · exact congrArg ResidueClass.m h12
+            · exact congrArg ResidueClass.r h12)
+    have hBpos : 1 ≤ B := Nat.one_le_pow _ _ (Nat.pos_of_ne_zero hn)
+    have hsub : ∀ S : NaturalSystem n, S.1 ⊆ pool := by
+      intro S c hc
+      have hcm_le : c.m ≤ B := by
+        have h := isNatural_modulus_le S.2.2 c hc
+        rwa [S.2.1] at h
+      dsimp only [pool]
+      rw [Finset.mem_filterMap]
+      have hmem_prod : (c.m, c.r) ∈ (Finset.Icc 1 B).product (Finset.range B) :=
+        Finset.mem_product.mpr ⟨Finset.mem_Icc.mpr ⟨c.hm, hcm_le⟩,
+          Finset.mem_range.mpr (lt_of_lt_of_le c.hr hcm_le)⟩
+      refine ⟨⟨(c.m, c.r), hmem_prod⟩, Finset.mem_attach _ _, ?_⟩
+      exact dif_pos ⟨c.hm, c.hr⟩
+    have hinj : Function.Injective (fun S : NaturalSystem n =>
+        (⟨S.1, Finset.mem_powerset.mpr (hsub S)⟩ : { T // T ∈ pool.powerset })) := by
+      rintro ⟨S₁, h₁⟩ ⟨S₂, h₂⟩ h
+      have heq : S₁ = S₂ := congrArg (Subtype.val : { T // T ∈ pool.powerset } → _) h
+      subst heq; rfl
+    exact Finite.of_injective _ hinj
 
 private noncomputable def natCount (n : ℕ) : ℕ :=
   if n = 0 then 0 else Nat.card (NaturalSystem n)
@@ -1206,6 +1104,16 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a050385_c2.main) := by
     show (13 : ℕ) ≠ 0 by decide, ↓reduceIte] at heq
   have hcard_eq : Nat.card (ExactCoveringSystem 13) = Nat.card (NaturalSystem 13) := by
     exact_mod_cast heq
+  let split13 : Finset ResidueClass :=
+    liftSystem 13 (by decide) fun _ => {⟨1, 0, zero_lt_one, zero_lt_one⟩}
+  have hsplit_card : split13.card = 13 := by
+    simp [split13, liftSystem_card]
+  have hsplit_nat : IsNatural split13 :=
+    IsNatural.split 13 (by decide) _ fun _ => IsNatural.base
+  have hNpos : Nat.card (NaturalSystem 13) ≠ 0 :=
+    Nat.card_ne_zero.mpr ⟨⟨⟨split13, hsplit_card, hsplit_nat⟩⟩, inferInstance⟩
+  have : Finite (ExactCoveringSystem 13) :=
+    Nat.finite_of_card_ne_zero (hcard_eq.symm ▸ hNpos)
   let _ : Fintype (ExactCoveringSystem 13) := Fintype.ofFinite (ExactCoveringSystem 13)
   let _ : Fintype (NaturalSystem 13) := Fintype.ofFinite (NaturalSystem 13)
   let emb : NaturalSystem 13 ↪ ExactCoveringSystem 13 :=

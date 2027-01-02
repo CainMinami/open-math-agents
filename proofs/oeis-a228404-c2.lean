@@ -1,25 +1,16 @@
 import OMAStatements.S_oeis_a228404_c2
 import Mathlib
 
-/-!
-Proof of the g.f. and of Mathar's recurrence for A228404 (complete binary trees with bicolored
-twigs).
+-- Source: https://oeis.org/A228404
+-- Credit: Louis Shapiro (sequence and generating function); R. J. Mathar (recurrence); Ekhad and Yang (algebraic series); completing edition by @pankajarm; former edition by @vivanpoddar and @caa1982
 
-Plan. `BinaryTree.treesOfNumNodesEq n` (Mathlib) is the finite set of the trees with n internal
-vertices; a tree with n + 1 internal vertices is `node () l r` for a unique pair of such trees with
-i and j internal vertices, i + j = n. For a weight f with f (node () l r) = g1 l * h1 r + g2 l * h2 r
-this gives F = f(nil) + x (G1 H1 + G2 H2) for the series of the sums of the weights. With C the
-number of trees, E, P, Q, F the sums of 2^leafInd, 2^lTw, 2^rTw, 2^(leafInd + rTw) and A the sum of
-2^twigs: C = 1 + x C^2, E = 2 + x C^2, P = 1 + x P E, Q = 1 + x E Q, F = 2 + x E Q and
-A = 1 + x (2Q - F + P F). Hence E = 1 + C, P = Q = C^2, F = 1 + Q and A = 1 - x + 2x C^2 + x C^4.
-With S = 1 - 2x C (the square root of 1 - 4x) the series of the former edition is A, and the
-recurrence is the former proof applied to it.
+/-!
+The tree weights give the Catalan generating function. Then S = 1 - 2 x C is the square root of
+1 - 4 x, and Mathar's recurrence is the coefficient form of the former differential equation.
 -/
 
 namespace OMA.P_oeis_a228404_c2
 open OMA.S_oeis_a228404_c2 BinaryTree PowerSeries Finset
-
-/-! ## Sums over the trees with n internal vertices -/
 
 noncomputable def W (f : BinaryTree Unit → ℚ) (n : ℕ) : ℚ := ∑ t ∈ treesOfNumNodesEq n, f t
 
@@ -31,19 +22,8 @@ lemma sum_succ (f : BinaryTree Unit → ℚ) (n : ℕ) :
   · refine Finset.sum_congr rfl fun ij _ => ?_
     rw [pairwiseNode, Finset.sum_map]
     rfl
-  · intro ij hij kl hkl hne
-    simp only [Function.onFun]
-    rw [Finset.disjoint_left]
-    intro t h1 h2
-    simp only [pairwiseNode, Finset.mem_map, Finset.mem_product, mem_treesOfNumNodesEq] at h1 h2
-    obtain ⟨⟨x1, x2⟩, ⟨hx1, hx2⟩, rfl⟩ := h1
-    obtain ⟨⟨y1, y2⟩, ⟨hy1, hy2⟩, hxy⟩ := h2
-    have hl : y1 = x1 := by injection hxy
-    have hr : y2 = x2 := by injection hxy
-    subst hl hr
-    apply hne
-    rw [Finset.mem_coe, Finset.HasAntidiagonal.mem_antidiagonal] at hij hkl
-    ext <;> simp_all
+  · simp_rw [Set.PairwiseDisjoint, Set.Pairwise, Finset.disjoint_left]
+    aesop
 
 lemma mk_W2 (f g1 h1 g2 h2 : BinaryTree Unit → ℚ)
     (hf : ∀ l r, f (node () l r) = g1 l * h1 r + g2 l * h2 r) :
@@ -58,8 +38,6 @@ lemma mk_W2 (f g1 h1 g2 h2 : BinaryTree Unit → ℚ)
     refine Finset.sum_congr rfl fun ij _ => ?_
     rw [Finset.sum_product]
     simp only [hf, Finset.sum_add_distrib, coeff_mk, W, Finset.sum_mul_sum]
-
-/-! ## The weights -/
 
 lemma lTw_node (l r : BinaryTree Unit) : lTw (node () l r) = leafInd r + lTw l := by simp [lTw]
 lemma rTw_node (l r : BinaryTree Unit) : rTw (node () l r) = leafInd l + rTw r := by simp [rTw]
@@ -175,66 +153,33 @@ lemma a_eq (n : ℕ) : (a n : ℚ) = W (fun t => 2 ^ twigs t) n := by
   push_cast
   rfl
 
-/-! ## The series of the former edition -/
-
-noncomputable def R : PowerSeries ℚ := 1 - 4 * X
-noncomputable def S : PowerSeries ℚ := (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ)).subst (R - 1)
+noncomputable def S : PowerSeries ℚ := 1 - 2 * X * Cs
 
 noncomputable def aP (n : ℕ) : ℚ :=
   coeff (n + 3)
     ((1 - 4 * X + 4 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4 + (-1 + 2 * X - 2 * X ^ 2) * S)
       * (2 : PowerSeries ℚ)⁻¹)
 
-theorem hR1 : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
-
-theorem S_sq : S ^ 2 = R := by
-  have h : (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ)) ^ 2 = 1 + X := by
-    rw [sq, ← PowerSeries.binomialSeries_add]
-    have h12 : (1 / 2 + 1 / 2 : ℚ) = ((1 : ℕ) : ℚ) := by norm_num
-    rw [h12, PowerSeries.binomialSeries_nat, pow_one]
-  unfold S
-  rw [← coe_substAlgHom hR1, ← map_pow, h, map_add, map_one, substAlgHom_X]
-  ring
-
-theorem S_const : constantCoeff S = 1 := by
-  have h0 : constantCoeff (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ) - 1) = 0 := by simp
-  have hc : constantCoeff (R - 1) = 0 := by simp [R]
-  have h1 := constantCoeff_subst_eq_zero (a := (R - 1 : ℚ⟦X⟧)) hc _ h0
-  have h2 : (PowerSeries.binomialSeries ℚ (1 / 2 : ℚ) - 1).subst (R - 1) = S - 1 := by
-    unfold S
-    rw [← coe_substAlgHom hR1, map_sub, map_one]
-  rw [h2] at h1
-  have h3 : constantCoeff (S - 1) = 0 := h1
-  rw [map_sub, map_one, sub_eq_zero] at h3
-  exact h3
-
-lemma S_eq : S = 1 - 2 * X * Cs := by
-  have h2 : (S - (1 - 2 * X * Cs)) * (S + (1 - 2 * X * Cs)) = 0 := by
-    have hC := Cs_eq
-    have hs := S_sq
-    rw [R] at hs
-    linear_combination hs + (4 * X) * hC
-  rcases mul_eq_zero.1 h2 with h | h
-  · exact sub_eq_zero.1 h
-  · exfalso
-    have := congrArg constantCoeff h
-    simp [S_const] at this
+lemma S_sq : S ^ 2 = 1 - 4 * X := by
+  have hC := Cs_eq
+  rw [S]
+  simp only [sq]
+  linear_combination (-4 * X) * hC
 
 lemma num_eq : X ^ 3 * As * 2 =
     1 - 4 * X + 4 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4 + (-1 + 2 * X - 2 * X ^ 2) * S := by
-  rw [S_eq]
-  have hg := gf
   have hC := Cs_eq
+  have hg := gf
+  rw [S]
+  simp only [sq]
   linear_combination 2 * X ^ 3 * hg
-    - 2 * X * (Cs ^ 2 * X ^ 2 + Cs * X + 2 * X ^ 2 - X + 1) * hC
+    - 2 * X * (Cs * Cs * X ^ 2 + Cs * X + 2 * X ^ 2 - X + 1) * hC
 
 lemma aP_eq (n : ℕ) : aP n = W (fun t => 2 ^ twigs t) n := by
   have hu : (2 : PowerSeries ℚ) * (2 : PowerSeries ℚ)⁻¹ = 1 :=
     PowerSeries.mul_inv_cancel _ (by rw [map_ofNat]; norm_num)
   rw [aP, ← num_eq, mul_assoc, hu, mul_one, coeff_X_pow_mul', if_pos (by omega),
     show n + 3 - 3 = n by omega, As, coeff_mk]
-
-/-! ## The former proof of the recurrence, for the coefficients of the series -/
 
 noncomputable abbrev D := d⁄dX ℚ
 
@@ -250,17 +195,11 @@ theorem former_rec : ∀ n : ℕ, 7 ≤ n →
       + (-5 * (n : ℚ) ^ 2 - 104153 * (n : ℚ) + 186654) * aP (n - 4)
       + (-5 * (n : ℚ) ^ 2 + 130153 * (n : ℚ) - 508806) * aP (n - 5)
       + (27300 * (n : ℚ) ^ 2 - 341250 * (n : ℚ) + 1051050) * aP (n - 6) = 0 := by
-  have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
-  have s : S ^ 2 = R := by
-    rw [S, ← coe_substAlgHom u, ← map_pow, sq, ← binomialSeries_add,
-      show (1 / 2 : ℚ) + 1 / 2 = (1 : ℕ) by norm_num,
-      binomialSeries_nat, pow_one, map_add, map_one, substAlgHom_X]
-    ring
+  have s : S ^ 2 = 1 - 4 * X := S_sq
   intro n hn
   obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
   unfold aP
   generalize e : (_ * _⁻¹ : ℚ⟦X⟧) = A
-  -- The coefficient of this differential equation gives the recurrence.
   have q :
       -C 20 * D (D A) * X - C 20 * D (D A) * X ^ 2 - C 20 * D (D A) * X ^ 3
         - C 20 * D (D A) * X ^ 4 - C 20 * D (D A) * X ^ 5 - C 20 * D (D A) * X ^ 6
@@ -275,10 +214,8 @@ theorem former_rec : ∀ n : ℕ, 7 ≤ n →
     have h := ode S (-1 + 2 * X - 2 * X ^ 2)
       (A * (2) - (1 - 4 * X + 4 * X ^ 2 - 2 * X ^ 3 - 2 * X ^ 4))
       (by rw [← e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    -- Differentiate the identity before expanding its polynomial coefficients.
     have h2 := congrArg D h
-    -- Differentiate numerals as constant series before normalizing the coefficients.
-    simp [s, R, ← map_ofNat C] at h h2
+    simp [s, ← map_ofNat C] at h h2
     simp only [map_ofNat] at h h2 ⊢
     linear_combination (5 * X + 25 * X ^ 2 + 105 * X ^ 3 + 425 * X ^ 4 + 1705 * X ^ 5
       + 6825 * X ^ 6) * h2 + (-20 - 80 * X - 270 * X ^ 2 - 20894 * X ^ 3 + 21442 * X ^ 4
