@@ -1,20 +1,4 @@
 import OMAStatements.S_mo_147075
-import Mathlib.Data.Real.Basic
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
-import Mathlib.Order.Interval.Set.Disjoint
-import Mathlib.Data.Finset.Max
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Data.Fintype.Basic
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Tactic.NormNum
-import Mathlib.Analysis.SpecificLimits.Normed
-import Mathlib.Analysis.Calculus.Deriv.Slope
-import Mathlib.Analysis.Calculus.Deriv.Add
-import Mathlib.Tactic.FunProp
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 A series with a logarithmic bound on symmetric second differences.
@@ -317,37 +301,13 @@ theorem term_derivative_zero (j : ℕ) : HasDerivAt (term j) (1 / ((j:ℝ)+1)) 0
   simp only [F, term, profile, zero_add, mul_zero, abs_zero, add_zero, zero_div, sub_zero, smul_eq_mul]
   field_simp
 
-/-- On passing from 2^m to 2^(m+1) terms, the harmonic sum increases by at least 1/2. -/
-theorem harmonic_block_lower (m : ℕ) :
-    (m:ℝ)/2 ≤ ∑ j ∈ range (2^m), 1 / ((j:ℝ)+1) := by
-  induction m with
-  | zero => norm_num
-  | succ m ih =>
-    let N := 2^m
-    have hN : 0 < N := pow_pos (by decide) _
-    have hN' : 0 < (N:ℝ) := by exact_mod_cast hN
-    have hb : (1/2:ℝ) ≤ ∑ j ∈ range N, 1 / (((N+j:ℕ):ℝ)+1) := by
-      calc
-        (1/2:ℝ) = ∑ _j ∈ range N, 1/(2*(N:ℝ)) := by simp; field_simp
-        _ ≤ _ := by
-          apply Finset.sum_le_sum
-          intro j hj
-          have hj' : (j:ℝ)+1 ≤ (N:ℝ) := by exact_mod_cast (Finset.mem_range.mp hj)
-          apply one_div_le_one_div_of_le (by positivity)
-          push_cast
-          linarith
-    rw [pow_succ, Nat.mul_two, Finset.sum_range_add]
-    push_cast
-    change (m + 1 : ℝ)/2 ≤ (∑ j ∈ range N, 1/((j:ℝ)+1)) + _
-    change (m:ℝ)/2 ≤ ∑ j ∈ range N, 1/((j:ℝ)+1) at ih
-    dsimp [N] at ih hb ⊢
-    push_cast at hb
-    linarith
-
 theorem not_differentiable_witness : ¬ DifferentiableAt ℝ witness 0 := by
   intro h
-  obtain ⟨m,hm⟩ := exists_nat_gt (2 * deriv witness 0)
-  let N := 2 ^ m
+  -- A derivative would bound all harmonic partial sums by the same constant.
+  apply Real.not_summable_one_div_natCast
+  apply (summable_nat_add_iff 1).mp
+  apply summable_of_sum_range_le (c := deriv witness 0) (by intro n; positivity)
+  intro N
   let G (x : ℝ) := ∑ j ∈ range N, term j x
   have hg : HasDerivAt G (∑ j ∈ range N, 1/((j:ℝ)+1)) 0 :=
     HasDerivAt.fun_sum (fun j _ => term_derivative_zero j)
@@ -363,9 +323,7 @@ theorem not_differentiable_witness : ¬ DifferentiableAt ℝ witness 0 := by
   have hbound := hm'.deriv_nonneg (x := 0)
   change 0 ≤ deriv (witness - G) 0 at hbound
   rw [(h.hasDerivAt.sub hg).deriv] at hbound
-  have lower := harmonic_block_lower m
-  change (m:ℝ)/2 ≤ ∑ j ∈ range N, 1/((j:ℝ)+1) at lower
-  linarith
+  simpa using sub_nonneg.mp hbound
 
 end OMA.SecondDifference
 
@@ -521,3 +479,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_147075.main := by
   · exact witness_modulus
   · intro hf
     exact not_differentiable_witness ((hf.differentiable (by norm_num)).differentiableAt)
+

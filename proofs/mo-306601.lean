@@ -106,90 +106,67 @@ private lemma add_tail {m : ℕ} (hm : 0 < m) (f : (Fin m×Bool)→Bool→ℝ) (
 end OMA.S_mo_306601
 
 namespace OMA.S_mo_306601
-private def signBit (b : Bool) : ℝ := if b then -1 else 1
 private def transform {m : ℕ} (a : Bool) (v : Fin m→Bool) : Sample m ≃ Sample m where
   toFun s := (xor s.1 a,fun i => xor (s.2 i) (v i))
   invFun s := (xor s.1 a,fun i => xor (s.2 i) (v i))
   left_inv s := by simp
   right_inv s := by simp
-private def Bsign {m : ℕ} (j : Fin m×Bool) (s : Sample m) : ℝ := signBit (draw s j)
-private lemma change_sign {m} (a : Bool) (v : Fin m→Bool) (j : Fin m×Bool) (s : Sample m) :
-    Bsign j (transform a v s) = Bsign j s * signBit (xor (v j.1) (a && j.2)) := by
-  rcases s with ⟨r,u⟩; rcases j with ⟨i,d⟩
-  cases a <;> cases d <;> cases r <;> cases hu : u i <;> cases hv : v i <;>
-    norm_num [Bsign,transform,draw,signBit,hu,hv]
-private lemma sym_zero {α : Type*} [Fintype α] (e : α≃α) (f : α→ℝ) (hf : ∀ x,f (e x) = -f x) : mean f=0 := by
-  have hs : mean (fun x => f (e x))=mean f := by rw [mean,Equiv.sum_comp,mean]
-  have he : (fun x => f (e x)) = fun x => (-1:ℝ)*f x := by ext x; simp [hf]
-  rw [he,mmul] at hs
-  linarith
-private lemma one_moment {m : ℕ} (j : Fin m×Bool) : mean (Bsign j) = 0 := by
-  apply sym_zero (transform false (fun _ => true))
-  intro s
-  simp [change_sign,signBit]
-private lemma two_moment {m : ℕ} (i j : Fin m×Bool) (hij : i≠j) :
-    mean (fun s => Bsign i s*Bsign j s)=0 := by
-  by_cases h : i.1=j.1
-  · have hb : i.2≠j.2 := fun h' => hij (Prod.ext h h')
-    apply sym_zero (transform true (fun _ => false))
-    intro s
-    simp only [change_sign,Bool.true_and,Bool.false_xor]
-    cases hi : i.2 <;> cases hj : j.2 <;> simp_all [signBit]
-  · apply sym_zero (transform false (fun q => decide (q=i.1)))
-    intro s
-    simp [change_sign,signBit,Ne.symm h]
-private lemma three_moment {m : ℕ} (i j k : Fin m×Bool) :
-    mean (fun s => Bsign i s*Bsign j s*Bsign k s)=0 := by
-  apply sym_zero (transform false (fun _ => true))
-  intro s
-  simp [change_sign,signBit]
-private lemma one_bit {m : ℕ} (i : Fin m×Bool) (a : Bool) :
+
+variable {m : ℕ} {i j k : Fin m × Bool}
+
+private lemma half (i : Fin m × Bool) (a : Bool) (P : Sample m → Prop)
+    (e : Sample m ≃ Sample m) (h : ∀ s, draw (e s) i = !(draw s i))
+    (p : ∀ s, P (e s) ↔ P s) :
+    prob (fun s => draw s i=a ∧ P s) = prob P / 2 := by
+  classical
+  let f (s : Sample m) : ℝ := if draw s i=a ∧ P s then 1 else 0
+  have H : (fun s => f s + f (e s)) = fun s => if P s then (1:ℝ) else 0 := by
+    funext s
+    simp only [f,h,p]
+    by_cases hs : P s <;> cases a <;> cases draw s i <;> simp [hs]
+  have E : mean (fun s => f (e s)) = mean f := by rw [mean,Equiv.sum_comp,mean]
+  have W := congrArg mean H
+  rw [madd,E] at W
+  unfold prob
+  convert (show mean f = _ from (eq_div_iff (by norm_num : (2:ℝ) ≠ 0)).mpr
+    ((mul_two _).trans W)) using 2
+  funext s
+  simp [f]
+
+private lemma one_bit (i : Fin m × Bool) (a : Bool) :
     prob (fun s : Sample m => draw s i=a)=1/2 := by
-  classical
-  have h (s : Sample m) : (if draw s i=a then (1:ℝ) else 0) =
-      (1/2)*(1+signBit a*Bsign i s) := by
-    unfold Bsign; cases draw s i <;> cases a <;> norm_num [signBit]
-  refine Eq.trans ?_ (Eq.trans (congrArg mean (funext h)) ?_)
-  · unfold prob
-    apply congrArg mean
-    funext s
-    split_ifs <;> rfl
-  · simp only [mmul,madd,mconst,one_moment,mul_zero,add_zero,mul_one]
-private lemma two_bits {m : ℕ} (i j : Fin m×Bool) (hij : i≠j) (a b : Bool) :
+  have all : prob (fun _ : Sample m => True) = 1 := by simp [prob,mconst]
+  simpa only [and_true,all] using half i a (fun _ => True) flip
+    (by intro s; simp [draw,flip]) (by simp)
+
+private lemma two_bits (i j : Fin m × Bool) (hij : i≠j) (a b : Bool) :
     prob (fun s : Sample m => draw s i=a ∧ draw s j=b)=1/4 := by
-  classical
-  have h (s : Sample m) : (if draw s i=a ∧ draw s j=b then (1:ℝ) else 0) =
-      (1/4)*(1+signBit a*Bsign i s+signBit b*Bsign j s+
-        (signBit a*signBit b)*(Bsign i s*Bsign j s)) := by
-    unfold Bsign; cases draw s i <;> cases draw s j <;> cases a <;> cases b <;> norm_num [signBit]
-  refine Eq.trans ?_ (Eq.trans (congrArg mean (funext h)) ?_)
-  · unfold prob
-    apply congrArg mean
-    funext s
-    split_ifs <;> rfl
-  · simp only [mmul,madd,mconst,one_moment,two_moment i j hij,mul_zero,add_zero,mul_one]
-private lemma triple {m : ℕ} (i j k : Fin m×Bool) (hij : i≠j) (hik : i≠k) (hjk : j≠k) (a b c : Bool) :
+  rw [show (1:ℝ)/4 = (1/2)/2 by norm_num, ← one_bit j b]
+  by_cases h : i.1=j.1
+  · have ne : i.2 ≠ j.2 := fun w => hij (Prod.ext h w)
+    apply half i a _ (transform true (fun _ => j.2))
+    all_goals cases hi : i.2 <;> cases hj : j.2 <;> simp_all [transform,draw]
+  · apply half i a _ (transform false (fun q => decide (q=i.1)))
+    all_goals simp [transform,draw,Ne.symm h]
+
+-- Some row is represented exactly once, since a row has only two columns.
+private lemma single (ij : i.1 ≠ j.1) (ik : i.1 ≠ k.1) (jk : j ≠ k) (a b c : Bool) :
+    prob (fun s : Sample m => draw s i=a ∧ draw s j=b ∧ draw s k=c)=1/8 := by
+  rw [show (1:ℝ)/8 = (1/4)/2 by norm_num, ← two_bits j k jk b c]
+  apply half i a _ (transform false (fun q => decide (q=i.1)))
+  all_goals simp [transform,draw,Ne.symm ij,Ne.symm ik]
+
+private lemma triple (i j k : Fin m×Bool) (ij : i≠j) (ik : i≠k) (jk : j≠k) (a b c : Bool) :
     prob (fun s : Sample m => draw s i=a ∧ draw s j=b ∧ draw s k=c) = 1/8 := by
-  classical
-  let X := Bsign i
-  let Y := Bsign j
-  let Z := Bsign k
-  let A := signBit a
-  let B := signBit b
-  let C := signBit c
-  have ph (s : Sample m) :
-      (if draw s i=a ∧ draw s j=b ∧ draw s k=c then (1:ℝ) else 0) =
-      (1/8)*(1 + A*X s + B*Y s + C*Z s + (A*B)*(X s*Y s) + (A*C)*(X s*Z s) +
-         (B*C)*(Y s*Z s) + (A*B*C)*(X s*Y s*Z s)) := by
-    dsimp [X,Y,Z,A,B,C,Bsign]
-    cases draw s i <;> cases draw s j <;> cases draw s k <;> cases a <;> cases b <;> cases c <;> norm_num [signBit]
-  refine Eq.trans ?_ (Eq.trans (congrArg mean (funext ph)) ?_)
-  · unfold prob
-    apply congrArg mean
-    funext s
-    split_ifs <;> rfl
-  · simp only [mmul,madd,mconst,X,Y,Z,one_moment,two_moment i j hij,two_moment i k hik,two_moment j k hjk,
-    three_moment,mul_zero,add_zero,mul_one]
+  by_cases h : i.1=j.1
+  · have g : k.1 ≠ i.1 := by
+      intro g
+      rcases i with ⟨i,u⟩; rcases j with ⟨j,v⟩; rcases k with ⟨k,w⟩
+      cases u <;> cases v <;> cases w <;> simp_all
+    simpa only [and_assoc,and_left_comm,and_comm] using single g (h ▸ g : k.1 ≠ j.1) ij c a b
+  by_cases g : i.1=k.1
+  · simpa only [and_left_comm] using single (Ne.symm h) (g ▸ Ne.symm h : j.1 ≠ k.1) ik b a c
+  exact single h g jk a b c
 end OMA.S_mo_306601
 
 namespace OMA.S_mo_306601
@@ -255,3 +232,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_306601.main := by
   have hp := Real.exp_pos 2
   rw [Real.exp_neg]
   exact (mul_inv_lt_iff₀ hp).mpr (by linarith)
+

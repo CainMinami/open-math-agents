@@ -19,6 +19,18 @@ paths join the base vertex to its two lattice translates and to a vertex of ever
 The certificate data was produced by a script.
 -/
 
+open SimpleGraph renaming fromRel → relG
+open Bool renaming and_eq_true → bAnd, or_eq_true → bOr
+open List renaming range → lr, range' → lrs, getD_eq_getElem → getE, getD_eq_default → getD0, map_congr_left → lMap, mem_range → inR, sum_map_mul_left → sumML, mem_toFinset → inFS, all_eq_true → lAll, sum_map_add → lAdd, mem_map → inMap, map_cons → lCons, sum_cons → sumC, getElem_mem → elemIn
+open Finset renaming mem_biUnion → inBU, disjoint_left → disjL, mem_union → inU, card_biUnion → cardBU, mem_range → inFR, mem_image → inIm, sum_congr → fsC, range → fr
+open Nat renaming mul_le_mul_left → mulL, dvd_add_left → dvdL, lt_or_ge → ltGe, le_zero → leZ
+open Prod renaming ext → pExt
+open Function renaming onFun → onF
+
+alias decT := decide_eq_true_eq
+alias pairEq := Prod.mk.injEq
+alias aTrue := and_true
+alias tAnd := true_and
 namespace GalCert
 
 /-- A target code given by affine forms in two free variables `k1 j1`. -/
@@ -50,7 +62,7 @@ structure Base (m : ℕ) where
   pred : List Rule
 
 structure Region (m : ℕ) where
-  kind : ℕ
+  kd : ℕ
   Tx : ℤ
   Ty : ℤ
   Ux : ℤ
@@ -68,14 +80,14 @@ structure Region (m : ℕ) where
   lU : ℕ
   al : ℕ
   be : ℕ
-  bases : List (Base m)
+  bv : List (Base m)
 
 structure Cfg (m : ℕ) where
   adj : Fin m → List (ℤ × ℤ × Fin m)
   x0 : ℤ × ℤ × Fin m
   L : ℕ
-  regs : List (Region m)
-  certs : List (List (List (Bool × ℕ × ℕ)))
+  rs : List (Region m)
+  csL : List (List (List (Bool × ℕ × ℕ)))
   r0 : ℕ
   b0 : ℕ
 
@@ -86,7 +98,7 @@ def Region.dflt : Region m := ⟨0, 0, 0, 0, 0, [], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 def edflt : ℤ × ℤ × Fin m := (0, 0, 0)
 
 def nbrs (adj : Fin m → List (ℤ × ℤ × Fin m)) (v : ℤ × ℤ × Fin m) : Finset (ℤ × ℤ × Fin m) :=
-  ((adj v.2.2).map (fun d => (v.1 + d.1, v.2.1 + d.2.1, d.2.2))).toFinset
+  ((adj v.2.2).map (λ d ↦ (v.1 + d.1, v.2.1 + d.2.1, d.2.2))).toFinset
 
 def ball (adj : Fin m → List (ℤ × ℤ × Fin m)) (x0 : ℤ × ℤ × Fin m) : ℕ → Finset (ℤ × ℤ × Fin m)
   | 0 => {x0}
@@ -97,28 +109,28 @@ def sh (p d : ℤ × ℤ × Fin m) : ℤ × ℤ × Fin m := (p.1 + d.1, p.2.1 + 
 namespace Cfg
 variable (C : Cfg m)
 
-def reg (r : ℕ) : Region m := C.regs.getD r Region.dflt
-def bas (r b : ℕ) : Base m := (C.reg r).bases.getD b Base.dflt
+def rg (r : ℕ) : Region m := C.rs.getD r Region.dflt
+def bs (r b : ℕ) : Base m := (C.rg r).bv.getD b Base.dflt
 
 def dec (r b k j : ℕ) : ℤ × ℤ × Fin m :=
-  ((C.bas r b).x + (k : ℤ) * (C.reg r).Tx + (j : ℤ) * (C.reg r).Ux,
-   (C.bas r b).y + (k : ℤ) * (C.reg r).Ty + (j : ℤ) * (C.reg r).Uy, (C.bas r b).i)
+  ((C.bs r b).x + (k : ℤ) * (C.rg r).Tx + (j : ℤ) * (C.rg r).Ux,
+   (C.bs r b).y + (k : ℤ) * (C.rg r).Ty + (j : ℤ) * (C.rg r).Uy, (C.bs r b).i)
 
-def val (r b k j : ℕ) : ℕ := (C.bas r b).v + (C.reg r).lT * k + (C.reg r).lU * j
+def val (r b k j : ℕ) : ℕ := (C.bs r b).v + (C.rg r).lT * k + (C.rg r).lU * j
 
-def Valid (r b k j : ℕ) : Prop :=
-  r < C.regs.length ∧ b < (C.reg r).bases.length ∧ (1 ≤ (C.reg r).kind ∨ k = 0) ∧
-    (2 ≤ (C.reg r).kind ∨ j = 0)
+def OK (r b k j : ℕ) : Prop :=
+  r < C.rs.length ∧ b < (C.rg r).bv.length ∧ (1 ≤ (C.rg r).kd ∨ k = 0) ∧
+    (2 ≤ (C.rg r).kd ∨ j = 0)
 
-def ncases (kind : ℕ) : ℕ := if kind = 0 then 1 else if kind = 1 then 2 else 4
+def ncases (kd : ℕ) : ℕ := if kd = 0 then 1 else if kd = 1 then 2 else 4
 
 /-- Closure/Lipschitz rule check for source base `B` in region `R`, edge `d`, case `(kk, jj)`. -/
 def okOut (R : Region m) (B : Base m) (d : ℤ × ℤ × Fin m) (kk jj : ℕ) (t : Tgt) : Bool :=
-  let R' := C.reg t.r
-  let B' := C.bas t.r t.b
-  decide (t.r < C.regs.length) && decide (t.b < R'.bases.length) &&
-  (decide (1 ≤ R'.kind) || (t.ka == 0 && t.kb == 0 && t.kc == 0)) &&
-  (decide (2 ≤ R'.kind) || (t.ja == 0 && t.jb == 0 && t.jc == 0)) &&
+  let R' := C.rg t.r
+  let B' := C.bs t.r t.b
+  decide (t.r < C.rs.length) && decide (t.b < R'.bv.length) &&
+  (decide (1 ≤ R'.kd) || (t.ka == 0 && t.kb == 0 && t.kc == 0)) &&
+  (decide (2 ≤ R'.kd) || (t.ja == 0 && t.jb == 0 && t.jc == 0)) &&
   decide ((t.ka : ℤ) * R'.Tx + (t.ja : ℤ) * R'.Ux = (kk : ℤ) * R.Tx) &&
   decide ((t.kb : ℤ) * R'.Tx + (t.jb : ℤ) * R'.Ux = (jj : ℤ) * R.Ux) &&
   decide (B'.x + (t.kc : ℤ) * R'.Tx + (t.jc : ℤ) * R'.Ux = B.x + d.1 + (kk : ℤ) * R.Tx + (jj : ℤ) * R.Ux) &&
@@ -131,13 +143,13 @@ def okOut (R : Region m) (B : Base m) (d : ℤ × ℤ × Fin m) (kk jj : ℕ) (t
 
 /-- Descending rule check: the target code is a neighbour one step closer. -/
 def okPred (R : Region m) (B : Base m) (kk jj : ℕ) (t : Tgt) : Bool :=
-  let R' := C.reg t.r
-  let B' := C.bas t.r t.b
+  let R' := C.rg t.r
+  let B' := C.bs t.r t.b
   let d := (C.adj B'.i).getD t.e edflt
-  decide (t.r < C.regs.length) && decide (t.b < R'.bases.length) &&
+  decide (t.r < C.rs.length) && decide (t.b < R'.bv.length) &&
   decide (t.e < (C.adj B'.i).length) &&
-  (decide (1 ≤ R'.kind) || (t.ka == 0 && t.kb == 0 && t.kc == 0)) &&
-  (decide (2 ≤ R'.kind) || (t.ja == 0 && t.jb == 0 && t.jc == 0)) &&
+  (decide (1 ≤ R'.kd) || (t.ka == 0 && t.kb == 0 && t.kc == 0)) &&
+  (decide (2 ≤ R'.kd) || (t.ja == 0 && t.jb == 0 && t.jc == 0)) &&
   decide ((t.ka : ℤ) * R'.Tx + (t.ja : ℤ) * R'.Ux = (kk : ℤ) * R.Tx) &&
   decide ((t.kb : ℤ) * R'.Tx + (t.jb : ℤ) * R'.Ux = (jj : ℤ) * R.Ux) &&
   decide (B'.x + (t.kc : ℤ) * R'.Tx + (t.jc : ℤ) * R'.Ux + d.1 = B.x + (kk : ℤ) * R.Tx + (jj : ℤ) * R.Ux) &&
@@ -148,30 +160,28 @@ def okPred (R : Region m) (B : Base m) (kk jj : ℕ) (t : Tgt) : Bool :=
   decide (R'.lT * t.ka + R'.lU * t.ja = R.lT * kk) && decide (R'.lT * t.kb + R'.lU * t.jb = R.lU * jj) &&
   decide (B'.v + R'.lT * t.kc + R'.lU * t.jc + 1 = B.v + R.lT * kk + R.lU * jj)
 
-def tst (f : ℤ × ℤ × ℤ) (x y : ℤ) : Prop := f.2.2 ≤ f.1 * x + f.2.1 * y
-
 /-- Zone membership of a base, and invariance of the zone under the region's translations. -/
 def okZone (R : Region m) (B : Base m) : Bool :=
-  R.tests.all (fun f => decide (f.2.2 ≤ f.1 * B.x + f.2.1 * B.y) &&
-    (decide (R.kind = 0) || decide (0 ≤ f.1 * R.Tx + f.2.1 * R.Ty)) &&
-    (decide (R.kind ≤ 1) || decide (0 ≤ f.1 * R.Ux + f.2.1 * R.Uy)))
+  R.tests.all (λ f ↦ decide (f.2.2 ≤ f.1 * B.x + f.2.1 * B.y) &&
+    (decide (R.kd = 0) || decide (0 ≤ f.1 * R.Tx + f.2.1 * R.Ty)) &&
+    (decide (R.kd ≤ 1) || decide (0 ≤ f.1 * R.Ux + f.2.1 * R.Uy)))
 
 def okCoord (R : Region m) (B : Base m) : Bool :=
-  (decide (R.kind = 0) ||
+  (decide (R.kd = 0) ||
     (decide (R.pc ≤ R.px * B.x + R.py * B.y) && decide (R.px * B.x + R.py * B.y < R.pc + R.pM))) &&
-  (decide (R.kind ≤ 1) ||
+  (decide (R.kd ≤ 1) ||
     (decide (R.qc ≤ R.qx * B.x + R.qy * B.y) && decide (R.qx * B.x + R.qy * B.y < R.qc + R.qM)))
 
 def okRegCoord (R : Region m) : Bool :=
-  (decide (R.kind = 0) || (decide (0 < R.pM) && decide (R.px * R.Tx + R.py * R.Ty = R.pM))) &&
-  (decide (R.kind ≤ 1) || (decide (R.px * R.Ux + R.py * R.Uy = 0) && decide (0 < R.qM) &&
+  (decide (R.kd = 0) || (decide (0 < R.pM) && decide (R.px * R.Tx + R.py * R.Ty = R.pM))) &&
+  (decide (R.kd ≤ 1) || (decide (R.px * R.Ux + R.py * R.Uy = 0) && decide (0 < R.qM) &&
     decide (R.qx * R.Ux + R.qy * R.Uy = R.qM) && decide (R.qx * R.Tx + R.qy * R.Ty = 0)))
 
 /-- Step costs: a `T` step costs `lT`, a `U` step costs `lU`; `al` `T` steps and `be` `U` steps both cost
 `al * lT`, which divides the global period `L`. -/
 def okCost (L : ℕ) (R : Region m) : Bool :=
-  (decide (R.kind = 0) || (decide (0 < R.lT) && decide (L % R.lT = 0))) &&
-  (decide (R.kind ≤ 1) || (decide (0 < R.lU) && decide (0 < R.al) && decide (0 < R.be) &&
+  (decide (R.kd = 0) || (decide (0 < R.lT) && decide (L % R.lT = 0))) &&
+  (decide (R.kd ≤ 1) || (decide (0 < R.lU) && decide (0 < R.al) && decide (0 < R.be) &&
     decide (R.al * R.lT = R.be * R.lU) && decide (L % (R.al * R.lT) = 0)))
 
 /-- Strict lexicographic order on base coordinates `(x, y, i)`. -/
@@ -186,13 +196,13 @@ def sortedB : List (Base m) → Bool
 
 /-- Offsets `(kc, jc)` with `kc T + jc U = (dx, dy)` in region `R`, read off by the coordinate functionals. -/
 def offs (R : Region m) (dx dy : ℤ) : ℕ × ℕ :=
-  (if R.kind = 0 then 0 else ((R.px * dx + R.py * dy) / R.pM).toNat,
-   if R.kind ≤ 1 then 0 else ((R.qx * dx + R.qy * dy) / R.qM).toNat)
+  (if R.kd = 0 then 0 else ((R.px * dx + R.py * dy) / R.pM).toNat,
+   if R.kd ≤ 1 then 0 else ((R.qx * dx + R.qy * dy) / R.qM).toNat)
 
 def expOut (r : ℕ) (R : Region m) (B : Base m) (d : ℤ × ℤ × Fin m) (kk jj : ℕ) : Rule → Tgt
   | .f t => t
   | .s b e =>
-    let B' := R.bases.getD b Base.dflt
+    let B' := R.bv.getD b Base.dflt
     let o := offs R (B.x + d.1 + (kk : ℤ) * R.Tx + (jj : ℤ) * R.Ux - B'.x)
       (B.y + d.2.1 + (kk : ℤ) * R.Ty + (jj : ℤ) * R.Uy - B'.y)
     ⟨r, b, kk, 0, o.1, 0, jj, o.2, e⟩
@@ -200,7 +210,7 @@ def expOut (r : ℕ) (R : Region m) (B : Base m) (d : ℤ × ℤ × Fin m) (kk j
 def expPred (r : ℕ) (R : Region m) (B : Base m) (kk jj : ℕ) : Rule → Tgt
   | .f t => t
   | .s b e =>
-    let B' := R.bases.getD b Base.dflt
+    let B' := R.bv.getD b Base.dflt
     let d := (C.adj B'.i).getD e edflt
     let o := offs R (B.x + (kk : ℤ) * R.Tx + (jj : ℤ) * R.Ux - B'.x - d.1)
       (B.y + (kk : ℤ) * R.Ty + (jj : ℤ) * R.Uy - B'.y - d.2.1)
@@ -210,37 +220,37 @@ def ci (k j : ℕ) : ℕ := (if k = 0 then 0 else 1) + (if j = 0 then 0 else 2)
 def kkOf (c : ℕ) : ℕ := c % 2
 def jjOf (c : ℕ) : ℕ := c / 2
 
-def okBase (r b : ℕ) : Bool :=
-  let R := C.reg r
-  let B := C.bas r b
-  okZone R B && okCoord R B && decide (R.kind ≤ 2) &&
+def bOk (r b : ℕ) : Bool :=
+  let R := C.rg r
+  let B := C.bs r b
+  okZone R B && okCoord R B && decide (R.kd ≤ 2) &&
   (!decide (B.v = 0) || decide (C.dec r b 0 0 = C.x0)) &&
-  (List.range (C.adj B.i).length).all (fun e => (List.range (ncases R.kind)).all (fun c =>
+  (lr (C.adj B.i).length).all (λ e ↦ (lr (ncases R.kd)).all (λ c ↦
     C.okOut R B ((C.adj B.i).getD e edflt) (kkOf c) (jjOf c)
       (expOut r R B ((C.adj B.i).getD e edflt) (kkOf c) (jjOf c) ((B.out.getD e []).getD c (.f Tgt.dflt))))) &&
-  (List.range (ncases R.kind)).all (fun c =>
+  (lr (ncases R.kd)).all (λ c ↦
     (decide (kkOf c = 0 ∧ jjOf c = 0 ∧ B.v = 0)) ||
       C.okPred R B (kkOf c) (jjOf c) (C.expPred r R B (kkOf c) (jjOf c) (B.pred.getD c (.f Tgt.dflt))))
 
-def testOf (r : ℕ) (s : Bool) (r2 idx : ℕ) : ℤ × ℤ × ℤ :=
-  (C.reg (if s then r2 else r)).tests.getD idx (0, 0, 0)
+def toT (r : ℕ) (s : Bool) (ζ idx : ℕ) : ℤ × ℤ × ℤ :=
+  (C.rg (if s then ζ else r)).tests.getD idx (0, 0, 0)
 
-def okCert (r1 r2 : ℕ) (l : List (Bool × ℕ × ℕ)) : Bool :=
-  decide ((l.map (fun t => (t.2.2 : ℤ) * (C.testOf r1 t.1 r2 t.2.1).1)).sum = 0) &&
-  decide ((l.map (fun t => (t.2.2 : ℤ) * (C.testOf r1 t.1 r2 t.2.1).2.1)).sum = 0) &&
-  decide (0 < (l.map (fun t => (t.2.2 : ℤ) * (C.testOf r1 t.1 r2 t.2.1).2.2)).sum)
+def okCert (ε ζ : ℕ) (l : List (Bool × ℕ × ℕ)) : Bool :=
+  decide ((l.map (λ t ↦ (t.2.2 : ℤ) * (C.toT ε t.1 ζ t.2.1).1)).sum = 0) &&
+  decide ((l.map (λ t ↦ (t.2.2 : ℤ) * (C.toT ε t.1 ζ t.2.1).2.1)).sum = 0) &&
+  decide (0 < (l.map (λ t ↦ (t.2.2 : ℤ) * (C.toT ε t.1 ζ t.2.1).2.2)).sum)
 
-def hasCert (r1 r2 : ℕ) : Bool :=
-  C.okCert r1 r2 ((C.certs.getD r1 []).getD r2 [])
+def hasCert (ε ζ : ℕ) : Bool :=
+  C.okCert ε ζ ((C.csL.getD ε []).getD ζ [])
 
-def check : Bool :=
+def ck : Bool :=
   decide (0 < C.L) &&
-  decide (C.r0 < C.regs.length) && decide (C.b0 < (C.reg C.r0).bases.length) &&
-  decide ((C.bas C.r0 C.b0).v = 0) && decide (C.dec C.r0 C.b0 0 0 = C.x0) &&
-  (List.range C.regs.length).all (fun r => okRegCoord (C.reg r) && okCost C.L (C.reg r) && sortedB (C.reg r).bases &&
-    (List.range (C.reg r).bases.length).all (fun b => C.okBase r b)) &&
-  (List.range C.regs.length).all (fun r1 => (List.range C.regs.length).all (fun r2 =>
-    decide (r1 = r2) || C.hasCert r1 r2))
+  decide (C.r0 < C.rs.length) && decide (C.b0 < (C.rg C.r0).bv.length) &&
+  decide ((C.bs C.r0 C.b0).v = 0) && decide (C.dec C.r0 C.b0 0 0 = C.x0) &&
+  (lr C.rs.length).all (λ r ↦ okRegCoord (C.rg r) && okCost C.L (C.rg r) && sortedB (C.rg r).bv &&
+    (lr (C.rg r).bv.length).all (λ b ↦ C.bOk r b)) &&
+  (lr C.rs.length).all (λ ε ↦ (lr C.rs.length).all (λ ζ ↦
+    decide (ε ≤ ζ) || C.hasCert ε ζ))
 
 end Cfg
 end GalCert
@@ -248,33 +258,33 @@ namespace GalCert
 namespace Cfg
 variable {m : ℕ} [NeZero m] (C : Cfg m)
 
-theorem all_range {p : ℕ → Bool} {n : ℕ} (h : (List.range n).all p = true) {i : ℕ} (hi : i < n) :
+lemma all_range {p : ℕ → Bool} {n : ℕ} (h : (lr n).all p = true) {i : ℕ} (hi : i < n) :
     p i = true := by
-  rw [List.all_eq_true] at h
+  rw [lAll] at h
   exact h i (List.mem_range.mpr hi)
 
-theorem kk_ci (k j : ℕ) : kkOf (ci k j) = if k = 0 then 0 else 1 := by
+lemma kk_ci (k j : ℕ) : kkOf (ci k j) = if k = 0 then 0 else 1 := by
   unfold kkOf ci; split_ifs <;> simp_all
 
-theorem jj_ci (k j : ℕ) : jjOf (ci k j) = if j = 0 then 0 else 1 := by
+lemma jj_ci (k j : ℕ) : jjOf (ci k j) = if j = 0 then 0 else 1 := by
   unfold jjOf ci; split_ifs <;> simp_all
 
-theorem ci_lt {K k j : ℕ} (hK : K ≤ 2) (h1 : 1 ≤ K ∨ k = 0) (h2 : 2 ≤ K ∨ j = 0) :
+lemma ci_lt {K k j : ℕ} (hK : K ≤ 2) (γ : 1 ≤ K ∨ k = 0) (δ : 2 ≤ K ∨ j = 0) :
     ci k j < ncases K := by
   unfold ci ncases; split_ifs <;> omega
 
-theorem kk_eq (k : ℕ) : ((k : ℤ)) = ((if k = 0 then 0 else 1 : ℕ) : ℤ) * ((k - 1 : ℕ) : ℤ) +
+lemma kk_eq (k : ℕ) : ((k : ℤ)) = ((if k = 0 then 0 else 1 : ℕ) : ℤ) * ((k - 1 : ℕ) : ℤ) +
     ((if k = 0 then 0 else 1 : ℕ) : ℤ) := by
   split_ifs with h
   · simp [h]
   · have : 1 ≤ k := Nat.one_le_iff_ne_zero.mpr h
     push_cast [Nat.cast_sub this]; ring
 
-theorem kk_eqN (k : ℕ) : k = (if k = 0 then 0 else 1) * (k - 1) + (if k = 0 then 0 else 1) := by
+lemma kk_eqN (k : ℕ) : k = (if k = 0 then 0 else 1) * (k - 1) + (if k = 0 then 0 else 1) := by
   split_ifs with h <;> omega
 
-theorem aff_le {vB vB' a b a' b' ka kb kc ja jb jc kk jj K1 J1 : ℕ} (h1 : a' * ka + b' * ja ≤ a * kk)
-    (h2 : a' * kb + b' * jb ≤ b * jj) (h3 : vB' + a' * kc + b' * jc ≤ vB + a * kk + b * jj + 1) :
+lemma aff_le {vB vB' a b a' b' ka kb kc ja jb jc kk jj K1 J1 : ℕ} (γ : a' * ka + b' * ja ≤ a * kk)
+    (δ : a' * kb + b' * jb ≤ b * jj) (h3 : vB' + a' * kc + b' * jc ≤ vB + a * kk + b * jj + 1) :
     vB' + a' * (ka * K1 + kb * J1 + kc) + b' * (ja * K1 + jb * J1 + jc) ≤
       vB + a * (kk * K1 + kk) + b * (jj * J1 + jj) + 1 := by
   have e1 : vB' + a' * (ka * K1 + kb * J1 + kc) + b' * (ja * K1 + jb * J1 + jc) =
@@ -282,99 +292,99 @@ theorem aff_le {vB vB' a b a' b' ka kb kc ja jb jc kk jj K1 J1 : ℕ} (h1 : a' *
   have e2 : vB + a * (kk * K1 + kk) + b * (jj * J1 + jj) + 1 =
       (vB + a * kk + b * jj + 1) + K1 * (a * kk) + J1 * (b * jj) := by ring
   rw [e1, e2]
-  exact Nat.add_le_add (Nat.add_le_add h3 (Nat.mul_le_mul_left _ h1)) (Nat.mul_le_mul_left _ h2)
+  exact Nat.add_le_add (Nat.add_le_add h3 (mulL _ γ)) (mulL _ δ)
 
-theorem aff_eq {vB vB' a b a' b' ka kb kc ja jb jc kk jj K1 J1 : ℕ} (h1 : a' * ka + b' * ja = a * kk)
-    (h2 : a' * kb + b' * jb = b * jj) (h3 : vB' + a' * kc + b' * jc + 1 = vB + a * kk + b * jj) :
+lemma aff_eq {vB vB' a b a' b' ka kb kc ja jb jc kk jj K1 J1 : ℕ} (γ : a' * ka + b' * ja = a * kk)
+    (δ : a' * kb + b' * jb = b * jj) (h3 : vB' + a' * kc + b' * jc + 1 = vB + a * kk + b * jj) :
     vB' + a' * (ka * K1 + kb * J1 + kc) + b' * (ja * K1 + jb * J1 + jc) + 1 =
       vB + a * (kk * K1 + kk) + b * (jj * J1 + jj) := by
   have e1 : vB' + a' * (ka * K1 + kb * J1 + kc) + b' * (ja * K1 + jb * J1 + jc) + 1 =
       (vB' + a' * kc + b' * jc + 1) + K1 * (a' * ka + b' * ja) + J1 * (a' * kb + b' * jb) := by ring
   have e2 : vB + a * (kk * K1 + kk) + b * (jj * J1 + jj) =
       (vB + a * kk + b * jj) + K1 * (a * kk) + J1 * (b * jj) := by ring
-  rw [e1, e2, h1, h2, h3]
+  rw [e1, e2, γ, δ, h3]
 
 structure Facts (C : Cfg m) : Prop where
   Lpos : 0 < C.L
-  r0 : C.r0 < C.regs.length
-  b0 : C.b0 < (C.reg C.r0).bases.length
-  v0 : (C.bas C.r0 C.b0).v = 0
+  r0 : C.r0 < C.rs.length
+  b0 : C.b0 < (C.rg C.r0).bv.length
+  v0 : (C.bs C.r0 C.b0).v = 0
   d0 : C.dec C.r0 C.b0 0 0 = C.x0
-  reg : ∀ r < C.regs.length, okRegCoord (C.reg r) = true
-  cost : ∀ r < C.regs.length, okCost C.L (C.reg r) = true
-  sorted : ∀ r < C.regs.length, sortedB (C.reg r).bases = true
-  base : ∀ r < C.regs.length, ∀ b < (C.reg r).bases.length, C.okBase r b = true
-  cert : ∀ r1 < C.regs.length, ∀ r2 < C.regs.length, r1 ≠ r2 → C.hasCert r1 r2 = true
+  rg : ∀ r < C.rs.length, okRegCoord (C.rg r) = true
+  cost : ∀ r < C.rs.length, okCost C.L (C.rg r) = true
+  sorted : ∀ r < C.rs.length, sortedB (C.rg r).bv = true
+  base : ∀ r < C.rs.length, ∀ b < (C.rg r).bv.length, C.bOk r b = true
+  cert : ∀ ε < C.rs.length, ∀ ζ < C.rs.length, ¬ ε ≤ ζ → C.hasCert ε ζ = true
 
-theorem facts (hc : C.check = true) : Facts C := by
-  unfold check at hc
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hc
-  refine ⟨h1, h2, h3, h4, h5, ?_, ?_, ?_, ?_, ?_⟩
-  · intro r hr
-    have := all_range h6 hr
-    simp only [Bool.and_eq_true] at this
+lemma facts (hc : C.ck = true) : Facts C := by
+  unfold ck at hc
+  simp only [bAnd, decT] at hc
+  obtain ⟨⟨⟨⟨⟨⟨γ, δ⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hc
+  refine ⟨γ, δ, h3, h4, h5, ?_, ?_, ?_, ?_, ?_⟩
+  · intro r ι
+    have := all_range h6 ι
+    simp only [bAnd] at this
     exact this.1.1.1
-  · intro r hr
-    have := all_range h6 hr
-    simp only [Bool.and_eq_true] at this
+  · intro r ι
+    have := all_range h6 ι
+    simp only [bAnd] at this
     exact this.1.1.2
-  · intro r hr
-    have := all_range h6 hr
-    simp only [Bool.and_eq_true] at this
+  · intro r ι
+    have := all_range h6 ι
+    simp only [bAnd] at this
     exact this.1.2
-  · intro r hr b hb
-    have := all_range h6 hr
-    simp only [Bool.and_eq_true] at this
-    exact all_range this.2 hb
-  · intro r1 h1' r2 h2' hne
-    have := all_range (all_range h7 h1') h2'
-    simp only [Bool.or_eq_true, decide_eq_true_eq] at this
+  · intro r ι b θ
+    have := all_range h6 ι
+    simp only [bAnd] at this
+    exact all_range this.2 θ
+  · intro ε γ' ζ δ' hne
+    have := all_range (all_range h7 γ') δ'
+    simp only [bOr, decT] at this
     exact this.resolve_left hne
 
 section
 variable {C}
 
-theorem okBase_parts {r b : ℕ} (h : C.okBase r b = true) :
-    okZone (C.reg r) (C.bas r b) = true ∧ okCoord (C.reg r) (C.bas r b) = true ∧ (C.reg r).kind ≤ 2 ∧
-    ((C.bas r b).v = 0 → C.dec r b 0 0 = C.x0) ∧
-    (∀ e < (C.adj (C.bas r b).i).length, ∀ c < ncases (C.reg r).kind,
-      C.okOut (C.reg r) (C.bas r b) ((C.adj (C.bas r b).i).getD e edflt) (kkOf c) (jjOf c)
-        (expOut r (C.reg r) (C.bas r b) ((C.adj (C.bas r b).i).getD e edflt) (kkOf c) (jjOf c)
-          (((C.bas r b).out.getD e []).getD c (.f Tgt.dflt))) = true) ∧
-    (∀ c < ncases (C.reg r).kind, (kkOf c = 0 ∧ jjOf c = 0 ∧ (C.bas r b).v = 0) ∨
-      C.okPred (C.reg r) (C.bas r b) (kkOf c) (jjOf c)
-        (C.expPred r (C.reg r) (C.bas r b) (kkOf c) (jjOf c) ((C.bas r b).pred.getD c (.f Tgt.dflt))) = true) ∧
+lemma okBase_parts {r b : ℕ} (h : C.bOk r b = true) :
+    okZone (C.rg r) (C.bs r b) = true ∧ okCoord (C.rg r) (C.bs r b) = true ∧ (C.rg r).kd ≤ 2 ∧
+    ((C.bs r b).v = 0 → C.dec r b 0 0 = C.x0) ∧
+    (∀ e < (C.adj (C.bs r b).i).length, ∀ c < ncases (C.rg r).kd,
+      C.okOut (C.rg r) (C.bs r b) ((C.adj (C.bs r b).i).getD e edflt) (kkOf c) (jjOf c)
+        (expOut r (C.rg r) (C.bs r b) ((C.adj (C.bs r b).i).getD e edflt) (kkOf c) (jjOf c)
+          (((C.bs r b).out.getD e []).getD c (.f Tgt.dflt))) = true) ∧
+    (∀ c < ncases (C.rg r).kd, (kkOf c = 0 ∧ jjOf c = 0 ∧ (C.bs r b).v = 0) ∨
+      C.okPred (C.rg r) (C.bs r b) (kkOf c) (jjOf c)
+        (C.expPred r (C.rg r) (C.bs r b) (kkOf c) (jjOf c) ((C.bs r b).pred.getD c (.f Tgt.dflt))) = true) ∧
     True := by
-  unfold okBase at h
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+  unfold bOk at h
+  simp only [bAnd, bOr, decT, Bool.not_eq_true',
     decide_eq_false_iff_not] at h
   obtain ⟨⟨⟨⟨⟨hz, hco⟩, hk⟩, h0⟩, ho⟩, hp⟩ := h
   refine ⟨hz, hco, hk, ?_, ?_, ?_, ?_⟩
-  · intro hv; rcases h0 with h0 | h0
-    · exact absurd hv h0
+  · intro η; rcases h0 with h0 | h0
+    · exact absurd η h0
     · exact h0
   · intro e he c hc
     exact all_range (all_range ho he) hc
   · intro c hc
     have := all_range hp hc
-    simp only [Bool.or_eq_true, decide_eq_true_eq] at this
+    simp only [bOr, decT] at this
     exact this
   · trivial
 
-theorem blt_trans {a b c : Base m} (h1 : blt a b = true) (h2 : blt b c = true) : blt a c = true := by
+lemma blt_trans {a b c : Base m} (γ : blt a b = true) (δ : blt b c = true) : blt a c = true := by
   unfold blt at *
-  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at *
+  simp only [bOr, bAnd, decT] at *
   omega
 
-theorem blt_ne {a b : Base m} (h : blt a b = true) (hx : a.x = b.x) (hy : a.y = b.y) (hi : a.i = b.i) :
+lemma blt_ne {a b : Base m} (h : blt a b = true) (hx : a.x = b.x) (hy : a.y = b.y) (hi : a.i = b.i) :
     False := by
-  have hv : a.i.val = b.i.val := by rw [hi]
+  have η : a.i.val = b.i.val := by rw [hi]
   unfold blt at h
-  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp only [bOr, bAnd, decT] at h
   omega
 
-theorem sortedB_pairwise : ∀ l : List (Base m), sortedB l = true → l.Pairwise (fun a b => blt a b = true)
+lemma sortedB_pairwise : ∀ l : List (Base m), sortedB l = true → l.Pairwise (λ a b ↦ blt a b = true)
   | [], _ => List.Pairwise.nil
   | [_], _ => List.pairwise_singleton _ _
   | a :: b :: l, h => by
@@ -386,25 +396,25 @@ theorem sortedB_pairwise : ∀ l : List (Base m), sortedB l = true → l.Pairwis
     · exact h'.1
     · exact blt_trans h'.1 (List.rel_of_pairwise_cons ih hc)
 
-theorem out_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j) {e : ℕ}
-    (he : e < (C.adj (C.bas r b).i).length) :
-    ∃ r' b' k' j', C.Valid r' b' k' j' ∧
-      C.dec r' b' k' j' = sh (C.dec r b k j) ((C.adj (C.bas r b).i).getD e edflt) ∧
+lemma out_sound (hc : C.ck = true) {r b k j : ℕ} (η : C.OK r b k j) {e : ℕ}
+    (he : e < (C.adj (C.bs r b).i).length) :
+    ∃ r' b' k' j', C.OK r' b' k' j' ∧
+      C.dec r' b' k' j' = sh (C.dec r b k j) ((C.adj (C.bs r b).i).getD e edflt) ∧
       C.val r' b' k' j' ≤ C.val r b k j + 1 := by
-  obtain ⟨hr, hb, hk1, hj1⟩ := hv
+  obtain ⟨ι, θ, κ, μ⟩ := η
   have F := facts C hc
-  obtain ⟨-, -, hK, -, ho, -, -⟩ := okBase_parts (F.base r hr b hb)
-  have hci := ci_lt hK hk1 hj1
+  obtain ⟨-, -, hK, -, ho, -, -⟩ := okBase_parts (F.base r ι b θ)
+  have hci := ci_lt hK κ μ
   have h := ho e he (ci k j) hci
-  set t := expOut r (C.reg r) (C.bas r b) ((C.adj (C.bas r b).i).getD e edflt) (kkOf (ci k j))
-    (jjOf (ci k j)) (((C.bas r b).out.getD e []).getD (ci k j) (.f Tgt.dflt))
-  set d := (C.adj (C.bas r b).i).getD e edflt
+  set t := expOut r (C.rg r) (C.bs r b) ((C.adj (C.bs r b).i).getD e edflt) (kkOf (ci k j))
+    (jjOf (ci k j)) (((C.bs r b).out.getD e []).getD (ci k j) (.f Tgt.dflt))
+  set d := (C.adj (C.bs r b).i).getD e edflt
   rw [kk_ci, jj_ci] at h
   unfold okOut at h
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hr', hb'⟩, hK1⟩, hK2⟩, ex1⟩, ex2⟩, ex3⟩, ey1⟩, ey2⟩, ey3⟩, hi⟩, hv1⟩, hv2⟩, hv3⟩ := h
+  simp only [bAnd, bOr, decT, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨ι', θ'⟩, hK1⟩, hK2⟩, ex1⟩, ex2⟩, ex3⟩, ey1⟩, ey2⟩, ey3⟩, hi⟩, hv1⟩, hv2⟩, hv3⟩ := h
   refine ⟨t.r, t.b, t.ka * (k - 1) + t.kb * (j - 1) + t.kc, t.ja * (k - 1) + t.jb * (j - 1) + t.jc,
-    ⟨hr', hb', ?_, ?_⟩, ?_, ?_⟩
+    ⟨ι', θ', ?_, ?_⟩, ?_, ?_⟩
   · obtain h | h := hK1
     · exact Or.inl h
     · right; rw [h.1.1, h.1.2, h.2]; simp
@@ -416,7 +426,7 @@ theorem out_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j) {
     set kk := (if k = 0 then 0 else 1 : ℕ)
     set jj := (if j = 0 then 0 else 1 : ℕ)
     unfold dec sh
-    refine Prod.ext ?_ (Prod.ext ?_ ?_)
+    refine pExt ?_ (pExt ?_ ?_)
     · simp only
       push_cast
       rw [ek, ej]
@@ -435,27 +445,27 @@ theorem out_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j) {
     rw [← ek, ← ej] at this
     exact this
 
-theorem pred_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j)
+lemma pred_sound (hc : C.ck = true) {r b k j : ℕ} (η : C.OK r b k j)
     (hpos : 0 < C.val r b k j) :
-    ∃ r' b' k' j', C.Valid r' b' k' j' ∧ C.val r' b' k' j' + 1 = C.val r b k j ∧
+    ∃ r' b' k' j', C.OK r' b' k' j' ∧ C.val r' b' k' j' + 1 = C.val r b k j ∧
       C.dec r b k j ∈ nbrs C.adj (C.dec r' b' k' j') := by
-  obtain ⟨hr, hb, hk1, hj1⟩ := hv
+  obtain ⟨ι, θ, κ, μ⟩ := η
   have F := facts C hc
-  obtain ⟨-, -, hK, -, -, hp, -⟩ := okBase_parts (F.base r hr b hb)
-  have hci := ci_lt hK hk1 hj1
+  obtain ⟨-, -, hK, -, -, hp, -⟩ := okBase_parts (F.base r ι b θ)
+  have hci := ci_lt hK κ μ
   have h := hp (ci k j) hci
-  set t := C.expPred r (C.reg r) (C.bas r b) (kkOf (ci k j)) (jjOf (ci k j))
-    ((C.bas r b).pred.getD (ci k j) (.f Tgt.dflt))
+  set t := C.expPred r (C.rg r) (C.bs r b) (kkOf (ci k j)) (jjOf (ci k j))
+    ((C.bs r b).pred.getD (ci k j) (.f Tgt.dflt))
   rw [kk_ci, jj_ci] at h
-  rcases h with ⟨h1, h2, h3⟩ | h
+  rcases h with ⟨γ, δ, h3⟩ | h
   · exfalso
     unfold val at hpos
-    split_ifs at h1 h2 with hk0 hj0 <;> simp_all
+    split_ifs at γ δ with hk0 hj0 <;> simp_all
   unfold okPred at h
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hr', hb'⟩, he⟩, hK1⟩, hK2⟩, ex1⟩, ex2⟩, ex3⟩, ey1⟩, ey2⟩, ey3⟩, hi⟩, hv1⟩, hv2⟩, hv3⟩ := h
+  simp only [bAnd, bOr, decT, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨ι', θ'⟩, he⟩, hK1⟩, hK2⟩, ex1⟩, ex2⟩, ex3⟩, ey1⟩, ey2⟩, ey3⟩, hi⟩, hv1⟩, hv2⟩, hv3⟩ := h
   refine ⟨t.r, t.b, t.ka * (k - 1) + t.kb * (j - 1) + t.kc, t.ja * (k - 1) + t.jb * (j - 1) + t.jc,
-    ⟨hr', hb', ?_, ?_⟩, ?_, ?_⟩
+    ⟨ι', θ', ?_, ?_⟩, ?_, ?_⟩
   · obtain h | h := hK1
     · exact Or.inl h
     · right; rw [h.1.1, h.1.2, h.2]; simp
@@ -471,15 +481,15 @@ theorem pred_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j)
     rw [← ek, ← ej] at this
     exact this
   · unfold nbrs
-    rw [List.mem_toFinset, List.mem_map]
-    refine ⟨(C.adj (C.bas t.r t.b).i).getD t.e edflt, ?_, ?_⟩
-    · rw [List.getD_eq_getElem _ _ he]; exact List.getElem_mem he
+    rw [inFS, inMap]
+    refine ⟨(C.adj (C.bs t.r t.b).i).getD t.e edflt, ?_, ?_⟩
+    · rw [getE _ _ he]; exact elemIn he
     · have ek := kk_eq k
       have ej := kk_eq j
       set kk := (if k = 0 then 0 else 1 : ℕ)
       set jj := (if j = 0 then 0 else 1 : ℕ)
       unfold dec
-      refine Prod.ext ?_ (Prod.ext ?_ ?_)
+      refine pExt ?_ (pExt ?_ ?_)
       · simp only
         push_cast
         rw [ek, ej]
@@ -497,67 +507,67 @@ namespace GalCert
 namespace Cfg
 variable {m : ℕ} [NeZero m] {C : Cfg m}
 
-theorem zone_sound (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j) :
-    ∀ f ∈ (C.reg r).tests, f.2.2 ≤ f.1 * (C.dec r b k j).1 + f.2.1 * (C.dec r b k j).2.1 := by
-  obtain ⟨hr, hb, hk1, hj1⟩ := hv
+lemma zone_sound (hc : C.ck = true) {r b k j : ℕ} (η : C.OK r b k j) :
+    ∀ f ∈ (C.rg r).tests, f.2.2 ≤ f.1 * (C.dec r b k j).1 + f.2.1 * (C.dec r b k j).2.1 := by
+  obtain ⟨ι, θ, κ, μ⟩ := η
   have F := facts C hc
-  obtain ⟨hz, -, -, -, -, -, -⟩ := okBase_parts (F.base r hr b hb)
+  obtain ⟨hz, -, -, -, -, -, -⟩ := okBase_parts (F.base r ι b θ)
   intro f hf
   unfold okZone at hz
-  rw [List.all_eq_true] at hz
+  rw [lAll] at hz
   have h := hz f hf
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨h0, h1⟩, h2⟩ := h
-  have t1 : 0 ≤ (k : ℤ) * (f.1 * (C.reg r).Tx + f.2.1 * (C.reg r).Ty) := by
-    rcases h1 with h1 | h1
-    · rcases hk1 with h | h
+  simp only [bAnd, bOr, decT] at h
+  obtain ⟨⟨h0, γ⟩, δ⟩ := h
+  have t1 : 0 ≤ (k : ℤ) * (f.1 * (C.rg r).Tx + f.2.1 * (C.rg r).Ty) := by
+    rcases γ with γ | γ
+    · rcases κ with h | h
       · omega
       · simp [h]
-    · exact mul_nonneg (by positivity) h1
-  have t2 : 0 ≤ (j : ℤ) * (f.1 * (C.reg r).Ux + f.2.1 * (C.reg r).Uy) := by
-    rcases h2 with h2 | h2
-    · rcases hj1 with h | h
+    · exact mul_nonneg (by positivity) γ
+  have t2 : 0 ≤ (j : ℤ) * (f.1 * (C.rg r).Ux + f.2.1 * (C.rg r).Uy) := by
+    rcases δ with δ | δ
+    · rcases μ with h | h
       · omega
       · simp [h]
-    · exact mul_nonneg (by positivity) h2
+    · exact mul_nonneg (by positivity) δ
   unfold dec
   linarith
 
-theorem cert_sum (x y : ℤ) (l : List (Bool × ℕ × ℕ)) (tf : Bool → ℕ → ℤ × ℤ × ℤ)
+lemma cert_sum (x y : ℤ) (l : List (Bool × ℕ × ℕ)) (tf : Bool → ℕ → ℤ × ℤ × ℤ)
     (h : ∀ t ∈ l, (tf t.1 t.2.1).2.2 ≤ (tf t.1 t.2.1).1 * x + (tf t.1 t.2.1).2.1 * y) :
-    (l.map (fun t => (t.2.2 : ℤ) * (tf t.1 t.2.1).2.2)).sum ≤
-      x * (l.map (fun t => (t.2.2 : ℤ) * (tf t.1 t.2.1).1)).sum +
-      y * (l.map (fun t => (t.2.2 : ℤ) * (tf t.1 t.2.1).2.1)).sum := by
+    (l.map (λ t ↦ (t.2.2 : ℤ) * (tf t.1 t.2.1).2.2)).sum ≤
+      x * (l.map (λ t ↦ (t.2.2 : ℤ) * (tf t.1 t.2.1).1)).sum +
+      y * (l.map (λ t ↦ (t.2.2 : ℤ) * (tf t.1 t.2.1).2.1)).sum := by
   induction l with
   | nil => simp
   | cons a l ih =>
-    simp only [List.map_cons, List.sum_cons]
+    simp only [lCons, sumC]
     have ha := h a (List.mem_cons_self ..)
-    have hl := ih (fun t ht => h t (List.mem_cons_of_mem _ ht))
+    have hl := ih (λ t ht ↦ h t (List.mem_cons_of_mem _ ht))
     have : (a.2.2 : ℤ) * (tf a.1 a.2.1).2.2 ≤ (a.2.2 : ℤ) * ((tf a.1 a.2.1).1 * x + (tf a.1 a.2.1).2.1 * y) :=
       mul_le_mul_of_nonneg_left ha (by positivity)
     nlinarith [this, hl]
 
-theorem getD_test {l : List (ℤ × ℤ × ℤ)} {x y : ℤ}
+lemma getD_test {l : List (ℤ × ℤ × ℤ)} {x y : ℤ}
     (h : ∀ f ∈ l, f.2.2 ≤ f.1 * x + f.2.1 * y) (i : ℕ) :
     (l.getD i (0, 0, 0)).2.2 ≤ (l.getD i (0, 0, 0)).1 * x + (l.getD i (0, 0, 0)).2.1 * y := by
   rcases lt_or_ge i l.length with hi | hi
-  · rw [List.getD_eq_getElem _ _ hi]; exact h _ (List.getElem_mem hi)
-  · rw [List.getD_eq_default _ _ hi]; simp
+  · rw [getE _ _ hi]; exact h _ (elemIn hi)
+  · rw [getD0 _ _ hi]; simp
 
-theorem no_two_zones (hc : C.check = true) {r1 r2 : ℕ} (h1 : r1 < C.regs.length)
-    (h2 : r2 < C.regs.length) (hne : r1 ≠ r2) (x y : ℤ)
-    (z1 : ∀ f ∈ (C.reg r1).tests, f.2.2 ≤ f.1 * x + f.2.1 * y)
-    (z2 : ∀ f ∈ (C.reg r2).tests, f.2.2 ≤ f.1 * x + f.2.1 * y) : False := by
+lemma zones_lt (hc : C.ck = true) {ε ζ : ℕ} (γ : ε < C.rs.length)
+    (δ : ζ < C.rs.length) (hne : ¬ ε ≤ ζ) (x y : ℤ)
+    (z1 : ∀ f ∈ (C.rg ε).tests, f.2.2 ≤ f.1 * x + f.2.1 * y)
+    (z2 : ∀ f ∈ (C.rg ζ).tests, f.2.2 ≤ f.1 * x + f.2.1 * y) : False := by
   have F := facts C hc
-  have hh := F.cert r1 h1 r2 h2 hne
+  have hh := F.cert ε γ ζ δ hne
   unfold hasCert okCert at hh
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hh
+  simp only [bAnd, decT] at hh
   obtain ⟨⟨s1, s2⟩, s3⟩ := hh
-  set c2 := (C.certs.getD r1 []).getD r2 []
-  have := cert_sum x y c2 (fun s i => C.testOf r1 s r2 i) (by
+  set c2 := (C.csL.getD ε []).getD ζ []
+  have := cert_sum x y c2 (λ s i ↦ C.toT ε s ζ i) (by
     intro t _
-    unfold testOf
+    unfold toT
     split_ifs
     · exact getD_test z2 _
     · exact getD_test z1 _)
@@ -565,8 +575,16 @@ theorem no_two_zones (hc : C.check = true) {r1 r2 : ℕ} (h1 : r1 < C.regs.lengt
   rw [s1, s2] at this
   linarith
 
-theorem coord_unique {a a' c M : ℤ} {k k' : ℕ} (hM : 0 < M) (ha : c ≤ a) (ha' : a < c + M)
-    (hb : c ≤ a') (hb' : a' < c + M) (h : a + k * M = a' + k' * M) : k = k' := by
+lemma no_two_zones (hc : C.ck = true) {ε ζ : ℕ} (γ : ε < C.rs.length)
+    (δ : ζ < C.rs.length) (hne : ε ≠ ζ) (x y : ℤ)
+    (z1 : ∀ f ∈ (C.rg ε).tests, f.2.2 ≤ f.1 * x + f.2.1 * y)
+    (z2 : ∀ f ∈ (C.rg ζ).tests, f.2.2 ≤ f.1 * x + f.2.1 * y) : False := by
+  rcases Nat.lt_or_gt_of_ne hne with h | h
+  · exact zones_lt (C := C) hc δ γ (not_le.mpr h) x y z2 z1
+  · exact zones_lt (C := C) hc γ δ (not_le.mpr h) x y z1 z2
+
+lemma coord_unique {a a' c M : ℤ} {k k' : ℕ} (hM : 0 < M) (ha : c ≤ a) (ha' : a < c + M)
+    (θ : c ≤ a') (θ' : a' < c + M) (h : a + k * M = a' + k' * M) : k = k' := by
   by_contra hne
   rcases Nat.lt_or_gt_of_ne hne with hl | hl
   · have : (k : ℤ) + 1 ≤ k' := by exact_mod_cast hl
@@ -574,125 +592,109 @@ theorem coord_unique {a a' c M : ℤ} {k k' : ℕ} (hM : 0 < M) (ha : c ≤ a) (
   · have : (k' : ℤ) + 1 ≤ k := by exact_mod_cast hl
     nlinarith
 
-theorem distinct_idx (hc : C.check = true) {r b b2 : ℕ} (hr : r < C.regs.length)
-    (hb : b < (C.reg r).bases.length) (hb2 : b2 < (C.reg r).bases.length)
-    (hx : (C.bas r b2).x = (C.bas r b).x) (hy : (C.bas r b2).y = (C.bas r b).y)
-    (hi : (C.bas r b2).i = (C.bas r b).i) : b2 = b := by
-  have hp := sortedB_pairwise _ ((facts C hc).sorted r hr)
+lemma distinct_idx (hc : C.ck = true) {r b b2 : ℕ} (ι : r < C.rs.length)
+    (θ : b < (C.rg r).bv.length) (hb2 : b2 < (C.rg r).bv.length)
+    (hx : (C.bs r b2).x = (C.bs r b).x) (hy : (C.bs r b2).y = (C.bs r b).y)
+    (hi : (C.bs r b2).i = (C.bs r b).i) : b2 = b := by
+  have hp := sortedB_pairwise _ ((facts C hc).sorted r ι)
   rw [List.pairwise_iff_getElem] at hp
-  unfold bas at hx hy hi
-  rw [List.getD_eq_getElem _ _ hb, List.getD_eq_getElem _ _ hb2] at hx hy hi
+  unfold bs at hx hy hi
+  rw [getE _ _ θ, getE _ _ hb2] at hx hy hi
   rcases Nat.lt_trichotomy b2 b with h | h | h
-  · exact (blt_ne (hp b2 b hb2 hb h) hx hy hi).elim
+  · exact (blt_ne (hp b2 b hb2 θ h) hx hy hi).elim
   · exact h
-  · exact (blt_ne (hp b b2 hb hb2 h) hx.symm hy.symm hi.symm).elim
+  · exact (blt_ne (hp b b2 θ hb2 h) hx.symm hy.symm hi.symm).elim
 
-theorem dec_inj (hc : C.check = true) {r b k j r' b' k' j' : ℕ} (hv : C.Valid r b k j)
-    (hv' : C.Valid r' b' k' j') (h : C.dec r b k j = C.dec r' b' k' j') :
+lemma dec_inj (hc : C.ck = true) {r b k j r' b' k' j' : ℕ} (η : C.OK r b k j)
+    (η' : C.OK r' b' k' j') (h : C.dec r b k j = C.dec r' b' k' j') :
     r = r' ∧ b = b' ∧ k = k' ∧ j = j' := by
   have F := facts C hc
-  by_cases hr : r = r'
-  · subst hr
+  by_cases ι : r = r'
+  · subst ι
     refine ⟨rfl, ?_⟩
-    obtain ⟨hr, hb, hk1, hj1⟩ := hv
-    obtain ⟨-, hb', hk1', hj1'⟩ := hv'
-    obtain ⟨-, hco, hK, -, -, -, -⟩ := okBase_parts (F.base r hr b hb)
-    obtain ⟨-, hco', -, -, -, -, -⟩ := okBase_parts (F.base r hr b' hb')
-    have hrc := F.reg r hr
+    obtain ⟨ι, θ, κ, μ⟩ := η
+    obtain ⟨-, θ', κ', μ'⟩ := η'
+    obtain ⟨-, hco, hK, -, -, -, -⟩ := okBase_parts (F.base r ι b θ)
+    obtain ⟨-, hco', -, -, -, -, -⟩ := okBase_parts (F.base r ι b' θ')
+    have hrc := F.rg r ι
     unfold okRegCoord at hrc
     unfold okCoord at hco hco'
-    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hrc hco hco'
+    simp only [bAnd, bOr, decT] at hrc hco hco'
     unfold dec at h
-    simp only [Prod.mk.injEq] at h
+    simp only [pairEq] at h
     obtain ⟨hx, hy, hi⟩ := h
     have hkk : k = k' := by
       rcases hrc.1 with h0 | ⟨hM, hT⟩
-      · rcases hk1 with h | h
-        · omega
-        · rcases hk1' with h' | h'
-          · omega
-          · omega
+      · omega
       · rcases hco.1 with h0 | ⟨p1, p2⟩
         · omega
         rcases hco'.1 with h0 | ⟨q1, q2⟩
         · omega
-        have hU : (j : ℤ) * ((C.reg r).px * (C.reg r).Ux + (C.reg r).py * (C.reg r).Uy) =
-            (j' : ℤ) * ((C.reg r).px * (C.reg r).Ux + (C.reg r).py * (C.reg r).Uy) := by
-          rcases hrc.2 with h2 | ⟨⟨⟨hU0, -⟩, -⟩, -⟩
-          · rcases hj1 with h | h
-            · omega
-            rcases hj1' with h' | h'
-            · omega
-            simp [h, h']
+        have hU : (j : ℤ) * ((C.rg r).px * (C.rg r).Ux + (C.rg r).py * (C.rg r).Uy) =
+            (j' : ℤ) * ((C.rg r).px * (C.rg r).Ux + (C.rg r).py * (C.rg r).Uy) := by
+          rcases hrc.2 with δ | ⟨⟨⟨hU0, -⟩, -⟩, -⟩
+          · rw [show j = j' by omega]
           · rw [hU0]; simp
         refine coord_unique hM p1 p2 q1 q2 ?_
         rw [← hT]
-        have := congrArg (fun z => (C.reg r).px * z) hx
-        have h2 := congrArg (fun z => (C.reg r).py * z) hy
-        linear_combination this + h2 - hU
+        linear_combination (C.rg r).px * hx + (C.rg r).py * hy - hU
     subst hkk
     have hjj : j = j' := by
       rcases hrc.2 with h0 | ⟨⟨⟨hU0, hM⟩, hQ⟩, hT0⟩
-      · rcases hj1 with h | h
-        · omega
-        · rcases hj1' with h' | h'
-          · omega
-          · omega
+      · omega
       · rcases hco.2 with h0 | ⟨p1, p2⟩
         · omega
         rcases hco'.2 with h0 | ⟨q1, q2⟩
         · omega
         refine coord_unique hM p1 p2 q1 q2 ?_
         rw [← hQ]
-        have := congrArg (fun z => (C.reg r).qx * z) hx
-        have h2 := congrArg (fun z => (C.reg r).qy * z) hy
-        linear_combination this + h2 - (k : ℤ) * hT0 + (k : ℤ) * hT0
+        linear_combination (C.rg r).qx * hx + (C.rg r).qy * hy
     subst hjj
     refine ⟨?_, rfl, rfl⟩
-    exact (distinct_idx hc hr hb hb' (by linarith) (by linarith) hi.symm).symm
+    exact (distinct_idx hc ι θ θ' (by linarith) (by linarith) hi.symm).symm
   · exfalso
-    have z1 := zone_sound hc hv
-    have z2 := zone_sound hc hv'
+    have z1 := zone_sound hc η
+    have z2 := zone_sound hc η'
     rw [← h] at z2
-    exact no_two_zones hc hv.1 hv'.1 hr _ _ z1 z2
+    exact no_two_zones hc η.1 η'.1 ι _ _ z1 z2
 
-theorem cost_parts {L : ℕ} {R : Region m} (h : okCost L R = true) :
-    (R.kind = 0 ∨ (0 < R.lT ∧ L % R.lT = 0)) ∧
-    (R.kind ≤ 1 ∨ (0 < R.lU ∧ 0 < R.al ∧ 0 < R.be ∧ R.al * R.lT = R.be * R.lU ∧
+lemma cost_parts {L : ℕ} {R : Region m} (h : okCost L R = true) :
+    (R.kd = 0 ∨ (0 < R.lT ∧ L % R.lT = 0)) ∧
+    (R.kd ≤ 1 ∨ (0 < R.lU ∧ 0 < R.al ∧ 0 < R.be ∧ R.al * R.lT = R.be * R.lU ∧
       L % (R.al * R.lT) = 0)) := by
   unfold okCost at h
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+  simp only [bAnd, bOr, decT] at h
   tauto
 
-theorem cost_of (hc : C.check = true) (r : ℕ) : okCost C.L (C.reg r) = true := by
-  rcases Nat.lt_or_ge r C.regs.length with h | h
+lemma cost_of (hc : C.ck = true) (r : ℕ) : okCost C.L (C.rg r) = true := by
+  rcases ltGe r C.rs.length with h | h
   · exact (facts C hc).cost r h
-  · have e : C.reg r = Region.dflt := by unfold reg; exact List.getD_eq_default _ _ h
+  · have e : C.rg r = Region.dflt := by unfold rg; exact getD0 _ _ h
     rw [e]
     simp [okCost, Region.dflt]
 
-theorem val_zero (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j)
+lemma val_zero (hc : C.ck = true) {r b k j : ℕ} (η : C.OK r b k j)
     (h0 : C.val r b k j = 0) : C.dec r b k j = C.x0 := by
   have F := facts C hc
-  obtain ⟨hr, hb, hk1, hj1⟩ := hv
-  obtain ⟨-, -, -, hz, -, -, -⟩ := okBase_parts (F.base r hr b hb)
+  obtain ⟨ι, θ, κ, μ⟩ := η
+  obtain ⟨-, -, -, hz, -, -, -⟩ := okBase_parts (F.base r ι b θ)
   obtain ⟨c1, c2⟩ := cost_parts (cost_of hc r)
   unfold val at h0
-  have hv0 : (C.bas r b).v = 0 := by omega
+  have hv0 : (C.bs r b).v = 0 := by omega
   have hk : k = 0 := by
-    rcases hk1 with h | h
+    rcases κ with h | h
     · rcases c1 with h' | ⟨h', -⟩
       · omega
-      · have e : (C.reg r).lT * k = 0 := by omega
+      · have e : (C.rg r).lT * k = 0 := by omega
         rcases Nat.mul_eq_zero.mp e with h'' | h''
         · omega
         · exact h''
     · exact h
   have hj : j = 0 := by
-    rcases hj1 with h | h
+    rcases μ with h | h
     · rcases c2 with h' | ⟨h', -⟩
       · omega
-      · have e : (C.reg r).lU * j = 0 := by omega
+      · have e : (C.rg r).lU * j = 0 := by omega
         rcases Nat.mul_eq_zero.mp e with h'' | h''
         · omega
         · exact h''
@@ -700,47 +702,47 @@ theorem val_zero (hc : C.check = true) {r b k j : ℕ} (hv : C.Valid r b k j)
   subst hk hj
   exact hz hv0
 
-theorem mem_nbrs {adj : Fin m → List (ℤ × ℤ × Fin m)} {x y : ℤ × ℤ × Fin m} :
+lemma mem_nbrs {adj : Fin m → List (ℤ × ℤ × Fin m)} {x y : ℤ × ℤ × Fin m} :
     y ∈ nbrs adj x ↔ ∃ e < (adj x.2.2).length, y = sh x ((adj x.2.2).getD e edflt) := by
   unfold nbrs sh
-  rw [List.mem_toFinset, List.mem_map]
+  rw [inFS, inMap]
   constructor
   · rintro ⟨d, hd, rfl⟩
     obtain ⟨e, he, rfl⟩ := List.getElem_of_mem hd
-    exact ⟨e, he, by rw [List.getD_eq_getElem _ _ he]⟩
+    exact ⟨e, he, by rw [getE _ _ he]⟩
   · rintro ⟨e, he, rfl⟩
-    exact ⟨_, by rw [List.getD_eq_getElem _ _ he]; exact List.getElem_mem he, rfl⟩
+    exact ⟨_, by rw [getE _ _ he]; exact elemIn he, rfl⟩
 
-theorem ball_iff (hc : C.check = true) (n : ℕ) (x : ℤ × ℤ × Fin m) :
-    x ∈ ball C.adj C.x0 n ↔ ∃ r b k j, C.Valid r b k j ∧ C.val r b k j ≤ n ∧ C.dec r b k j = x := by
+lemma ball_iff (hc : C.ck = true) (n : ℕ) (x : ℤ × ℤ × Fin m) :
+    x ∈ ball C.adj C.x0 n ↔ ∃ r b k j, C.OK r b k j ∧ C.val r b k j ≤ n ∧ C.dec r b k j = x := by
   have F := facts C hc
   induction n generalizing x with
   | zero =>
-    simp only [ball, Finset.mem_singleton, Nat.le_zero]
+    simp only [ball, Finset.mem_singleton, leZ]
     constructor
     · rintro rfl
       refine ⟨C.r0, C.b0, 0, 0, ⟨F.r0, F.b0, Or.inr rfl, Or.inr rfl⟩, ?_, F.d0⟩
       unfold val; rw [F.v0]; simp
-    · rintro ⟨r, b, k, j, hv, h0, rfl⟩
-      exact val_zero hc hv h0
+    · rintro ⟨r, b, k, j, η, h0, rfl⟩
+      exact val_zero hc η h0
   | succ n ih =>
-    simp only [ball, Finset.mem_union, Finset.mem_biUnion]
+    simp only [ball, inU, inBU]
     constructor
     · rintro (h | ⟨z, hz, hxz⟩)
-      · obtain ⟨r, b, k, j, hv, hle, hd⟩ := (ih x).mp h
-        exact ⟨r, b, k, j, hv, by omega, hd⟩
-      · obtain ⟨r, b, k, j, hv, hle, rfl⟩ := (ih z).mp hz
+      · obtain ⟨r, b, k, j, η, hle, hd⟩ := (ih x).mp h
+        exact ⟨r, b, k, j, η, by omega, hd⟩
+      · obtain ⟨r, b, k, j, η, hle, rfl⟩ := (ih z).mp hz
         obtain ⟨e, he, rfl⟩ := mem_nbrs.mp hxz
-        have he' : e < (C.adj (C.bas r b).i).length := he
-        obtain ⟨r', b', k', j', hv', hd', hval⟩ := out_sound hc hv he'
-        exact ⟨r', b', k', j', hv', by omega, hd'⟩
-    · rintro ⟨r, b, k, j, hv, hle, rfl⟩
-      rcases Nat.lt_or_ge n (C.val r b k j) with hlt | hge
+        have he' : e < (C.adj (C.bs r b).i).length := he
+        obtain ⟨r', b', k', j', η', hd', hval⟩ := out_sound hc η he'
+        exact ⟨r', b', k', j', η', by omega, hd'⟩
+    · rintro ⟨r, b, k, j, η, hle, rfl⟩
+      rcases ltGe n (C.val r b k j) with hlt | hge
       · right
-        obtain ⟨r', b', k', j', hv', hval, hmem⟩ := pred_sound hc hv (by omega)
-        exact ⟨C.dec r' b' k' j', (ih _).mpr ⟨r', b', k', j', hv', by omega, rfl⟩, hmem⟩
+        obtain ⟨r', b', k', j', η', hval, hmem⟩ := pred_sound hc η (by omega)
+        exact ⟨C.dec r' b' k' j', (ih _).mpr ⟨r', b', k', j', η', by omega, rfl⟩, hmem⟩
       · left
-        exact (ih _).mpr ⟨r, b, k, j, hv, hge, rfl⟩
+        exact (ih _).mpr ⟨r, b, k, j, η, hge, rfl⟩
 
 end Cfg
 end GalCert
@@ -753,78 +755,78 @@ def gcnt (M w n : ℕ) : ℕ := if w ≤ n ∧ M ∣ (n - w) then (n - w) / M + 
 
 /-- The number of codes of value `n` with base `B` in region `R`. -/
 def pcB (R : Region m) (B : Base m) (n : ℕ) : ℕ :=
-  if R.kind = 0 then (if B.v = n then 1 else 0)
-  else if R.kind = 1 then
+  if R.kd = 0 then (if B.v = n then 1 else 0)
+  else if R.kd = 1 then
     (if B.v ≤ n ∧ R.lT ∣ (n - B.v) then 1 else 0)
-  else ((List.range R.al).map (fun ρ => ((List.range R.be).map (fun σ =>
+  else ((lr R.al).map (λ ρ ↦ ((lr R.be).map (λ σ ↦
     gcnt (R.al * R.lT) (B.v + R.lT * ρ + R.lU * σ) n)).sum)).sum
 
-def pcard (C : Cfg m) (r b n : ℕ) : ℕ := pcB (C.reg r) (C.bas r b) n
+def pCd (C : Cfg m) (r b n : ℕ) : ℕ := pcB (C.rg r) (C.bs r b) n
 
 def A (C : Cfg m) (n : ℕ) : ℕ :=
-  ((List.range C.regs.length).map (fun r =>
-    ((List.range (C.reg r).bases.length).map (fun b => C.pcard r b n)).sum)).sum
+  ((lr C.rs.length).map (λ r ↦
+    ((lr (C.rg r).bv.length).map (λ b ↦ C.pCd r b n)).sum)).sum
 
 /-- The same count, by a single pass over the data. -/
 def Af (C : Cfg m) (n : ℕ) : ℕ :=
-  (C.regs.map (fun R => (R.bases.map (fun B => pcB R B n)).sum)).sum
+  (C.rs.map (λ R ↦ (R.bv.map (λ B ↦ pcB R B n)).sum)).sum
 
-theorem map_range_getD {α β : Type} (l : List α) (d : α) (f : α → β) :
-    (List.range l.length).map (fun i => f (l.getD i d)) = l.map f := by
+lemma map_range_getD {α β : Type} (l : List α) (d : α) (f : α → β) :
+    (lr l.length).map (λ i ↦ f (l.getD i d)) = l.map f := by
   apply List.ext_getElem
   · simp
-  · intro i h1 h2
-    have h3 : i < l.length := by simpa using h2
+  · intro i γ δ
+    have h3 : i < l.length := by simpa using δ
     simp only [List.getElem_map, List.getElem_range]
-    rw [List.getD_eq_getElem _ _ h3]
+    rw [getE _ _ h3]
 
-theorem Af_eq (C : Cfg m) (n : ℕ) : C.Af n = C.A n := by
-  unfold Af A pcard bas reg
-  rw [← map_range_getD C.regs Region.dflt]
+lemma Af_eq (C : Cfg m) (n : ℕ) : C.Af n = C.A n := by
+  unfold Af A pCd bs rg
+  rw [← map_range_getD C.rs Region.dflt]
   congr 1
-  apply List.map_congr_left
+  apply lMap
   intro r _
   try dsimp only
-  rw [← map_range_getD (C.regs.getD r Region.dflt).bases Base.dflt]
+  rw [← map_range_getD (C.rs.getD r Region.dflt).bv Base.dflt]
 
 /-- Codes `(r, b, al * p + ρ, be * q + σ)` of value `n`, for one residue pair `(ρ, σ)`. -/
 def sub (C : Cfg m) (r b n ρ σ : ℕ) : Finset (ℕ × ℕ × ℕ × ℕ) :=
-  if (C.bas r b).v + (C.reg r).lT * ρ + (C.reg r).lU * σ ≤ n ∧
-      (C.reg r).al * (C.reg r).lT ∣ (n - ((C.bas r b).v + (C.reg r).lT * ρ + (C.reg r).lU * σ)) then
-    (Finset.HasAntidiagonal.antidiagonal ((n - ((C.bas r b).v + (C.reg r).lT * ρ + (C.reg r).lU * σ)) /
-      ((C.reg r).al * (C.reg r).lT)) : Finset (ℕ × ℕ)).image
-      (fun p => (r, b, (C.reg r).al * p.1 + ρ, (C.reg r).be * p.2 + σ))
+  if (C.bs r b).v + (C.rg r).lT * ρ + (C.rg r).lU * σ ≤ n ∧
+      (C.rg r).al * (C.rg r).lT ∣ (n - ((C.bs r b).v + (C.rg r).lT * ρ + (C.rg r).lU * σ)) then
+    (Finset.HasAntidiagonal.antidiagonal ((n - ((C.bs r b).v + (C.rg r).lT * ρ + (C.rg r).lU * σ)) /
+      ((C.rg r).al * (C.rg r).lT)) : Finset (ℕ × ℕ)).image
+      (λ p ↦ (r, b, (C.rg r).al * p.1 + ρ, (C.rg r).be * p.2 + σ))
   else ∅
 
 def piece (C : Cfg m) (r b n : ℕ) : Finset (ℕ × ℕ × ℕ × ℕ) :=
-  if (C.reg r).kind = 0 then (if (C.bas r b).v = n then {(r, b, 0, 0)} else ∅)
-  else if (C.reg r).kind = 1 then
-    (if (C.bas r b).v ≤ n ∧ (C.reg r).lT ∣ (n - (C.bas r b).v) then
-      {(r, b, (n - (C.bas r b).v) / (C.reg r).lT, 0)} else ∅)
-  else (Finset.range (C.reg r).al).biUnion fun ρ => (Finset.range (C.reg r).be).biUnion fun σ =>
+  if (C.rg r).kd = 0 then (if (C.bs r b).v = n then {(r, b, 0, 0)} else ∅)
+  else if (C.rg r).kd = 1 then
+    (if (C.bs r b).v ≤ n ∧ (C.rg r).lT ∣ (n - (C.bs r b).v) then
+      {(r, b, (n - (C.bs r b).v) / (C.rg r).lT, 0)} else ∅)
+  else (fr (C.rg r).al).biUnion λ ρ ↦ (fr (C.rg r).be).biUnion λ σ ↦
     C.sub r b n ρ σ
 
 def Sph (C : Cfg m) (n : ℕ) : Finset (ℕ × ℕ × ℕ × ℕ) :=
-  (Finset.range C.regs.length).biUnion fun r =>
-    (Finset.range (C.reg r).bases.length).biUnion fun b => C.piece r b n
+  (fr C.rs.length).biUnion λ r ↦
+    (fr (C.rg r).bv.length).biUnion λ b ↦ C.piece r b n
 
 /-- The largest value `v + lT ρ + lU σ` of a residue class start. -/
 def vtop (C : Cfg m) (r b : ℕ) : ℕ :=
-  if (C.reg r).kind ≤ 1 then (C.bas r b).v
-  else (C.bas r b).v + (C.reg r).lT * ((C.reg r).al - 1) + (C.reg r).lU * ((C.reg r).be - 1)
+  if (C.rg r).kd ≤ 1 then (C.bs r b).v
+  else (C.bs r b).v + (C.rg r).lT * ((C.rg r).al - 1) + (C.rg r).lU * ((C.rg r).be - 1)
 
 variable {C : Cfg m}
 
-theorem val_iff {v L s n : ℕ} (hL : 0 < L) :
+lemma val_iff {v L s n : ℕ} (hL : 0 < L) :
     v + L * s = n ↔ v ≤ n ∧ L ∣ (n - v) ∧ s = (n - v) / L := by
   constructor
   · rintro rfl
     refine ⟨by omega, ⟨s, by omega⟩, ?_⟩
     rw [show v + L * s - v = L * s by omega, Nat.mul_div_cancel_left _ hL]
-  · rintro ⟨h1, h2, rfl⟩
-    rw [Nat.mul_div_cancel' h2]; omega
+  · rintro ⟨γ, δ, rfl⟩
+    rw [Nat.mul_div_cancel' δ]; omega
 
-theorem split_val {lT lU al be v k j : ℕ} (hM : al * lT = be * lU) :
+lemma split_val {lT lU al be v k j : ℕ} (hM : al * lT = be * lU) :
     v + lT * k + lU * j = (v + lT * (k % al) + lU * (j % be)) + al * lT * (k / al + j / be) := by
   have e1 : lT * k = lT * (k % al) + al * lT * (k / al) := by
     conv_lhs => rw [← Nat.mod_add_div k al]
@@ -834,132 +836,96 @@ theorem split_val {lT lU al be v k j : ℕ} (hM : al * lT = be * lU) :
     rw [hM]; ring
   rw [e1, e2]; ring
 
-theorem arith_fwd {v lT lU al be ρ σ p1 p2 n : ℕ} (hM : al * lT = be * lU) (hMp : 0 < al * lT)
+lemma arith_fwd {v lT lU al be ρ σ p1 p2 n : ℕ} (hM : al * lT = be * lU) (hMp : 0 < al * lT)
     (hw : v + lT * ρ + lU * σ ≤ n ∧ al * lT ∣ n - (v + lT * ρ + lU * σ))
     (hp : p1 + p2 = (n - (v + lT * ρ + lU * σ)) / (al * lT)) :
     v + lT * (al * p1 + ρ) + lU * (be * p2 + σ) = n := by
-  have h2 : lU * (be * p2) = al * lT * p2 := by rw [hM]; ring
+  have δ : lU * (be * p2) = al * lT * p2 := by rw [hM]; ring
   have e : v + lT * (al * p1 + ρ) + lU * (be * p2 + σ) =
       (v + lT * ρ + lU * σ) + al * lT * (p1 + p2) := by
     calc v + lT * (al * p1 + ρ) + lU * (be * p2 + σ)
         = (v + lT * ρ + lU * σ) + al * lT * p1 + lU * (be * p2) := by ring
-      _ = (v + lT * ρ + lU * σ) + al * lT * (p1 + p2) := by rw [h2]; ring
+      _ = (v + lT * ρ + lU * σ) + al * lT * (p1 + p2) := by rw [δ]; ring
   rw [e]
   exact (val_iff hMp).mpr ⟨hw.1, hw.2, hp⟩
 
-theorem kind2_facts (hc : C.check = true) {r : ℕ} (h0 : ¬ (C.reg r).kind = 0) (h1 : ¬ (C.reg r).kind = 1) :
-    0 < (C.reg r).lT ∧ 0 < (C.reg r).al ∧ 0 < (C.reg r).be ∧
-      (C.reg r).al * (C.reg r).lT = (C.reg r).be * (C.reg r).lU ∧ C.L % ((C.reg r).al * (C.reg r).lT) = 0 := by
+lemma kind2_facts (hc : C.ck = true) {r : ℕ} (h0 : ¬ (C.rg r).kd = 0) (γ : ¬ (C.rg r).kd = 1) :
+    0 < (C.rg r).lT ∧ 0 < (C.rg r).al ∧ 0 < (C.rg r).be ∧
+      (C.rg r).al * (C.rg r).lT = (C.rg r).be * (C.rg r).lU ∧ C.L % ((C.rg r).al * (C.rg r).lT) = 0 := by
   obtain ⟨c1, c2⟩ := cost_parts (cost_of hc r)
   rcases c1 with h | ⟨hT, -⟩
   · exact absurd h h0
-  rcases c2 with h | ⟨-, ha, hb, hM, hL⟩
+  rcases c2 with h | ⟨-, ha, θ, hM, hL⟩
   · omega
-  exact ⟨hT, ha, hb, hM, hL⟩
+  exact ⟨hT, ha, θ, hM, hL⟩
 
-theorem kind1_facts (hc : C.check = true) {r : ℕ} (h0 : ¬ (C.reg r).kind = 0) :
-    0 < (C.reg r).lT ∧ C.L % (C.reg r).lT = 0 := by
+lemma kind1_facts (hc : C.ck = true) {r : ℕ} (h0 : ¬ (C.rg r).kd = 0) :
+    0 < (C.rg r).lT ∧ C.L % (C.rg r).lT = 0 := by
   obtain ⟨c1, -⟩ := cost_parts (cost_of hc r)
   rcases c1 with h | h
   · exact absurd h h0
   · exact h
 
-theorem mem_piece (hc : C.check = true) {r b n r' b' k j : ℕ} :
-    (r', b', k, j) ∈ C.piece r b n ↔ r' = r ∧ b' = b ∧ (1 ≤ (C.reg r).kind ∨ k = 0) ∧
-      (2 ≤ (C.reg r).kind ∨ j = 0) ∧ C.val r b k j = n := by
+lemma mem_piece (hc : C.ck = true) {r b n r' b' k j : ℕ} :
+    (r', b', k, j) ∈ C.piece r b n ↔ r' = r ∧ b' = b ∧ (1 ≤ (C.rg r).kd ∨ k = 0) ∧
+      (2 ≤ (C.rg r).kd ∨ j = 0) ∧ C.val r b k j = n := by
   unfold piece val
-  by_cases h0 : (C.reg r).kind = 0
+  by_cases h0 : (C.rg r).kd = 0
   · rw [if_pos h0]
-    by_cases h1 : (C.bas r b).v = n
-    · rw [if_pos h1, Finset.mem_singleton]
-      simp only [Prod.mk.injEq]
-      constructor
-      · rintro ⟨rfl, rfl, rfl, rfl⟩
-        exact ⟨rfl, rfl, Or.inr rfl, Or.inr rfl, by simp [h1]⟩
-      · rintro ⟨rfl, rfl, hk, hj, hv⟩
-        have hk' : k = 0 := by omega
-        have hj' : j = 0 := by omega
-        exact ⟨rfl, rfl, hk', hj'⟩
-    · rw [if_neg h1]
-      simp only [Finset.notMem_empty, false_iff]
-      rintro ⟨rfl, rfl, hk, hj, hv⟩
-      have hk' : k = 0 := by omega
-      have hj' : j = 0 := by omega
-      subst hk' hj'
-      simp at hv
-      exact h1 hv
+    split <;> simp [h0] <;> grind
   rw [if_neg h0]
-  by_cases h2 : (C.reg r).kind = 1
+  by_cases δ : (C.rg r).kd = 1
   · obtain ⟨hT, -⟩ := kind1_facts hc h0
-    rw [if_pos h2]
-    by_cases h1 : (C.bas r b).v ≤ n ∧ (C.reg r).lT ∣ (n - (C.bas r b).v)
-    · rw [if_pos h1, Finset.mem_singleton]
-      simp only [Prod.mk.injEq]
-      constructor
-      · rintro ⟨rfl, rfl, rfl, rfl⟩
-        refine ⟨rfl, rfl, Or.inl (by omega), Or.inr rfl, ?_⟩
-        rw [mul_zero, add_zero]
-        exact (val_iff hT).mpr ⟨h1.1, h1.2, rfl⟩
-      · rintro ⟨rfl, rfl, hk, hj, hv⟩
-        have hj' : j = 0 := by omega
-        subst hj'
-        rw [mul_zero, add_zero] at hv
-        exact ⟨rfl, rfl, ((val_iff hT).mp hv).2.2, rfl⟩
-    · rw [if_neg h1]
-      simp only [Finset.notMem_empty, false_iff]
-      rintro ⟨rfl, rfl, -, hj, hv⟩
-      have hj' : j = 0 := by omega
-      subst hj'
-      rw [mul_zero, add_zero] at hv
-      have := (val_iff hT).mp hv
-      exact h1 ⟨this.1, this.2.1⟩
-  rw [if_neg h2]
-  obtain ⟨hT, hal, hbe, hM, -⟩ := kind2_facts hc h0 h2
-  have hMp : 0 < (C.reg r).al * (C.reg r).lT := Nat.mul_pos hal hT
-  simp only [Finset.mem_biUnion, Finset.mem_range]
+    rw [if_pos δ]
+    have e := @val_iff (C.bs r b).v (C.rg r).lT k n hT
+    split <;> simp [δ] <;> grind
+  rw [if_neg δ]
+  obtain ⟨hT, hal, hbe, hM, -⟩ := kind2_facts hc h0 δ
+  have hMp : 0 < (C.rg r).al * (C.rg r).lT := Nat.mul_pos hal hT
+  simp only [inBU, inFR]
   constructor
   · rintro ⟨ρ, hρ, σ, hσ, hmem⟩
     unfold sub at hmem
     split_ifs at hmem with hw
-    · rw [Finset.mem_image] at hmem
+    · rw [inIm] at hmem
       obtain ⟨⟨p1, p2⟩, hp, he⟩ := hmem
       rw [Finset.HasAntidiagonal.mem_antidiagonal] at hp
-      simp only [Prod.mk.injEq] at he
+      simp only [pairEq] at he
       obtain ⟨rfl, rfl, rfl, rfl⟩ := he
       exact ⟨rfl, rfl, Or.inl (by omega), Or.inl (by omega), arith_fwd hM hMp hw hp⟩
     · simp at hmem
-  · rintro ⟨h1, h2, -, -, hv⟩
-    rw [h1, h2]
-    refine ⟨k % (C.reg r).al, Nat.mod_lt _ hal, j % (C.reg r).be, Nat.mod_lt _ hbe, ?_⟩
-    rw [split_val hM] at hv
-    have hb := (val_iff hMp).mp hv
+  · rintro ⟨γ, δ, -, -, η⟩
+    rw [γ, δ]
+    refine ⟨k % (C.rg r).al, Nat.mod_lt _ hal, j % (C.rg r).be, Nat.mod_lt _ hbe, ?_⟩
+    rw [split_val hM] at η
+    have θ := (val_iff hMp).mp η
     unfold sub
-    rw [if_pos (And.intro hb.1 hb.2.1), Finset.mem_image]
-    refine ⟨(k / (C.reg r).al, j / (C.reg r).be), Finset.HasAntidiagonal.mem_antidiagonal.mpr hb.2.2, ?_⟩
+    rw [if_pos (And.intro θ.1 θ.2.1), inIm]
+    refine ⟨(k / (C.rg r).al, j / (C.rg r).be), Finset.HasAntidiagonal.mem_antidiagonal.mpr θ.2.2, ?_⟩
     simp only [Nat.div_add_mod]
 
-theorem mem_Sph (hc : C.check = true) {n r b k j : ℕ} :
-    (r, b, k, j) ∈ C.Sph n ↔ C.Valid r b k j ∧ C.val r b k j = n := by
-  unfold Sph Valid
-  simp only [Finset.mem_biUnion, Finset.mem_range]
+lemma mem_Sph (hc : C.ck = true) {n r b k j : ℕ} :
+    (r, b, k, j) ∈ C.Sph n ↔ C.OK r b k j ∧ C.val r b k j = n := by
+  unfold Sph OK
+  simp only [inBU, inFR]
   constructor
-  · rintro ⟨r', hr', b', hb', h⟩
-    obtain ⟨rfl, rfl, hk, hj, hv⟩ := (mem_piece hc).mp h
-    exact ⟨⟨hr', hb', hk, hj⟩, hv⟩
-  · rintro ⟨⟨hr, hb, hk, hj⟩, hv⟩
-    exact ⟨r, hr, b, hb, (mem_piece hc).mpr ⟨rfl, rfl, hk, hj, hv⟩⟩
+  · rintro ⟨r', ι', b', θ', h⟩
+    obtain ⟨rfl, rfl, hk, hj, η⟩ := (mem_piece hc).mp h
+    exact ⟨⟨ι', θ', hk, hj⟩, η⟩
+  · rintro ⟨⟨ι, θ, hk, hj⟩, η⟩
+    exact ⟨r, ι, b, θ, (mem_piece hc).mpr ⟨rfl, rfl, hk, hj, η⟩⟩
 
-theorem piece_fst (hc : C.check = true) {r b n : ℕ} {c : ℕ × ℕ × ℕ × ℕ} (h : c ∈ C.piece r b n) :
+lemma piece_fst (hc : C.ck = true) {r b n : ℕ} {c : ℕ × ℕ × ℕ × ℕ} (h : c ∈ C.piece r b n) :
     c.1 = r ∧ c.2.1 = b := by
   obtain ⟨r', b', k, j⟩ := c
   have := (mem_piece hc).mp h
   exact ⟨this.1, this.2.1⟩
 
-theorem mem_sub {r b n ρ σ : ℕ} {c : ℕ × ℕ × ℕ × ℕ} (hρ : ρ < (C.reg r).al) (hσ : σ < (C.reg r).be)
-    (h : c ∈ C.sub r b n ρ σ) : c.2.2.1 % (C.reg r).al = ρ ∧ c.2.2.2 % (C.reg r).be = σ := by
+lemma mem_sub {r b n ρ σ : ℕ} {c : ℕ × ℕ × ℕ × ℕ} (hρ : ρ < (C.rg r).al) (hσ : σ < (C.rg r).be)
+    (h : c ∈ C.sub r b n ρ σ) : c.2.2.1 % (C.rg r).al = ρ ∧ c.2.2.2 % (C.rg r).be = σ := by
   unfold sub at h
   split_ifs at h
-  · rw [Finset.mem_image] at h
+  · rw [inIm] at h
     obtain ⟨p, -, rfl⟩ := h
     simp only
     constructor
@@ -967,118 +933,118 @@ theorem mem_sub {r b n ρ σ : ℕ} {c : ℕ × ℕ × ℕ × ℕ} (hρ : ρ < (
     · rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hσ]
   · simp at h
 
-theorem card_sub {r b n ρ σ : ℕ} (hal : 0 < (C.reg r).al) (hbe : 0 < (C.reg r).be) :
-    (C.sub r b n ρ σ).card = gcnt ((C.reg r).al * (C.reg r).lT)
-      ((C.bas r b).v + (C.reg r).lT * ρ + (C.reg r).lU * σ) n := by
+lemma card_sub {r b n ρ σ : ℕ} (hal : 0 < (C.rg r).al) (hbe : 0 < (C.rg r).be) :
+    (C.sub r b n ρ σ).card = gcnt ((C.rg r).al * (C.rg r).lT)
+      ((C.bs r b).v + (C.rg r).lT * ρ + (C.rg r).lU * σ) n := by
   unfold sub gcnt
   split_ifs with hw
   · rw [Finset.card_image_of_injective]
     · simp
     · intro p q h
-      have h1 := congrArg (fun x : ℕ × ℕ × ℕ × ℕ => x.2.2.1) h
-      have h2 := congrArg (fun x : ℕ × ℕ × ℕ × ℕ => x.2.2.2) h
-      simp only at h1 h2
-      exact Prod.ext (Nat.eq_of_mul_eq_mul_left hal (Nat.add_right_cancel h1))
-        (Nat.eq_of_mul_eq_mul_left hbe (Nat.add_right_cancel h2))
+      have γ := congrArg (λ x : ℕ × ℕ × ℕ × ℕ => x.2.2.1) h
+      have δ := congrArg (λ x : ℕ × ℕ × ℕ × ℕ => x.2.2.2) h
+      simp only at γ δ
+      exact pExt (Nat.eq_of_mul_eq_mul_left hal (Nat.add_right_cancel γ))
+        (Nat.eq_of_mul_eq_mul_left hbe (Nat.add_right_cancel δ))
   · rfl
 
-theorem lsum_range (f : ℕ → ℕ) (n : ℕ) :
-    ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
+lemma lsum_range (f : ℕ → ℕ) (n : ℕ) :
+    ((lr n).map f).sum = ∑ i ∈ fr n, f i := by
   induction n with
   | zero => simp
   | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, Finset.sum_range_succ, ih]; simp
 
-theorem card_piece (hc : C.check = true) (r b n : ℕ) : (C.piece r b n).card = C.pcard r b n := by
-  unfold piece pcard pcB
-  by_cases h0 : (C.reg r).kind = 0
+lemma card_piece (hc : C.ck = true) (r b n : ℕ) : (C.piece r b n).card = C.pCd r b n := by
+  unfold piece pCd pcB
+  by_cases h0 : (C.rg r).kd = 0
   · rw [if_pos h0, if_pos h0]
     split_ifs <;> simp
   rw [if_neg h0, if_neg h0]
-  by_cases h2 : (C.reg r).kind = 1
-  · rw [if_pos h2, if_pos h2]
+  by_cases δ : (C.rg r).kd = 1
+  · rw [if_pos δ, if_pos δ]
     split_ifs <;> simp
-  rw [if_neg h2, if_neg h2]
-  obtain ⟨-, hal, hbe, -, -⟩ := kind2_facts hc h0 h2
-  rw [Finset.card_biUnion, lsum_range]
-  · apply Finset.sum_congr rfl
+  rw [if_neg δ, if_neg δ]
+  obtain ⟨-, hal, hbe, -, -⟩ := kind2_facts hc h0 δ
+  rw [cardBU, lsum_range]
+  · apply fsC rfl
     intro ρ hρ
-    rw [Finset.mem_range] at hρ
-    rw [Finset.card_biUnion, lsum_range]
-    · apply Finset.sum_congr rfl
+    rw [inFR] at hρ
+    rw [cardBU, lsum_range]
+    · apply fsC rfl
       intro σ _
       exact card_sub hal hbe
     · intro s1 hs1 s2 hs2 hne
-      rw [Function.onFun, Finset.disjoint_left]
-      intro c h1 h2
-      have hs1' : s1 < (C.reg r).be := by simpa using hs1
-      have hs2' : s2 < (C.reg r).be := by simpa using hs2
-      exact hne ((mem_sub hρ hs1' h1).2.symm.trans (mem_sub hρ hs2' h2).2)
-  · intro r1 hr1 r2 hr2 hne
-    rw [Function.onFun, Finset.disjoint_left]
-    intro c h1 h2
-    have hr1' : r1 < (C.reg r).al := by simpa using hr1
-    have hr2' : r2 < (C.reg r).al := by simpa using hr2
-    simp only [Finset.mem_biUnion, Finset.mem_range] at h1 h2
-    obtain ⟨s1, hs1, h1⟩ := h1
-    obtain ⟨s2, hs2, h2⟩ := h2
-    exact hne ((mem_sub hr1' hs1 h1).1.symm.trans (mem_sub hr2' hs2 h2).1)
+      rw [onF, disjL]
+      intro c γ δ
+      have hs1' : s1 < (C.rg r).be := by simpa using hs1
+      have hs2' : s2 < (C.rg r).be := by simpa using hs2
+      exact hne ((mem_sub hρ hs1' γ).2.symm.trans (mem_sub hρ hs2' δ).2)
+  · intro ε hr1 ζ hr2 hne
+    rw [onF, disjL]
+    intro c γ δ
+    have hr1' : ε < (C.rg r).al := by simpa using hr1
+    have hr2' : ζ < (C.rg r).al := by simpa using hr2
+    simp only [inBU, inFR] at γ δ
+    obtain ⟨s1, hs1, γ⟩ := γ
+    obtain ⟨s2, hs2, δ⟩ := δ
+    exact hne ((mem_sub hr1' hs1 γ).1.symm.trans (mem_sub hr2' hs2 δ).1)
 
-theorem card_Sph (hc : C.check = true) (n : ℕ) : (C.Sph n).card = C.A n := by
+lemma card_Sph (hc : C.ck = true) (n : ℕ) : (C.Sph n).card = C.A n := by
   unfold Sph A
-  rw [Finset.card_biUnion, lsum_range]
-  · apply Finset.sum_congr rfl
+  rw [cardBU, lsum_range]
+  · apply fsC rfl
     intro r _
-    rw [Finset.card_biUnion, lsum_range]
-    · apply Finset.sum_congr rfl
+    rw [cardBU, lsum_range]
+    · apply fsC rfl
       intro b _
       exact card_piece hc r b n
     · intro b1 _ b2 _ hne
-      rw [Function.onFun, Finset.disjoint_left]
-      intro c h1 h2
-      exact hne ((piece_fst hc h1).2.symm.trans (piece_fst hc h2).2)
-  · intro r1 _ r2 _ hne
-    rw [Function.onFun, Finset.disjoint_left]
-    intro c h1 h2
-    simp only [Finset.mem_biUnion] at h1 h2
-    obtain ⟨b1, -, h1⟩ := h1
-    obtain ⟨b2, -, h2⟩ := h2
-    exact hne ((piece_fst hc h1).1.symm.trans (piece_fst hc h2).1)
+      rw [onF, disjL]
+      intro c γ δ
+      exact hne ((piece_fst hc γ).2.symm.trans (piece_fst hc δ).2)
+  · intro ε _ ζ _ hne
+    rw [onF, disjL]
+    intro c γ δ
+    simp only [inBU] at γ δ
+    obtain ⟨b1, -, γ⟩ := γ
+    obtain ⟨b2, -, δ⟩ := δ
+    exact hne ((piece_fst hc γ).1.symm.trans (piece_fst hc δ).1)
 
-theorem ball_mono (n : ℕ) : ball C.adj C.x0 n ⊆ ball C.adj C.x0 (n + 1) := by
+lemma ball_mono (n : ℕ) : ball C.adj C.x0 n ⊆ ball C.adj C.x0 (n + 1) := by
   intro x hx
-  simp only [ball, Finset.mem_union]
+  simp only [ball, inU]
   exact Or.inl hx
 
-theorem sphere_eq (hc : C.check = true) (n : ℕ) :
+lemma sphere_eq (hc : C.ck = true) (n : ℕ) :
     ball C.adj C.x0 (n + 1) \ ball C.adj C.x0 n =
-      (C.Sph (n + 1)).image (fun c => C.dec c.1 c.2.1 c.2.2.1 c.2.2.2) := by
+      (C.Sph (n + 1)).image (λ c ↦ C.dec c.1 c.2.1 c.2.2.1 c.2.2.2) := by
   ext x
-  rw [Finset.mem_sdiff, Finset.mem_image, ball_iff hc, ball_iff hc]
+  rw [Finset.mem_sdiff, inIm, ball_iff hc, ball_iff hc]
   constructor
-  · rintro ⟨⟨r, b, k, j, hv, hle, rfl⟩, hn⟩
-    refine ⟨(r, b, k, j), (mem_Sph hc).mpr ⟨hv, ?_⟩, rfl⟩
+  · rintro ⟨⟨r, b, k, j, η, hle, rfl⟩, hn⟩
+    refine ⟨(r, b, k, j), (mem_Sph hc).mpr ⟨η, ?_⟩, rfl⟩
     by_contra hne
-    exact hn ⟨r, b, k, j, hv, by omega, rfl⟩
+    exact hn ⟨r, b, k, j, η, by omega, rfl⟩
   · rintro ⟨⟨r, b, k, j⟩, hc', rfl⟩
-    obtain ⟨hv, hval⟩ := (mem_Sph hc).mp hc'
-    refine ⟨⟨r, b, k, j, hv, hval.le, rfl⟩, ?_⟩
-    rintro ⟨r', b', k', j', hv', hle, hd⟩
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := dec_inj hc hv' hv hd
+    obtain ⟨η, hval⟩ := (mem_Sph hc).mp hc'
+    refine ⟨⟨r, b, k, j, η, hval.le, rfl⟩, ?_⟩
+    rintro ⟨r', b', k', j', η', hle, hd⟩
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := dec_inj hc η' η hd
     omega
 
-theorem card_step (hc : C.check = true) (n : ℕ) :
+lemma card_step (hc : C.ck = true) (n : ℕ) :
     ((ball C.adj C.x0 (n + 1)).card : ℤ) - (ball C.adj C.x0 n).card = C.A (n + 1) := by
-  have h1 := Finset.card_sdiff_add_card_eq_card (ball_mono (C := C) n)
-  have h2 : (ball C.adj C.x0 (n + 1) \ ball C.adj C.x0 n).card = C.A (n + 1) := by
+  have γ := Finset.card_sdiff_add_card_eq_card (ball_mono (C := C) n)
+  have δ : (ball C.adj C.x0 (n + 1) \ ball C.adj C.x0 n).card = C.A (n + 1) := by
     rw [sphere_eq hc, Finset.card_image_of_injOn, card_Sph hc]
-    rintro ⟨r, b, k, j⟩ h1 ⟨r', b', k', j'⟩ h2 hd
-    obtain ⟨hv, -⟩ := (mem_Sph hc).mp h1
-    obtain ⟨hv', -⟩ := (mem_Sph hc).mp h2
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := dec_inj hc hv hv' hd
+    rintro ⟨r, b, k, j⟩ γ ⟨r', b', k', j'⟩ δ hd
+    obtain ⟨η, -⟩ := (mem_Sph hc).mp γ
+    obtain ⟨η', -⟩ := (mem_Sph hc).mp δ
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := dec_inj hc η η' hd
     rfl
   omega
 
-theorem gcnt_rec {M w L n : ℕ} (hM : 0 < M) (hML : M ∣ L) (hw : w ≤ n) :
+lemma gcnt_rec {M w L n : ℕ} (hM : 0 < M) (hML : M ∣ L) (hw : w ≤ n) :
     gcnt M w (n + 2 * L) + gcnt M w n = 2 * gcnt M w (n + L) := by
   obtain ⟨c, rfl⟩ := hML
   unfold gcnt
@@ -1086,93 +1052,93 @@ theorem gcnt_rec {M w L n : ℕ} (hM : 0 < M) (hML : M ∣ L) (hw : w ≤ n) :
     rw [show M * (2 * c) = 2 * (M * c) by ring]; omega
   have e1 : n + M * c - w = (n - w) + M * c := by omega
   rw [e2, e1]
-  have d2 : M ∣ (n - w) + M * (2 * c) ↔ M ∣ (n - w) := Nat.dvd_add_left (Dvd.intro _ rfl)
-  have d1 : M ∣ (n - w) + M * c ↔ M ∣ (n - w) := Nat.dvd_add_left (Dvd.intro _ rfl)
+  have d2 : M ∣ (n - w) + M * (2 * c) ↔ M ∣ (n - w) := dvdL (Dvd.intro _ rfl)
+  have d1 : M ∣ (n - w) + M * c ↔ M ∣ (n - w) := dvdL (Dvd.intro _ rfl)
   have q2 : ((n - w) + M * (2 * c)) / M = (n - w) / M + 2 * c := Nat.add_mul_div_left _ _ hM
   have q1 : ((n - w) + M * c) / M = (n - w) / M + c := Nat.add_mul_div_left _ _ hM
   have t2 : w ≤ n + 2 * (M * c) := by omega
   have t1 : w ≤ n + M * c := by omega
-  simp only [d2, d1, q2, q1, t2, t1, hw, true_and]
+  simp only [d2, d1, q2, q1, t2, t1, hw, tAnd]
   split_ifs <;> omega
 
-theorem v_le_vtop (r b : ℕ) : (C.bas r b).v ≤ C.vtop r b := by
+lemma v_le_vtop (r b : ℕ) : (C.bs r b).v ≤ C.vtop r b := by
   unfold vtop; split_ifs <;> omega
 
-theorem pcard_rec (hc : C.check = true) {r b n : ℕ} (hv : C.vtop r b < n) :
-    C.pcard r b (n + 2 * C.L) + C.pcard r b n = 2 * C.pcard r b (n + C.L) := by
-  have hvn : (C.bas r b).v < n := lt_of_le_of_lt (v_le_vtop r b) hv
-  unfold pcard pcB
-  by_cases h0 : (C.reg r).kind = 0
+lemma pcard_rec (hc : C.ck = true) {r b n : ℕ} (η : C.vtop r b < n) :
+    C.pCd r b (n + 2 * C.L) + C.pCd r b n = 2 * C.pCd r b (n + C.L) := by
+  have hvn : (C.bs r b).v < n := lt_of_le_of_lt (v_le_vtop r b) η
+  unfold pCd pcB
+  by_cases h0 : (C.rg r).kd = 0
   · rw [if_pos h0, if_pos h0, if_pos h0]
     split_ifs <;> omega
   rw [if_neg h0, if_neg h0, if_neg h0]
-  by_cases h2 : (C.reg r).kind = 1
-  · rw [if_pos h2, if_pos h2, if_pos h2]
+  by_cases δ : (C.rg r).kd = 1
+  · rw [if_pos δ, if_pos δ, if_pos δ]
     obtain ⟨hT, hL⟩ := kind1_facts hc h0
-    have hd : (C.reg r).lT ∣ C.L := Nat.dvd_of_mod_eq_zero hL
-    have e2 : n + 2 * C.L - (C.bas r b).v = (n - (C.bas r b).v) + 2 * C.L := by omega
-    have e1 : n + C.L - (C.bas r b).v = (n - (C.bas r b).v) + C.L := by omega
+    have hd : (C.rg r).lT ∣ C.L := Nat.dvd_of_mod_eq_zero hL
+    have e2 : n + 2 * C.L - (C.bs r b).v = (n - (C.bs r b).v) + 2 * C.L := by omega
+    have e1 : n + C.L - (C.bs r b).v = (n - (C.bs r b).v) + C.L := by omega
     rw [e2, e1]
-    have d2 : (C.reg r).lT ∣ (n - (C.bas r b).v) + 2 * C.L ↔ (C.reg r).lT ∣ (n - (C.bas r b).v) :=
-      Nat.dvd_add_left (Dvd.dvd.mul_left hd 2)
-    have d1 : (C.reg r).lT ∣ (n - (C.bas r b).v) + C.L ↔ (C.reg r).lT ∣ (n - (C.bas r b).v) :=
-      Nat.dvd_add_left hd
-    have t2 : (C.bas r b).v ≤ n + 2 * C.L := by omega
-    have t1 : (C.bas r b).v ≤ n + C.L := by omega
-    have t0 : (C.bas r b).v ≤ n := by omega
-    simp only [d2, d1, t2, t1, t0, true_and]
+    have d2 : (C.rg r).lT ∣ (n - (C.bs r b).v) + 2 * C.L ↔ (C.rg r).lT ∣ (n - (C.bs r b).v) :=
+      dvdL (Dvd.dvd.mul_left hd 2)
+    have d1 : (C.rg r).lT ∣ (n - (C.bs r b).v) + C.L ↔ (C.rg r).lT ∣ (n - (C.bs r b).v) :=
+      dvdL hd
+    have t2 : (C.bs r b).v ≤ n + 2 * C.L := by omega
+    have t1 : (C.bs r b).v ≤ n + C.L := by omega
+    have t0 : (C.bs r b).v ≤ n := by omega
+    simp only [d2, d1, t2, t1, t0, tAnd]
     split_ifs <;> omega
-  rw [if_neg h2, if_neg h2, if_neg h2]
-  obtain ⟨hT, hal, hbe, -, hL⟩ := kind2_facts hc h0 h2
-  have hd : (C.reg r).al * (C.reg r).lT ∣ C.L := Nat.dvd_of_mod_eq_zero hL
-  have hMp : 0 < (C.reg r).al * (C.reg r).lT := Nat.mul_pos hal hT
-  have hk1 : ¬ (C.reg r).kind ≤ 1 := by omega
-  unfold vtop at hv
-  rw [if_neg hk1] at hv
-  rw [← List.sum_map_add, ← List.sum_map_mul_left]
+  rw [if_neg δ, if_neg δ, if_neg δ]
+  obtain ⟨hT, hal, hbe, -, hL⟩ := kind2_facts hc h0 δ
+  have hd : (C.rg r).al * (C.rg r).lT ∣ C.L := Nat.dvd_of_mod_eq_zero hL
+  have hMp : 0 < (C.rg r).al * (C.rg r).lT := Nat.mul_pos hal hT
+  have κ : ¬ (C.rg r).kd ≤ 1 := by omega
+  unfold vtop at η
+  rw [if_neg κ] at η
+  rw [← lAdd, ← sumML]
   congr 1
-  apply List.map_congr_left
+  apply lMap
   intro ρ hρ
-  rw [List.mem_range] at hρ
-  rw [← List.sum_map_add, ← List.sum_map_mul_left]
+  rw [inR] at hρ
+  rw [← lAdd, ← sumML]
   congr 1
-  apply List.map_congr_left
+  apply lMap
   intro σ hσ
-  rw [List.mem_range] at hσ
+  rw [inR] at hσ
   apply gcnt_rec hMp hd
-  have a1 : (C.reg r).lT * ρ ≤ (C.reg r).lT * ((C.reg r).al - 1) := Nat.mul_le_mul_left _ (by omega)
-  have a2 : (C.reg r).lU * σ ≤ (C.reg r).lU * ((C.reg r).be - 1) := Nat.mul_le_mul_left _ (by omega)
+  have a1 : (C.rg r).lT * ρ ≤ (C.rg r).lT * ((C.rg r).al - 1) := mulL _ (by omega)
+  have a2 : (C.rg r).lU * σ ≤ (C.rg r).lU * ((C.rg r).be - 1) := mulL _ (by omega)
   omega
 
-theorem A_rec (hc : C.check = true) {V : ℕ}
-    (hV : ∀ r < C.regs.length, ∀ b < (C.reg r).bases.length, C.vtop r b ≤ V) {n : ℕ}
+lemma A_rec (hc : C.ck = true) {V : ℕ}
+    (hV : ∀ r < C.rs.length, ∀ b < (C.rg r).bv.length, C.vtop r b ≤ V) {n : ℕ}
     (hn : V < n) : C.A (n + 2 * C.L) + C.A n = 2 * C.A (n + C.L) := by
   unfold A
-  rw [← List.sum_map_add, ← List.sum_map_mul_left]
+  rw [← lAdd, ← sumML]
   congr 1
-  apply List.map_congr_left
-  intro r hr
-  rw [List.mem_range] at hr
-  rw [← List.sum_map_add, ← List.sum_map_mul_left]
+  apply lMap
+  intro r ι
+  rw [inR] at ι
+  rw [← lAdd, ← sumML]
   congr 1
-  apply List.map_congr_left
-  intro b hb
-  rw [List.mem_range] at hb
-  exact pcard_rec hc (lt_of_le_of_lt (hV r hr b hb) hn)
+  apply lMap
+  intro b θ
+  rw [inR] at θ
+  exact pcard_rec hc (lt_of_le_of_lt (hV r ι b θ) hn)
 
 end Cfg
 
-theorem zero_of_window {g : ℕ → ℤ} {L N : ℕ} (hL0 : 0 < L) (hrec : ∀ n, N ≤ n → g (n + 2 * L) + g n = 2 * g (n + L))
+lemma zero_of_window {g : ℕ → ℤ} {L N : ℕ} (hL0 : 0 < L) (hrec : ∀ n, N ≤ n → g (n + 2 * L) + g n = 2 * g (n + L))
     (hw : ∀ n, N ≤ n → n < N + 2 * L → g n = 0) : ∀ n, N ≤ n → g n = 0 := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro hn
-    rcases Nat.lt_or_ge n (N + 2 * L) with h | h
+    rcases ltGe n (N + 2 * L) with h | h
     · exact hw n hn h
     · obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 * L := ⟨n - 2 * L, by omega⟩
-      have h1 := hrec n' (by omega)
-      rw [ih n' (by omega) (by omega), ih (n' + L) (by omega) (by omega)] at h1
+      have γ := hrec n' (by omega)
+      rw [ih n' (by omega) (by omega), ih (n' + L) (by omega) (by omega)] at γ
       linarith
 
 open PowerSeries in
@@ -1186,7 +1152,7 @@ def conv (a : ℕ → ℤ) : List ℤ → ℕ → ℤ
   | c :: l, n + 1 => c * a (n + 1) + conv a l n
 
 open PowerSeries in
-theorem coeff_mul_polyOf (a : ℕ → ℤ) (l : List ℤ) (n : ℕ) :
+lemma coeff_mul_polyOf (a : ℕ → ℤ) (l : List ℤ) (n : ℕ) :
     coeff n (mk a * polyOf l) = conv a l n := by
   induction l generalizing n with
   | nil => simp [polyOf, conv]
@@ -1197,7 +1163,7 @@ theorem coeff_mul_polyOf (a : ℕ → ℤ) (l : List ℤ) (n : ℕ) :
     | succ n => rw [coeff_succ_X_mul, ih]; simp [conv]
 
 open PowerSeries in
-theorem coeff_polyOf (l : List ℤ) (n : ℕ) : coeff n (polyOf l) = l.getD n 0 := by
+lemma coeff_polyOf (l : List ℤ) (n : ℕ) : coeff n (polyOf l) = l.getD n 0 := by
   induction l generalizing n with
   | nil => simp [polyOf]
   | cons c l ih =>
@@ -1206,7 +1172,7 @@ theorem coeff_polyOf (l : List ℤ) (n : ℕ) : coeff n (polyOf l) = l.getD n 0 
     | succ n => rw [polyOf, map_add, coeff_C, coeff_succ_X_mul, ih]; simp
 
 open PowerSeries in
-theorem gf_of_conv (a : ℕ → ℤ) (dl pl : List ℤ) (h : ∀ n, conv a dl n = pl.getD n 0) :
+lemma gf_of_conv (a : ℕ → ℤ) (dl pl : List ℤ) (h : ∀ n, conv a dl n = pl.getD n 0) :
     mk a * polyOf dl = polyOf pl := by
   ext n
   rw [coeff_mul_polyOf, coeff_polyOf, h]
@@ -1218,43 +1184,43 @@ namespace Cfg
 variable {m : ℕ} [NeZero m] {C : Cfg m}
 
 def vbound (C : Cfg m) (V : ℕ) : Bool :=
-  (List.range C.regs.length).all (fun r =>
-    (List.range (C.reg r).bases.length).all (fun b => decide (C.vtop r b ≤ V)))
+  (lr C.rs.length).all (λ r ↦
+    (lr (C.rg r).bv.length).all (λ b ↦ decide (C.vtop r b ≤ V)))
 
-theorem vbound_spec {V : ℕ} (h : C.vbound V = true) :
-    ∀ r < C.regs.length, ∀ b < (C.reg r).bases.length, C.vtop r b ≤ V := by
-  intro r hr b hb
-  have := all_range (all_range h hr) hb
+lemma vbound_spec {V : ℕ} (h : C.vbound V = true) :
+    ∀ r < C.rs.length, ∀ b < (C.rg r).bv.length, C.vtop r b ≤ V := by
+  intro r ι b θ
+  have := all_range (all_range h ι) θ
   simpa using this
 
-theorem lin_rec (hc : C.check = true) {V : ℕ} (hV : C.vbound V = true) (cs : List (ℤ × ℕ))
+lemma lin_rec (hc : C.ck = true) {V : ℕ} (hV : C.vbound V = true) (cs : List (ℤ × ℕ))
     (hs : ∀ p ∈ cs, 1 ≤ p.2) (n : ℕ) (hn : V ≤ n) :
-    (cs.map fun p => p.1 * (C.A (n + 2 * C.L + p.2) : ℤ)).sum +
-      (cs.map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum =
-      2 * (cs.map fun p => p.1 * (C.A (n + C.L + p.2) : ℤ)).sum := by
+    (cs.map λ p ↦ p.1 * (C.A (n + 2 * C.L + p.2) : ℤ)).sum +
+      (cs.map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum =
+      2 * (cs.map λ p ↦ p.1 * (C.A (n + C.L + p.2) : ℤ)).sum := by
   induction cs with
   | nil => simp
   | cons p cs ih =>
-    simp only [List.map_cons, List.sum_cons]
-    have h1 := ih (fun q hq => hs q (List.mem_cons_of_mem _ hq))
+    simp only [lCons, sumC]
+    have γ := ih (λ q hq ↦ hs q (List.mem_cons_of_mem _ hq))
     have hp := hs p (List.mem_cons_self ..)
-    have h2 := A_rec hc (vbound_spec hV) (n := n + p.2) (by omega)
+    have δ := A_rec hc (vbound_spec hV) (n := n + p.2) (by omega)
     rw [show n + p.2 + 2 * C.L = n + 2 * C.L + p.2 by omega,
-      show n + p.2 + C.L = n + C.L + p.2 by omega] at h2
+      show n + p.2 + C.L = n + C.L + p.2 by omega] at δ
     have h3 : (C.A (n + 2 * C.L + p.2) : ℤ) + C.A (n + p.2) = 2 * C.A (n + C.L + p.2) := by
-      exact_mod_cast h2
-    linear_combination h1 + p.1 * h3
+      exact_mod_cast δ
+    linear_combination γ + p.1 * h3
 
-theorem lin_zero (hc : C.check = true) {V : ℕ} (hV : C.vbound V = true) (cs : List (ℤ × ℕ))
+lemma lin_zero (hc : C.ck = true) {V : ℕ} (hV : C.vbound V = true) (cs : List (ℤ × ℕ))
     (hs : ∀ p ∈ cs, 1 ≤ p.2)
-    (hw : ∀ n < V + 2 * C.L, (cs.map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum = 0) :
-    ∀ n, (cs.map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum = 0 := by
+    (hw : ∀ n < V + 2 * C.L, (cs.map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum = 0) :
+    ∀ n, (cs.map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum = 0 := by
   have F := facts C hc
   intro n
-  rcases Nat.lt_or_ge n (V + 2 * C.L) with h | h
+  rcases ltGe n (V + 2 * C.L) with h | h
   · exact hw n h
-  · refine zero_of_window (g := fun n => (cs.map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum)
-      (L := C.L) (N := V) F.Lpos (fun n hn => lin_rec hc hV cs hs n hn) (fun n _ h2 => hw n h2) n
+  · refine zero_of_window (g := λ n ↦ (cs.map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum)
+      (L := C.L) (N := V) F.Lpos (λ n hn ↦ lin_rec hc hV cs hs n hn) (λ n _ δ ↦ hw n δ) n
       (by omega)
 
 end Cfg
@@ -1262,56 +1228,56 @@ end GalCert
 
 namespace GalCert
 
-theorem conv_cs (a : ℕ → ℤ) (l : List ℤ) (k : ℕ) :
-    conv a l (k + l.length) = ((List.range l.length).map fun i => l.getD i 0 * a (k + l.length - i)).sum := by
+lemma conv_cs (a : ℕ → ℤ) (l : List ℤ) (k : ℕ) :
+    conv a l (k + l.length) = ((lr l.length).map λ i ↦ l.getD i 0 * a (k + l.length - i)).sum := by
   induction l generalizing k with
   | nil => simp [conv]
   | cons c l ih =>
     rw [List.length_cons, show k + (l.length + 1) = (k + l.length) + 1 by omega, conv, ih,
-      List.range_succ_eq_map, List.map_cons, List.sum_cons, List.map_map]
+      List.range_succ_eq_map, lCons, sumC, List.map_map]
     simp only [List.getD_cons_zero, Nat.sub_zero, Function.comp_def, List.getD_cons_succ]
     congr 2
-    apply List.map_congr_left
+    apply lMap
     intro i hi
-    rw [List.mem_range] at hi
+    rw [inR] at hi
     congr 2
     omega
 
-def csOf (l : List ℤ) (M : ℕ) : List (ℤ × ℕ) := (List.range l.length).map fun i => (l.getD i 0, M - i)
+def csOf (l : List ℤ) (M : ℕ) : List (ℤ × ℕ) := (lr l.length).map λ i ↦ (l.getD i 0, M - i)
 
-theorem csOf_pos (l : List ℤ) (M : ℕ) (hM : l.length ≤ M) : ∀ p ∈ csOf l M, 1 ≤ p.2 := by
+lemma csOf_pos (l : List ℤ) (M : ℕ) (hM : l.length ≤ M) : ∀ p ∈ csOf l M, 1 ≤ p.2 := by
   intro p hp
   unfold csOf at hp
-  rw [List.mem_map] at hp
+  rw [inMap] at hp
   obtain ⟨i, hi, rfl⟩ := hp
-  rw [List.mem_range] at hi
+  rw [inR] at hi
   simp only
   omega
 
 namespace Cfg
 variable {m : ℕ} [NeZero m] {C : Cfg m}
 
-theorem gf_from (hc : C.check = true) {V : ℕ} (hV : C.vbound V = true) (a : ℕ → ℤ)
+lemma gf_from (hc : C.ck = true) {V : ℕ} (hV : C.vbound V = true) (a : ℕ → ℤ)
     (ha : ∀ n, 1 ≤ n → a n = C.A n) (dl pl : List ℤ) (M : ℕ) (hM : dl.length ≤ M)
     (hP : pl.length ≤ M)
-    (hw : ∀ n < V + 2 * C.L, ((csOf dl M).map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum = 0)
+    (hw : ∀ n < V + 2 * C.L, ((csOf dl M).map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum = 0)
     (hsmall : ∀ n < M, conv a dl n = pl.getD n 0) :
     PowerSeries.mk a * polyOf dl = polyOf pl := by
   apply gf_of_conv
   intro n
-  rcases Nat.lt_or_ge n M with h | h
+  rcases ltGe n M with h | h
   · exact hsmall n h
   · obtain ⟨k, rfl⟩ : ∃ k, n = k + M := ⟨n - M, by omega⟩
-    rw [List.getD_eq_default _ _ (by omega),
+    rw [getD0 _ _ (by omega),
       show k + M = (k + (M - dl.length)) + dl.length by omega, conv_cs]
     have hz := lin_zero hc hV (csOf dl M) (csOf_pos dl M hM) hw k
     unfold csOf at hz
     rw [List.map_map] at hz
     refine Eq.trans ?_ hz
     congr 1
-    apply List.map_congr_left
+    apply lMap
     intro i hi
-    rw [List.mem_range] at hi
+    rw [inR] at hi
     simp only [Function.comp_apply]
     rw [ha _ (by omega), show k + (M - dl.length) + dl.length - i = k + (M - i) by omega]
 
@@ -1322,20 +1288,20 @@ namespace GalCert
 namespace Cfg
 variable {m : ℕ} [NeZero m] {C : Cfg m}
 
-theorem A_of_list {N : ℕ} {Av : List ℕ} (hAv : (List.range N).map C.Af = Av) {n : ℕ} (hn : n < N) :
+lemma A_of_list {N : ℕ} {Av : List ℕ} (hAv : (lr N).map C.Af = Av) {n : ℕ} (hn : n < N) :
     C.A n = Av.getD n 0 := by
-  have h3 : n < ((List.range N).map C.Af).length := by simpa using hn
-  rw [← hAv, ← Af_eq, List.getD_eq_getElem _ _ h3]
+  have h3 : n < ((lr N).map C.Af).length := by simpa using hn
+  rw [← hAv, ← Af_eq, getE _ _ h3]
   simp
 
-theorem window_of_list {N : ℕ} {Av : List ℕ} (hAv : (List.range N).map C.Af = Av) (cs : List (ℤ × ℕ))
+lemma window_of_list {N : ℕ} {Av : List ℕ} (hAv : (lr N).map C.Af = Av) (cs : List (ℤ × ℕ))
     (W : ℕ) (hN : ∀ p ∈ cs, W + p.2 ≤ N)
-    (hw : ∀ n < W, (cs.map fun p => p.1 * (Av.getD (n + p.2) 0 : ℤ)).sum = 0) :
-    ∀ n < W, (cs.map fun p => p.1 * (C.A (n + p.2) : ℤ)).sum = 0 := by
+    (hw : ∀ n < W, (cs.map λ p ↦ p.1 * (Av.getD (n + p.2) 0 : ℤ)).sum = 0) :
+    ∀ n < W, (cs.map λ p ↦ p.1 * (C.A (n + p.2) : ℤ)).sum = 0 := by
   intro n hn
   refine Eq.trans ?_ (hw n hn)
   congr 1
-  apply List.map_congr_left
+  apply lMap
   intro p hp
   have hlt : n + p.2 < N := by have := hN p hp; omega
   rw [A_of_list hAv hlt]
@@ -1350,33 +1316,27 @@ variable {m : ℕ} [NeZero m] (C : Cfg m)
 /-- The global part of `check`. -/
 def head : Bool :=
   decide (0 < C.L) &&
-  decide (C.r0 < C.regs.length) && decide (C.b0 < (C.reg C.r0).bases.length) &&
-  decide ((C.bas C.r0 C.b0).v = 0) && decide (C.dec C.r0 C.b0 0 0 = C.x0)
+  decide (C.r0 < C.rs.length) && decide (C.b0 < (C.rg C.r0).bv.length) &&
+  decide ((C.bs C.r0 C.b0).v = 0) && decide (C.dec C.r0 C.b0 0 0 = C.x0)
 
 /-- The part of `check` for one region. -/
 def regOk (r : ℕ) : Bool :=
-  okRegCoord (C.reg r) && okCost C.L (C.reg r) && sortedB (C.reg r).bases &&
-    (List.range (C.reg r).bases.length).all (fun b => C.okBase r b)
+  okRegCoord (C.rg r) && okCost C.L (C.rg r) && sortedB (C.rg r).bv &&
+    (lr (C.rg r).bv.length).all (λ b ↦ C.bOk r b)
 
 /-- The zone certificates for one source region. -/
-def certRow (r1 : ℕ) : Bool :=
-  (List.range C.regs.length).all (fun r2 => decide (r1 = r2) || C.hasCert r1 r2)
+def certRow (ε : ℕ) : Bool :=
+  (lr C.rs.length).all (λ ζ ↦ decide (ε ≤ ζ) || C.hasCert ε ζ)
 
-theorem check_eq : C.check =
-    (C.head && (List.range C.regs.length).all C.regOk && (List.range C.regs.length).all C.certRow) := rfl
+lemma check_eq : C.ck =
+    (C.head && (lr C.rs.length).all C.regOk && (lr C.rs.length).all C.certRow) := rfl
 
 /-- `check` from its parts, so that the kernel can evaluate each part in its own declaration. -/
-theorem check_of_parts (hh : C.head = true) (hr : ∀ r < C.regs.length, C.regOk r = true)
-    (hc : ∀ r < C.regs.length, C.certRow r = true) : C.check = true := by
+lemma check_of_parts (hh : C.head = true) (ι : ∀ r < C.rs.length, C.regOk r = true)
+    (hc : ∀ r < C.rs.length, C.certRow r = true) : C.ck = true := by
   rw [check_eq]
-  simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range]
-  exact ⟨⟨hh, fun r h => hr r h⟩, fun r h => hc r h⟩
-
-/-- Two consecutive blocks of a mapped range, for evaluating `Af` table chunks in separate declarations. -/
-theorem rmap_app (f : ℕ → ℕ) (a b c : ℕ) {l1 l2 : List ℕ} (h1 : (List.range' a b).map f = l1)
-    (h2 : (List.range' (a + b) c).map f = l2) : (List.range' a (b + c)).map f = l1 ++ l2 := by
-  subst h1 h2
-  rw [← List.map_append, List.range'_append_1]
+  simp only [bAnd, lAll, inR]
+  exact ⟨⟨hh, λ r h ↦ ι r h⟩, λ r h ↦ hc r h⟩
 
 end Cfg
 end GalCert
@@ -1392,84 +1352,84 @@ def Rel (E : List (Fin m × Fin m × ℤ × ℤ)) (u v : ℤ × ℤ × Fin m) : 
 
 /-- Both orientations of the edges leaving class `i`, as neighbour offsets. -/
 def adjE (E : List (Fin m × Fin m × ℤ × ℤ)) (i : Fin m) : List (ℤ × ℤ × Fin m) :=
-  (E.filter (fun e => decide (e.1 = i))).map (fun e => (e.2.2.1, e.2.2.2, e.2.1)) ++
-    (E.filter (fun e => decide (e.2.1 = i))).map (fun e => (-e.2.2.1, -e.2.2.2, e.1))
+  (E.filter (λ e ↦ decide (e.1 = i))).map (λ e ↦ (e.2.2.1, e.2.2.2, e.2.1)) ++
+    (E.filter (λ e ↦ decide (e.2.1 = i))).map (λ e ↦ (-e.2.2.1, -e.2.2.2, e.1))
 
 /-- The literal table `adj` has the same entries as `adjE E`. -/
 def adjOk (E : List (Fin m × Fin m × ℤ × ℤ)) (adj : Fin m → List (ℤ × ℤ × Fin m)) : Bool :=
-  (List.finRange m).all fun i =>
-    (adj i).all (fun d => decide (d ∈ adjE E i)) && (adjE E i).all (fun d => decide (d ∈ adj i))
+  (List.finRange m).all λ i ↦
+    (adj i).all (λ d ↦ decide (d ∈ adjE E i)) && (adjE E i).all (λ d ↦ decide (d ∈ adj i))
 
-theorem mem_adj {E : List (Fin m × Fin m × ℤ × ℤ)} {adj : Fin m → List (ℤ × ℤ × Fin m)}
+lemma mem_adj {E : List (Fin m × Fin m × ℤ × ℤ)} {adj : Fin m → List (ℤ × ℤ × Fin m)}
     (h : adjOk E adj = true) (i : Fin m) (d : ℤ × ℤ × Fin m) : d ∈ adj i ↔ d ∈ adjE E i := by
-  simp only [adjOk, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨h1, h2⟩ := h i (List.mem_finRange i)
-  exact ⟨h1 d, h2 d⟩
+  simp only [adjOk, lAll, bAnd, decT] at h
+  obtain ⟨γ, δ⟩ := h i (List.mem_finRange i)
+  exact ⟨γ d, δ d⟩
 
-theorem rel_iff (E : List (Fin m × Fin m × ℤ × ℤ)) (u v : ℤ × ℤ × Fin m) :
+lemma rel_iff (E : List (Fin m × Fin m × ℤ × ℤ)) (u v : ℤ × ℤ × Fin m) :
     (Rel E u v ∨ Rel E v u) ↔ ∃ d ∈ adjE E u.2.2, v = (u.1 + d.1, u.2.1 + d.2.1, d.2.2) := by
   obtain ⟨ux, uy, ui⟩ := u
   obtain ⟨vx, vy, vi⟩ := v
-  simp only [Rel, adjE, List.mem_append, List.mem_map, List.mem_filter, decide_eq_true_eq]
+  simp only [Rel, adjE, List.mem_append, inMap, List.mem_filter, decT]
   constructor
-  · rintro (⟨⟨a, b, dx, dy⟩, he, h1, h2, h3, h4⟩ | ⟨⟨a, b, dx, dy⟩, he, h1, h2, h3, h4⟩)
-    · simp only at h1 h2 h3 h4
-      subst h1 h2 h3 h4
+  · rintro (⟨⟨a, b, dx, dy⟩, he, γ, δ, h3, h4⟩ | ⟨⟨a, b, dx, dy⟩, he, γ, δ, h3, h4⟩)
+    · simp only at γ δ h3 h4
+      subst γ δ h3 h4
       exact ⟨_, Or.inl ⟨_, ⟨he, rfl⟩, rfl⟩, rfl⟩
-    · simp only at h1 h2 h3 h4
-      subst h1 h2
+    · simp only at γ δ h3 h4
+      subst γ δ
       refine ⟨_, Or.inr ⟨_, ⟨he, rfl⟩, rfl⟩, ?_⟩
-      simp only [Prod.mk.injEq, and_true]
+      simp only [pairEq, aTrue]
       constructor <;> omega
-  · rintro ⟨d, (⟨⟨a, b, dx, dy⟩, ⟨he, h1⟩, rfl⟩ | ⟨⟨a, b, dx, dy⟩, ⟨he, h1⟩, rfl⟩), hv⟩
-    · simp only at h1
-      simp only [Prod.mk.injEq] at hv
-      obtain ⟨rfl, rfl, rfl⟩ := hv
-      exact Or.inl ⟨_, he, h1.symm, rfl, rfl, rfl⟩
-    · simp only at h1
-      simp only [Prod.mk.injEq] at hv
-      obtain ⟨rfl, rfl, rfl⟩ := hv
-      refine Or.inr ⟨_, he, rfl, h1.symm, ?_, ?_⟩ <;> simp only <;> omega
+  · rintro ⟨d, (⟨⟨a, b, dx, dy⟩, ⟨he, γ⟩, rfl⟩ | ⟨⟨a, b, dx, dy⟩, ⟨he, γ⟩, rfl⟩), η⟩
+    · simp only at γ
+      simp only [pairEq] at η
+      obtain ⟨rfl, rfl, rfl⟩ := η
+      exact Or.inl ⟨_, he, γ.symm, rfl, rfl, rfl⟩
+    · simp only at γ
+      simp only [pairEq] at η
+      obtain ⟨rfl, rfl, rfl⟩ := η
+      refine Or.inr ⟨_, he, rfl, γ.symm, ?_, ?_⟩ <;> simp only <;> omega
 
 variable [NeZero m] {E : List (Fin m × Fin m × ℤ × ℤ)} {adj : Fin m → List (ℤ × ℤ × Fin m)}
 
-theorem adj_iff (h : adjOk E adj = true) (u v : ℤ × ℤ × Fin m) :
-    (SimpleGraph.fromRel (Rel E)).Adj u v ↔ u ≠ v ∧ v ∈ GalCert.nbrs adj u := by
+lemma adj_iff (h : adjOk E adj = true) (u v : ℤ × ℤ × Fin m) :
+    (relG (Rel E)).Adj u v ↔ u ≠ v ∧ v ∈ GalCert.nbrs adj u := by
   rw [SimpleGraph.fromRel_adj, rel_iff]
-  simp only [GalCert.nbrs, List.mem_toFinset, List.mem_map]
+  simp only [GalCert.nbrs, inFS, inMap]
   constructor
   · rintro ⟨hne, d, hd, rfl⟩
     exact ⟨hne, d, (mem_adj h _ d).mpr hd, rfl⟩
   · rintro ⟨hne, d, hd, rfl⟩
     exact ⟨hne, d, (mem_adj h _ d).mp hd, rfl⟩
 
-theorem mem_ball_zero (x0 : ℤ × ℤ × Fin m) : ∀ n, x0 ∈ GalCert.ball adj x0 n
+lemma mem_ball_zero (x0 : ℤ × ℤ × Fin m) : ∀ n, x0 ∈ GalCert.ball adj x0 n
   | 0 => by simp [GalCert.ball]
   | n + 1 => by
-    simp only [GalCert.ball, Finset.mem_union]
+    simp only [GalCert.ball, inU]
     exact Or.inl (mem_ball_zero x0 n)
 
-theorem mem_ball_iff (h : adjOk E adj = true) (x0 : ℤ × ℤ × Fin m) :
+lemma mem_ball_iff (h : adjOk E adj = true) (x0 : ℤ × ℤ × Fin m) :
     ∀ (n : ℕ) (v : ℤ × ℤ × Fin m), v ∈ GalCert.ball adj x0 n ↔
-      ∃ p : (SimpleGraph.fromRel (Rel E)).Walk v x0, p.length ≤ n
+      ∃ p : (relG (Rel E)).Walk v x0, p.length ≤ n
   | 0, v => by
-    simp only [GalCert.ball, Finset.mem_singleton, Nat.le_zero]
+    simp only [GalCert.ball, Finset.mem_singleton, leZ]
     constructor
     · rintro rfl
       exact ⟨SimpleGraph.Walk.nil, rfl⟩
     · rintro ⟨p, hp⟩
       exact SimpleGraph.Walk.eq_of_length_eq_zero hp
   | n + 1, v => by
-    simp only [GalCert.ball, Finset.mem_union, Finset.mem_biUnion]
+    simp only [GalCert.ball, inU, inBU]
     constructor
-    · rintro (hv | ⟨u, hu, hv⟩)
-      · obtain ⟨p, hp⟩ := (mem_ball_iff h x0 n v).mp hv
+    · rintro (η | ⟨u, hu, η⟩)
+      · obtain ⟨p, hp⟩ := (mem_ball_iff h x0 n v).mp η
         exact ⟨p, by omega⟩
       · obtain ⟨p, hp⟩ := (mem_ball_iff h x0 n u).mp hu
         by_cases hvu : v = u
         · subst hvu
           exact ⟨p, by omega⟩
-        · have hadj : (SimpleGraph.fromRel (Rel E)).Adj u v := (adj_iff h u v).mpr ⟨Ne.symm hvu, hv⟩
+        · have hadj : (relG (Rel E)).Adj u v := (adj_iff h u v).mpr ⟨Ne.symm hvu, η⟩
           exact ⟨SimpleGraph.Walk.cons hadj.symm p, by simp [SimpleGraph.Walk.length_cons]; omega⟩
     · rintro ⟨p, hp⟩
       cases p with
@@ -1479,69 +1439,64 @@ theorem mem_ball_iff (h : adjOk E adj = true) (x0 : ℤ × ℤ × Fin m) :
         have hw : w ∈ GalCert.ball adj x0 n := (mem_ball_iff h x0 n w).mpr ⟨q, by omega⟩
         exact Or.inr ⟨w, hw, ((adj_iff h w v).mp hadj.symm).2⟩
 
-theorem reach_of_ball (h : adjOk E adj = true) {x0 v : ℤ × ℤ × Fin m} {n : ℕ}
-    (hv : v ∈ GalCert.ball adj x0 n) : (SimpleGraph.fromRel (Rel E)).Reachable x0 v := by
-  obtain ⟨p, -⟩ := (mem_ball_iff h x0 n v).mp hv
-  exact ⟨p.reverse⟩
-
 /-- A path given as a list of vertices, each a listed neighbour of the previous one. -/
 def pathOk (adj : Fin m → List (ℤ × ℤ × Fin m)) :
     ℤ × ℤ × Fin m → List (ℤ × ℤ × Fin m) → ℤ × ℤ × Fin m → Bool
   | u, [], v => decide (u = v)
   | u, w :: ws, v => decide (w ∈ (adj u.2.2).map (GalCert.sh u)) && pathOk adj w ws v
 
-theorem reach_of_path (h : adjOk E adj = true) :
+lemma reach_of_path (h : adjOk E adj = true) :
     ∀ (u : ℤ × ℤ × Fin m) (ws : List (ℤ × ℤ × Fin m)) (v : ℤ × ℤ × Fin m),
-      pathOk adj u ws v = true → (SimpleGraph.fromRel (Rel E)).Reachable u v
+      pathOk adj u ws v = true → (relG (Rel E)).Reachable u v
   | u, [], v, hp => by
-    simp only [pathOk, decide_eq_true_eq] at hp
+    simp only [pathOk, decT] at hp
     subst hp
     rfl
   | u, w :: ws, v, hp => by
-    simp only [pathOk, Bool.and_eq_true, decide_eq_true_eq] at hp
+    simp only [pathOk, bAnd, decT] at hp
     refine SimpleGraph.Reachable.trans ?_ (reach_of_path h w ws v hp.2)
     by_cases hw : u = w
     · subst hw
       rfl
     · refine SimpleGraph.Adj.reachable ((adj_iff h u w).mpr ⟨hw, ?_⟩)
-      simp only [GalCert.nbrs, List.mem_toFinset]
+      simp only [GalCert.nbrs, inFS]
       exact hp.1
 
 /-- Translation by a lattice vector is a graph homomorphism. -/
 def transl (E : List (Fin m × Fin m × ℤ × ℤ)) (tx ty : ℤ) :
-    SimpleGraph.fromRel (Rel E) →g SimpleGraph.fromRel (Rel E) where
+    relG (Rel E) →g relG (Rel E) where
   toFun v := (v.1 + tx, v.2.1 + ty, v.2.2)
   map_rel' := by
     rintro ⟨ux, uy, ui⟩ ⟨vx, vy, vi⟩ hadj
     rw [SimpleGraph.fromRel_adj] at hadj ⊢
-    obtain ⟨hne, hr⟩ := hadj
+    obtain ⟨hne, ι⟩ := hadj
     refine ⟨?_, ?_⟩
     · intro heq
       apply hne
-      simp only [Prod.mk.injEq] at heq ⊢
+      simp only [pairEq] at heq ⊢
       exact ⟨by omega, by omega, heq.2.2⟩
-    · rcases hr with ⟨e, he, h1, h2, h3, h4⟩ | ⟨e, he, h1, h2, h3, h4⟩
-      · exact Or.inl ⟨e, he, h1, h2, by simp only at h3 ⊢; omega, by simp only at h4 ⊢; omega⟩
-      · exact Or.inr ⟨e, he, h1, h2, by simp only at h3 ⊢; omega, by simp only at h4 ⊢; omega⟩
+    · rcases ι with ⟨e, he, γ, δ, h3, h4⟩ | ⟨e, he, γ, δ, h3, h4⟩
+      · exact Or.inl ⟨e, he, γ, δ, by simp only at h3 ⊢; omega, by simp only at h4 ⊢; omega⟩
+      · exact Or.inr ⟨e, he, γ, δ, by simp only at h3 ⊢; omega, by simp only at h4 ⊢; omega⟩
 
-theorem reach_transl {u v : ℤ × ℤ × Fin m} (hr : (SimpleGraph.fromRel (Rel E)).Reachable u v)
+lemma reach_transl {u v : ℤ × ℤ × Fin m} (ι : (relG (Rel E)).Reachable u v)
     (tx ty : ℤ) :
-    (SimpleGraph.fromRel (Rel E)).Reachable (u.1 + tx, u.2.1 + ty, u.2.2) (v.1 + tx, v.2.1 + ty, v.2.2) :=
-  hr.map (transl E tx ty)
+    (relG (Rel E)).Reachable (u.1 + tx, u.2.1 + ty, u.2.2) (v.1 + tx, v.2.1 + ty, v.2.2) :=
+  ι.map (transl E tx ty)
 
 /-- Connectivity from three kinds of reachability facts at the base vertex. -/
-theorem connected (i0 : Fin m)
-    (hx : (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) (1, 0, i0))
-    (hy : (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) (0, 1, i0))
-    (hcls : ∀ i : Fin m, ∃ c : ℤ × ℤ, (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) (c.1, c.2, i))
-    (v : ℤ × ℤ × Fin m) : (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) v := by
-  have hX : ∀ x y : ℤ, (SimpleGraph.fromRel (Rel E)).Reachable (x, y, i0) (x + 1, y, i0) := by
+lemma connected (i0 : Fin m)
+    (hx : (relG (Rel E)).Reachable (0, 0, i0) (1, 0, i0))
+    (hy : (relG (Rel E)).Reachable (0, 0, i0) (0, 1, i0))
+    (hcls : ∀ i : Fin m, ∃ c : ℤ × ℤ, (relG (Rel E)).Reachable (0, 0, i0) (c.1, c.2, i))
+    (v : ℤ × ℤ × Fin m) : (relG (Rel E)).Reachable (0, 0, i0) v := by
+  have hX : ∀ x y : ℤ, (relG (Rel E)).Reachable (x, y, i0) (x + 1, y, i0) := by
     intro x y
     simpa [add_comm] using reach_transl hx x y
-  have hY : ∀ x y : ℤ, (SimpleGraph.fromRel (Rel E)).Reachable (x, y, i0) (x, y + 1, i0) := by
+  have hY : ∀ x y : ℤ, (relG (Rel E)).Reachable (x, y, i0) (x, y + 1, i0) := by
     intro x y
     simpa [add_comm] using reach_transl hy x y
-  have hrow : ∀ x : ℤ, (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) (x, 0, i0) := by
+  have hrow : ∀ x : ℤ, (relG (Rel E)).Reachable (0, 0, i0) (x, 0, i0) := by
     intro x
     induction x using Int.induction_on with
     | zero => rfl
@@ -1550,7 +1505,7 @@ theorem connected (i0 : Fin m)
       refine ih.trans ?_
       have := (hX (-(k : ℤ) - 1) 0).symm
       simpa using this
-  have hall : ∀ x y : ℤ, (SimpleGraph.fromRel (Rel E)).Reachable (0, 0, i0) (x, y, i0) := by
+  have hall : ∀ x y : ℤ, (relG (Rel E)).Reachable (0, 0, i0) (x, y, i0) := by
     intro x y
     induction y using Int.induction_on with
     | zero => exact hrow x
@@ -1561,13 +1516,13 @@ theorem connected (i0 : Fin m)
       simpa using this
   obtain ⟨x, y, i⟩ := v
   obtain ⟨c, hc⟩ := hcls i
-  have h2 := reach_transl hc (x - c.1) (y - c.2)
-  simp only [zero_add, add_sub_cancel] at h2
-  exact (hall (x - c.1) (y - c.2)).trans h2
+  have δ := reach_transl hc (x - c.1) (y - c.2)
+  simp only [zero_add, add_sub_cancel] at δ
+  exact (hall (x - c.1) (y - c.2)).trans δ
 
-theorem dist_le_iff (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
-    (hconn : ∀ v, (SimpleGraph.fromRel (Rel E)).Reachable x0 v) (n : ℕ) (v : ℤ × ℤ × Fin m) :
-    (SimpleGraph.fromRel (Rel E)).dist x0 v ≤ n ↔ v ∈ GalCert.ball adj x0 n := by
+lemma dist_le_iff (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
+    (hconn : ∀ v, (relG (Rel E)).Reachable x0 v) (n : ℕ) (v : ℤ × ℤ × Fin m) :
+    (relG (Rel E)).dist x0 v ≤ n ↔ v ∈ GalCert.ball adj x0 n := by
   rw [mem_ball_iff h x0 n v]
   constructor
   · intro hd
@@ -1578,20 +1533,20 @@ theorem dist_le_iff (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
     rw [SimpleGraph.Walk.length_reverse] at this
     omega
 
-theorem ncard_zero (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
-    (hconn : ∀ v, (SimpleGraph.fromRel (Rel E)).Reachable x0 v) :
-    Set.ncard {v | (SimpleGraph.fromRel (Rel E)).dist x0 v = 0} = 1 := by
-  have e : {v | (SimpleGraph.fromRel (Rel E)).dist x0 v = 0} = ↑(GalCert.ball adj x0 0) := by
+lemma ncard_zero (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
+    (hconn : ∀ v, (relG (Rel E)).Reachable x0 v) :
+    Set.ncard {v | (relG (Rel E)).dist x0 v = 0} = 1 := by
+  have e : {v | (relG (Rel E)).dist x0 v = 0} = ↑(GalCert.ball adj x0 0) := by
     ext v
-    simp only [Set.mem_setOf_eq, Finset.mem_coe, ← dist_le_iff h hconn 0 v, Nat.le_zero]
+    simp only [Set.mem_setOf_eq, Finset.mem_coe, ← dist_le_iff h hconn 0 v, leZ]
   rw [e, Set.ncard_coe_finset]
   simp [GalCert.ball]
 
-theorem ncard_succ (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
-    (hconn : ∀ v, (SimpleGraph.fromRel (Rel E)).Reachable x0 v) (k : ℕ) :
-    (Set.ncard {v | (SimpleGraph.fromRel (Rel E)).dist x0 v = k + 1} : ℤ) =
+lemma ncard_succ (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
+    (hconn : ∀ v, (relG (Rel E)).Reachable x0 v) (k : ℕ) :
+    (Set.ncard {v | (relG (Rel E)).dist x0 v = k + 1} : ℤ) =
       ((GalCert.ball adj x0 (k + 1)).card : ℤ) - (GalCert.ball adj x0 k).card := by
-  have e : {v | (SimpleGraph.fromRel (Rel E)).dist x0 v = k + 1} =
+  have e : {v | (relG (Rel E)).dist x0 v = k + 1} =
       ↑(GalCert.ball adj x0 (k + 1) \ GalCert.ball adj x0 k) := by
     ext v
     simp only [Set.mem_setOf_eq, Finset.coe_sdiff, Set.mem_diff, Finset.mem_coe,
@@ -1599,7 +1554,7 @@ theorem ncard_succ (h : adjOk E adj = true) {x0 : ℤ × ℤ × Fin m}
     omega
   have hsub : GalCert.ball adj x0 k ⊆ GalCert.ball adj x0 (k + 1) := by
     intro x hx
-    simp only [GalCert.ball, Finset.mem_union]
+    simp only [GalCert.ball, inU]
     exact Or.inl hx
   rw [e, Set.ncard_coe_finset]
   have := Finset.card_sdiff_add_card_eq_card hsub
@@ -1625,1333 +1580,259 @@ def adjL : Fin 12 → List (ℤ × ℤ × Fin 12) := ![
   [(0, 0, 9), (1, 0, 9), (-1, 0, 10), (1, 0, 10), (0, 0, 11)],
   [(0, 0, 8), (1, 0, 8), (0, 0, 10), (-1, 0, 11), (1, 0, 11)]]
 
-theorem hadj : SGBridge.adjOk E adjL = true := by decide +kernel
+lemma hadj : SGBridge.adjOk E adjL = true := by decide +kernel
+
+/- Vertices with the same displacement use the same rule after translating
+the target vertex index. These maps take the block offsets first and the index last. -/
+/-- The six affine coefficients of a transition, in 2-bit fields. -/
+def stepTo (r b coef : ℕ) : GalCert.Rule :=
+  .f ⟨r, b, coef % 4, (coef >>> 2) % 4, (coef >>> 4) % 4, (coef >>> 6) % 4, (coef >>> 8) % 4, (coef >>> 10) % 4, 0⟩
+
+set_option maxHeartbeats 4000000 in
+/-- The low 5 bits select a transition pattern. The remaining 5-bit slots
+give region numbers and tile indices. Each tile contains 12 vertices. -/
+def moveAt (code i : ℕ) : List GalCert.Rule :=
+  let ξ := (code >>> 5) % 32
+  let v0 := ξ * 12 + i
+  let p1 := (code >>> 10) % 32
+  let ν := p1 * 12 + i
+  let p2 := (code >>> 15) % 32
+  let v2 := p2 * 12 + i
+  let p3 := (code >>> 20) % 32
+  let v3 := p3 * 12 + i
+  let p4 := (code >>> 25) % 32
+  let v4 := p4 * 12 + i
+  let p5 := (code >>> 30) % 32
+  let v5 := p5 * 12 + i
+  match code % 32 with
+  | 0 => [.s v0 0, .s v0 0, .s v0 0, .s v0 0]
+  | 1 => [.s v0 0, .s v0 0]
+  | 2 => [stepTo ξ ν 0]
+  | 3 => [stepTo ξ ν 0, stepTo ξ ν 17]
+  | 4 => [.s v0 0]
+  | 5 => [stepTo ξ ν 16, stepTo ξ ν 33]
+  | 6 => [stepTo ξ ν 1024, stepTo ξ ν 2112]
+  | 7 => [stepTo ξ ν 0, stepTo p2 ν 1]
+  | 8 => [stepTo ξ ν 16, .s ν 0, stepTo ξ ν 36, .s ν 0]
+  | 9 => [stepTo ξ ν 0, stepTo p2 v3 64]
+  | 10 => [stepTo ξ ν 16, stepTo ξ ν 33, .s v2 0, .s v2 0]
+  | 11 => [stepTo ξ ν 0, stepTo ξ ν 17, .s ν 0, .s ν 0]
+  | 12 => [stepTo ξ ν 0, stepTo ξ ν 1088]
+  | 13 => [stepTo ξ ν 0, stepTo p2 ν 64]
+  | 14 => [stepTo ξ ν 0, stepTo ξ ν 17, .s v2 0, .s v2 0]
+  | 15 => [stepTo ξ ν 16, .s v2 0, stepTo ξ ν 36, .s v2 0]
+  | 16 => [stepTo ξ ν 0, .s v2 0, stepTo p3 ν 4, .s v2 0]
+  | 17 => [stepTo ξ ν 0, .s v2 0, stepTo ξ ν 20, .s v2 0]
+  | 18 => [stepTo ξ ν 0, stepTo p2 ν 1, .s ν 0, .s ν 0]
+  | 19 => [stepTo ξ ν 0, .s ν 0]
+  | 20 => [stepTo ξ ν 0, stepTo p2 v3 1]
+  | 21 => [stepTo ξ ν 0, .s v2 0]
+  | 22 => [stepTo ξ ν 1024, stepTo ξ ν 2112, .s v2 0, .s v2 0]
+  | 23 => [stepTo ξ ν 0, .s ν 0, stepTo ξ ν 20, .s ν 0]
+  | 24 => [stepTo ξ ν 0, stepTo p2 v3 1, stepTo p4 ν 4, .s v5 0]
+  | 25 => [stepTo ξ ν 0, .s ν 0, stepTo p2 ν 4, .s ν 0]
+  | 26 => [stepTo ξ ν 0, stepTo p2 v3 1, stepTo p4 v5 4, .s v5 0]
+  | 27 => [stepTo ξ ν 0, stepTo p2 ν 1, stepTo p3 v4 4, .s v5 0]
+  | 28 => [stepTo ξ ν 0, .s v2 0, stepTo p3 v2 4, .s v2 0]
+  | 29 => [stepTo ξ ν 0, .s v2 0, stepTo p3 v4 4, .s v2 0]
+  | 30 => [stepTo ξ ν 0, stepTo p2 ν 64, stepTo p3 ν 4, .s v4 0]
+  | _ => []
+
+def changeEdge (e : ℕ) : GalCert.Rule → GalCert.Rule
+  | .s b _ => .s b e
+  | .f t => .f { t with e := e }
+
+/-- Subtracting a common distance offset leaves just 24 distinct tile profiles.
+Each 10-bit entry gives a relative distance in 4 bits, the outgoing edge
+leading back in 3 bits and its reverse edge in 3 bits. Index 7 selects an explicit predecessor for a boundary case. -/
+noncomputable def tileAt (x y : ℤ) (d0 d1 d2 d3 d4 d5 d6 : ℕ) (offset profile : ℕ)
+    (other : List (List GalCert.Rule) := []) : List (GalCert.Base 12) :=
+  let patterns : List ℕ := [715896175531095355121729331320325296, 836372006597321160590471246495410219, 713155513828421162629597841429103632, 835194475554864306005382724636138632, 709399163173267874974903456917376132, 707957705655990750278271809922173972, 714596832426711144007199422681449488, 714596832696413887363638699604837504, 713155513557641848968497956003251216, 713155513828666725776778849369195536, 689668049103128316084716567425884185, 835194356712620128780260422005612585, 835072663492938259196019617516545066, 835194475554864306005382724535245864, 715896175531095355121729331320325184, 709398964833158569256337044600311845, 689688212670487919657350972944999466, 709399162902355154333435693107301412, 714596832426711273134532183462249600, 707957705655877413356581891172633620, 707957705385211436616925633790921764, 836372006461921468793632658669234219, 714596832793241289692368781629981824, 689668049103128316084927673876603001]
+  let word := patterns.getD profile 0
+  (List.finRange 12).map λ i ↦
+    let edges := (adjL i).map λ a ↦
+      let act :=
+        if a.1 = -1 ∧ a.2.1 = -1 then d0 else
+        if a.1 = -1 ∧ a.2.1 = 0 then d1 else
+        if a.1 = 0 ∧ a.2.1 = -1 then d2 else
+        if a.1 = 0 ∧ a.2.1 = 0 then d3 else
+        if a.1 = 0 ∧ a.2.1 = 1 then d4 else
+        if a.1 = 1 ∧ a.2.1 = 0 then d5 else
+        d6
+      moveAt act a.2.2.val
+    let bits := word >>> (10 * i.val)
+    let k := (bits >>> 4) % 8
+    let e := (bits >>> 7) % 8
+    let pred := if k = 7 then other.getD e [] else (edges.getD k []).map (changeEdge e)
+    ⟨x, y, i, offset + bits % 16, edges, pred⟩
 
 set_option maxRecDepth 100000 in
 noncomputable def regsData : List (GalCert.Region 12) := [
-⟨0,0,0,0,0,[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨0,0,0,5,[[.f ⟨9,36,0,0,0,0,0,0,0⟩],[.f ⟨4,0,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨12,27,0,0,0,0,0,0,0⟩],[.f ⟨12,39,0,0,0,0,0,0,0⟩]],[.s 1 0]⟩,
-⟨0,0,1,4,[[.s 0 0],[.f ⟨9,37,0,0,0,0,0,0,0⟩],[.f ⟨4,1,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 2 0]⟩,
-⟨0,0,2,3,[[.s 1 0],[.f ⟨9,38,0,0,0,0,0,0,0⟩],[.f ⟨4,2,0,0,0,0,0,0,0⟩],[.f ⟨9,40,0,0,0,0,0,0,0⟩],[.s 4 0]],[.f ⟨9,40,0,0,0,0,0,0,1⟩]⟩,
-⟨0,0,3,6,[[.f ⟨22,96,0,0,0,0,0,0,0⟩],[.f ⟨22,120,0,0,0,0,0,0,0⟩],[.f ⟨9,39,0,0,0,0,0,0,0⟩],[.f ⟨4,3,0,0,0,0,0,0,0⟩],[.s 5 0]],[.s 5 0]⟩,
-⟨0,0,4,2,[[.s 2 0],[.f ⟨4,2,0,0,0,0,0,0,0⟩],[.f ⟨9,40,0,0,0,0,0,0,0⟩],[.f ⟨4,4,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨4,6,0,0,0,0,0,0,0⟩]],[.s 6 1]⟩,
-⟨0,0,5,5,[[.s 3 0],[.f ⟨9,41,0,0,0,0,0,0,0⟩],[.f ⟨4,5,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 7 0]⟩,
-⟨0,0,6,1,[[.f ⟨9,40,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨9,42,0,0,0,0,0,0,0⟩],[.f ⟨4,6,0,0,0,0,0,0,0⟩],[.s 9 0]],[.s 9 0]⟩,
-⟨0,0,7,4,[[.s 5 0],[.f ⟨9,43,0,0,0,0,0,0,0⟩],[.f ⟨4,7,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨4,8,0,0,0,0,0,0,0⟩]],[.s 8 1]⟩,
-⟨0,0,8,3,[[.f ⟨9,43,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨9,44,0,0,0,0,0,0,0⟩],[.f ⟨4,8,0,0,0,0,0,0,0⟩],[.f ⟨9,47,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨9,47,0,0,0,0,0,0,1⟩]⟩,
-⟨0,0,9,0,[[.s 6 0],[.f ⟨9,45,0,0,0,0,0,0,0⟩],[.f ⟨4,9,0,0,0,0,0,0,0⟩],[.f ⟨9,46,0,0,0,0,0,0,0⟩],[.s 10 0]],[.f ⟨0,0,0,0,0,0,0,0,0⟩]⟩,
-⟨0,0,10,1,[[.s 9 0],[.f ⟨4,9,0,0,0,0,0,0,0⟩],[.f ⟨9,46,0,0,0,0,0,0,0⟩],[.f ⟨4,10,0,0,0,0,0,0,0⟩],[.s 11 0]],[.s 9 4]⟩,
-⟨0,0,11,2,[[.s 8 0],[.f ⟨4,8,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨9,47,0,0,0,0,0,0,0⟩],[.f ⟨4,11,0,0,0,0,0,0,0⟩]],[.s 10 4]⟩]⟩,
-⟨1,-3,-1,0,0,[(1,-3,0),(-1,3,0),(-3,-1,10)],-3,-1,10,10,0,0,0,0,12,0,0,0,
-[⟨-3,-1,0,17,[[.f ⟨27,36,0,0,0,0,0,0,0⟩,.f ⟨27,36,0,0,0,1,0,1,0⟩],[.f ⟨12,0,0,0,0,0,0,0,0⟩,.f ⟨12,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨12,27,0,0,1,0,0,0,0⟩,.f ⟨12,27,1,0,2,0,0,0,0⟩],[.f ⟨12,39,0,0,1,0,0,0,0⟩,.f ⟨12,39,1,0,2,0,0,0,0⟩]],[.s 1 0,.s 1 0]⟩,
-⟨-3,-1,1,16,[[.s 0 0,.s 0 0],[.f ⟨27,37,0,0,0,0,0,0,0⟩,.f ⟨27,37,0,0,0,1,0,1,0⟩],[.f ⟨12,1,0,0,0,0,0,0,0⟩,.f ⟨12,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 2 0,.s 2 0]⟩,
-⟨-3,-1,2,15,[[.s 1 0,.s 1 0],[.f ⟨27,38,0,0,0,0,0,0,0⟩,.f ⟨27,38,0,0,0,1,0,1,0⟩],[.f ⟨12,2,0,0,0,0,0,0,0⟩,.f ⟨12,2,1,0,1,0,0,0,0⟩],[.f ⟨27,40,0,0,0,0,0,0,0⟩,.f ⟨27,40,0,0,0,1,0,1,0⟩],[.s 4 0,.s 4 0]],[.f ⟨27,40,0,0,0,0,0,0,1⟩,.f ⟨27,40,0,0,0,1,0,1,1⟩]⟩,
-⟨-3,-1,3,7,[[.f ⟨9,12,0,0,0,0,0,0,0⟩,.f ⟨27,12,0,0,0,1,0,0,0⟩],[.f ⟨9,24,0,0,0,0,0,0,0⟩,.f ⟨27,24,0,0,0,1,0,0,0⟩],[.f ⟨27,39,0,0,0,0,0,0,0⟩,.f ⟨27,39,0,0,0,1,0,1,0⟩],[.f ⟨12,3,0,0,0,0,0,0,0⟩,.f ⟨12,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.f ⟨9,24,0,0,0,0,0,0,3⟩,.f ⟨27,24,0,0,0,1,0,0,3⟩]⟩,
-⟨-3,-1,4,14,[[.s 2 0,.s 2 0],[.f ⟨12,2,0,0,0,0,0,0,0⟩,.f ⟨12,2,1,0,1,0,0,0,0⟩],[.f ⟨27,40,0,0,0,0,0,0,0⟩,.f ⟨27,40,0,0,0,1,0,1,0⟩],[.f ⟨12,4,0,0,0,0,0,0,0⟩,.f ⟨12,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨12,6,0,0,0,0,0,0,0⟩,.f ⟨12,6,1,0,1,0,0,0,0⟩]],[.s 6 1,.s 6 1]⟩,
-⟨-3,-1,5,8,[[.s 3 0,.s 3 0],[.f ⟨27,41,0,0,0,0,0,0,0⟩,.f ⟨27,41,0,0,0,1,0,1,0⟩],[.f ⟨12,5,0,0,0,0,0,0,0⟩,.f ⟨12,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨-3,-1,6,13,[[.f ⟨27,40,0,0,0,0,0,0,0⟩,.f ⟨27,40,0,0,0,1,0,1,0⟩],[.s 4 0,.s 4 0],[.f ⟨27,42,0,0,0,0,0,0,0⟩,.f ⟨27,42,0,0,0,1,0,1,0⟩],[.f ⟨12,6,0,0,0,0,0,0,0⟩,.f ⟨12,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.s 9 0,.s 9 0]⟩,
-⟨-3,-1,7,9,[[.s 5 0,.s 5 0],[.f ⟨27,43,0,0,0,0,0,0,0⟩,.f ⟨27,43,0,0,0,1,0,1,0⟩],[.f ⟨12,7,0,0,0,0,0,0,0⟩,.f ⟨12,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨12,8,0,0,0,0,0,0,0⟩,.f ⟨12,8,1,0,1,0,0,0,0⟩]],[.s 5 3,.s 5 3]⟩,
-⟨-3,-1,8,10,[[.f ⟨27,43,0,0,0,0,0,0,0⟩,.f ⟨27,43,0,0,0,1,0,1,0⟩],[.s 7 0,.s 7 0],[.f ⟨27,44,0,0,0,0,0,0,0⟩,.f ⟨27,44,0,0,0,1,0,1,0⟩],[.f ⟨12,8,0,0,0,0,0,0,0⟩,.f ⟨12,8,1,0,1,0,0,0,0⟩],[.f ⟨27,47,0,0,0,0,0,0,0⟩,.f ⟨27,47,0,0,0,1,0,1,0⟩],[.s 11 0,.s 11 0]],[.s 7 3,.s 7 3]⟩,
-⟨-3,-1,9,12,[[.s 6 0,.s 6 0],[.f ⟨27,45,0,0,0,0,0,0,0⟩,.f ⟨27,45,0,0,0,1,0,1,0⟩],[.f ⟨12,9,0,0,0,0,0,0,0⟩,.f ⟨12,9,1,0,1,0,0,0,0⟩],[.f ⟨27,46,0,0,0,0,0,0,0⟩,.f ⟨27,46,0,0,0,1,0,1,0⟩],[.s 10 0,.s 10 0]],[.s 10 0,.s 10 0]⟩,
-⟨-3,-1,10,11,[[.s 9 0,.s 9 0],[.f ⟨12,9,0,0,0,0,0,0,0⟩,.f ⟨12,9,1,0,1,0,0,0,0⟩],[.f ⟨27,46,0,0,0,0,0,0,0⟩,.f ⟨27,46,0,0,0,1,0,1,0⟩],[.f ⟨12,10,0,0,0,0,0,0,0⟩,.f ⟨12,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 11 2,.s 11 2]⟩,
-⟨-3,-1,11,10,[[.s 8 0,.s 8 0],[.f ⟨12,8,0,0,0,0,0,0,0⟩,.f ⟨12,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨27,47,0,0,0,0,0,0,0⟩,.f ⟨27,47,0,0,0,1,0,1,0⟩],[.f ⟨12,11,0,0,0,0,0,0,0⟩,.f ⟨12,11,1,0,1,0,0,0,0⟩]],[.f ⟨12,8,0,0,0,0,0,0,4⟩,.f ⟨12,8,1,0,1,0,0,0,4⟩]⟩]⟩,
-⟨0,0,0,0,0,[(1,3,0),(-1,-3,0),(3,-1,1),(-3,1,-10)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨3,-1,0,17,[[.f ⟨11,0,0,0,0,0,0,0,0⟩],[.f ⟨15,0,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨14,39,0,0,0,0,0,0,0⟩],[.f ⟨14,51,0,0,0,0,0,0,0⟩]],[.s 1 0]⟩,
-⟨3,-1,1,16,[[.s 0 0],[.f ⟨11,1,0,0,0,0,0,0,0⟩],[.f ⟨15,1,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 2 0]⟩,
-⟨3,-1,2,15,[[.s 1 0],[.f ⟨11,2,0,0,0,0,0,0,0⟩],[.f ⟨15,2,0,0,0,0,0,0,0⟩],[.f ⟨11,4,0,0,0,0,0,0,0⟩],[.s 4 0]],[.f ⟨11,4,0,0,0,0,0,0,1⟩]⟩,
-⟨3,-1,3,8,[[.f ⟨4,24,0,0,0,0,0,0,0⟩],[.f ⟨4,36,0,0,0,0,0,0,0⟩],[.f ⟨11,3,0,0,0,0,0,0,0⟩],[.f ⟨15,3,0,0,0,0,0,0,0⟩],[.s 5 0]],[.f ⟨4,24,0,0,0,0,0,0,4⟩]⟩,
-⟨3,-1,4,14,[[.s 2 0],[.f ⟨15,2,0,0,0,0,0,0,0⟩],[.f ⟨11,4,0,0,0,0,0,0,0⟩],[.f ⟨15,4,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨15,6,0,0,0,0,0,0,0⟩]],[.s 6 1]⟩,
-⟨3,-1,5,9,[[.s 3 0],[.f ⟨11,5,0,0,0,0,0,0,0⟩],[.f ⟨15,5,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 3 4]⟩,
-⟨3,-1,6,13,[[.f ⟨11,4,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨11,6,0,0,0,0,0,0,0⟩],[.f ⟨15,6,0,0,0,0,0,0,0⟩],[.s 9 0]],[.s 9 0]⟩,
-⟨3,-1,7,10,[[.s 5 0],[.f ⟨11,7,0,0,0,0,0,0,0⟩],[.f ⟨15,7,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨15,8,0,0,0,0,0,0,0⟩]],[.s 5 3]⟩,
-⟨3,-1,8,10,[[.f ⟨11,7,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨11,8,0,0,0,0,0,0,0⟩],[.f ⟨15,8,0,0,0,0,0,0,0⟩],[.f ⟨11,11,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨11,7,0,0,0,0,0,0,4⟩]⟩,
-⟨3,-1,9,12,[[.s 6 0],[.f ⟨11,9,0,0,0,0,0,0,0⟩],[.f ⟨15,9,0,0,0,0,0,0,0⟩],[.f ⟨11,10,0,0,0,0,0,0,0⟩],[.s 10 0]],[.f ⟨11,10,0,0,0,0,0,0,1⟩]⟩,
-⟨3,-1,10,12,[[.s 9 0],[.f ⟨15,9,0,0,0,0,0,0,0⟩],[.f ⟨11,10,0,0,0,0,0,0,0⟩],[.f ⟨15,10,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨11,10,0,0,0,0,0,0,3⟩]⟩,
-⟨3,-1,11,11,[[.s 8 0],[.f ⟨15,8,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨11,11,0,0,0,0,0,0,0⟩],[.f ⟨15,11,0,0,0,0,0,0,0⟩]],[.s 8 5]⟩]⟩,
-⟨1,3,-1,0,0,[(1,3,0),(-1,-3,0),(3,-1,20)],3,-1,20,10,0,0,0,0,12,0,0,0,
-[⟨6,-2,0,29,[[.f ⟨13,0,0,0,0,0,0,0,0⟩,.f ⟨13,0,1,0,1,0,0,0,0⟩],[.f ⟨16,0,0,0,0,0,0,0,0⟩,.f ⟨16,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨14,39,0,0,0,0,0,1,0⟩,.f ⟨14,39,0,0,0,1,0,2,0⟩],[.f ⟨14,51,0,0,0,0,0,1,0⟩,.f ⟨14,51,0,0,0,1,0,2,0⟩]],[.s 1 0,.s 1 0]⟩,
-⟨6,-2,1,28,[[.s 0 0,.s 0 0],[.f ⟨13,1,0,0,0,0,0,0,0⟩,.f ⟨13,1,1,0,1,0,0,0,0⟩],[.f ⟨16,1,0,0,0,0,0,0,0⟩,.f ⟨16,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 2 0,.s 2 0]⟩,
-⟨6,-2,2,27,[[.s 1 0,.s 1 0],[.f ⟨13,2,0,0,0,0,0,0,0⟩,.f ⟨13,2,1,0,1,0,0,0,0⟩],[.f ⟨16,2,0,0,0,0,0,0,0⟩,.f ⟨16,2,1,0,1,0,0,0,0⟩],[.f ⟨13,4,0,0,0,0,0,0,0⟩,.f ⟨13,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.f ⟨13,4,0,0,0,0,0,0,1⟩,.f ⟨13,4,1,0,1,0,0,0,1⟩]⟩,
-⟨6,-2,3,20,[[.f ⟨17,12,0,0,0,0,0,0,0⟩,.f ⟨18,12,1,0,0,0,0,0,0⟩],[.f ⟨17,24,0,0,0,0,0,0,0⟩,.f ⟨18,24,1,0,0,0,0,0,0⟩],[.f ⟨13,3,0,0,0,0,0,0,0⟩,.f ⟨13,3,1,0,1,0,0,0,0⟩],[.f ⟨16,3,0,0,0,0,0,0,0⟩,.f ⟨16,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.f ⟨17,12,0,0,0,0,0,0,4⟩,.f ⟨18,12,1,0,0,0,0,0,4⟩]⟩,
-⟨6,-2,4,26,[[.s 2 0,.s 2 0],[.f ⟨16,2,0,0,0,0,0,0,0⟩,.f ⟨16,2,1,0,1,0,0,0,0⟩],[.f ⟨13,4,0,0,0,0,0,0,0⟩,.f ⟨13,4,1,0,1,0,0,0,0⟩],[.f ⟨16,4,0,0,0,0,0,0,0⟩,.f ⟨16,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨16,6,0,0,0,0,0,0,0⟩,.f ⟨16,6,1,0,1,0,0,0,0⟩]],[.s 6 1,.s 6 1]⟩,
-⟨6,-2,5,21,[[.s 3 0,.s 3 0],[.f ⟨13,5,0,0,0,0,0,0,0⟩,.f ⟨13,5,1,0,1,0,0,0,0⟩],[.f ⟨16,5,0,0,0,0,0,0,0⟩,.f ⟨16,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨6,-2,6,25,[[.f ⟨13,4,0,0,0,0,0,0,0⟩,.f ⟨13,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨13,6,0,0,0,0,0,0,0⟩,.f ⟨13,6,1,0,1,0,0,0,0⟩],[.f ⟨16,6,0,0,0,0,0,0,0⟩,.f ⟨16,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.s 9 0,.s 9 0]⟩,
-⟨6,-2,7,22,[[.s 5 0,.s 5 0],[.f ⟨13,7,0,0,0,0,0,0,0⟩,.f ⟨13,7,1,0,1,0,0,0,0⟩],[.f ⟨16,7,0,0,0,0,0,0,0⟩,.f ⟨16,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨16,8,0,0,0,0,0,0,0⟩,.f ⟨16,8,1,0,1,0,0,0,0⟩]],[.s 5 3,.s 5 3]⟩,
-⟨6,-2,8,22,[[.f ⟨13,7,0,0,0,0,0,0,0⟩,.f ⟨13,7,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨13,8,0,0,0,0,0,0,0⟩,.f ⟨13,8,1,0,1,0,0,0,0⟩],[.f ⟨16,8,0,0,0,0,0,0,0⟩,.f ⟨16,8,1,0,1,0,0,0,0⟩],[.f ⟨13,11,0,0,0,0,0,0,0⟩,.f ⟨13,11,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨13,7,0,0,0,0,0,0,4⟩,.f ⟨13,7,1,0,1,0,0,0,4⟩]⟩,
-⟨6,-2,9,24,[[.s 6 0,.s 6 0],[.f ⟨13,9,0,0,0,0,0,0,0⟩,.f ⟨13,9,1,0,1,0,0,0,0⟩],[.f ⟨16,9,0,0,0,0,0,0,0⟩,.f ⟨16,9,1,0,1,0,0,0,0⟩],[.f ⟨13,10,0,0,0,0,0,0,0⟩,.f ⟨13,10,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.f ⟨13,10,0,0,0,0,0,0,1⟩,.f ⟨13,10,1,0,1,0,0,0,1⟩]⟩,
-⟨6,-2,10,24,[[.s 9 0,.s 9 0],[.f ⟨16,9,0,0,0,0,0,0,0⟩,.f ⟨16,9,1,0,1,0,0,0,0⟩],[.f ⟨13,10,0,0,0,0,0,0,0⟩,.f ⟨13,10,1,0,1,0,0,0,0⟩],[.f ⟨16,10,0,0,0,0,0,0,0⟩,.f ⟨16,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨13,10,0,0,0,0,0,0,3⟩,.f ⟨13,10,1,0,1,0,0,0,3⟩]⟩,
-⟨6,-2,11,23,[[.s 8 0,.s 8 0],[.f ⟨16,8,0,0,0,0,0,0,0⟩,.f ⟨16,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨13,11,0,0,0,0,0,0,0⟩,.f ⟨13,11,1,0,1,0,0,0,0⟩],[.f ⟨16,11,0,0,0,0,0,0,0⟩,.f ⟨16,11,1,0,1,0,0,0,0⟩]],[.s 8 5,.s 8 5]⟩]⟩,
-⟨0,0,0,0,0,[(0,1,0),(0,-1,0),(1,0,1),(-1,0,-4)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨1,0,0,5,[[.f ⟨0,0,0,0,0,0,0,0,0⟩],[.s 12 0],[.s 1 0],[.f ⟨12,39,0,0,0,0,0,0,0⟩],[.f ⟨12,51,0,0,0,0,0,0,0⟩]],[.s 1 0]⟩,
-⟨1,0,1,4,[[.s 0 0],[.f ⟨0,1,0,0,0,0,0,0,0⟩],[.s 13 0],[.s 2 0]],[.s 2 0]⟩,
-⟨1,0,2,3,[[.s 1 0],[.f ⟨0,2,0,0,0,0,0,0,0⟩],[.s 14 0],[.f ⟨0,4,0,0,0,0,0,0,0⟩],[.s 4 0]],[.f ⟨0,4,0,0,0,0,0,0,1⟩]⟩,
-⟨1,0,3,6,[[.f ⟨22,120,0,0,0,0,0,0,0⟩],[.f ⟨20,0,0,0,0,0,0,0,0⟩],[.f ⟨0,3,0,0,0,0,0,0,0⟩],[.s 15 0],[.s 5 0]],[.s 5 0]⟩,
-⟨1,0,4,3,[[.s 2 0],[.s 14 0],[.f ⟨0,4,0,0,0,0,0,0,0⟩],[.s 16 0],[.s 6 0],[.s 18 0]],[.f ⟨0,4,0,0,0,0,0,0,3⟩]⟩,
-⟨1,0,5,5,[[.s 3 0],[.f ⟨0,5,0,0,0,0,0,0,0⟩],[.s 17 0],[.s 7 0]],[.s 7 0]⟩,
-⟨1,0,6,2,[[.f ⟨0,4,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨0,6,0,0,0,0,0,0,0⟩],[.s 18 0],[.s 9 0]],[.f ⟨0,6,0,0,0,0,0,0,3⟩]⟩,
-⟨1,0,7,4,[[.s 5 0],[.f ⟨0,7,0,0,0,0,0,0,0⟩],[.s 19 0],[.s 8 0],[.s 20 0]],[.s 8 1]⟩,
-⟨1,0,8,3,[[.f ⟨0,7,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨0,8,0,0,0,0,0,0,0⟩],[.s 20 0],[.f ⟨0,11,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨0,11,0,0,0,0,0,0,1⟩]⟩,
-⟨1,0,9,1,[[.s 6 0],[.f ⟨0,9,0,0,0,0,0,0,0⟩],[.s 21 0],[.f ⟨0,10,0,0,0,0,0,0,0⟩],[.s 10 0]],[.f ⟨0,9,0,0,0,0,0,0,2⟩]⟩,
-⟨1,0,10,2,[[.s 9 0],[.s 21 0],[.f ⟨0,10,0,0,0,0,0,0,0⟩],[.s 22 0],[.s 11 0]],[.s 9 4]⟩,
-⟨1,0,11,3,[[.s 8 0],[.s 20 0],[.s 10 0],[.f ⟨0,11,0,0,0,0,0,0,0⟩],[.s 23 0]],[.s 10 4]⟩,
-⟨2,0,0,6,[[.s 0 0],[.s 24 0],[.s 13 0],[.f ⟨12,51,0,0,0,0,0,0,0⟩],[.f ⟨11,3,0,0,0,0,0,0,0⟩]],[.s 0 1]⟩,
-⟨2,0,1,5,[[.s 12 0],[.s 1 0],[.s 25 0],[.s 14 0]],[.s 1 2]⟩,
-⟨2,0,2,4,[[.s 13 0],[.s 2 0],[.s 26 0],[.s 4 0],[.s 16 0]],[.s 2 2]⟩,
-⟨2,0,3,7,[[.f ⟨20,0,0,0,0,0,0,0,0⟩],[.f ⟨6,0,0,0,0,0,0,0,0⟩],[.s 3 0],[.s 27 0],[.s 17 0]],[.s 3 3]⟩,
-⟨2,0,4,4,[[.s 14 0],[.s 26 0],[.s 4 0],[.s 28 0],[.s 18 0],[.s 30 0]],[.s 4 3]⟩,
-⟨2,0,5,6,[[.s 15 0],[.s 5 0],[.s 29 0],[.s 19 0]],[.s 5 2]⟩,
-⟨2,0,6,3,[[.s 4 0],[.s 16 0],[.s 6 0],[.s 30 0],[.s 21 0]],[.s 6 3]⟩,
-⟨2,0,7,5,[[.s 17 0],[.s 7 0],[.s 31 0],[.s 20 0],[.s 32 0]],[.s 7 2]⟩,
-⟨2,0,8,4,[[.s 7 0],[.s 19 0],[.s 8 0],[.s 32 0],[.s 11 0],[.s 23 0]],[.s 8 3]⟩,
-⟨2,0,9,2,[[.s 18 0],[.s 9 0],[.s 33 0],[.s 10 0],[.s 22 0]],[.s 9 2]⟩,
-⟨2,0,10,3,[[.s 21 0],[.s 33 0],[.s 10 0],[.s 34 0],[.s 23 0]],[.s 21 4]⟩,
-⟨2,0,11,4,[[.s 20 0],[.s 32 0],[.s 22 0],[.s 11 0],[.s 35 0]],[.s 22 4]⟩,
-⟨3,0,0,7,[[.s 12 0],[.s 36 0],[.s 25 0],[.f ⟨11,3,0,0,0,0,0,0,0⟩],[.f ⟨2,3,0,0,0,0,0,0,0⟩]],[.s 12 1]⟩,
-⟨3,0,1,6,[[.s 24 0],[.s 13 0],[.s 37 0],[.s 26 0]],[.s 13 2]⟩,
-⟨3,0,2,5,[[.s 25 0],[.s 14 0],[.s 38 0],[.s 16 0],[.s 28 0]],[.s 14 2]⟩,
-⟨3,0,3,8,[[.f ⟨6,0,0,0,0,0,0,0,0⟩],[.f ⟨19,0,0,0,0,0,0,0,0⟩],[.s 15 0],[.s 39 0],[.s 29 0]],[.s 15 3]⟩,
-⟨3,0,4,5,[[.s 26 0],[.s 38 0],[.s 16 0],[.s 40 0],[.s 30 0],[.s 42 0]],[.s 16 3]⟩,
-⟨3,0,5,7,[[.s 27 0],[.s 17 0],[.s 41 0],[.s 31 0]],[.s 17 2]⟩,
-⟨3,0,6,4,[[.s 16 0],[.s 28 0],[.s 18 0],[.s 42 0],[.s 33 0]],[.s 18 3]⟩,
-⟨3,0,7,6,[[.s 29 0],[.s 19 0],[.s 43 0],[.s 32 0],[.s 44 0]],[.s 19 2]⟩,
-⟨3,0,8,5,[[.s 19 0],[.s 31 0],[.s 20 0],[.s 44 0],[.s 23 0],[.s 35 0]],[.s 20 3]⟩,
-⟨3,0,9,3,[[.s 30 0],[.s 21 0],[.s 45 0],[.s 22 0],[.s 34 0]],[.s 21 2]⟩,
-⟨3,0,10,4,[[.s 33 0],[.s 45 0],[.s 22 0],[.s 46 0],[.s 35 0]],[.s 33 4]⟩,
-⟨3,0,11,5,[[.s 32 0],[.s 44 0],[.s 34 0],[.s 23 0],[.s 47 0]],[.s 34 4]⟩,
-⟨4,0,0,8,[[.s 24 0],[.f ⟨5,0,0,0,0,0,0,0,0⟩],[.s 37 0],[.f ⟨2,3,0,0,0,0,0,0,0⟩],[.f ⟨15,3,0,0,0,0,0,0,0⟩]],[.s 24 1]⟩,
-⟨4,0,1,7,[[.s 36 0],[.s 25 0],[.f ⟨5,1,0,0,0,0,0,0,0⟩],[.s 38 0]],[.s 25 2]⟩,
-⟨4,0,2,6,[[.s 37 0],[.s 26 0],[.f ⟨5,2,0,0,0,0,0,0,0⟩],[.s 28 0],[.s 40 0]],[.s 26 2]⟩,
-⟨4,0,3,9,[[.f ⟨19,0,0,0,0,0,0,0,0⟩],[.f ⟨19,12,0,0,0,0,0,0,0⟩],[.s 27 0],[.f ⟨5,3,0,0,0,0,0,0,0⟩],[.s 41 0]],[.s 27 3]⟩,
-⟨4,0,4,6,[[.s 38 0],[.f ⟨5,2,0,0,0,0,0,0,0⟩],[.s 28 0],[.f ⟨5,4,0,0,0,0,0,0,0⟩],[.s 42 0],[.f ⟨5,6,0,0,0,0,0,0,0⟩]],[.s 28 3]⟩,
-⟨4,0,5,8,[[.s 39 0],[.s 29 0],[.f ⟨5,5,0,0,0,0,0,0,0⟩],[.s 43 0]],[.s 29 2]⟩,
-⟨4,0,6,5,[[.s 28 0],[.s 40 0],[.s 30 0],[.f ⟨5,6,0,0,0,0,0,0,0⟩],[.s 45 0]],[.s 30 3]⟩,
-⟨4,0,7,7,[[.s 41 0],[.s 31 0],[.f ⟨5,7,0,0,0,0,0,0,0⟩],[.s 44 0],[.f ⟨5,8,0,0,0,0,0,0,0⟩]],[.s 31 2]⟩,
-⟨4,0,8,6,[[.s 31 0],[.s 43 0],[.s 32 0],[.f ⟨5,8,0,0,0,0,0,0,0⟩],[.s 35 0],[.s 47 0]],[.s 32 3]⟩,
-⟨4,0,9,4,[[.s 42 0],[.s 33 0],[.f ⟨5,9,0,0,0,0,0,0,0⟩],[.s 34 0],[.s 46 0]],[.s 33 2]⟩,
-⟨4,0,10,5,[[.s 45 0],[.f ⟨5,9,0,0,0,0,0,0,0⟩],[.s 34 0],[.f ⟨5,10,0,0,0,0,0,0,0⟩],[.s 47 0]],[.s 45 4]⟩,
-⟨4,0,11,6,[[.s 44 0],[.f ⟨5,8,0,0,0,0,0,0,0⟩],[.s 46 0],[.s 35 0],[.f ⟨5,11,0,0,0,0,0,0,0⟩]],[.s 46 4]⟩]⟩,
-⟨1,4,0,0,0,[(0,1,0),(0,-1,0),(1,0,5)],1,0,5,4,0,0,0,0,4,0,0,0,
-[⟨5,0,0,9,[[.f ⟨4,36,0,0,0,0,0,0,0⟩,.s 36 0],[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.f ⟨15,3,0,0,0,0,0,0,0⟩,.f ⟨17,39,1,0,0,0,0,0,0⟩],[.f ⟨17,3,0,0,0,0,0,0,0⟩,.f ⟨17,3,1,0,1,0,0,0,0⟩]],[.f ⟨4,36,0,0,0,0,0,0,1⟩,.s 36 1]⟩,
-⟨5,0,1,8,[[.s 0 0,.s 0 0],[.f ⟨4,37,0,0,0,0,0,0,0⟩,.s 37 0],[.s 13 0,.s 13 0],[.s 2 0,.s 2 0]],[.f ⟨4,37,0,0,0,0,0,0,2⟩,.s 37 2]⟩,
-⟨5,0,2,7,[[.s 1 0,.s 1 0],[.f ⟨4,38,0,0,0,0,0,0,0⟩,.s 38 0],[.s 14 0,.s 14 0],[.f ⟨4,40,0,0,0,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0]],[.f ⟨4,38,0,0,0,0,0,0,2⟩,.s 38 2]⟩,
-⟨5,0,3,10,[[.f ⟨19,12,0,0,0,0,0,0,0⟩,.f ⟨19,12,1,0,1,0,0,0,0⟩],[.f ⟨19,24,0,0,0,0,0,0,0⟩,.f ⟨19,24,1,0,1,0,0,0,0⟩],[.f ⟨4,39,0,0,0,0,0,0,0⟩,.s 39 0],[.s 15 0,.s 15 0],[.s 5 0,.s 5 0]],[.f ⟨4,39,0,0,0,0,0,0,3⟩,.s 39 3]⟩,
-⟨5,0,4,7,[[.s 2 0,.s 2 0],[.s 14 0,.s 14 0],[.f ⟨4,40,0,0,0,0,0,0,0⟩,.s 40 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 18 0,.s 18 0]],[.f ⟨4,40,0,0,0,0,0,0,3⟩,.s 40 3]⟩,
-⟨5,0,5,9,[[.s 3 0,.s 3 0],[.f ⟨4,41,0,0,0,0,0,0,0⟩,.s 41 0],[.s 17 0,.s 17 0],[.s 7 0,.s 7 0]],[.f ⟨4,41,0,0,0,0,0,0,2⟩,.s 41 2]⟩,
-⟨5,0,6,6,[[.f ⟨4,40,0,0,0,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0],[.f ⟨4,42,0,0,0,0,0,0,0⟩,.s 42 0],[.s 18 0,.s 18 0],[.s 9 0,.s 9 0]],[.f ⟨4,42,0,0,0,0,0,0,3⟩,.s 42 3]⟩,
-⟨5,0,7,8,[[.s 5 0,.s 5 0],[.f ⟨4,43,0,0,0,0,0,0,0⟩,.s 43 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 20 0,.s 20 0]],[.f ⟨4,43,0,0,0,0,0,0,2⟩,.s 43 2]⟩,
-⟨5,0,8,7,[[.f ⟨4,43,0,0,0,0,0,0,0⟩,.s 43 0],[.s 7 0,.s 7 0],[.f ⟨4,44,0,0,0,0,0,0,0⟩,.s 44 0],[.s 20 0,.s 20 0],[.f ⟨4,47,0,0,0,0,0,0,0⟩,.s 47 0],[.s 11 0,.s 11 0]],[.f ⟨4,44,0,0,0,0,0,0,3⟩,.s 44 3]⟩,
-⟨5,0,9,5,[[.s 6 0,.s 6 0],[.f ⟨4,45,0,0,0,0,0,0,0⟩,.s 45 0],[.s 21 0,.s 21 0],[.f ⟨4,46,0,0,0,0,0,0,0⟩,.s 46 0],[.s 10 0,.s 10 0]],[.f ⟨4,45,0,0,0,0,0,0,2⟩,.s 45 2]⟩,
-⟨5,0,10,6,[[.s 9 0,.s 9 0],[.s 21 0,.s 21 0],[.f ⟨4,46,0,0,0,0,0,0,0⟩,.s 46 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0]],[.s 9 4,.s 9 4]⟩,
-⟨5,0,11,7,[[.s 8 0,.s 8 0],[.s 20 0,.s 20 0],[.s 10 0,.s 10 0],[.f ⟨4,47,0,0,0,0,0,0,0⟩,.s 47 0],[.s 23 0,.s 23 0]],[.s 10 4,.s 10 4]⟩,
-⟨6,0,0,10,[[.s 0 0,.s 0 0],[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.f ⟨17,3,0,0,0,0,0,0,0⟩,.f ⟨17,3,1,0,1,0,0,0,0⟩],[.f ⟨17,15,0,0,0,0,0,0,0⟩,.f ⟨17,15,1,0,1,0,0,0,0⟩]],[.s 0 1,.s 0 1]⟩,
-⟨6,0,1,9,[[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.s 25 0,.s 25 0],[.s 14 0,.s 14 0]],[.s 1 2,.s 1 2]⟩,
-⟨6,0,2,8,[[.s 13 0,.s 13 0],[.s 2 0,.s 2 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 16 0,.s 16 0]],[.s 2 2,.s 2 2]⟩,
-⟨6,0,3,11,[[.f ⟨19,24,0,0,0,0,0,0,0⟩,.f ⟨19,24,1,0,1,0,0,0,0⟩],[.f ⟨19,36,0,0,0,0,0,0,0⟩,.f ⟨19,36,1,0,1,0,0,0,0⟩],[.s 3 0,.s 3 0],[.s 27 0,.s 27 0],[.s 17 0,.s 17 0]],[.s 3 3,.s 3 3]⟩,
-⟨6,0,4,8,[[.s 14 0,.s 14 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 30 0,.s 30 0]],[.s 4 3,.s 4 3]⟩,
-⟨6,0,5,10,[[.s 15 0,.s 15 0],[.s 5 0,.s 5 0],[.s 29 0,.s 29 0],[.s 19 0,.s 19 0]],[.s 5 2,.s 5 2]⟩,
-⟨6,0,6,7,[[.s 4 0,.s 4 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 30 0,.s 30 0],[.s 21 0,.s 21 0]],[.s 6 3,.s 6 3]⟩,
-⟨6,0,7,9,[[.s 17 0,.s 17 0],[.s 7 0,.s 7 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 32 0,.s 32 0]],[.s 7 2,.s 7 2]⟩,
-⟨6,0,8,8,[[.s 7 0,.s 7 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 32 0,.s 32 0],[.s 11 0,.s 11 0],[.s 23 0,.s 23 0]],[.s 8 3,.s 8 3]⟩,
-⟨6,0,9,6,[[.s 18 0,.s 18 0],[.s 9 0,.s 9 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 22 0,.s 22 0]],[.s 9 2,.s 9 2]⟩,
-⟨6,0,10,7,[[.s 21 0,.s 21 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0]],[.s 21 4,.s 21 4]⟩,
-⟨6,0,11,8,[[.s 20 0,.s 20 0],[.s 32 0,.s 32 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0],[.s 35 0,.s 35 0]],[.s 22 4,.s 22 4]⟩,
-⟨7,0,0,11,[[.s 12 0,.s 12 0],[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨17,15,0,0,0,0,0,0,0⟩,.f ⟨17,15,1,0,1,0,0,0,0⟩],[.f ⟨17,27,0,0,0,0,0,0,0⟩,.f ⟨17,27,1,0,1,0,0,0,0⟩]],[.s 12 1,.s 12 1]⟩,
-⟨7,0,1,10,[[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.s 37 0,.s 37 0],[.s 26 0,.s 26 0]],[.s 13 2,.s 13 2]⟩,
-⟨7,0,2,9,[[.s 25 0,.s 25 0],[.s 14 0,.s 14 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 28 0,.s 28 0]],[.s 14 2,.s 14 2]⟩,
-⟨7,0,3,12,[[.f ⟨19,36,0,0,0,0,0,0,0⟩,.f ⟨19,36,1,0,1,0,0,0,0⟩],[.f ⟨19,0,0,0,1,0,0,0,0⟩,.f ⟨19,0,1,0,2,0,0,0,0⟩],[.s 15 0,.s 15 0],[.s 39 0,.s 39 0],[.s 29 0,.s 29 0]],[.s 15 3,.s 15 3]⟩,
-⟨7,0,4,9,[[.s 26 0,.s 26 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 42 0,.s 42 0]],[.s 16 3,.s 16 3]⟩,
-⟨7,0,5,11,[[.s 27 0,.s 27 0],[.s 17 0,.s 17 0],[.s 41 0,.s 41 0],[.s 31 0,.s 31 0]],[.s 17 2,.s 17 2]⟩,
-⟨7,0,6,8,[[.s 16 0,.s 16 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 42 0,.s 42 0],[.s 33 0,.s 33 0]],[.s 18 3,.s 18 3]⟩,
-⟨7,0,7,10,[[.s 29 0,.s 29 0],[.s 19 0,.s 19 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 44 0,.s 44 0]],[.s 19 2,.s 19 2]⟩,
-⟨7,0,8,9,[[.s 19 0,.s 19 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 44 0,.s 44 0],[.s 23 0,.s 23 0],[.s 35 0,.s 35 0]],[.s 20 3,.s 20 3]⟩,
-⟨7,0,9,7,[[.s 30 0,.s 30 0],[.s 21 0,.s 21 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 34 0,.s 34 0]],[.s 21 2,.s 21 2]⟩,
-⟨7,0,10,8,[[.s 33 0,.s 33 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0]],[.s 33 4,.s 33 4]⟩,
-⟨7,0,11,9,[[.s 32 0,.s 32 0],[.s 44 0,.s 44 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0],[.s 47 0,.s 47 0]],[.s 34 4,.s 34 4]⟩,
-⟨8,0,0,12,[[.s 24 0,.s 24 0],[.s 0 0,.s 0 0],[.s 37 0,.s 37 0],[.f ⟨17,27,0,0,0,0,0,0,0⟩,.f ⟨17,27,1,0,1,0,0,0,0⟩],[.f ⟨17,39,0,0,0,0,0,0,0⟩,.f ⟨17,39,1,0,1,0,0,0,0⟩]],[.s 24 1,.s 24 1]⟩,
-⟨8,0,1,11,[[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.s 1 0,.s 1 0],[.s 38 0,.s 38 0]],[.s 25 2,.s 25 2]⟩,
-⟨8,0,2,10,[[.s 37 0,.s 37 0],[.s 26 0,.s 26 0],[.s 2 0,.s 2 0],[.s 28 0,.s 28 0],[.s 40 0,.s 40 0]],[.s 26 2,.s 26 2]⟩,
-⟨8,0,3,13,[[.f ⟨19,0,0,0,1,0,0,0,0⟩,.f ⟨19,0,1,0,2,0,0,0,0⟩],[.f ⟨19,12,0,0,1,0,0,0,0⟩,.f ⟨19,12,1,0,2,0,0,0,0⟩],[.s 27 0,.s 27 0],[.s 3 0,.s 3 0],[.s 41 0,.s 41 0]],[.s 27 3,.s 27 3]⟩,
-⟨8,0,4,10,[[.s 38 0,.s 38 0],[.s 2 0,.s 2 0],[.s 28 0,.s 28 0],[.s 4 0,.s 4 0],[.s 42 0,.s 42 0],[.s 6 0,.s 6 0]],[.s 28 3,.s 28 3]⟩,
-⟨8,0,5,12,[[.s 39 0,.s 39 0],[.s 29 0,.s 29 0],[.s 5 0,.s 5 0],[.s 43 0,.s 43 0]],[.s 29 2,.s 29 2]⟩,
-⟨8,0,6,9,[[.s 28 0,.s 28 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 6 0,.s 6 0],[.s 45 0,.s 45 0]],[.s 30 3,.s 30 3]⟩,
-⟨8,0,7,11,[[.s 41 0,.s 41 0],[.s 31 0,.s 31 0],[.s 7 0,.s 7 0],[.s 44 0,.s 44 0],[.s 8 0,.s 8 0]],[.s 31 2,.s 31 2]⟩,
-⟨8,0,8,10,[[.s 31 0,.s 31 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 8 0,.s 8 0],[.s 35 0,.s 35 0],[.s 47 0,.s 47 0]],[.s 32 3,.s 32 3]⟩,
-⟨8,0,9,8,[[.s 42 0,.s 42 0],[.s 33 0,.s 33 0],[.s 9 0,.s 9 0],[.s 34 0,.s 34 0],[.s 46 0,.s 46 0]],[.s 33 2,.s 33 2]⟩,
-⟨8,0,10,9,[[.s 45 0,.s 45 0],[.s 9 0,.s 9 0],[.s 34 0,.s 34 0],[.s 10 0,.s 10 0],[.s 47 0,.s 47 0]],[.s 45 4,.s 45 4]⟩,
-⟨8,0,11,10,[[.s 44 0,.s 44 0],[.s 8 0,.s 8 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0],[.s 11 0,.s 11 0]],[.s 46 4,.s 46 4]⟩]⟩,
-⟨1,3,1,0,0,[(-1,3,0),(1,-3,0),(3,1,10)],3,1,10,10,0,0,0,0,12,0,0,0,
-[⟨3,1,0,8,[[.f ⟨20,0,0,0,0,0,0,0,0⟩,.f ⟨20,0,1,0,1,0,0,0,0⟩],[.f ⟨19,0,0,0,0,0,0,0,0⟩,.f ⟨19,0,0,0,0,1,0,1,0⟩],[.s 1 0,.s 1 0],[.f ⟨4,15,0,0,0,0,0,0,0⟩,.f ⟨19,15,0,0,0,1,0,0,0⟩],[.f ⟨4,27,0,0,0,0,0,0,0⟩,.f ⟨19,27,0,0,0,1,0,0,0⟩]],[.f ⟨20,0,0,0,0,0,0,0,1⟩,.f ⟨20,0,1,0,1,0,0,0,1⟩]⟩,
-⟨3,1,1,9,[[.s 0 0,.s 0 0],[.f ⟨20,1,0,0,0,0,0,0,0⟩,.f ⟨20,1,1,0,1,0,0,0,0⟩],[.f ⟨19,1,0,0,0,0,0,0,0⟩,.f ⟨19,1,0,0,0,1,0,1,0⟩],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨3,1,2,10,[[.s 1 0,.s 1 0],[.f ⟨20,2,0,0,0,0,0,0,0⟩,.f ⟨20,2,1,0,1,0,0,0,0⟩],[.f ⟨19,2,0,0,0,0,0,0,0⟩,.f ⟨19,2,0,0,0,1,0,1,0⟩],[.f ⟨20,4,0,0,0,0,0,0,0⟩,.f ⟨20,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨3,1,3,18,[[.f ⟨22,96,0,0,1,0,0,0,0⟩,.f ⟨22,96,1,0,2,0,0,0,0⟩],[.f ⟨22,120,0,0,1,0,0,0,0⟩,.f ⟨22,120,1,0,2,0,0,0,0⟩],[.f ⟨20,3,0,0,0,0,0,0,0⟩,.f ⟨20,3,1,0,1,0,0,0,0⟩],[.f ⟨19,3,0,0,0,0,0,0,0⟩,.f ⟨19,3,0,0,0,1,0,1,0⟩],[.s 5 0,.s 5 0]],[.s 5 0,.s 5 0]⟩,
-⟨3,1,4,11,[[.s 2 0,.s 2 0],[.f ⟨19,2,0,0,0,0,0,0,0⟩,.f ⟨19,2,0,0,0,1,0,1,0⟩],[.f ⟨20,4,0,0,0,0,0,0,0⟩,.f ⟨20,4,1,0,1,0,0,0,0⟩],[.f ⟨19,4,0,0,0,0,0,0,0⟩,.f ⟨19,4,0,0,0,1,0,1,0⟩],[.s 6 0,.s 6 0],[.f ⟨19,6,0,0,0,0,0,0,0⟩,.f ⟨19,6,0,0,0,1,0,1,0⟩]],[.s 2 4,.s 2 4]⟩,
-⟨3,1,5,17,[[.s 3 0,.s 3 0],[.f ⟨20,5,0,0,0,0,0,0,0⟩,.f ⟨20,5,1,0,1,0,0,0,0⟩],[.f ⟨19,5,0,0,0,0,0,0,0⟩,.f ⟨19,5,0,0,0,1,0,1,0⟩],[.s 7 0,.s 7 0]],[.s 7 0,.s 7 0]⟩,
-⟨3,1,6,11,[[.f ⟨20,4,0,0,0,0,0,0,0⟩,.f ⟨20,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨20,6,0,0,0,0,0,0,0⟩,.f ⟨20,6,1,0,1,0,0,0,0⟩],[.f ⟨19,6,0,0,0,0,0,0,0⟩,.f ⟨19,6,0,0,0,1,0,1,0⟩],[.s 9 0,.s 9 0]],[.f ⟨20,4,0,0,0,0,0,0,5⟩,.f ⟨20,4,1,0,1,0,0,0,5⟩]⟩,
-⟨3,1,7,16,[[.s 5 0,.s 5 0],[.f ⟨20,7,0,0,0,0,0,0,0⟩,.f ⟨20,7,1,0,1,0,0,0,0⟩],[.f ⟨19,7,0,0,0,0,0,0,0⟩,.f ⟨19,7,0,0,0,1,0,1,0⟩],[.s 8 0,.s 8 0],[.f ⟨19,8,0,0,0,0,0,0,0⟩,.f ⟨19,8,0,0,0,1,0,1,0⟩]],[.s 8 1,.s 8 1]⟩,
-⟨3,1,8,15,[[.f ⟨20,7,0,0,0,0,0,0,0⟩,.f ⟨20,7,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨20,8,0,0,0,0,0,0,0⟩,.f ⟨20,8,1,0,1,0,0,0,0⟩],[.f ⟨19,8,0,0,0,0,0,0,0⟩,.f ⟨19,8,0,0,0,1,0,1,0⟩],[.f ⟨20,11,0,0,0,0,0,0,0⟩,.f ⟨20,11,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨20,11,0,0,0,0,0,0,1⟩,.f ⟨20,11,1,0,1,0,0,0,1⟩]⟩,
-⟨3,1,9,12,[[.s 6 0,.s 6 0],[.f ⟨20,9,0,0,0,0,0,0,0⟩,.f ⟨20,9,1,0,1,0,0,0,0⟩],[.f ⟨19,9,0,0,0,0,0,0,0⟩,.f ⟨19,9,0,0,0,1,0,1,0⟩],[.f ⟨20,10,0,0,0,0,0,0,0⟩,.f ⟨20,10,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨3,1,10,13,[[.s 9 0,.s 9 0],[.f ⟨19,9,0,0,0,0,0,0,0⟩,.f ⟨19,9,0,0,0,1,0,1,0⟩],[.f ⟨20,10,0,0,0,0,0,0,0⟩,.f ⟨20,10,1,0,1,0,0,0,0⟩],[.f ⟨19,10,0,0,0,0,0,0,0⟩,.f ⟨19,10,0,0,0,1,0,1,0⟩],[.s 11 0,.s 11 0]],[.s 9 4,.s 9 4]⟩,
-⟨3,1,11,14,[[.s 8 0,.s 8 0],[.f ⟨19,8,0,0,0,0,0,0,0⟩,.f ⟨19,8,0,0,0,1,0,1,0⟩],[.s 10 0,.s 10 0],[.f ⟨20,11,0,0,0,0,0,0,0⟩,.f ⟨20,11,1,0,1,0,0,0,0⟩],[.f ⟨19,11,0,0,0,0,0,0,0⟩,.f ⟨19,11,0,0,0,1,0,1,0⟩]],[.s 10 4,.s 10 4]⟩]⟩,
-⟨0,0,0,0,0,[(-1,-3,0),(1,3,0),(-3,1,1),(3,-1,-10)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨-3,1,0,8,[[.f ⟨23,0,0,0,0,0,0,0,0⟩],[.f ⟨21,12,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨9,3,0,0,0,0,0,0,0⟩],[.f ⟨9,15,0,0,0,0,0,0,0⟩]],[.f ⟨21,12,0,0,0,0,0,0,0⟩]⟩,
-⟨-3,1,1,9,[[.s 0 0],[.f ⟨23,1,0,0,0,0,0,0,0⟩],[.f ⟨21,13,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 0 2]⟩,
-⟨-3,1,2,10,[[.s 1 0],[.f ⟨23,2,0,0,0,0,0,0,0⟩],[.f ⟨21,14,0,0,0,0,0,0,0⟩],[.f ⟨23,4,0,0,0,0,0,0,0⟩],[.s 4 0]],[.s 1 3]⟩,
-⟨-3,1,3,18,[[.f ⟨22,24,0,0,0,0,0,0,0⟩],[.f ⟨22,48,0,0,0,0,0,0,0⟩],[.f ⟨23,3,0,0,0,0,0,0,0⟩],[.f ⟨21,15,0,0,0,0,0,0,0⟩],[.s 5 0]],[.s 5 0]⟩,
-⟨-3,1,4,10,[[.s 2 0],[.f ⟨21,14,0,0,0,0,0,0,0⟩],[.f ⟨23,4,0,0,0,0,0,0,0⟩],[.f ⟨21,16,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨21,18,0,0,0,0,0,0,0⟩]],[.f ⟨21,14,0,0,0,0,0,0,3⟩]⟩,
-⟨-3,1,5,17,[[.s 3 0],[.f ⟨23,5,0,0,0,0,0,0,0⟩],[.f ⟨21,17,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 7 0]⟩,
-⟨-3,1,6,11,[[.f ⟨23,4,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨23,6,0,0,0,0,0,0,0⟩],[.f ⟨21,18,0,0,0,0,0,0,0⟩],[.s 9 0]],[.s 4 4]⟩,
-⟨-3,1,7,16,[[.s 5 0],[.f ⟨23,7,0,0,0,0,0,0,0⟩],[.f ⟨21,19,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨21,20,0,0,0,0,0,0,0⟩]],[.s 8 1]⟩,
-⟨-3,1,8,15,[[.f ⟨23,7,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨23,8,0,0,0,0,0,0,0⟩],[.f ⟨21,20,0,0,0,0,0,0,0⟩],[.f ⟨23,11,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨23,11,0,0,0,0,0,0,1⟩]⟩,
-⟨-3,1,9,12,[[.s 6 0],[.f ⟨23,9,0,0,0,0,0,0,0⟩],[.f ⟨21,21,0,0,0,0,0,0,0⟩],[.f ⟨23,10,0,0,0,0,0,0,0⟩],[.s 10 0]],[.s 6 4]⟩,
-⟨-3,1,10,13,[[.s 9 0],[.f ⟨21,21,0,0,0,0,0,0,0⟩],[.f ⟨23,10,0,0,0,0,0,0,0⟩],[.f ⟨21,22,0,0,0,0,0,0,0⟩],[.s 11 0]],[.s 9 4]⟩,
-⟨-3,1,11,14,[[.s 8 0],[.f ⟨21,20,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨23,11,0,0,0,0,0,0,0⟩],[.f ⟨21,23,0,0,0,0,0,0,0⟩]],[.s 10 4]⟩]⟩,
-⟨1,-6,2,0,0,[(-1,-3,0),(1,3,0),(-3,1,20)],-3,1,20,20,0,0,0,0,24,0,0,0,
-[⟨-9,3,0,32,[[.f ⟨24,0,0,0,0,0,0,0,0⟩,.f ⟨24,0,1,0,1,0,0,0,0⟩],[.f ⟨21,12,0,0,1,0,0,0,0⟩,.f ⟨21,12,1,0,2,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨26,63,0,0,0,0,0,0,0⟩,.f ⟨26,63,1,0,1,0,0,0,0⟩],[.f ⟨26,75,0,0,0,0,0,0,0⟩,.f ⟨26,75,1,0,1,0,0,0,0⟩]],[.f ⟨21,12,0,0,1,0,0,0,0⟩,.f ⟨21,12,1,0,2,0,0,0,0⟩]⟩,
-⟨-9,3,1,33,[[.s 0 0,.s 0 0],[.f ⟨24,1,0,0,0,0,0,0,0⟩,.f ⟨24,1,1,0,1,0,0,0,0⟩],[.f ⟨21,13,0,0,1,0,0,0,0⟩,.f ⟨21,13,1,0,2,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨-9,3,2,34,[[.s 1 0,.s 1 0],[.f ⟨24,2,0,0,0,0,0,0,0⟩,.f ⟨24,2,1,0,1,0,0,0,0⟩],[.f ⟨21,14,0,0,1,0,0,0,0⟩,.f ⟨21,14,1,0,2,0,0,0,0⟩],[.f ⟨24,4,0,0,0,0,0,0,0⟩,.f ⟨24,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨-9,3,3,42,[[.f ⟨22,24,0,0,0,0,0,1,0⟩,.f ⟨22,24,0,0,0,1,0,2,0⟩],[.f ⟨22,48,0,0,0,0,0,1,0⟩,.f ⟨22,48,0,0,0,1,0,2,0⟩],[.f ⟨24,3,0,0,0,0,0,0,0⟩,.f ⟨24,3,1,0,1,0,0,0,0⟩],[.f ⟨21,15,0,0,1,0,0,0,0⟩,.f ⟨21,15,1,0,2,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.s 5 0,.s 5 0]⟩,
-⟨-9,3,4,34,[[.s 2 0,.s 2 0],[.f ⟨21,14,0,0,1,0,0,0,0⟩,.f ⟨21,14,1,0,2,0,0,0,0⟩],[.f ⟨24,4,0,0,0,0,0,0,0⟩,.f ⟨24,4,1,0,1,0,0,0,0⟩],[.f ⟨21,16,0,0,1,0,0,0,0⟩,.f ⟨21,16,1,0,2,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨21,18,0,0,1,0,0,0,0⟩,.f ⟨21,18,1,0,2,0,0,0,0⟩]],[.f ⟨21,14,0,0,1,0,0,0,3⟩,.f ⟨21,14,1,0,2,0,0,0,3⟩]⟩,
-⟨-9,3,5,41,[[.s 3 0,.s 3 0],[.f ⟨24,5,0,0,0,0,0,0,0⟩,.f ⟨24,5,1,0,1,0,0,0,0⟩],[.f ⟨21,17,0,0,1,0,0,0,0⟩,.f ⟨21,17,1,0,2,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 7 0,.s 7 0]⟩,
-⟨-9,3,6,35,[[.f ⟨24,4,0,0,0,0,0,0,0⟩,.f ⟨24,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨24,6,0,0,0,0,0,0,0⟩,.f ⟨24,6,1,0,1,0,0,0,0⟩],[.f ⟨21,18,0,0,1,0,0,0,0⟩,.f ⟨21,18,1,0,2,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.s 4 4,.s 4 4]⟩,
-⟨-9,3,7,40,[[.s 5 0,.s 5 0],[.f ⟨24,7,0,0,0,0,0,0,0⟩,.f ⟨24,7,1,0,1,0,0,0,0⟩],[.f ⟨21,19,0,0,1,0,0,0,0⟩,.f ⟨21,19,1,0,2,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨21,20,0,0,1,0,0,0,0⟩,.f ⟨21,20,1,0,2,0,0,0,0⟩]],[.s 8 1,.s 8 1]⟩,
-⟨-9,3,8,39,[[.f ⟨24,7,0,0,0,0,0,0,0⟩,.f ⟨24,7,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨24,8,0,0,0,0,0,0,0⟩,.f ⟨24,8,1,0,1,0,0,0,0⟩],[.f ⟨21,20,0,0,1,0,0,0,0⟩,.f ⟨21,20,1,0,2,0,0,0,0⟩],[.f ⟨24,11,0,0,0,0,0,0,0⟩,.f ⟨24,11,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨24,11,0,0,0,0,0,0,1⟩,.f ⟨24,11,1,0,1,0,0,0,1⟩]⟩,
-⟨-9,3,9,36,[[.s 6 0,.s 6 0],[.f ⟨24,9,0,0,0,0,0,0,0⟩,.f ⟨24,9,1,0,1,0,0,0,0⟩],[.f ⟨21,21,0,0,1,0,0,0,0⟩,.f ⟨21,21,1,0,2,0,0,0,0⟩],[.f ⟨24,10,0,0,0,0,0,0,0⟩,.f ⟨24,10,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨-9,3,10,37,[[.s 9 0,.s 9 0],[.f ⟨21,21,0,0,1,0,0,0,0⟩,.f ⟨21,21,1,0,2,0,0,0,0⟩],[.f ⟨24,10,0,0,0,0,0,0,0⟩,.f ⟨24,10,1,0,1,0,0,0,0⟩],[.f ⟨21,22,0,0,1,0,0,0,0⟩,.f ⟨21,22,1,0,2,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 9 4,.s 9 4]⟩,
-⟨-9,3,11,38,[[.s 8 0,.s 8 0],[.f ⟨21,20,0,0,1,0,0,0,0⟩,.f ⟨21,20,1,0,2,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨24,11,0,0,0,0,0,0,0⟩,.f ⟨24,11,1,0,1,0,0,0,0⟩],[.f ⟨21,23,0,0,1,0,0,0,0⟩,.f ⟨21,23,1,0,2,0,0,0,0⟩]],[.s 10 4,.s 10 4]⟩,
-⟨-6,2,0,20,[[.f ⟨24,12,0,0,0,0,0,0,0⟩,.f ⟨24,12,1,0,1,0,0,0,0⟩],[.f ⟨21,0,0,0,0,0,0,0,0⟩,.f ⟨21,0,1,0,1,0,0,0,0⟩],[.s 13 0,.s 13 0],[.f ⟨25,15,0,0,0,0,0,0,0⟩,.f ⟨26,15,1,0,0,0,0,0,0⟩],[.f ⟨25,27,0,0,0,0,0,0,0⟩,.f ⟨26,27,1,0,0,0,0,0,0⟩]],[.f ⟨21,0,0,0,0,0,0,0,0⟩,.f ⟨21,0,1,0,1,0,0,0,0⟩]⟩,
-⟨-6,2,1,21,[[.s 12 0,.s 12 0],[.f ⟨24,13,0,0,0,0,0,0,0⟩,.f ⟨24,13,1,0,1,0,0,0,0⟩],[.f ⟨21,1,0,0,0,0,0,0,0⟩,.f ⟨21,1,1,0,1,0,0,0,0⟩],[.s 14 0,.s 14 0]],[.s 12 2,.s 12 2]⟩,
-⟨-6,2,2,22,[[.s 13 0,.s 13 0],[.f ⟨24,14,0,0,0,0,0,0,0⟩,.f ⟨24,14,1,0,1,0,0,0,0⟩],[.f ⟨21,2,0,0,0,0,0,0,0⟩,.f ⟨21,2,1,0,1,0,0,0,0⟩],[.f ⟨24,16,0,0,0,0,0,0,0⟩,.f ⟨24,16,1,0,1,0,0,0,0⟩],[.s 16 0,.s 16 0]],[.s 13 3,.s 13 3]⟩,
-⟨-6,2,3,30,[[.f ⟨22,96,0,0,0,0,0,1,0⟩,.f ⟨22,96,0,0,0,1,0,2,0⟩],[.f ⟨22,120,0,0,0,0,0,1,0⟩,.f ⟨22,120,0,0,0,1,0,2,0⟩],[.f ⟨24,15,0,0,0,0,0,0,0⟩,.f ⟨24,15,1,0,1,0,0,0,0⟩],[.f ⟨21,3,0,0,0,0,0,0,0⟩,.f ⟨21,3,1,0,1,0,0,0,0⟩],[.s 17 0,.s 17 0]],[.s 17 0,.s 17 0]⟩,
-⟨-6,2,4,22,[[.s 14 0,.s 14 0],[.f ⟨21,2,0,0,0,0,0,0,0⟩,.f ⟨21,2,1,0,1,0,0,0,0⟩],[.f ⟨24,16,0,0,0,0,0,0,0⟩,.f ⟨24,16,1,0,1,0,0,0,0⟩],[.f ⟨21,4,0,0,0,0,0,0,0⟩,.f ⟨21,4,1,0,1,0,0,0,0⟩],[.s 18 0,.s 18 0],[.f ⟨21,6,0,0,0,0,0,0,0⟩,.f ⟨21,6,1,0,1,0,0,0,0⟩]],[.f ⟨21,2,0,0,0,0,0,0,3⟩,.f ⟨21,2,1,0,1,0,0,0,3⟩]⟩,
-⟨-6,2,5,29,[[.s 15 0,.s 15 0],[.f ⟨24,17,0,0,0,0,0,0,0⟩,.f ⟨24,17,1,0,1,0,0,0,0⟩],[.f ⟨21,5,0,0,0,0,0,0,0⟩,.f ⟨21,5,1,0,1,0,0,0,0⟩],[.s 19 0,.s 19 0]],[.s 19 0,.s 19 0]⟩,
-⟨-6,2,6,23,[[.f ⟨24,16,0,0,0,0,0,0,0⟩,.f ⟨24,16,1,0,1,0,0,0,0⟩],[.s 16 0,.s 16 0],[.f ⟨24,18,0,0,0,0,0,0,0⟩,.f ⟨24,18,1,0,1,0,0,0,0⟩],[.f ⟨21,6,0,0,0,0,0,0,0⟩,.f ⟨21,6,1,0,1,0,0,0,0⟩],[.s 21 0,.s 21 0]],[.s 16 4,.s 16 4]⟩,
-⟨-6,2,7,28,[[.s 17 0,.s 17 0],[.f ⟨24,19,0,0,0,0,0,0,0⟩,.f ⟨24,19,1,0,1,0,0,0,0⟩],[.f ⟨21,7,0,0,0,0,0,0,0⟩,.f ⟨21,7,1,0,1,0,0,0,0⟩],[.s 20 0,.s 20 0],[.f ⟨21,8,0,0,0,0,0,0,0⟩,.f ⟨21,8,1,0,1,0,0,0,0⟩]],[.s 20 1,.s 20 1]⟩,
-⟨-6,2,8,27,[[.f ⟨24,19,0,0,0,0,0,0,0⟩,.f ⟨24,19,1,0,1,0,0,0,0⟩],[.s 19 0,.s 19 0],[.f ⟨24,20,0,0,0,0,0,0,0⟩,.f ⟨24,20,1,0,1,0,0,0,0⟩],[.f ⟨21,8,0,0,0,0,0,0,0⟩,.f ⟨21,8,1,0,1,0,0,0,0⟩],[.f ⟨24,23,0,0,0,0,0,0,0⟩,.f ⟨24,23,1,0,1,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.f ⟨24,23,0,0,0,0,0,0,1⟩,.f ⟨24,23,1,0,1,0,0,0,1⟩]⟩,
-⟨-6,2,9,24,[[.s 18 0,.s 18 0],[.f ⟨24,21,0,0,0,0,0,0,0⟩,.f ⟨24,21,1,0,1,0,0,0,0⟩],[.f ⟨21,9,0,0,0,0,0,0,0⟩,.f ⟨21,9,1,0,1,0,0,0,0⟩],[.f ⟨24,22,0,0,0,0,0,0,0⟩,.f ⟨24,22,1,0,1,0,0,0,0⟩],[.s 22 0,.s 22 0]],[.s 18 4,.s 18 4]⟩,
-⟨-6,2,10,25,[[.s 21 0,.s 21 0],[.f ⟨21,9,0,0,0,0,0,0,0⟩,.f ⟨21,9,1,0,1,0,0,0,0⟩],[.f ⟨24,22,0,0,0,0,0,0,0⟩,.f ⟨24,22,1,0,1,0,0,0,0⟩],[.f ⟨21,10,0,0,0,0,0,0,0⟩,.f ⟨21,10,1,0,1,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.s 21 4,.s 21 4]⟩,
-⟨-6,2,11,26,[[.s 20 0,.s 20 0],[.f ⟨21,8,0,0,0,0,0,0,0⟩,.f ⟨21,8,1,0,1,0,0,0,0⟩],[.s 22 0,.s 22 0],[.f ⟨24,23,0,0,0,0,0,0,0⟩,.f ⟨24,23,1,0,1,0,0,0,0⟩],[.f ⟨21,11,0,0,0,0,0,0,0⟩,.f ⟨21,11,1,0,1,0,0,0,0⟩]],[.s 22 4,.s 22 4]⟩]⟩,
-⟨0,0,0,0,0,[(0,-1,0),(0,1,0),(-1,0,1),(1,0,-4)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨-4,0,0,8,[[.f ⟨10,36,0,0,0,0,0,0,0⟩],[.s 12 0],[.s 1 0],[.f ⟨27,27,0,0,0,0,0,0,0⟩],[.f ⟨27,39,0,0,0,0,0,0,0⟩]],[.s 12 0]⟩,
-⟨-4,0,1,7,[[.s 0 0],[.f ⟨10,37,0,0,0,0,0,0,0⟩],[.s 13 0],[.s 2 0]],[.s 13 1]⟩,
-⟨-4,0,2,6,[[.s 1 0],[.f ⟨10,38,0,0,0,0,0,0,0⟩],[.s 14 0],[.f ⟨10,40,0,0,0,0,0,0,0⟩],[.s 4 0]],[.s 14 1]⟩,
-⟨-4,0,3,8,[[.f ⟨23,0,0,0,0,0,0,0,0⟩],[.f ⟨7,0,0,0,0,0,0,0,0⟩],[.f ⟨10,39,0,0,0,0,0,0,0⟩],[.s 15 0],[.s 5 0]],[.s 15 2]⟩,
-⟨-4,0,4,5,[[.s 2 0],[.s 14 0],[.f ⟨10,40,0,0,0,0,0,0,0⟩],[.s 16 0],[.s 6 0],[.s 18 0]],[.s 16 2]⟩,
-⟨-4,0,5,7,[[.s 3 0],[.f ⟨10,41,0,0,0,0,0,0,0⟩],[.s 17 0],[.s 7 0]],[.s 17 1]⟩,
-⟨-4,0,6,5,[[.f ⟨10,40,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨10,42,0,0,0,0,0,0,0⟩],[.s 18 0],[.s 9 0]],[.s 18 2]⟩,
-⟨-4,0,7,6,[[.s 5 0],[.f ⟨10,43,0,0,0,0,0,0,0⟩],[.s 19 0],[.s 8 0],[.s 20 0]],[.s 19 1]⟩,
-⟨-4,0,8,6,[[.f ⟨10,43,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨10,44,0,0,0,0,0,0,0⟩],[.s 20 0],[.f ⟨10,47,0,0,0,0,0,0,0⟩],[.s 11 0]],[.s 20 2]⟩,
-⟨-4,0,9,4,[[.s 6 0],[.f ⟨10,45,0,0,0,0,0,0,0⟩],[.s 21 0],[.f ⟨10,46,0,0,0,0,0,0,0⟩],[.s 10 0]],[.s 21 1]⟩,
-⟨-4,0,10,4,[[.s 9 0],[.s 21 0],[.f ⟨10,46,0,0,0,0,0,0,0⟩],[.s 22 0],[.s 11 0]],[.s 21 3]⟩,
-⟨-4,0,11,5,[[.s 8 0],[.s 20 0],[.s 10 0],[.f ⟨10,47,0,0,0,0,0,0,0⟩],[.s 23 0]],[.s 10 4]⟩,
-⟨-3,0,0,7,[[.s 0 0],[.s 24 0],[.s 13 0],[.f ⟨27,39,0,0,0,0,0,0,0⟩],[.f ⟨1,3,0,0,0,0,0,0,0⟩]],[.s 24 0]⟩,
-⟨-3,0,1,6,[[.s 12 0],[.s 1 0],[.s 25 0],[.s 14 0]],[.s 25 1]⟩,
-⟨-3,0,2,5,[[.s 13 0],[.s 2 0],[.s 26 0],[.s 4 0],[.s 16 0]],[.s 26 1]⟩,
-⟨-3,0,3,7,[[.f ⟨7,0,0,0,0,0,0,0,0⟩],[.f ⟨21,12,0,0,0,0,0,0,0⟩],[.s 3 0],[.s 27 0],[.s 17 0]],[.s 27 2]⟩,
-⟨-3,0,4,4,[[.s 14 0],[.s 26 0],[.s 4 0],[.s 28 0],[.s 18 0],[.s 30 0]],[.s 28 2]⟩,
-⟨-3,0,5,6,[[.s 15 0],[.s 5 0],[.s 29 0],[.s 19 0]],[.s 29 1]⟩,
-⟨-3,0,6,4,[[.s 4 0],[.s 16 0],[.s 6 0],[.s 30 0],[.s 21 0]],[.s 30 2]⟩,
-⟨-3,0,7,5,[[.s 17 0],[.s 7 0],[.s 31 0],[.s 20 0],[.s 32 0]],[.s 31 1]⟩,
-⟨-3,0,8,5,[[.s 7 0],[.s 19 0],[.s 8 0],[.s 32 0],[.s 11 0],[.s 23 0]],[.s 32 2]⟩,
-⟨-3,0,9,3,[[.s 18 0],[.s 9 0],[.s 33 0],[.s 10 0],[.s 22 0]],[.s 33 1]⟩,
-⟨-3,0,10,3,[[.s 21 0],[.s 33 0],[.s 10 0],[.s 34 0],[.s 23 0]],[.s 33 3]⟩,
-⟨-3,0,11,4,[[.s 20 0],[.s 32 0],[.s 22 0],[.s 11 0],[.s 35 0]],[.s 22 4]⟩,
-⟨-2,0,0,6,[[.s 12 0],[.s 36 0],[.s 25 0],[.f ⟨1,3,0,0,0,0,0,0,0⟩],[.f ⟨12,3,0,0,0,0,0,0,0⟩]],[.s 36 0]⟩,
-⟨-2,0,1,5,[[.s 24 0],[.s 13 0],[.s 37 0],[.s 26 0]],[.s 37 1]⟩,
-⟨-2,0,2,4,[[.s 25 0],[.s 14 0],[.s 38 0],[.s 16 0],[.s 28 0]],[.s 38 1]⟩,
-⟨-2,0,3,6,[[.f ⟨21,12,0,0,0,0,0,0,0⟩],[.f ⟨22,72,0,0,0,0,0,0,0⟩],[.s 15 0],[.s 39 0],[.s 29 0]],[.s 29 0]⟩,
-⟨-2,0,4,3,[[.s 26 0],[.s 38 0],[.s 16 0],[.s 40 0],[.s 30 0],[.s 42 0]],[.s 40 2]⟩,
-⟨-2,0,5,5,[[.s 27 0],[.s 17 0],[.s 41 0],[.s 31 0]],[.s 31 0]⟩,
-⟨-2,0,6,3,[[.s 16 0],[.s 28 0],[.s 18 0],[.s 42 0],[.s 33 0]],[.s 42 2]⟩,
-⟨-2,0,7,4,[[.s 29 0],[.s 19 0],[.s 43 0],[.s 32 0],[.s 44 0]],[.s 44 0]⟩,
-⟨-2,0,8,4,[[.s 19 0],[.s 31 0],[.s 20 0],[.s 44 0],[.s 23 0],[.s 35 0]],[.s 44 2]⟩,
-⟨-2,0,9,2,[[.s 30 0],[.s 21 0],[.s 45 0],[.s 22 0],[.s 34 0]],[.s 45 1]⟩,
-⟨-2,0,10,2,[[.s 33 0],[.s 45 0],[.s 22 0],[.s 46 0],[.s 35 0]],[.s 45 3]⟩,
-⟨-2,0,11,3,[[.s 32 0],[.s 44 0],[.s 34 0],[.s 23 0],[.s 47 0]],[.s 34 4]⟩,
-⟨-1,0,0,5,[[.s 24 0],[.f ⟨0,0,0,0,0,0,0,0,0⟩],[.s 37 0],[.f ⟨12,3,0,0,0,0,0,0,0⟩],[.f ⟨12,27,0,0,0,0,0,0,0⟩]],[.s 37 0]⟩,
-⟨-1,0,1,4,[[.s 36 0],[.s 25 0],[.f ⟨0,1,0,0,0,0,0,0,0⟩],[.s 38 0]],[.s 38 0]⟩,
-⟨-1,0,2,3,[[.s 37 0],[.s 26 0],[.f ⟨0,2,0,0,0,0,0,0,0⟩],[.s 28 0],[.s 40 0]],[.s 40 0]⟩,
-⟨-1,0,3,6,[[.f ⟨22,72,0,0,0,0,0,0,0⟩],[.f ⟨22,96,0,0,0,0,0,0,0⟩],[.s 27 0],[.f ⟨0,3,0,0,0,0,0,0,0⟩],[.s 41 0]],[.s 41 0]⟩,
-⟨-1,0,4,2,[[.s 38 0],[.f ⟨0,2,0,0,0,0,0,0,0⟩],[.s 28 0],[.f ⟨0,4,0,0,0,0,0,0,0⟩],[.s 42 0],[.f ⟨0,6,0,0,0,0,0,0,0⟩]],[.f ⟨0,6,0,0,0,0,0,0,0⟩]⟩,
-⟨-1,0,5,5,[[.s 39 0],[.s 29 0],[.f ⟨0,5,0,0,0,0,0,0,0⟩],[.s 43 0]],[.s 43 0]⟩,
-⟨-1,0,6,2,[[.s 28 0],[.s 40 0],[.s 30 0],[.f ⟨0,6,0,0,0,0,0,0,0⟩],[.s 45 0]],[.f ⟨0,6,0,0,0,0,0,0,2⟩]⟩,
-⟨-1,0,7,4,[[.s 41 0],[.s 31 0],[.f ⟨0,7,0,0,0,0,0,0,0⟩],[.s 44 0],[.f ⟨0,8,0,0,0,0,0,0,0⟩]],[.s 44 1]⟩,
-⟨-1,0,8,3,[[.s 31 0],[.s 43 0],[.s 32 0],[.f ⟨0,8,0,0,0,0,0,0,0⟩],[.s 35 0],[.s 47 0]],[.s 47 0]⟩,
-⟨-1,0,9,1,[[.s 42 0],[.s 33 0],[.f ⟨0,9,0,0,0,0,0,0,0⟩],[.s 34 0],[.s 46 0]],[.f ⟨0,9,0,0,0,0,0,0,1⟩]⟩,
-⟨-1,0,10,1,[[.s 45 0],[.f ⟨0,9,0,0,0,0,0,0,0⟩],[.s 34 0],[.f ⟨0,10,0,0,0,0,0,0,0⟩],[.s 47 0]],[.f ⟨0,9,0,0,0,0,0,0,3⟩]⟩,
-⟨-1,0,11,2,[[.s 44 0],[.f ⟨0,8,0,0,0,0,0,0,0⟩],[.s 46 0],[.s 35 0],[.f ⟨0,11,0,0,0,0,0,0,0⟩]],[.s 46 4]⟩]⟩,
-⟨1,-4,0,0,0,[(0,-1,0),(0,1,0),(-1,0,5)],-1,0,5,4,0,0,0,0,4,0,0,0,
-[⟨-8,0,0,12,[[.s 36 0,.s 36 0],[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.f ⟨27,27,0,0,1,0,0,0,0⟩,.f ⟨27,27,1,0,2,0,0,0,0⟩],[.f ⟨27,39,0,0,1,0,0,0,0⟩,.f ⟨27,39,1,0,2,0,0,0,0⟩]],[.s 12 0,.s 12 0]⟩,
-⟨-8,0,1,11,[[.s 0 0,.s 0 0],[.s 37 0,.s 37 0],[.s 13 0,.s 13 0],[.s 2 0,.s 2 0]],[.s 13 1,.s 13 1]⟩,
-⟨-8,0,2,10,[[.s 1 0,.s 1 0],[.s 38 0,.s 38 0],[.s 14 0,.s 14 0],[.s 40 0,.s 40 0],[.s 4 0,.s 4 0]],[.s 14 1,.s 14 1]⟩,
-⟨-8,0,3,12,[[.f ⟨25,0,0,0,0,0,0,0,0⟩,.f ⟨25,0,1,0,1,0,0,0,0⟩],[.f ⟨25,12,0,0,0,0,0,0,0⟩,.f ⟨25,12,1,0,1,0,0,0,0⟩],[.s 39 0,.s 39 0],[.s 15 0,.s 15 0],[.s 5 0,.s 5 0]],[.s 15 2,.s 15 2]⟩,
-⟨-8,0,4,9,[[.s 2 0,.s 2 0],[.s 14 0,.s 14 0],[.s 40 0,.s 40 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 18 0,.s 18 0]],[.s 16 2,.s 16 2]⟩,
-⟨-8,0,5,11,[[.s 3 0,.s 3 0],[.s 41 0,.s 41 0],[.s 17 0,.s 17 0],[.s 7 0,.s 7 0]],[.s 17 1,.s 17 1]⟩,
-⟨-8,0,6,9,[[.s 40 0,.s 40 0],[.s 4 0,.s 4 0],[.s 42 0,.s 42 0],[.s 18 0,.s 18 0],[.s 9 0,.s 9 0]],[.s 18 2,.s 18 2]⟩,
-⟨-8,0,7,10,[[.s 5 0,.s 5 0],[.s 43 0,.s 43 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 20 0,.s 20 0]],[.s 19 1,.s 19 1]⟩,
-⟨-8,0,8,10,[[.s 43 0,.s 43 0],[.s 7 0,.s 7 0],[.s 44 0,.s 44 0],[.s 20 0,.s 20 0],[.s 47 0,.s 47 0],[.s 11 0,.s 11 0]],[.s 20 2,.s 20 2]⟩,
-⟨-8,0,9,8,[[.s 6 0,.s 6 0],[.s 45 0,.s 45 0],[.s 21 0,.s 21 0],[.s 46 0,.s 46 0],[.s 10 0,.s 10 0]],[.s 21 1,.s 21 1]⟩,
-⟨-8,0,10,8,[[.s 9 0,.s 9 0],[.s 21 0,.s 21 0],[.s 46 0,.s 46 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0]],[.s 21 3,.s 21 3]⟩,
-⟨-8,0,11,9,[[.s 8 0,.s 8 0],[.s 20 0,.s 20 0],[.s 10 0,.s 10 0],[.s 47 0,.s 47 0],[.s 23 0,.s 23 0]],[.s 10 4,.s 10 4]⟩,
-⟨-7,0,0,11,[[.s 0 0,.s 0 0],[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.f ⟨27,39,0,0,1,0,0,0,0⟩,.f ⟨27,39,1,0,2,0,0,0,0⟩],[.f ⟨27,3,0,0,0,0,0,0,0⟩,.f ⟨27,3,1,0,1,0,0,0,0⟩]],[.s 24 0,.s 24 0]⟩,
-⟨-7,0,1,10,[[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.s 25 0,.s 25 0],[.s 14 0,.s 14 0]],[.s 25 1,.s 25 1]⟩,
-⟨-7,0,2,9,[[.s 13 0,.s 13 0],[.s 2 0,.s 2 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 16 0,.s 16 0]],[.s 26 1,.s 26 1]⟩,
-⟨-7,0,3,11,[[.f ⟨25,12,0,0,0,0,0,0,0⟩,.f ⟨25,12,1,0,1,0,0,0,0⟩],[.f ⟨25,24,0,0,0,0,0,0,0⟩,.f ⟨25,24,1,0,1,0,0,0,0⟩],[.s 3 0,.s 3 0],[.s 27 0,.s 27 0],[.s 17 0,.s 17 0]],[.s 27 2,.s 27 2]⟩,
-⟨-7,0,4,8,[[.s 14 0,.s 14 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 30 0,.s 30 0]],[.s 28 2,.s 28 2]⟩,
-⟨-7,0,5,10,[[.s 15 0,.s 15 0],[.s 5 0,.s 5 0],[.s 29 0,.s 29 0],[.s 19 0,.s 19 0]],[.s 29 1,.s 29 1]⟩,
-⟨-7,0,6,8,[[.s 4 0,.s 4 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 30 0,.s 30 0],[.s 21 0,.s 21 0]],[.s 30 2,.s 30 2]⟩,
-⟨-7,0,7,9,[[.s 17 0,.s 17 0],[.s 7 0,.s 7 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 32 0,.s 32 0]],[.s 31 1,.s 31 1]⟩,
-⟨-7,0,8,9,[[.s 7 0,.s 7 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 32 0,.s 32 0],[.s 11 0,.s 11 0],[.s 23 0,.s 23 0]],[.s 32 2,.s 32 2]⟩,
-⟨-7,0,9,7,[[.s 18 0,.s 18 0],[.s 9 0,.s 9 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 22 0,.s 22 0]],[.s 33 1,.s 33 1]⟩,
-⟨-7,0,10,7,[[.s 21 0,.s 21 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0]],[.s 33 3,.s 33 3]⟩,
-⟨-7,0,11,8,[[.s 20 0,.s 20 0],[.s 32 0,.s 32 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0],[.s 35 0,.s 35 0]],[.s 22 4,.s 22 4]⟩,
-⟨-6,0,0,10,[[.s 12 0,.s 12 0],[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨27,3,0,0,0,0,0,0,0⟩,.f ⟨27,3,1,0,1,0,0,0,0⟩],[.f ⟨27,15,0,0,0,0,0,0,0⟩,.f ⟨27,15,1,0,1,0,0,0,0⟩]],[.s 36 0,.s 36 0]⟩,
-⟨-6,0,1,9,[[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.s 37 0,.s 37 0],[.s 26 0,.s 26 0]],[.s 37 1,.s 37 1]⟩,
-⟨-6,0,2,8,[[.s 25 0,.s 25 0],[.s 14 0,.s 14 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 28 0,.s 28 0]],[.s 38 1,.s 38 1]⟩,
-⟨-6,0,3,10,[[.f ⟨25,24,0,0,0,0,0,0,0⟩,.f ⟨25,24,1,0,1,0,0,0,0⟩],[.f ⟨25,36,0,0,0,0,0,0,0⟩,.f ⟨25,36,1,0,1,0,0,0,0⟩],[.s 15 0,.s 15 0],[.s 39 0,.s 39 0],[.s 29 0,.s 29 0]],[.s 39 2,.s 39 2]⟩,
-⟨-6,0,4,7,[[.s 26 0,.s 26 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 42 0,.s 42 0]],[.s 40 2,.s 40 2]⟩,
-⟨-6,0,5,9,[[.s 27 0,.s 27 0],[.s 17 0,.s 17 0],[.s 41 0,.s 41 0],[.s 31 0,.s 31 0]],[.s 41 1,.s 41 1]⟩,
-⟨-6,0,6,7,[[.s 16 0,.s 16 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 42 0,.s 42 0],[.s 33 0,.s 33 0]],[.s 42 2,.s 42 2]⟩,
-⟨-6,0,7,8,[[.s 29 0,.s 29 0],[.s 19 0,.s 19 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 44 0,.s 44 0]],[.s 43 1,.s 43 1]⟩,
-⟨-6,0,8,8,[[.s 19 0,.s 19 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 44 0,.s 44 0],[.s 23 0,.s 23 0],[.s 35 0,.s 35 0]],[.s 44 2,.s 44 2]⟩,
-⟨-6,0,9,6,[[.s 30 0,.s 30 0],[.s 21 0,.s 21 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 34 0,.s 34 0]],[.s 45 1,.s 45 1]⟩,
-⟨-6,0,10,6,[[.s 33 0,.s 33 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0]],[.s 45 3,.s 45 3]⟩,
-⟨-6,0,11,7,[[.s 32 0,.s 32 0],[.s 44 0,.s 44 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0],[.s 47 0,.s 47 0]],[.s 34 4,.s 34 4]⟩,
-⟨-5,0,0,9,[[.s 24 0,.s 24 0],[.f ⟨9,0,0,0,0,0,0,0,0⟩,.s 0 0],[.s 37 0,.s 37 0],[.f ⟨27,15,0,0,0,0,0,0,0⟩,.f ⟨27,15,1,0,1,0,0,0,0⟩],[.f ⟨27,27,0,0,0,0,0,0,0⟩,.f ⟨27,27,1,0,1,0,0,0,0⟩]],[.f ⟨9,0,0,0,0,0,0,0,0⟩,.s 0 0]⟩,
-⟨-5,0,1,8,[[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨9,1,0,0,0,0,0,0,0⟩,.s 1 0],[.s 38 0,.s 38 0]],[.f ⟨9,1,0,0,0,0,0,0,1⟩,.s 1 1]⟩,
-⟨-5,0,2,7,[[.s 37 0,.s 37 0],[.s 26 0,.s 26 0],[.f ⟨9,2,0,0,0,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0],[.s 40 0,.s 40 0]],[.f ⟨9,2,0,0,0,0,0,0,1⟩,.s 2 1]⟩,
-⟨-5,0,3,9,[[.f ⟨25,36,0,0,0,0,0,0,0⟩,.f ⟨25,36,1,0,1,0,0,0,0⟩],[.f ⟨23,0,0,0,0,0,0,0,0⟩,.f ⟨25,0,1,0,0,0,0,0,0⟩],[.s 27 0,.s 27 0],[.f ⟨9,3,0,0,0,0,0,0,0⟩,.s 3 0],[.s 41 0,.s 41 0]],[.f ⟨9,3,0,0,0,0,0,0,2⟩,.s 3 2]⟩,
-⟨-5,0,4,6,[[.s 38 0,.s 38 0],[.f ⟨9,2,0,0,0,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0],[.f ⟨9,4,0,0,0,0,0,0,0⟩,.s 4 0],[.s 42 0,.s 42 0],[.f ⟨9,6,0,0,0,0,0,0,0⟩,.s 6 0]],[.f ⟨9,4,0,0,0,0,0,0,2⟩,.s 4 2]⟩,
-⟨-5,0,5,8,[[.s 39 0,.s 39 0],[.s 29 0,.s 29 0],[.f ⟨9,5,0,0,0,0,0,0,0⟩,.s 5 0],[.s 43 0,.s 43 0]],[.f ⟨9,5,0,0,0,0,0,0,1⟩,.s 5 1]⟩,
-⟨-5,0,6,6,[[.s 28 0,.s 28 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.f ⟨9,6,0,0,0,0,0,0,0⟩,.s 6 0],[.s 45 0,.s 45 0]],[.f ⟨9,6,0,0,0,0,0,0,2⟩,.s 6 2]⟩,
-⟨-5,0,7,7,[[.s 41 0,.s 41 0],[.s 31 0,.s 31 0],[.f ⟨9,7,0,0,0,0,0,0,0⟩,.s 7 0],[.s 44 0,.s 44 0],[.f ⟨9,8,0,0,0,0,0,0,0⟩,.s 8 0]],[.f ⟨9,7,0,0,0,0,0,0,1⟩,.s 7 1]⟩,
-⟨-5,0,8,7,[[.s 31 0,.s 31 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.f ⟨9,8,0,0,0,0,0,0,0⟩,.s 8 0],[.s 35 0,.s 35 0],[.s 47 0,.s 47 0]],[.f ⟨9,8,0,0,0,0,0,0,2⟩,.s 8 2]⟩,
-⟨-5,0,9,5,[[.s 42 0,.s 42 0],[.s 33 0,.s 33 0],[.f ⟨9,9,0,0,0,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0],[.s 46 0,.s 46 0]],[.f ⟨9,9,0,0,0,0,0,0,1⟩,.s 9 1]⟩,
-⟨-5,0,10,5,[[.s 45 0,.s 45 0],[.f ⟨9,9,0,0,0,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0],[.f ⟨9,10,0,0,0,0,0,0,0⟩,.s 10 0],[.s 47 0,.s 47 0]],[.f ⟨9,9,0,0,0,0,0,0,3⟩,.s 9 3]⟩,
-⟨-5,0,11,6,[[.s 44 0,.s 44 0],[.f ⟨9,8,0,0,0,0,0,0,0⟩,.s 8 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0],[.f ⟨9,11,0,0,0,0,0,0,0⟩,.s 11 0]],[.s 46 4,.s 46 4]⟩]⟩,
-⟨0,0,0,0,0,[(-1,-3,1),(1,-3,1),(1,3,-1),(-1,3,-5)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨2,-1,0,17,[[.f ⟨12,48,0,0,0,0,0,0,0⟩],[.f ⟨2,0,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨14,15,0,0,0,0,0,0,0⟩],[.f ⟨14,39,0,0,0,0,0,0,0⟩]],[.s 1 0]⟩,
-⟨2,-1,1,16,[[.s 0 0],[.f ⟨12,49,0,0,0,0,0,0,0⟩],[.f ⟨2,1,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 2 0]⟩,
-⟨2,-1,2,15,[[.s 1 0],[.f ⟨12,50,0,0,0,0,0,0,0⟩],[.f ⟨2,2,0,0,0,0,0,0,0⟩],[.f ⟨12,52,0,0,0,0,0,0,0⟩],[.s 4 0]],[.f ⟨12,52,0,0,0,0,0,0,1⟩]⟩,
-⟨2,-1,3,7,[[.f ⟨4,12,0,0,0,0,0,0,0⟩],[.f ⟨4,24,0,0,0,0,0,0,0⟩],[.f ⟨12,51,0,0,0,0,0,0,0⟩],[.f ⟨2,3,0,0,0,0,0,0,0⟩],[.s 5 0]],[.f ⟨4,12,0,0,0,0,0,0,4⟩]⟩,
-⟨2,-1,4,14,[[.s 2 0],[.f ⟨2,2,0,0,0,0,0,0,0⟩],[.f ⟨12,52,0,0,0,0,0,0,0⟩],[.f ⟨2,4,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨2,6,0,0,0,0,0,0,0⟩]],[.s 6 1]⟩,
-⟨2,-1,5,8,[[.s 3 0],[.f ⟨12,53,0,0,0,0,0,0,0⟩],[.f ⟨2,5,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 3 4]⟩,
-⟨2,-1,6,13,[[.f ⟨12,52,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨12,54,0,0,0,0,0,0,0⟩],[.f ⟨2,6,0,0,0,0,0,0,0⟩],[.s 9 0]],[.s 9 0]⟩,
-⟨2,-1,7,9,[[.s 5 0],[.f ⟨12,55,0,0,0,0,0,0,0⟩],[.f ⟨2,7,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨2,8,0,0,0,0,0,0,0⟩]],[.s 5 3]⟩,
-⟨2,-1,8,9,[[.f ⟨12,55,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨12,56,0,0,0,0,0,0,0⟩],[.f ⟨2,8,0,0,0,0,0,0,0⟩],[.f ⟨12,59,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨12,55,0,0,0,0,0,0,4⟩]⟩,
-⟨2,-1,9,12,[[.s 6 0],[.f ⟨12,57,0,0,0,0,0,0,0⟩],[.f ⟨2,9,0,0,0,0,0,0,0⟩],[.f ⟨12,58,0,0,0,0,0,0,0⟩],[.s 10 0]],[.f ⟨12,58,0,0,0,0,0,0,1⟩]⟩,
-⟨2,-1,10,11,[[.s 9 0],[.f ⟨2,9,0,0,0,0,0,0,0⟩],[.f ⟨12,58,0,0,0,0,0,0,0⟩],[.f ⟨2,10,0,0,0,0,0,0,0⟩],[.s 11 0]],[.s 11 2]⟩,
-⟨2,-1,11,10,[[.s 8 0],[.f ⟨2,8,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨12,59,0,0,0,0,0,0,0⟩],[.f ⟨2,11,0,0,0,0,0,0,0⟩]],[.s 8 5]⟩]⟩,
-⟨1,-3,-1,0,0,[(-1,-3,2),(1,-3,1),(-1,3,-5)],-1,-3,2,6,0,0,0,0,12,0,0,0,
-[⟨-2,-1,0,17,[[.f ⟨1,0,0,0,0,0,0,0,0⟩,.f ⟨1,0,1,0,1,0,0,0,0⟩],[.s 24 0,.s 24 0],[.s 1 0,.s 1 0],[.s 39 0,.s 39 0],[.s 51 0,.s 51 0]],[.s 1 0,.s 1 0]⟩,
-⟨-2,-1,1,16,[[.s 0 0,.s 0 0],[.f ⟨1,1,0,0,0,0,0,0,0⟩,.f ⟨1,1,1,0,1,0,0,0,0⟩],[.s 25 0,.s 25 0],[.s 2 0,.s 2 0]],[.s 2 0,.s 2 0]⟩,
-⟨-2,-1,2,15,[[.s 1 0,.s 1 0],[.f ⟨1,2,0,0,0,0,0,0,0⟩,.f ⟨1,2,1,0,1,0,0,0,0⟩],[.s 26 0,.s 26 0],[.f ⟨1,4,0,0,0,0,0,0,0⟩,.f ⟨1,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.f ⟨1,4,0,0,0,0,0,0,1⟩,.f ⟨1,4,1,0,1,0,0,0,1⟩]⟩,
-⟨-2,-1,3,6,[[.f ⟨9,24,0,0,0,0,0,0,0⟩,.f ⟨27,24,0,0,0,1,0,0,0⟩],[.f ⟨9,36,0,0,0,0,0,0,0⟩,.f ⟨27,36,0,0,0,1,0,0,0⟩],[.f ⟨1,3,0,0,0,0,0,0,0⟩,.f ⟨1,3,1,0,1,0,0,0,0⟩],[.s 27 0,.s 27 0],[.s 5 0,.s 5 0]],[.f ⟨9,36,0,0,0,0,0,0,3⟩,.f ⟨27,36,0,0,0,1,0,0,3⟩]⟩,
-⟨-2,-1,4,14,[[.s 2 0,.s 2 0],[.s 26 0,.s 26 0],[.f ⟨1,4,0,0,0,0,0,0,0⟩,.f ⟨1,4,1,0,1,0,0,0,0⟩],[.s 28 0,.s 28 0],[.s 6 0,.s 6 0],[.s 30 0,.s 30 0]],[.s 6 1,.s 6 1]⟩,
-⟨-2,-1,5,7,[[.s 3 0,.s 3 0],[.f ⟨1,5,0,0,0,0,0,0,0⟩,.f ⟨1,5,1,0,1,0,0,0,0⟩],[.s 29 0,.s 29 0],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨-2,-1,6,13,[[.f ⟨1,4,0,0,0,0,0,0,0⟩,.f ⟨1,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨1,6,0,0,0,0,0,0,0⟩,.f ⟨1,6,1,0,1,0,0,0,0⟩],[.s 30 0,.s 30 0],[.s 9 0,.s 9 0]],[.s 9 0,.s 9 0]⟩,
-⟨-2,-1,7,8,[[.s 5 0,.s 5 0],[.f ⟨1,7,0,0,0,0,0,0,0⟩,.f ⟨1,7,1,0,1,0,0,0,0⟩],[.s 31 0,.s 31 0],[.s 8 0,.s 8 0],[.s 32 0,.s 32 0]],[.s 5 3,.s 5 3]⟩,
-⟨-2,-1,8,9,[[.f ⟨1,7,0,0,0,0,0,0,0⟩,.f ⟨1,7,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨1,8,0,0,0,0,0,0,0⟩,.f ⟨1,8,1,0,1,0,0,0,0⟩],[.s 32 0,.s 32 0],[.f ⟨1,11,0,0,0,0,0,0,0⟩,.f ⟨1,11,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 7 3,.s 7 3]⟩,
-⟨-2,-1,9,12,[[.s 6 0,.s 6 0],[.f ⟨1,9,0,0,0,0,0,0,0⟩,.f ⟨1,9,1,0,1,0,0,0,0⟩],[.s 33 0,.s 33 0],[.f ⟨1,10,0,0,0,0,0,0,0⟩,.f ⟨1,10,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.f ⟨1,10,0,0,0,0,0,0,1⟩,.f ⟨1,10,1,0,1,0,0,0,1⟩]⟩,
-⟨-2,-1,10,11,[[.s 9 0,.s 9 0],[.s 33 0,.s 33 0],[.f ⟨1,10,0,0,0,0,0,0,0⟩,.f ⟨1,10,1,0,1,0,0,0,0⟩],[.s 34 0,.s 34 0],[.s 11 0,.s 11 0]],[.s 11 2,.s 11 2]⟩,
-⟨-2,-1,11,10,[[.s 8 0,.s 8 0],[.s 32 0,.s 32 0],[.s 10 0,.s 10 0],[.f ⟨1,11,0,0,0,0,0,0,0⟩,.f ⟨1,11,1,0,1,0,0,0,0⟩],[.s 35 0,.s 35 0]],[.s 8 5,.s 8 5]⟩,
-⟨-1,-2,0,29,[[.s 48 0,.s 48 0],[.f ⟨14,0,0,0,0,0,0,0,0⟩,.f ⟨14,0,1,0,1,0,0,0,0⟩],[.s 13 0,.s 13 0],[.f ⟨14,15,0,0,1,0,0,0,0⟩,.f ⟨14,15,1,0,2,0,0,0,0⟩],[.f ⟨14,39,0,0,1,0,0,0,0⟩,.f ⟨14,39,1,0,2,0,0,0,0⟩]],[.s 13 0,.s 13 0]⟩,
-⟨-1,-2,1,28,[[.s 12 0,.s 12 0],[.s 49 0,.s 49 0],[.f ⟨14,1,0,0,0,0,0,0,0⟩,.f ⟨14,1,1,0,1,0,0,0,0⟩],[.s 14 0,.s 14 0]],[.s 14 0,.s 14 0]⟩,
-⟨-1,-2,2,27,[[.s 13 0,.s 13 0],[.s 50 0,.s 50 0],[.f ⟨14,2,0,0,0,0,0,0,0⟩,.f ⟨14,2,1,0,1,0,0,0,0⟩],[.s 52 0,.s 52 0],[.s 16 0,.s 16 0]],[.s 52 1,.s 52 1]⟩,
-⟨-1,-2,3,18,[[.s 24 0,.s 24 0],[.s 36 0,.s 36 0],[.s 51 0,.s 51 0],[.f ⟨14,3,0,0,0,0,0,0,0⟩,.f ⟨14,3,1,0,1,0,0,0,0⟩],[.s 17 0,.s 17 0]],[.s 24 4,.s 24 4]⟩,
-⟨-1,-2,4,26,[[.s 14 0,.s 14 0],[.f ⟨14,2,0,0,0,0,0,0,0⟩,.f ⟨14,2,1,0,1,0,0,0,0⟩],[.s 52 0,.s 52 0],[.f ⟨14,4,0,0,0,0,0,0,0⟩,.f ⟨14,4,1,0,1,0,0,0,0⟩],[.s 18 0,.s 18 0],[.f ⟨14,6,0,0,0,0,0,0,0⟩,.f ⟨14,6,1,0,1,0,0,0,0⟩]],[.s 18 1,.s 18 1]⟩,
-⟨-1,-2,5,19,[[.s 15 0,.s 15 0],[.s 53 0,.s 53 0],[.f ⟨14,5,0,0,0,0,0,0,0⟩,.f ⟨14,5,1,0,1,0,0,0,0⟩],[.s 19 0,.s 19 0]],[.s 15 4,.s 15 4]⟩,
-⟨-1,-2,6,25,[[.s 52 0,.s 52 0],[.s 16 0,.s 16 0],[.s 54 0,.s 54 0],[.f ⟨14,6,0,0,0,0,0,0,0⟩,.f ⟨14,6,1,0,1,0,0,0,0⟩],[.s 21 0,.s 21 0]],[.s 21 0,.s 21 0]⟩,
-⟨-1,-2,7,20,[[.s 17 0,.s 17 0],[.s 55 0,.s 55 0],[.f ⟨14,7,0,0,0,0,0,0,0⟩,.f ⟨14,7,1,0,1,0,0,0,0⟩],[.s 20 0,.s 20 0],[.f ⟨14,8,0,0,0,0,0,0,0⟩,.f ⟨14,8,1,0,1,0,0,0,0⟩]],[.s 17 3,.s 17 3]⟩,
-⟨-1,-2,8,21,[[.s 55 0,.s 55 0],[.s 19 0,.s 19 0],[.s 56 0,.s 56 0],[.f ⟨14,8,0,0,0,0,0,0,0⟩,.f ⟨14,8,1,0,1,0,0,0,0⟩],[.s 59 0,.s 59 0],[.s 23 0,.s 23 0]],[.s 55 4,.s 55 4]⟩,
-⟨-1,-2,9,24,[[.s 18 0,.s 18 0],[.s 57 0,.s 57 0],[.f ⟨14,9,0,0,0,0,0,0,0⟩,.f ⟨14,9,1,0,1,0,0,0,0⟩],[.s 58 0,.s 58 0],[.s 22 0,.s 22 0]],[.s 58 1,.s 58 1]⟩,
-⟨-1,-2,10,23,[[.s 21 0,.s 21 0],[.f ⟨14,9,0,0,0,0,0,0,0⟩,.f ⟨14,9,1,0,1,0,0,0,0⟩],[.s 58 0,.s 58 0],[.f ⟨14,10,0,0,0,0,0,0,0⟩,.f ⟨14,10,1,0,1,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.s 23 2,.s 23 2]⟩,
-⟨-1,-2,11,22,[[.s 20 0,.s 20 0],[.f ⟨14,8,0,0,0,0,0,0,0⟩,.f ⟨14,8,1,0,1,0,0,0,0⟩],[.s 22 0,.s 22 0],[.s 59 0,.s 59 0],[.f ⟨14,11,0,0,0,0,0,0,0⟩,.f ⟨14,11,1,0,1,0,0,0,0⟩]],[.s 20 5,.s 20 5]⟩,
-⟨-1,-1,0,17,[[.s 0 0,.s 0 0],[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.s 51 0,.s 51 0],[.s 15 0,.s 15 0]],[.s 25 0,.s 25 0]⟩,
-⟨-1,-1,1,16,[[.s 24 0,.s 24 0],[.s 1 0,.s 1 0],[.s 37 0,.s 37 0],[.s 26 0,.s 26 0]],[.s 26 0,.s 26 0]⟩,
-⟨-1,-1,2,15,[[.s 25 0,.s 25 0],[.s 2 0,.s 2 0],[.s 38 0,.s 38 0],[.s 4 0,.s 4 0],[.s 28 0,.s 28 0]],[.s 4 1,.s 4 1]⟩,
-⟨-1,-1,3,6,[[.f ⟨9,36,0,0,0,0,0,0,0⟩,.f ⟨27,36,0,0,0,1,0,0,0⟩],[.f ⟨0,0,0,0,0,0,0,0,0⟩,.f ⟨1,0,1,0,0,0,0,0,0⟩],[.s 3 0,.s 3 0],[.s 39 0,.s 39 0],[.s 29 0,.s 29 0]],[.f ⟨9,36,0,0,0,0,0,0,4⟩,.f ⟨27,36,0,0,0,1,0,0,4⟩]⟩,
-⟨-1,-1,4,14,[[.s 26 0,.s 26 0],[.s 38 0,.s 38 0],[.s 4 0,.s 4 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 42 0,.s 42 0]],[.s 30 1,.s 30 1]⟩,
-⟨-1,-1,5,7,[[.s 27 0,.s 27 0],[.s 5 0,.s 5 0],[.s 41 0,.s 41 0],[.s 31 0,.s 31 0]],[.s 27 4,.s 27 4]⟩,
-⟨-1,-1,6,13,[[.s 4 0,.s 4 0],[.s 28 0,.s 28 0],[.s 6 0,.s 6 0],[.s 42 0,.s 42 0],[.s 33 0,.s 33 0]],[.s 33 0,.s 33 0]⟩,
-⟨-1,-1,7,8,[[.s 29 0,.s 29 0],[.s 7 0,.s 7 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 44 0,.s 44 0]],[.s 29 3,.s 29 3]⟩,
-⟨-1,-1,8,9,[[.s 7 0,.s 7 0],[.s 31 0,.s 31 0],[.s 8 0,.s 8 0],[.s 44 0,.s 44 0],[.s 11 0,.s 11 0],[.s 35 0,.s 35 0]],[.s 7 4,.s 7 4]⟩,
-⟨-1,-1,9,12,[[.s 30 0,.s 30 0],[.s 9 0,.s 9 0],[.s 45 0,.s 45 0],[.s 10 0,.s 10 0],[.s 34 0,.s 34 0]],[.s 10 1,.s 10 1]⟩,
-⟨-1,-1,10,11,[[.s 33 0,.s 33 0],[.s 45 0,.s 45 0],[.s 10 0,.s 10 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0]],[.s 35 2,.s 35 2]⟩,
-⟨-1,-1,11,10,[[.s 32 0,.s 32 0],[.s 44 0,.s 44 0],[.s 34 0,.s 34 0],[.s 11 0,.s 11 0],[.s 47 0,.s 47 0]],[.s 32 5,.s 32 5]⟩,
-⟨0,-1,0,17,[[.s 24 0,.s 24 0],[.s 48 0,.s 48 0],[.s 37 0,.s 37 0],[.s 15 0,.s 15 0],[.f ⟨14,3,0,0,0,0,0,0,0⟩,.f ⟨14,3,1,0,1,0,0,0,0⟩]],[.s 37 0,.s 37 0]⟩,
-⟨0,-1,1,16,[[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.s 49 0,.s 49 0],[.s 38 0,.s 38 0]],[.s 38 0,.s 38 0]⟩,
-⟨0,-1,2,15,[[.s 37 0,.s 37 0],[.s 26 0,.s 26 0],[.s 50 0,.s 50 0],[.s 28 0,.s 28 0],[.s 40 0,.s 40 0]],[.s 28 1,.s 28 1]⟩,
-⟨0,-1,3,6,[[.f ⟨0,0,0,0,0,0,0,0,0⟩,.f ⟨1,0,1,0,0,0,0,0,0⟩],[.f ⟨4,0,0,0,0,0,0,0,0⟩,.s 0 0],[.s 27 0,.s 27 0],[.s 51 0,.s 51 0],[.s 41 0,.s 41 0]],[.f ⟨0,0,0,0,0,0,0,0,4⟩,.f ⟨1,0,1,0,0,0,0,0,4⟩]⟩,
-⟨0,-1,4,14,[[.s 38 0,.s 38 0],[.s 50 0,.s 50 0],[.s 28 0,.s 28 0],[.s 52 0,.s 52 0],[.s 42 0,.s 42 0],[.s 54 0,.s 54 0]],[.s 42 1,.s 42 1]⟩,
-⟨0,-1,5,7,[[.s 39 0,.s 39 0],[.s 29 0,.s 29 0],[.s 53 0,.s 53 0],[.s 43 0,.s 43 0]],[.s 39 4,.s 39 4]⟩,
-⟨0,-1,6,13,[[.s 28 0,.s 28 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 54 0,.s 54 0],[.s 45 0,.s 45 0]],[.s 45 0,.s 45 0]⟩,
-⟨0,-1,7,8,[[.s 41 0,.s 41 0],[.s 31 0,.s 31 0],[.s 55 0,.s 55 0],[.s 44 0,.s 44 0],[.s 56 0,.s 56 0]],[.s 41 3,.s 41 3]⟩,
-⟨0,-1,8,9,[[.s 31 0,.s 31 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 56 0,.s 56 0],[.s 35 0,.s 35 0],[.s 47 0,.s 47 0]],[.s 31 4,.s 31 4]⟩,
-⟨0,-1,9,12,[[.s 42 0,.s 42 0],[.s 33 0,.s 33 0],[.s 57 0,.s 57 0],[.s 34 0,.s 34 0],[.s 46 0,.s 46 0]],[.s 34 1,.s 34 1]⟩,
-⟨0,-1,10,11,[[.s 45 0,.s 45 0],[.s 57 0,.s 57 0],[.s 34 0,.s 34 0],[.s 58 0,.s 58 0],[.s 47 0,.s 47 0]],[.s 47 2,.s 47 2]⟩,
-⟨0,-1,11,10,[[.s 44 0,.s 44 0],[.s 56 0,.s 56 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0],[.s 59 0,.s 59 0]],[.s 44 5,.s 44 5]⟩,
-⟨1,-1,0,17,[[.s 36 0,.s 36 0],[.f ⟨11,0,0,0,0,0,0,0,0⟩,.s 12 0],[.s 49 0,.s 49 0],[.f ⟨14,3,0,0,0,0,0,0,0⟩,.f ⟨14,3,1,0,1,0,0,0,0⟩],[.f ⟨14,15,0,0,0,0,0,0,0⟩,.f ⟨14,15,1,0,1,0,0,0,0⟩]],[.s 49 0,.s 49 0]⟩,
-⟨1,-1,1,16,[[.s 48 0,.s 48 0],[.s 37 0,.s 37 0],[.f ⟨11,1,0,0,0,0,0,0,0⟩,.s 13 0],[.s 50 0,.s 50 0]],[.s 50 0,.s 50 0]⟩,
-⟨1,-1,2,15,[[.s 49 0,.s 49 0],[.s 38 0,.s 38 0],[.f ⟨11,2,0,0,0,0,0,0,0⟩,.s 14 0],[.s 40 0,.s 40 0],[.s 52 0,.s 52 0]],[.s 40 1,.s 40 1]⟩,
-⟨1,-1,3,6,[[.f ⟨4,0,0,0,0,0,0,0,0⟩,.s 0 0],[.f ⟨4,12,0,0,0,0,0,0,0⟩,.s 24 0],[.s 39 0,.s 39 0],[.f ⟨11,3,0,0,0,0,0,0,0⟩,.s 15 0],[.s 53 0,.s 53 0]],[.f ⟨4,0,0,0,0,0,0,0,4⟩,.s 0 4]⟩,
-⟨1,-1,4,14,[[.s 50 0,.s 50 0],[.f ⟨11,2,0,0,0,0,0,0,0⟩,.s 14 0],[.s 40 0,.s 40 0],[.f ⟨11,4,0,0,0,0,0,0,0⟩,.s 16 0],[.s 54 0,.s 54 0],[.f ⟨11,6,0,0,0,0,0,0,0⟩,.s 18 0]],[.s 54 1,.s 54 1]⟩,
-⟨1,-1,5,7,[[.s 51 0,.s 51 0],[.s 41 0,.s 41 0],[.f ⟨11,5,0,0,0,0,0,0,0⟩,.s 17 0],[.s 55 0,.s 55 0]],[.s 51 4,.s 51 4]⟩,
-⟨1,-1,6,13,[[.s 40 0,.s 40 0],[.s 52 0,.s 52 0],[.s 42 0,.s 42 0],[.f ⟨11,6,0,0,0,0,0,0,0⟩,.s 18 0],[.s 57 0,.s 57 0]],[.s 57 0,.s 57 0]⟩,
-⟨1,-1,7,8,[[.s 53 0,.s 53 0],[.s 43 0,.s 43 0],[.f ⟨11,7,0,0,0,0,0,0,0⟩,.s 19 0],[.s 56 0,.s 56 0],[.f ⟨11,8,0,0,0,0,0,0,0⟩,.s 20 0]],[.s 53 3,.s 53 3]⟩,
-⟨1,-1,8,9,[[.s 43 0,.s 43 0],[.s 55 0,.s 55 0],[.s 44 0,.s 44 0],[.f ⟨11,8,0,0,0,0,0,0,0⟩,.s 20 0],[.s 47 0,.s 47 0],[.s 59 0,.s 59 0]],[.s 43 4,.s 43 4]⟩,
-⟨1,-1,9,12,[[.s 54 0,.s 54 0],[.s 45 0,.s 45 0],[.f ⟨11,9,0,0,0,0,0,0,0⟩,.s 21 0],[.s 46 0,.s 46 0],[.s 58 0,.s 58 0]],[.s 46 1,.s 46 1]⟩,
-⟨1,-1,10,11,[[.s 57 0,.s 57 0],[.f ⟨11,9,0,0,0,0,0,0,0⟩,.s 21 0],[.s 46 0,.s 46 0],[.f ⟨11,10,0,0,0,0,0,0,0⟩,.s 22 0],[.s 59 0,.s 59 0]],[.s 59 2,.s 59 2]⟩,
-⟨1,-1,11,10,[[.s 56 0,.s 56 0],[.f ⟨11,8,0,0,0,0,0,0,0⟩,.s 20 0],[.s 58 0,.s 58 0],[.s 47 0,.s 47 0],[.f ⟨11,11,0,0,0,0,0,0,0⟩,.s 23 0]],[.s 56 5,.s 56 5]⟩]⟩,
-⟨1,3,-1,0,0,[(1,-3,6),(-1,-3,1),(1,3,-1)],1,-3,6,6,0,0,0,0,12,0,0,0,
-[⟨5,-2,0,29,[[.f ⟨14,60,0,0,0,0,0,0,0⟩,.f ⟨14,60,0,0,0,1,0,1,0⟩],[.f ⟨3,0,0,0,0,0,0,0,0⟩,.f ⟨3,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨14,15,0,0,0,0,0,1,0⟩,.f ⟨14,15,0,0,0,1,0,2,0⟩],[.f ⟨14,39,0,0,0,0,0,1,0⟩,.f ⟨14,39,0,0,0,1,0,2,0⟩]],[.s 1 0,.s 1 0]⟩,
-⟨5,-2,1,28,[[.s 0 0,.s 0 0],[.f ⟨14,61,0,0,0,0,0,0,0⟩,.f ⟨14,61,0,0,0,1,0,1,0⟩],[.f ⟨3,1,0,0,0,0,0,0,0⟩,.f ⟨3,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 2 0,.s 2 0]⟩,
-⟨5,-2,2,27,[[.s 1 0,.s 1 0],[.f ⟨14,62,0,0,0,0,0,0,0⟩,.f ⟨14,62,0,0,0,1,0,1,0⟩],[.f ⟨3,2,0,0,0,0,0,0,0⟩,.f ⟨3,2,1,0,1,0,0,0,0⟩],[.f ⟨14,64,0,0,0,0,0,0,0⟩,.f ⟨14,64,0,0,0,1,0,1,0⟩],[.s 4 0,.s 4 0]],[.f ⟨14,64,0,0,0,0,0,0,1⟩,.f ⟨14,64,0,0,0,1,0,1,1⟩]⟩,
-⟨5,-2,3,19,[[.f ⟨17,0,0,0,0,0,0,0,0⟩,.f ⟨18,0,1,0,0,0,0,0,0⟩],[.f ⟨17,12,0,0,0,0,0,0,0⟩,.f ⟨18,12,1,0,0,0,0,0,0⟩],[.f ⟨14,63,0,0,0,0,0,0,0⟩,.f ⟨14,63,0,0,0,1,0,1,0⟩],[.f ⟨3,3,0,0,0,0,0,0,0⟩,.f ⟨3,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.f ⟨17,0,0,0,0,0,0,0,4⟩,.f ⟨18,0,1,0,0,0,0,0,4⟩]⟩,
-⟨5,-2,4,26,[[.s 2 0,.s 2 0],[.f ⟨3,2,0,0,0,0,0,0,0⟩,.f ⟨3,2,1,0,1,0,0,0,0⟩],[.f ⟨14,64,0,0,0,0,0,0,0⟩,.f ⟨14,64,0,0,0,1,0,1,0⟩],[.f ⟨3,4,0,0,0,0,0,0,0⟩,.f ⟨3,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨3,6,0,0,0,0,0,0,0⟩,.f ⟨3,6,1,0,1,0,0,0,0⟩]],[.s 6 1,.s 6 1]⟩,
-⟨5,-2,5,20,[[.s 3 0,.s 3 0],[.f ⟨14,65,0,0,0,0,0,0,0⟩,.f ⟨14,65,0,0,0,1,0,1,0⟩],[.f ⟨3,5,0,0,0,0,0,0,0⟩,.f ⟨3,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨5,-2,6,25,[[.f ⟨14,64,0,0,0,0,0,0,0⟩,.f ⟨14,64,0,0,0,1,0,1,0⟩],[.s 4 0,.s 4 0],[.f ⟨14,66,0,0,0,0,0,0,0⟩,.f ⟨14,66,0,0,0,1,0,1,0⟩],[.f ⟨3,6,0,0,0,0,0,0,0⟩,.f ⟨3,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.s 9 0,.s 9 0]⟩,
-⟨5,-2,7,21,[[.s 5 0,.s 5 0],[.f ⟨14,67,0,0,0,0,0,0,0⟩,.f ⟨14,67,0,0,0,1,0,1,0⟩],[.f ⟨3,7,0,0,0,0,0,0,0⟩,.f ⟨3,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨3,8,0,0,0,0,0,0,0⟩,.f ⟨3,8,1,0,1,0,0,0,0⟩]],[.s 5 3,.s 5 3]⟩,
-⟨5,-2,8,21,[[.f ⟨14,67,0,0,0,0,0,0,0⟩,.f ⟨14,67,0,0,0,1,0,1,0⟩],[.s 7 0,.s 7 0],[.f ⟨14,68,0,0,0,0,0,0,0⟩,.f ⟨14,68,0,0,0,1,0,1,0⟩],[.f ⟨3,8,0,0,0,0,0,0,0⟩,.f ⟨3,8,1,0,1,0,0,0,0⟩],[.f ⟨14,71,0,0,0,0,0,0,0⟩,.f ⟨14,71,0,0,0,1,0,1,0⟩],[.s 11 0,.s 11 0]],[.f ⟨14,67,0,0,0,0,0,0,4⟩,.f ⟨14,67,0,0,0,1,0,1,4⟩]⟩,
-⟨5,-2,9,24,[[.s 6 0,.s 6 0],[.f ⟨14,69,0,0,0,0,0,0,0⟩,.f ⟨14,69,0,0,0,1,0,1,0⟩],[.f ⟨3,9,0,0,0,0,0,0,0⟩,.f ⟨3,9,1,0,1,0,0,0,0⟩],[.f ⟨14,70,0,0,0,0,0,0,0⟩,.f ⟨14,70,0,0,0,1,0,1,0⟩],[.s 10 0,.s 10 0]],[.f ⟨14,70,0,0,0,0,0,0,1⟩,.f ⟨14,70,0,0,0,1,0,1,1⟩]⟩,
-⟨5,-2,10,23,[[.s 9 0,.s 9 0],[.f ⟨3,9,0,0,0,0,0,0,0⟩,.f ⟨3,9,1,0,1,0,0,0,0⟩],[.f ⟨14,70,0,0,0,0,0,0,0⟩,.f ⟨14,70,0,0,0,1,0,1,0⟩],[.f ⟨3,10,0,0,0,0,0,0,0⟩,.f ⟨3,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 11 2,.s 11 2]⟩,
-⟨5,-2,11,22,[[.s 8 0,.s 8 0],[.f ⟨3,8,0,0,0,0,0,0,0⟩,.f ⟨3,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨14,71,0,0,0,0,0,0,0⟩,.f ⟨14,71,0,0,0,1,0,1,0⟩],[.f ⟨3,11,0,0,0,0,0,0,0⟩,.f ⟨3,11,1,0,1,0,0,0,0⟩]],[.s 8 5,.s 8 5]⟩]⟩,
-⟨2,-3,-1,3,-1,[(-1,-3,2),(1,-3,6)],-1,-3,2,6,1,-3,6,6,12,12,1,1,
-[⟨0,-2,0,29,[[.f ⟨12,12,0,0,0,0,0,0,0⟩,.f ⟨12,12,1,0,1,0,0,0,0⟩,.s 24 0,.s 24 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0]],[.s 1 0,.s 1 0,.s 1 0,.s 1 0]⟩,
-⟨0,-2,1,28,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.f ⟨12,13,0,0,0,0,0,0,0⟩,.f ⟨12,13,1,0,1,0,0,0,0⟩,.s 25 0,.s 25 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]⟩,
-⟨0,-2,2,27,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨12,14,0,0,0,0,0,0,0⟩,.f ⟨12,14,1,0,1,0,0,0,0⟩,.s 26 0,.s 26 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨12,16,0,0,0,0,0,0,0⟩,.f ⟨12,16,1,0,1,0,0,0,0⟩,.s 28 0,.s 28 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.f ⟨12,16,0,0,0,0,0,0,1⟩,.f ⟨12,16,1,0,1,0,0,0,1⟩,.s 28 1,.s 28 1]⟩,
-⟨0,-2,3,18,[[.f ⟨12,36,0,0,0,0,0,0,0⟩,.f ⟨12,36,1,0,1,0,0,0,0⟩,.s 48 0,.s 48 0],[.f ⟨12,48,0,0,0,0,0,0,0⟩,.f ⟨12,48,1,0,1,0,0,0,0⟩,.s 60 0,.s 60 0],[.f ⟨12,15,0,0,0,0,0,0,0⟩,.f ⟨12,15,1,0,1,0,0,0,0⟩,.s 27 0,.s 27 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.f ⟨12,36,0,0,0,0,0,0,4⟩,.f ⟨12,36,1,0,1,0,0,0,4⟩,.s 48 4,.s 48 4]⟩,
-⟨0,-2,4,26,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨12,16,0,0,0,0,0,0,0⟩,.f ⟨12,16,1,0,1,0,0,0,0⟩,.s 28 0,.s 28 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0]],[.s 6 1,.s 6 1,.s 6 1,.s 6 1]⟩,
-⟨0,-2,5,19,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.f ⟨12,17,0,0,0,0,0,0,0⟩,.f ⟨12,17,1,0,1,0,0,0,0⟩,.s 29 0,.s 29 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 3 4,.s 3 4,.s 3 4,.s 3 4]⟩,
-⟨0,-2,6,25,[[.f ⟨12,16,0,0,0,0,0,0,0⟩,.f ⟨12,16,1,0,1,0,0,0,0⟩,.s 28 0,.s 28 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.f ⟨12,18,0,0,0,0,0,0,0⟩,.f ⟨12,18,1,0,1,0,0,0,0⟩,.s 30 0,.s 30 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]⟩,
-⟨0,-2,7,20,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.f ⟨12,19,0,0,0,0,0,0,0⟩,.f ⟨12,19,1,0,1,0,0,0,0⟩,.s 31 0,.s 31 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0]],[.s 5 3,.s 5 3,.s 5 3,.s 5 3]⟩,
-⟨0,-2,8,21,[[.f ⟨12,19,0,0,0,0,0,0,0⟩,.f ⟨12,19,1,0,1,0,0,0,0⟩,.s 31 0,.s 31 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.f ⟨12,20,0,0,0,0,0,0,0⟩,.f ⟨12,20,1,0,1,0,0,0,0⟩,.s 32 0,.s 32 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.f ⟨12,23,0,0,0,0,0,0,0⟩,.f ⟨12,23,1,0,1,0,0,0,0⟩,.s 35 0,.s 35 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.f ⟨12,19,0,0,0,0,0,0,4⟩,.f ⟨12,19,1,0,1,0,0,0,4⟩,.s 31 4,.s 31 4]⟩,
-⟨0,-2,9,24,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.f ⟨12,21,0,0,0,0,0,0,0⟩,.f ⟨12,21,1,0,1,0,0,0,0⟩,.s 33 0,.s 33 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨12,22,0,0,0,0,0,0,0⟩,.f ⟨12,22,1,0,1,0,0,0,0⟩,.s 34 0,.s 34 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.f ⟨12,22,0,0,0,0,0,0,1⟩,.f ⟨12,22,1,0,1,0,0,0,1⟩,.s 34 1,.s 34 1]⟩,
-⟨0,-2,10,23,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨12,22,0,0,0,0,0,0,0⟩,.f ⟨12,22,1,0,1,0,0,0,0⟩,.s 34 0,.s 34 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 11 2,.s 11 2,.s 11 2,.s 11 2]⟩,
-⟨0,-2,11,22,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.f ⟨12,23,0,0,0,0,0,0,0⟩,.f ⟨12,23,1,0,1,0,0,0,0⟩,.s 35 0,.s 35 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 8 5,.s 8 5,.s 8 5,.s 8 5]⟩,
-⟨1,-2,0,29,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0]],[.s 13 0,.s 13 0,.s 13 0,.s 13 0]⟩,
-⟨1,-2,1,28,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]⟩,
-⟨1,-2,2,27,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 4 1,.s 4 1,.s 4 1,.s 4 1]⟩,
-⟨1,-2,3,18,[[.f ⟨12,48,0,0,0,0,0,0,0⟩,.f ⟨12,48,1,0,1,0,0,0,0⟩,.s 60 0,.s 60 0],[.f ⟨11,0,0,0,0,0,0,0,0⟩,.f ⟨12,12,1,0,0,0,0,0,0⟩,.f ⟨13,0,0,1,0,0,0,0,0⟩,.s 24 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.f ⟨12,48,0,0,0,0,0,0,4⟩,.f ⟨12,48,1,0,1,0,0,0,4⟩,.s 60 4,.s 60 4]⟩,
-⟨1,-2,4,26,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0]],[.s 18 1,.s 18 1,.s 18 1,.s 18 1]⟩,
-⟨1,-2,5,19,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 15 4,.s 15 4,.s 15 4,.s 15 4]⟩,
-⟨1,-2,6,25,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]⟩,
-⟨1,-2,7,20,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0]],[.s 17 3,.s 17 3,.s 17 3,.s 17 3]⟩,
-⟨1,-2,8,21,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 7 4,.s 7 4,.s 7 4,.s 7 4]⟩,
-⟨1,-2,9,24,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 10 1,.s 10 1,.s 10 1,.s 10 1]⟩,
-⟨1,-2,10,23,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 23 2,.s 23 2,.s 23 2,.s 23 2]⟩,
-⟨1,-2,11,22,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 20 5,.s 20 5,.s 20 5,.s 20 5]⟩,
-⟨2,-3,0,41,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0]],[.s 25 0,.s 25 0,.s 25 0,.s 25 0]⟩,
-⟨2,-3,1,40,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]⟩,
-⟨2,-3,2,39,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 64 1,.s 64 1,.s 64 1,.s 64 1]⟩,
-⟨2,-3,3,30,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.s 36 4,.s 36 4,.s 36 4,.s 36 4]⟩,
-⟨2,-3,4,38,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0]],[.s 30 1,.s 30 1,.s 30 1,.s 30 1]⟩,
-⟨2,-3,5,31,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 27 4,.s 27 4,.s 27 4,.s 27 4]⟩,
-⟨2,-3,6,37,[[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]⟩,
-⟨2,-3,7,32,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0]],[.s 29 3,.s 29 3,.s 29 3,.s 29 3]⟩,
-⟨2,-3,8,33,[[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 67 4,.s 67 4,.s 67 4,.s 67 4]⟩,
-⟨2,-3,9,36,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 70 1,.s 70 1,.s 70 1,.s 70 1]⟩,
-⟨2,-3,10,35,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 35 2,.s 35 2,.s 35 2,.s 35 2]⟩,
-⟨2,-3,11,34,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 32 5,.s 32 5,.s 32 5,.s 32 5]⟩,
-⟨2,-2,0,29,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0]],[.s 37 0,.s 37 0,.s 37 0,.s 37 0]⟩,
-⟨2,-2,1,28,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]⟩,
-⟨2,-2,2,27,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 16 1,.s 16 1,.s 16 1,.s 16 1]⟩,
-⟨2,-2,3,18,[[.f ⟨11,0,0,0,0,0,0,0,0⟩,.f ⟨12,12,1,0,0,0,0,0,0⟩,.f ⟨13,0,0,1,0,0,0,0,0⟩,.s 24 0],[.f ⟨2,0,0,0,0,0,0,0,0⟩,.s 0 0,.f ⟨3,0,0,1,0,0,0,0,0⟩,.s 0 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.f ⟨11,0,0,0,0,0,0,0,4⟩,.f ⟨12,12,1,0,0,0,0,0,4⟩,.f ⟨13,0,0,1,0,0,0,0,4⟩,.s 24 4]⟩,
-⟨2,-2,4,26,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0]],[.s 42 1,.s 42 1,.s 42 1,.s 42 1]⟩,
-⟨2,-2,5,19,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 39 4,.s 39 4,.s 39 4,.s 39 4]⟩,
-⟨2,-2,6,25,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]⟩,
-⟨2,-2,7,20,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0]],[.s 41 3,.s 41 3,.s 41 3,.s 41 3]⟩,
-⟨2,-2,8,21,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 19 4,.s 19 4,.s 19 4,.s 19 4]⟩,
-⟨2,-2,9,24,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.s 22 1,.s 22 1,.s 22 1,.s 22 1]⟩,
-⟨2,-2,10,23,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 47 2,.s 47 2,.s 47 2,.s 47 2]⟩,
-⟨2,-2,11,22,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 44 5,.s 44 5,.s 44 5,.s 44 5]⟩,
-⟨3,-2,0,29,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0]],[.s 49 0,.s 49 0,.s 49 0,.s 49 0]⟩,
-⟨3,-2,1,28,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0]],[.s 50 0,.s 50 0,.s 50 0,.s 50 0]⟩,
-⟨3,-2,2,27,[[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0]],[.s 40 1,.s 40 1,.s 40 1,.s 40 1]⟩,
-⟨3,-2,3,18,[[.f ⟨2,0,0,0,0,0,0,0,0⟩,.s 0 0,.f ⟨3,0,0,1,0,0,0,0,0⟩,.s 0 0],[.f ⟨15,0,0,0,0,0,0,0,0⟩,.s 12 0,.f ⟨16,0,0,1,0,0,0,0,0⟩,.s 12 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0]],[.f ⟨2,0,0,0,0,0,0,0,4⟩,.s 0 4,.f ⟨3,0,0,1,0,0,0,0,4⟩,.s 0 4]⟩,
-⟨3,-2,4,26,[[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0]],[.s 54 1,.s 54 1,.s 54 1,.s 54 1]⟩,
-⟨3,-2,5,19,[[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0]],[.s 51 4,.s 51 4,.s 51 4,.s 51 4]⟩,
-⟨3,-2,6,25,[[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0]],[.s 57 0,.s 57 0,.s 57 0,.s 57 0]⟩,
-⟨3,-2,7,20,[[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0]],[.s 53 3,.s 53 3,.s 53 3,.s 53 3]⟩,
-⟨3,-2,8,21,[[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 43 4,.s 43 4,.s 43 4,.s 43 4]⟩,
-⟨3,-2,9,24,[[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0]],[.s 46 1,.s 46 1,.s 46 1,.s 46 1]⟩,
-⟨3,-2,10,23,[[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 59 2,.s 59 2,.s 59 2,.s 59 2]⟩,
-⟨3,-2,11,22,[[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 56 5,.s 56 5,.s 56 5,.s 56 5]⟩,
-⟨4,-2,0,29,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.f ⟨13,0,0,0,0,0,0,0,0⟩,.s 24 0,.f ⟨13,0,0,1,1,0,0,0,0⟩,.s 24 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0]],[.s 61 0,.s 61 0,.s 61 0,.s 61 0]⟩,
-⟨4,-2,1,28,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.f ⟨13,1,0,0,0,0,0,0,0⟩,.s 25 0,.f ⟨13,1,0,1,1,0,0,0,0⟩,.s 25 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0]],[.s 62 0,.s 62 0,.s 62 0,.s 62 0]⟩,
-⟨4,-2,2,27,[[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.f ⟨13,2,0,0,0,0,0,0,0⟩,.s 26 0,.f ⟨13,2,0,1,1,0,0,0,0⟩,.s 26 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0]],[.s 52 1,.s 52 1,.s 52 1,.s 52 1]⟩,
-⟨4,-2,3,18,[[.f ⟨15,0,0,0,0,0,0,0,0⟩,.s 12 0,.f ⟨16,0,0,1,0,0,0,0,0⟩,.s 12 0],[.f ⟨17,0,0,0,0,0,0,0,0⟩,.s 36 0,.f ⟨18,0,0,1,0,0,0,0,0⟩,.s 36 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.f ⟨13,3,0,0,0,0,0,0,0⟩,.s 27 0,.f ⟨13,3,0,1,1,0,0,0,0⟩,.s 27 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0]],[.f ⟨15,0,0,0,0,0,0,0,4⟩,.s 12 4,.f ⟨16,0,0,1,0,0,0,0,4⟩,.s 12 4]⟩,
-⟨4,-2,4,26,[[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.f ⟨13,2,0,0,0,0,0,0,0⟩,.s 26 0,.f ⟨13,2,0,1,1,0,0,0,0⟩,.s 26 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.f ⟨13,4,0,0,0,0,0,0,0⟩,.s 28 0,.f ⟨13,4,0,1,1,0,0,0,0⟩,.s 28 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.f ⟨13,6,0,0,0,0,0,0,0⟩,.s 30 0,.f ⟨13,6,0,1,1,0,0,0,0⟩,.s 30 0]],[.s 66 1,.s 66 1,.s 66 1,.s 66 1]⟩,
-⟨4,-2,5,19,[[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.f ⟨13,5,0,0,0,0,0,0,0⟩,.s 29 0,.f ⟨13,5,0,1,1,0,0,0,0⟩,.s 29 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0]],[.s 63 4,.s 63 4,.s 63 4,.s 63 4]⟩,
-⟨4,-2,6,25,[[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.f ⟨13,6,0,0,0,0,0,0,0⟩,.s 30 0,.f ⟨13,6,0,1,1,0,0,0,0⟩,.s 30 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0]],[.s 69 0,.s 69 0,.s 69 0,.s 69 0]⟩,
-⟨4,-2,7,20,[[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.f ⟨13,7,0,0,0,0,0,0,0⟩,.s 31 0,.f ⟨13,7,0,1,1,0,0,0,0⟩,.s 31 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.f ⟨13,8,0,0,0,0,0,0,0⟩,.s 32 0,.f ⟨13,8,0,1,1,0,0,0,0⟩,.s 32 0]],[.s 65 3,.s 65 3,.s 65 3,.s 65 3]⟩,
-⟨4,-2,8,21,[[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.f ⟨13,8,0,0,0,0,0,0,0⟩,.s 32 0,.f ⟨13,8,0,1,1,0,0,0,0⟩,.s 32 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 55 4,.s 55 4,.s 55 4,.s 55 4]⟩,
-⟨4,-2,9,24,[[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.f ⟨13,9,0,0,0,0,0,0,0⟩,.s 33 0,.f ⟨13,9,0,1,1,0,0,0,0⟩,.s 33 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0]],[.s 58 1,.s 58 1,.s 58 1,.s 58 1]⟩,
-⟨4,-2,10,23,[[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.f ⟨13,9,0,0,0,0,0,0,0⟩,.s 33 0,.f ⟨13,9,0,1,1,0,0,0,0⟩,.s 33 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.f ⟨13,10,0,0,0,0,0,0,0⟩,.s 34 0,.f ⟨13,10,0,1,1,0,0,0,0⟩,.s 34 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 71 2,.s 71 2,.s 71 2,.s 71 2]⟩,
-⟨4,-2,11,22,[[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.f ⟨13,8,0,0,0,0,0,0,0⟩,.s 32 0,.f ⟨13,8,0,1,1,0,0,0,0⟩,.s 32 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.f ⟨13,11,0,0,0,0,0,0,0⟩,.s 35 0,.f ⟨13,11,0,1,1,0,0,0,0⟩,.s 35 0]],[.s 68 5,.s 68 5,.s 68 5,.s 68 5]⟩]⟩,
-⟨0,0,0,0,0,[(0,-4,1),(1,3,1),(0,4,-4),(-1,-3,-1)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨4,-1,0,17,[[.f ⟨2,0,0,0,0,0,0,0,0⟩],[.f ⟨17,0,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨14,51,0,0,0,0,0,0,0⟩],[.f ⟨14,63,0,0,0,0,0,0,0⟩]],[.s 1 0]⟩,
-⟨4,-1,1,16,[[.s 0 0],[.f ⟨2,1,0,0,0,0,0,0,0⟩],[.f ⟨17,1,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 2 0]⟩,
-⟨4,-1,2,15,[[.s 1 0],[.f ⟨2,2,0,0,0,0,0,0,0⟩],[.f ⟨17,2,0,0,0,0,0,0,0⟩],[.f ⟨2,4,0,0,0,0,0,0,0⟩],[.s 4 0]],[.f ⟨2,4,0,0,0,0,0,0,1⟩]⟩,
-⟨4,-1,3,9,[[.f ⟨4,36,0,0,0,0,0,0,0⟩],[.f ⟨5,0,0,0,0,0,0,0,0⟩],[.f ⟨2,3,0,0,0,0,0,0,0⟩],[.f ⟨17,3,0,0,0,0,0,0,0⟩],[.s 5 0]],[.f ⟨4,36,0,0,0,0,0,0,4⟩]⟩,
-⟨4,-1,4,15,[[.s 2 0],[.f ⟨17,2,0,0,0,0,0,0,0⟩],[.f ⟨2,4,0,0,0,0,0,0,0⟩],[.f ⟨17,4,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨17,6,0,0,0,0,0,0,0⟩]],[.f ⟨2,4,0,0,0,0,0,0,3⟩]⟩,
-⟨4,-1,5,10,[[.s 3 0],[.f ⟨2,5,0,0,0,0,0,0,0⟩],[.f ⟨17,5,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 3 4]⟩,
-⟨4,-1,6,14,[[.f ⟨2,4,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨2,6,0,0,0,0,0,0,0⟩],[.f ⟨17,6,0,0,0,0,0,0,0⟩],[.s 9 0]],[.f ⟨2,6,0,0,0,0,0,0,3⟩]⟩,
-⟨4,-1,7,11,[[.s 5 0],[.f ⟨2,7,0,0,0,0,0,0,0⟩],[.f ⟨17,7,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨17,8,0,0,0,0,0,0,0⟩]],[.s 5 3]⟩,
-⟨4,-1,8,11,[[.f ⟨2,7,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨2,8,0,0,0,0,0,0,0⟩],[.f ⟨17,8,0,0,0,0,0,0,0⟩],[.f ⟨2,11,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨2,7,0,0,0,0,0,0,4⟩]⟩,
-⟨4,-1,9,13,[[.s 6 0],[.f ⟨2,9,0,0,0,0,0,0,0⟩],[.f ⟨17,9,0,0,0,0,0,0,0⟩],[.f ⟨2,10,0,0,0,0,0,0,0⟩],[.s 10 0]],[.f ⟨2,9,0,0,0,0,0,0,2⟩]⟩,
-⟨4,-1,10,13,[[.s 9 0],[.f ⟨17,9,0,0,0,0,0,0,0⟩],[.f ⟨2,10,0,0,0,0,0,0,0⟩],[.f ⟨17,10,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨2,10,0,0,0,0,0,0,3⟩]⟩,
-⟨4,-1,11,12,[[.s 8 0],[.f ⟨17,8,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨2,11,0,0,0,0,0,0,0⟩],[.f ⟨17,11,0,0,0,0,0,0,0⟩]],[.s 8 5]⟩]⟩,
-⟨1,3,-1,0,0,[(0,-4,5),(1,3,1),(-1,-3,-1)],0,-4,5,4,0,0,0,0,12,0,0,0,
-[⟨7,-2,0,29,[[.f ⟨3,0,0,0,0,0,0,0,0⟩,.f ⟨3,0,1,0,1,0,0,0,0⟩],[.f ⟨18,0,0,0,0,0,0,0,0⟩,.f ⟨18,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨14,51,0,0,0,0,0,1,0⟩,.f ⟨14,51,0,0,0,1,0,2,0⟩],[.f ⟨14,63,0,0,0,0,0,1,0⟩,.f ⟨14,63,0,0,0,1,0,2,0⟩]],[.s 1 0,.s 1 0]⟩,
-⟨7,-2,1,28,[[.s 0 0,.s 0 0],[.f ⟨3,1,0,0,0,0,0,0,0⟩,.f ⟨3,1,1,0,1,0,0,0,0⟩],[.f ⟨18,1,0,0,0,0,0,0,0⟩,.f ⟨18,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 2 0,.s 2 0]⟩,
-⟨7,-2,2,27,[[.s 1 0,.s 1 0],[.f ⟨3,2,0,0,0,0,0,0,0⟩,.f ⟨3,2,1,0,1,0,0,0,0⟩],[.f ⟨18,2,0,0,0,0,0,0,0⟩,.f ⟨18,2,1,0,1,0,0,0,0⟩],[.f ⟨3,4,0,0,0,0,0,0,0⟩,.f ⟨3,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.f ⟨3,4,0,0,0,0,0,0,1⟩,.f ⟨3,4,1,0,1,0,0,0,1⟩]⟩,
-⟨7,-2,3,21,[[.f ⟨17,24,0,0,0,0,0,0,0⟩,.f ⟨18,24,1,0,0,0,0,0,0⟩],[.f ⟨17,36,0,0,0,0,0,0,0⟩,.f ⟨18,36,1,0,0,0,0,0,0⟩],[.f ⟨3,3,0,0,0,0,0,0,0⟩,.f ⟨3,3,1,0,1,0,0,0,0⟩],[.f ⟨18,3,0,0,0,0,0,0,0⟩,.f ⟨18,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.f ⟨17,24,0,0,0,0,0,0,4⟩,.f ⟨18,24,1,0,0,0,0,0,4⟩]⟩,
-⟨7,-2,4,27,[[.s 2 0,.s 2 0],[.f ⟨18,2,0,0,0,0,0,0,0⟩,.f ⟨18,2,1,0,1,0,0,0,0⟩],[.f ⟨3,4,0,0,0,0,0,0,0⟩,.f ⟨3,4,1,0,1,0,0,0,0⟩],[.f ⟨18,4,0,0,0,0,0,0,0⟩,.f ⟨18,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨18,6,0,0,0,0,0,0,0⟩,.f ⟨18,6,1,0,1,0,0,0,0⟩]],[.f ⟨3,4,0,0,0,0,0,0,3⟩,.f ⟨3,4,1,0,1,0,0,0,3⟩]⟩,
-⟨7,-2,5,22,[[.s 3 0,.s 3 0],[.f ⟨3,5,0,0,0,0,0,0,0⟩,.f ⟨3,5,1,0,1,0,0,0,0⟩],[.f ⟨18,5,0,0,0,0,0,0,0⟩,.f ⟨18,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨7,-2,6,26,[[.f ⟨3,4,0,0,0,0,0,0,0⟩,.f ⟨3,4,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨3,6,0,0,0,0,0,0,0⟩,.f ⟨3,6,1,0,1,0,0,0,0⟩],[.f ⟨18,6,0,0,0,0,0,0,0⟩,.f ⟨18,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.f ⟨3,6,0,0,0,0,0,0,3⟩,.f ⟨3,6,1,0,1,0,0,0,3⟩]⟩,
-⟨7,-2,7,23,[[.s 5 0,.s 5 0],[.f ⟨3,7,0,0,0,0,0,0,0⟩,.f ⟨3,7,1,0,1,0,0,0,0⟩],[.f ⟨18,7,0,0,0,0,0,0,0⟩,.f ⟨18,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨18,8,0,0,0,0,0,0,0⟩,.f ⟨18,8,1,0,1,0,0,0,0⟩]],[.s 5 3,.s 5 3]⟩,
-⟨7,-2,8,23,[[.f ⟨3,7,0,0,0,0,0,0,0⟩,.f ⟨3,7,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨3,8,0,0,0,0,0,0,0⟩,.f ⟨3,8,1,0,1,0,0,0,0⟩],[.f ⟨18,8,0,0,0,0,0,0,0⟩,.f ⟨18,8,1,0,1,0,0,0,0⟩],[.f ⟨3,11,0,0,0,0,0,0,0⟩,.f ⟨3,11,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨3,7,0,0,0,0,0,0,4⟩,.f ⟨3,7,1,0,1,0,0,0,4⟩]⟩,
-⟨7,-2,9,25,[[.s 6 0,.s 6 0],[.f ⟨3,9,0,0,0,0,0,0,0⟩,.f ⟨3,9,1,0,1,0,0,0,0⟩],[.f ⟨18,9,0,0,0,0,0,0,0⟩,.f ⟨18,9,1,0,1,0,0,0,0⟩],[.f ⟨3,10,0,0,0,0,0,0,0⟩,.f ⟨3,10,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.f ⟨3,9,0,0,0,0,0,0,2⟩,.f ⟨3,9,1,0,1,0,0,0,2⟩]⟩,
-⟨7,-2,10,25,[[.s 9 0,.s 9 0],[.f ⟨18,9,0,0,0,0,0,0,0⟩,.f ⟨18,9,1,0,1,0,0,0,0⟩],[.f ⟨3,10,0,0,0,0,0,0,0⟩,.f ⟨3,10,1,0,1,0,0,0,0⟩],[.f ⟨18,10,0,0,0,0,0,0,0⟩,.f ⟨18,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨3,10,0,0,0,0,0,0,3⟩,.f ⟨3,10,1,0,1,0,0,0,3⟩]⟩,
-⟨7,-2,11,24,[[.s 8 0,.s 8 0],[.f ⟨18,8,0,0,0,0,0,0,0⟩,.f ⟨18,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨3,11,0,0,0,0,0,0,0⟩,.f ⟨3,11,1,0,1,0,0,0,0⟩],[.f ⟨18,11,0,0,0,0,0,0,0⟩,.f ⟨18,11,1,0,1,0,0,0,0⟩]],[.s 8 5,.s 8 5]⟩]⟩,
-⟨1,4,0,0,0,[(1,3,2),(0,-4,1),(0,4,-4)],1,3,2,4,0,0,0,0,4,0,0,0,
-[⟨5,-1,0,18,[[.f ⟨15,0,0,0,0,0,0,0,0⟩,.s 36 0],[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.f ⟨14,63,0,0,0,0,0,0,0⟩,.f ⟨18,3,0,0,0,1,0,0,0⟩],[.f ⟨13,3,0,0,0,0,0,0,0⟩,.f ⟨18,15,0,0,0,1,0,0,0⟩]],[.f ⟨15,0,0,0,0,0,0,0,1⟩,.s 36 1]⟩,
-⟨5,-1,1,17,[[.s 0 0,.s 0 0],[.f ⟨15,1,0,0,0,0,0,0,0⟩,.s 37 0],[.s 13 0,.s 13 0],[.s 2 0,.s 2 0]],[.f ⟨15,1,0,0,0,0,0,0,2⟩,.s 37 2]⟩,
-⟨5,-1,2,16,[[.s 1 0,.s 1 0],[.f ⟨15,2,0,0,0,0,0,0,0⟩,.s 38 0],[.s 14 0,.s 14 0],[.f ⟨15,4,0,0,0,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0]],[.f ⟨15,2,0,0,0,0,0,0,2⟩,.s 38 2]⟩,
-⟨5,-1,3,10,[[.f ⟨5,0,0,0,0,0,0,0,0⟩,.f ⟨5,0,1,0,1,0,0,0,0⟩],[.f ⟨5,12,0,0,0,0,0,0,0⟩,.f ⟨5,12,1,0,1,0,0,0,0⟩],[.f ⟨15,3,0,0,0,0,0,0,0⟩,.s 39 0],[.s 15 0,.s 15 0],[.s 5 0,.s 5 0]],[.f ⟨5,0,0,0,0,0,0,0,4⟩,.f ⟨5,0,1,0,1,0,0,0,4⟩]⟩,
-⟨5,-1,4,16,[[.s 2 0,.s 2 0],[.s 14 0,.s 14 0],[.f ⟨15,4,0,0,0,0,0,0,0⟩,.s 40 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 18 0,.s 18 0]],[.f ⟨15,4,0,0,0,0,0,0,3⟩,.s 40 3]⟩,
-⟨5,-1,5,11,[[.s 3 0,.s 3 0],[.f ⟨15,5,0,0,0,0,0,0,0⟩,.s 41 0],[.s 17 0,.s 17 0],[.s 7 0,.s 7 0]],[.s 3 4,.s 3 4]⟩,
-⟨5,-1,6,15,[[.f ⟨15,4,0,0,0,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0],[.f ⟨15,6,0,0,0,0,0,0,0⟩,.s 42 0],[.s 18 0,.s 18 0],[.s 9 0,.s 9 0]],[.f ⟨15,6,0,0,0,0,0,0,3⟩,.s 42 3]⟩,
-⟨5,-1,7,12,[[.s 5 0,.s 5 0],[.f ⟨15,7,0,0,0,0,0,0,0⟩,.s 43 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 20 0,.s 20 0]],[.s 5 3,.s 5 3]⟩,
-⟨5,-1,8,12,[[.f ⟨15,7,0,0,0,0,0,0,0⟩,.s 43 0],[.s 7 0,.s 7 0],[.f ⟨15,8,0,0,0,0,0,0,0⟩,.s 44 0],[.s 20 0,.s 20 0],[.f ⟨15,11,0,0,0,0,0,0,0⟩,.s 47 0],[.s 11 0,.s 11 0]],[.f ⟨15,7,0,0,0,0,0,0,4⟩,.s 43 4]⟩,
-⟨5,-1,9,14,[[.s 6 0,.s 6 0],[.f ⟨15,9,0,0,0,0,0,0,0⟩,.s 45 0],[.s 21 0,.s 21 0],[.f ⟨15,10,0,0,0,0,0,0,0⟩,.s 46 0],[.s 10 0,.s 10 0]],[.f ⟨15,9,0,0,0,0,0,0,2⟩,.s 45 2]⟩,
-⟨5,-1,10,14,[[.s 9 0,.s 9 0],[.s 21 0,.s 21 0],[.f ⟨15,10,0,0,0,0,0,0,0⟩,.s 46 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0]],[.f ⟨15,10,0,0,0,0,0,0,3⟩,.s 46 3]⟩,
-⟨5,-1,11,13,[[.s 8 0,.s 8 0],[.s 20 0,.s 20 0],[.s 10 0,.s 10 0],[.f ⟨15,11,0,0,0,0,0,0,0⟩,.s 47 0],[.s 23 0,.s 23 0]],[.s 8 5,.s 8 5]⟩,
-⟨6,-1,0,19,[[.s 0 0,.s 0 0],[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.f ⟨13,3,0,0,0,0,0,0,0⟩,.f ⟨18,15,0,0,0,1,0,0,0⟩],[.f ⟨3,3,0,0,0,0,0,0,0⟩,.f ⟨18,27,0,0,0,1,0,0,0⟩]],[.s 0 1,.s 0 1]⟩,
-⟨6,-1,1,18,[[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.s 25 0,.s 25 0],[.s 14 0,.s 14 0]],[.s 1 2,.s 1 2]⟩,
-⟨6,-1,2,17,[[.s 13 0,.s 13 0],[.s 2 0,.s 2 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 16 0,.s 16 0]],[.s 2 2,.s 2 2]⟩,
-⟨6,-1,3,11,[[.f ⟨5,12,0,0,0,0,0,0,0⟩,.f ⟨5,12,1,0,1,0,0,0,0⟩],[.f ⟨5,24,0,0,0,0,0,0,0⟩,.f ⟨5,24,1,0,1,0,0,0,0⟩],[.s 3 0,.s 3 0],[.s 27 0,.s 27 0],[.s 17 0,.s 17 0]],[.f ⟨5,12,0,0,0,0,0,0,4⟩,.f ⟨5,12,1,0,1,0,0,0,4⟩]⟩,
-⟨6,-1,4,17,[[.s 14 0,.s 14 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 30 0,.s 30 0]],[.s 4 3,.s 4 3]⟩,
-⟨6,-1,5,12,[[.s 15 0,.s 15 0],[.s 5 0,.s 5 0],[.s 29 0,.s 29 0],[.s 19 0,.s 19 0]],[.s 15 4,.s 15 4]⟩,
-⟨6,-1,6,16,[[.s 4 0,.s 4 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 30 0,.s 30 0],[.s 21 0,.s 21 0]],[.s 6 3,.s 6 3]⟩,
-⟨6,-1,7,13,[[.s 17 0,.s 17 0],[.s 7 0,.s 7 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 32 0,.s 32 0]],[.s 17 3,.s 17 3]⟩,
-⟨6,-1,8,13,[[.s 7 0,.s 7 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 32 0,.s 32 0],[.s 11 0,.s 11 0],[.s 23 0,.s 23 0]],[.s 7 4,.s 7 4]⟩,
-⟨6,-1,9,15,[[.s 18 0,.s 18 0],[.s 9 0,.s 9 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 22 0,.s 22 0]],[.s 9 2,.s 9 2]⟩,
-⟨6,-1,10,15,[[.s 21 0,.s 21 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0]],[.s 10 3,.s 10 3]⟩,
-⟨6,-1,11,14,[[.s 20 0,.s 20 0],[.s 32 0,.s 32 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0],[.s 35 0,.s 35 0]],[.s 20 5,.s 20 5]⟩,
-⟨7,-1,0,20,[[.s 12 0,.s 12 0],[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨3,3,0,0,0,0,0,0,0⟩,.f ⟨18,27,0,0,0,1,0,0,0⟩],[.f ⟨16,3,0,0,0,0,0,0,0⟩,.f ⟨18,39,0,0,0,1,0,0,0⟩]],[.s 12 1,.s 12 1]⟩,
-⟨7,-1,1,19,[[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.s 37 0,.s 37 0],[.s 26 0,.s 26 0]],[.s 13 2,.s 13 2]⟩,
-⟨7,-1,2,18,[[.s 25 0,.s 25 0],[.s 14 0,.s 14 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 28 0,.s 28 0]],[.s 14 2,.s 14 2]⟩,
-⟨7,-1,3,12,[[.f ⟨5,24,0,0,0,0,0,0,0⟩,.f ⟨5,24,1,0,1,0,0,0,0⟩],[.f ⟨5,36,0,0,0,0,0,0,0⟩,.f ⟨5,36,1,0,1,0,0,0,0⟩],[.s 15 0,.s 15 0],[.s 39 0,.s 39 0],[.s 29 0,.s 29 0]],[.f ⟨5,24,0,0,0,0,0,0,4⟩,.f ⟨5,24,1,0,1,0,0,0,4⟩]⟩,
-⟨7,-1,4,18,[[.s 26 0,.s 26 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 42 0,.s 42 0]],[.s 16 3,.s 16 3]⟩,
-⟨7,-1,5,13,[[.s 27 0,.s 27 0],[.s 17 0,.s 17 0],[.s 41 0,.s 41 0],[.s 31 0,.s 31 0]],[.s 27 4,.s 27 4]⟩,
-⟨7,-1,6,17,[[.s 16 0,.s 16 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 42 0,.s 42 0],[.s 33 0,.s 33 0]],[.s 18 3,.s 18 3]⟩,
-⟨7,-1,7,14,[[.s 29 0,.s 29 0],[.s 19 0,.s 19 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 44 0,.s 44 0]],[.s 29 3,.s 29 3]⟩,
-⟨7,-1,8,14,[[.s 19 0,.s 19 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 44 0,.s 44 0],[.s 23 0,.s 23 0],[.s 35 0,.s 35 0]],[.s 19 4,.s 19 4]⟩,
-⟨7,-1,9,16,[[.s 30 0,.s 30 0],[.s 21 0,.s 21 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 34 0,.s 34 0]],[.s 21 2,.s 21 2]⟩,
-⟨7,-1,10,16,[[.s 33 0,.s 33 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0]],[.s 22 3,.s 22 3]⟩,
-⟨7,-1,11,15,[[.s 32 0,.s 32 0],[.s 44 0,.s 44 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0],[.s 47 0,.s 47 0]],[.s 32 5,.s 32 5]⟩,
-⟨8,-1,0,21,[[.s 24 0,.s 24 0],[.s 0 0,.s 0 0],[.s 37 0,.s 37 0],[.f ⟨16,3,0,0,0,0,0,0,0⟩,.f ⟨18,39,0,0,0,1,0,0,0⟩],[.f ⟨18,3,0,0,0,0,0,0,0⟩,.f ⟨18,3,0,0,0,1,0,1,0⟩]],[.s 24 1,.s 24 1]⟩,
-⟨8,-1,1,20,[[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.s 1 0,.s 1 0],[.s 38 0,.s 38 0]],[.s 25 2,.s 25 2]⟩,
-⟨8,-1,2,19,[[.s 37 0,.s 37 0],[.s 26 0,.s 26 0],[.s 2 0,.s 2 0],[.s 28 0,.s 28 0],[.s 40 0,.s 40 0]],[.s 26 2,.s 26 2]⟩,
-⟨8,-1,3,13,[[.f ⟨5,36,0,0,0,0,0,0,0⟩,.f ⟨5,36,1,0,1,0,0,0,0⟩],[.f ⟨5,0,0,0,1,0,0,0,0⟩,.f ⟨5,0,1,0,2,0,0,0,0⟩],[.s 27 0,.s 27 0],[.s 3 0,.s 3 0],[.s 41 0,.s 41 0]],[.f ⟨5,36,0,0,0,0,0,0,4⟩,.f ⟨5,36,1,0,1,0,0,0,4⟩]⟩,
-⟨8,-1,4,19,[[.s 38 0,.s 38 0],[.s 2 0,.s 2 0],[.s 28 0,.s 28 0],[.s 4 0,.s 4 0],[.s 42 0,.s 42 0],[.s 6 0,.s 6 0]],[.s 28 3,.s 28 3]⟩,
-⟨8,-1,5,14,[[.s 39 0,.s 39 0],[.s 29 0,.s 29 0],[.s 5 0,.s 5 0],[.s 43 0,.s 43 0]],[.s 39 4,.s 39 4]⟩,
-⟨8,-1,6,18,[[.s 28 0,.s 28 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 6 0,.s 6 0],[.s 45 0,.s 45 0]],[.s 30 3,.s 30 3]⟩,
-⟨8,-1,7,15,[[.s 41 0,.s 41 0],[.s 31 0,.s 31 0],[.s 7 0,.s 7 0],[.s 44 0,.s 44 0],[.s 8 0,.s 8 0]],[.s 41 3,.s 41 3]⟩,
-⟨8,-1,8,15,[[.s 31 0,.s 31 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 8 0,.s 8 0],[.s 35 0,.s 35 0],[.s 47 0,.s 47 0]],[.s 31 4,.s 31 4]⟩,
-⟨8,-1,9,17,[[.s 42 0,.s 42 0],[.s 33 0,.s 33 0],[.s 9 0,.s 9 0],[.s 34 0,.s 34 0],[.s 46 0,.s 46 0]],[.s 33 2,.s 33 2]⟩,
-⟨8,-1,10,17,[[.s 45 0,.s 45 0],[.s 9 0,.s 9 0],[.s 34 0,.s 34 0],[.s 10 0,.s 10 0],[.s 47 0,.s 47 0]],[.s 34 3,.s 34 3]⟩,
-⟨8,-1,11,16,[[.s 44 0,.s 44 0],[.s 8 0,.s 8 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0],[.s 11 0,.s 11 0]],[.s 44 5,.s 44 5]⟩]⟩,
-⟨2,3,-1,4,0,[(0,-4,5),(1,3,2)],0,-4,5,4,1,3,2,4,12,4,1,3,
-[⟨8,-2,0,30,[[.f ⟨16,0,0,0,0,0,0,0,0⟩,.f ⟨16,0,1,0,1,0,0,0,0⟩,.s 36 0,.s 36 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨14,63,0,0,0,0,0,1,0⟩,.f ⟨14,63,0,0,0,1,0,2,0⟩,.s 3 0,.s 3 0],[.f ⟨13,3,0,0,1,0,0,0,0⟩,.f ⟨13,3,1,0,2,0,0,0,0⟩,.s 15 0,.s 15 0]],[.f ⟨16,0,0,0,0,0,0,0,1⟩,.f ⟨16,0,1,0,1,0,0,0,1⟩,.s 36 1,.s 36 1]⟩,
-⟨8,-2,1,29,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.f ⟨16,1,0,0,0,0,0,0,0⟩,.f ⟨16,1,1,0,1,0,0,0,0⟩,.s 37 0,.s 37 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.f ⟨16,1,0,0,0,0,0,0,2⟩,.f ⟨16,1,1,0,1,0,0,0,2⟩,.s 37 2,.s 37 2]⟩,
-⟨8,-2,2,28,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨16,2,0,0,0,0,0,0,0⟩,.f ⟨16,2,1,0,1,0,0,0,0⟩,.s 38 0,.s 38 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨16,4,0,0,0,0,0,0,0⟩,.f ⟨16,4,1,0,1,0,0,0,0⟩,.s 40 0,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.f ⟨16,2,0,0,0,0,0,0,2⟩,.f ⟨16,2,1,0,1,0,0,0,2⟩,.s 38 2,.s 38 2]⟩,
-⟨8,-2,3,22,[[.f ⟨17,36,0,0,0,0,0,0,0⟩,.s 36 0,.f ⟨17,36,0,1,1,0,0,0,0⟩,.s 36 0],[.f ⟨17,0,0,0,1,0,0,0,0⟩,.s 0 0,.f ⟨17,0,0,1,2,0,0,0,0⟩,.s 0 0],[.f ⟨16,3,0,0,0,0,0,0,0⟩,.f ⟨16,3,1,0,1,0,0,0,0⟩,.s 39 0,.s 39 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.f ⟨17,36,0,0,0,0,0,0,4⟩,.s 36 4,.f ⟨17,36,0,1,1,0,0,0,4⟩,.s 36 4]⟩,
-⟨8,-2,4,28,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨16,4,0,0,0,0,0,0,0⟩,.f ⟨16,4,1,0,1,0,0,0,0⟩,.s 40 0,.s 40 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0]],[.f ⟨16,4,0,0,0,0,0,0,3⟩,.f ⟨16,4,1,0,1,0,0,0,3⟩,.s 40 3,.s 40 3]⟩,
-⟨8,-2,5,23,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.f ⟨16,5,0,0,0,0,0,0,0⟩,.f ⟨16,5,1,0,1,0,0,0,0⟩,.s 41 0,.s 41 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 3 4,.s 3 4,.s 3 4,.s 3 4]⟩,
-⟨8,-2,6,27,[[.f ⟨16,4,0,0,0,0,0,0,0⟩,.f ⟨16,4,1,0,1,0,0,0,0⟩,.s 40 0,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.f ⟨16,6,0,0,0,0,0,0,0⟩,.f ⟨16,6,1,0,1,0,0,0,0⟩,.s 42 0,.s 42 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.f ⟨16,6,0,0,0,0,0,0,3⟩,.f ⟨16,6,1,0,1,0,0,0,3⟩,.s 42 3,.s 42 3]⟩,
-⟨8,-2,7,24,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.f ⟨16,7,0,0,0,0,0,0,0⟩,.f ⟨16,7,1,0,1,0,0,0,0⟩,.s 43 0,.s 43 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0]],[.s 5 3,.s 5 3,.s 5 3,.s 5 3]⟩,
-⟨8,-2,8,24,[[.f ⟨16,7,0,0,0,0,0,0,0⟩,.f ⟨16,7,1,0,1,0,0,0,0⟩,.s 43 0,.s 43 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.f ⟨16,8,0,0,0,0,0,0,0⟩,.f ⟨16,8,1,0,1,0,0,0,0⟩,.s 44 0,.s 44 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.f ⟨16,11,0,0,0,0,0,0,0⟩,.f ⟨16,11,1,0,1,0,0,0,0⟩,.s 47 0,.s 47 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.f ⟨16,7,0,0,0,0,0,0,4⟩,.f ⟨16,7,1,0,1,0,0,0,4⟩,.s 43 4,.s 43 4]⟩,
-⟨8,-2,9,26,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.f ⟨16,9,0,0,0,0,0,0,0⟩,.f ⟨16,9,1,0,1,0,0,0,0⟩,.s 45 0,.s 45 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨16,10,0,0,0,0,0,0,0⟩,.f ⟨16,10,1,0,1,0,0,0,0⟩,.s 46 0,.s 46 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.f ⟨16,9,0,0,0,0,0,0,2⟩,.f ⟨16,9,1,0,1,0,0,0,2⟩,.s 45 2,.s 45 2]⟩,
-⟨8,-2,10,26,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨16,10,0,0,0,0,0,0,0⟩,.f ⟨16,10,1,0,1,0,0,0,0⟩,.s 46 0,.s 46 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.f ⟨16,10,0,0,0,0,0,0,3⟩,.f ⟨16,10,1,0,1,0,0,0,3⟩,.s 46 3,.s 46 3]⟩,
-⟨8,-2,11,25,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.f ⟨16,11,0,0,0,0,0,0,0⟩,.f ⟨16,11,1,0,1,0,0,0,0⟩,.s 47 0,.s 47 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 8 5,.s 8 5,.s 8 5,.s 8 5]⟩,
-⟨9,-2,0,31,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.f ⟨13,3,0,0,1,0,0,0,0⟩,.f ⟨13,3,1,0,2,0,0,0,0⟩,.s 15 0,.s 15 0],[.f ⟨3,3,0,0,1,0,0,0,0⟩,.f ⟨3,3,1,0,2,0,0,0,0⟩,.s 27 0,.s 27 0]],[.s 0 1,.s 0 1,.s 0 1,.s 0 1]⟩,
-⟨9,-2,1,30,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 1 2,.s 1 2,.s 1 2,.s 1 2]⟩,
-⟨9,-2,2,29,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 2 2,.s 2 2,.s 2 2,.s 2 2]⟩,
-⟨9,-2,3,23,[[.f ⟨17,0,0,0,1,0,0,0,0⟩,.s 0 0,.f ⟨17,0,0,1,2,0,0,0,0⟩,.s 0 0],[.f ⟨17,12,0,0,1,0,0,0,0⟩,.s 12 0,.f ⟨17,12,0,1,2,0,0,0,0⟩,.s 12 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.f ⟨17,0,0,0,1,0,0,0,4⟩,.s 0 4,.f ⟨17,0,0,1,2,0,0,0,4⟩,.s 0 4]⟩,
-⟨9,-2,4,29,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0]],[.s 4 3,.s 4 3,.s 4 3,.s 4 3]⟩,
-⟨9,-2,5,24,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 15 4,.s 15 4,.s 15 4,.s 15 4]⟩,
-⟨9,-2,6,28,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 6 3,.s 6 3,.s 6 3,.s 6 3]⟩,
-⟨9,-2,7,25,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0]],[.s 17 3,.s 17 3,.s 17 3,.s 17 3]⟩,
-⟨9,-2,8,25,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 7 4,.s 7 4,.s 7 4,.s 7 4]⟩,
-⟨9,-2,9,27,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 9 2,.s 9 2,.s 9 2,.s 9 2]⟩,
-⟨9,-2,10,27,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 10 3,.s 10 3,.s 10 3,.s 10 3]⟩,
-⟨9,-2,11,26,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 20 5,.s 20 5,.s 20 5,.s 20 5]⟩,
-⟨10,-2,0,32,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨3,3,0,0,1,0,0,0,0⟩,.f ⟨3,3,1,0,2,0,0,0,0⟩,.s 27 0,.s 27 0],[.f ⟨16,3,0,0,1,0,0,0,0⟩,.f ⟨16,3,1,0,2,0,0,0,0⟩,.s 39 0,.s 39 0]],[.s 12 1,.s 12 1,.s 12 1,.s 12 1]⟩,
-⟨10,-2,1,31,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 13 2,.s 13 2,.s 13 2,.s 13 2]⟩,
-⟨10,-2,2,30,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 14 2,.s 14 2,.s 14 2,.s 14 2]⟩,
-⟨10,-2,3,24,[[.f ⟨17,12,0,0,1,0,0,0,0⟩,.s 12 0,.f ⟨17,12,0,1,2,0,0,0,0⟩,.s 12 0],[.f ⟨17,24,0,0,1,0,0,0,0⟩,.s 24 0,.f ⟨17,24,0,1,2,0,0,0,0⟩,.s 24 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.f ⟨17,12,0,0,1,0,0,0,4⟩,.s 12 4,.f ⟨17,12,0,1,2,0,0,0,4⟩,.s 12 4]⟩,
-⟨10,-2,4,30,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0]],[.s 16 3,.s 16 3,.s 16 3,.s 16 3]⟩,
-⟨10,-2,5,25,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 27 4,.s 27 4,.s 27 4,.s 27 4]⟩,
-⟨10,-2,6,29,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 18 3,.s 18 3,.s 18 3,.s 18 3]⟩,
-⟨10,-2,7,26,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0]],[.s 29 3,.s 29 3,.s 29 3,.s 29 3]⟩,
-⟨10,-2,8,26,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 19 4,.s 19 4,.s 19 4,.s 19 4]⟩,
-⟨10,-2,9,28,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 21 2,.s 21 2,.s 21 2,.s 21 2]⟩,
-⟨10,-2,10,28,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 22 3,.s 22 3,.s 22 3,.s 22 3]⟩,
-⟨10,-2,11,27,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 32 5,.s 32 5,.s 32 5,.s 32 5]⟩,
-⟨11,-2,0,33,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.f ⟨16,3,0,0,1,0,0,0,0⟩,.f ⟨16,3,1,0,2,0,0,0,0⟩,.s 39 0,.s 39 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0]],[.s 24 1,.s 24 1,.s 24 1,.s 24 1]⟩,
-⟨11,-2,1,32,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 25 2,.s 25 2,.s 25 2,.s 25 2]⟩,
-⟨11,-2,2,31,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 26 2,.s 26 2,.s 26 2,.s 26 2]⟩,
-⟨11,-2,3,25,[[.f ⟨17,24,0,0,1,0,0,0,0⟩,.s 24 0,.f ⟨17,24,0,1,2,0,0,0,0⟩,.s 24 0],[.f ⟨17,36,0,0,1,0,0,0,0⟩,.s 36 0,.f ⟨17,36,0,1,2,0,0,0,0⟩,.s 36 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.f ⟨17,24,0,0,1,0,0,0,4⟩,.s 24 4,.f ⟨17,24,0,1,2,0,0,0,4⟩,.s 24 4]⟩,
-⟨11,-2,4,31,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0]],[.s 28 3,.s 28 3,.s 28 3,.s 28 3]⟩,
-⟨11,-2,5,26,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 39 4,.s 39 4,.s 39 4,.s 39 4]⟩,
-⟨11,-2,6,30,[[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.s 30 3,.s 30 3,.s 30 3,.s 30 3]⟩,
-⟨11,-2,7,27,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0]],[.s 41 3,.s 41 3,.s 41 3,.s 41 3]⟩,
-⟨11,-2,8,27,[[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 31 4,.s 31 4,.s 31 4,.s 31 4]⟩,
-⟨11,-2,9,29,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.s 33 2,.s 33 2,.s 33 2,.s 33 2]⟩,
-⟨11,-2,10,29,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 34 3,.s 34 3,.s 34 3,.s 34 3]⟩,
-⟨11,-2,11,28,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 44 5,.s 44 5,.s 44 5,.s 44 5]⟩]⟩,
-⟨2,4,0,3,1,[(1,-3,1),(0,4,1)],1,-3,1,4,0,4,1,4,4,12,3,1,
-[⟨4,1,0,9,[[.f ⟨6,0,0,0,0,0,0,0,0⟩,.s 36 0,.f ⟨6,0,0,1,1,0,0,0,0⟩,.s 36 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨4,27,0,0,0,0,0,0,0⟩,.f ⟨5,27,1,0,0,0,0,0,0⟩,.s 27 0,.s 27 0],[.f ⟨4,39,0,0,0,0,0,0,0⟩,.f ⟨5,39,1,0,0,0,0,0,0⟩,.s 39 0,.s 39 0]],[.f ⟨6,0,0,0,0,0,0,0,1⟩,.s 36 1,.f ⟨6,0,0,1,1,0,0,0,1⟩,.s 36 1]⟩,
-⟨4,1,1,10,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.f ⟨6,1,0,0,0,0,0,0,0⟩,.s 37 0,.f ⟨6,1,0,1,1,0,0,0,0⟩,.s 37 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.s 0 2,.s 0 2,.s 0 2,.s 0 2]⟩,
-⟨4,1,2,11,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨6,2,0,0,0,0,0,0,0⟩,.s 38 0,.f ⟨6,2,0,1,1,0,0,0,0⟩,.s 38 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨6,4,0,0,0,0,0,0,0⟩,.s 40 0,.f ⟨6,4,0,1,1,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.s 1 3,.s 1 3,.s 1 3,.s 1 3]⟩,
-⟨4,1,3,18,[[.f ⟨22,120,0,0,1,0,0,0,0⟩,.s 12 0,.f ⟨22,120,0,1,2,0,0,0,0⟩,.s 12 0],[.f ⟨20,0,0,0,1,0,0,0,0⟩,.s 24 0,.f ⟨20,0,0,1,2,0,0,0,0⟩,.s 24 0],[.f ⟨6,3,0,0,0,0,0,0,0⟩,.s 39 0,.f ⟨6,3,0,1,1,0,0,0,0⟩,.s 39 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.s 5 0,.s 39 3,.s 5 0,.s 39 3]⟩,
-⟨4,1,4,12,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.f ⟨6,4,0,0,0,0,0,0,0⟩,.s 40 0,.f ⟨6,4,0,1,1,0,0,0,0⟩,.s 40 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0]],[.s 2 4,.s 2 4,.s 2 4,.s 2 4]⟩,
-⟨4,1,5,17,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.f ⟨6,5,0,0,0,0,0,0,0⟩,.s 41 0,.f ⟨6,5,0,1,1,0,0,0,0⟩,.s 41 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 7 0,.s 41 2,.s 7 0,.s 41 2]⟩,
-⟨4,1,6,12,[[.f ⟨6,4,0,0,0,0,0,0,0⟩,.s 40 0,.f ⟨6,4,0,1,1,0,0,0,0⟩,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.f ⟨6,6,0,0,0,0,0,0,0⟩,.s 42 0,.f ⟨6,6,0,1,1,0,0,0,0⟩,.s 42 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.f ⟨6,4,0,0,0,0,0,0,5⟩,.s 40 5,.f ⟨6,4,0,1,1,0,0,0,5⟩,.s 40 5]⟩,
-⟨4,1,7,16,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.f ⟨6,7,0,0,0,0,0,0,0⟩,.s 43 0,.f ⟨6,7,0,1,1,0,0,0,0⟩,.s 43 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0]],[.s 8 1,.s 43 2,.s 8 1,.s 43 2]⟩,
-⟨4,1,8,15,[[.f ⟨6,7,0,0,0,0,0,0,0⟩,.s 43 0,.f ⟨6,7,0,1,1,0,0,0,0⟩,.s 43 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.f ⟨6,8,0,0,0,0,0,0,0⟩,.s 44 0,.f ⟨6,8,0,1,1,0,0,0,0⟩,.s 44 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.f ⟨6,11,0,0,0,0,0,0,0⟩,.s 47 0,.f ⟨6,11,0,1,1,0,0,0,0⟩,.s 47 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.f ⟨6,11,0,0,0,0,0,0,1⟩,.s 44 3,.f ⟨6,11,0,1,1,0,0,0,1⟩,.s 44 3]⟩,
-⟨4,1,9,13,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.f ⟨6,9,0,0,0,0,0,0,0⟩,.s 45 0,.f ⟨6,9,0,1,1,0,0,0,0⟩,.s 45 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨6,10,0,0,0,0,0,0,0⟩,.s 46 0,.f ⟨6,10,0,1,1,0,0,0,0⟩,.s 46 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.s 6 4,.s 6 4,.s 6 4,.s 6 4]⟩,
-⟨4,1,10,14,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.f ⟨6,10,0,0,0,0,0,0,0⟩,.s 46 0,.f ⟨6,10,0,1,1,0,0,0,0⟩,.s 46 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 9 4,.s 9 4,.s 9 4,.s 9 4]⟩,
-⟨4,1,11,15,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.f ⟨6,11,0,0,0,0,0,0,0⟩,.s 47 0,.f ⟨6,11,0,1,1,0,0,0,0⟩,.s 47 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 10 4,.s 10 4,.s 10 4,.s 10 4]⟩,
-⟨5,1,0,10,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.f ⟨4,39,0,0,0,0,0,0,0⟩,.f ⟨5,39,1,0,0,0,0,0,0⟩,.s 39 0,.s 39 0],[.f ⟨5,3,0,0,0,0,0,0,0⟩,.f ⟨5,3,1,0,1,0,0,0,0⟩,.s 3 0,.s 3 0]],[.s 0 1,.s 0 1,.s 0 1,.s 0 1]⟩,
-⟨5,1,1,11,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 12 2,.s 12 2,.s 12 2,.s 12 2]⟩,
-⟨5,1,2,12,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 13 3,.s 13 3,.s 13 3,.s 13 3]⟩,
-⟨5,1,3,19,[[.f ⟨20,0,0,0,1,0,0,0,0⟩,.s 24 0,.f ⟨20,0,0,1,2,0,0,0,0⟩,.s 24 0],[.f ⟨6,0,0,0,1,0,0,0,0⟩,.s 36 0,.f ⟨6,0,0,1,2,0,0,0,0⟩,.s 36 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.s 3 3,.s 3 3,.s 3 3,.s 3 3]⟩,
-⟨5,1,4,13,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0]],[.s 14 4,.s 14 4,.s 14 4,.s 14 4]⟩,
-⟨5,1,5,18,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 5 2,.s 5 2,.s 5 2,.s 5 2]⟩,
-⟨5,1,6,13,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 4 5,.s 4 5,.s 4 5,.s 4 5]⟩,
-⟨5,1,7,17,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0]],[.s 7 2,.s 7 2,.s 7 2,.s 7 2]⟩,
-⟨5,1,8,16,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 8 3,.s 8 3,.s 8 3,.s 8 3]⟩,
-⟨5,1,9,14,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 18 4,.s 18 4,.s 18 4,.s 18 4]⟩,
-⟨5,1,10,15,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 21 4,.s 21 4,.s 21 4,.s 21 4]⟩,
-⟨5,1,11,16,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 22 4,.s 22 4,.s 22 4,.s 22 4]⟩,
-⟨6,1,0,11,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨5,3,0,0,0,0,0,0,0⟩,.f ⟨5,3,1,0,1,0,0,0,0⟩,.s 3 0,.s 3 0],[.f ⟨5,15,0,0,0,0,0,0,0⟩,.f ⟨5,15,1,0,1,0,0,0,0⟩,.s 15 0,.s 15 0]],[.s 12 1,.s 12 1,.s 12 1,.s 12 1]⟩,
-⟨6,1,1,12,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 24 2,.s 24 2,.s 24 2,.s 24 2]⟩,
-⟨6,1,2,13,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 25 3,.s 25 3,.s 25 3,.s 25 3]⟩,
-⟨6,1,3,20,[[.f ⟨6,0,0,0,1,0,0,0,0⟩,.s 36 0,.f ⟨6,0,0,1,2,0,0,0,0⟩,.s 36 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.s 15 3,.s 15 3,.s 15 3,.s 15 3]⟩,
-⟨6,1,4,14,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0]],[.s 26 4,.s 26 4,.s 26 4,.s 26 4]⟩,
-⟨6,1,5,19,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 17 2,.s 17 2,.s 17 2,.s 17 2]⟩,
-⟨6,1,6,14,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 16 5,.s 16 5,.s 16 5,.s 16 5]⟩,
-⟨6,1,7,18,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0]],[.s 19 2,.s 19 2,.s 19 2,.s 19 2]⟩,
-⟨6,1,8,17,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 20 3,.s 20 3,.s 20 3,.s 20 3]⟩,
-⟨6,1,9,15,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 30 4,.s 30 4,.s 30 4,.s 30 4]⟩,
-⟨6,1,10,16,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 33 4,.s 33 4,.s 33 4,.s 33 4]⟩,
-⟨6,1,11,17,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 34 4,.s 34 4,.s 34 4,.s 34 4]⟩,
-⟨7,1,0,12,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.f ⟨5,15,0,0,0,0,0,0,0⟩,.f ⟨5,15,1,0,1,0,0,0,0⟩,.s 15 0,.s 15 0],[.f ⟨5,27,0,0,0,0,0,0,0⟩,.f ⟨5,27,1,0,1,0,0,0,0⟩,.s 27 0,.s 27 0]],[.s 24 1,.s 24 1,.s 24 1,.s 24 1]⟩,
-⟨7,1,1,13,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 36 2,.s 36 2,.s 36 2,.s 36 2]⟩,
-⟨7,1,2,14,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 37 3,.s 37 3,.s 37 3,.s 37 3]⟩,
-⟨7,1,3,21,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.s 27 3,.s 27 3,.s 27 3,.s 27 3]⟩,
-⟨7,1,4,15,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0]],[.s 38 4,.s 38 4,.s 38 4,.s 38 4]⟩,
-⟨7,1,5,20,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 29 2,.s 29 2,.s 29 2,.s 29 2]⟩,
-⟨7,1,6,15,[[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.s 28 5,.s 28 5,.s 28 5,.s 28 5]⟩,
-⟨7,1,7,19,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0]],[.s 31 2,.s 31 2,.s 31 2,.s 31 2]⟩,
-⟨7,1,8,18,[[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 32 3,.s 32 3,.s 32 3,.s 32 3]⟩,
-⟨7,1,9,16,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.s 42 4,.s 42 4,.s 42 4,.s 42 4]⟩,
-⟨7,1,10,17,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 45 4,.s 45 4,.s 45 4,.s 45 4]⟩,
-⟨7,1,11,18,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 46 4,.s 46 4,.s 46 4,.s 46 4]⟩]⟩,
-⟨1,3,1,0,0,[(2,6,3),(-1,3,1),(1,-3,-1)],2,6,3,12,0,0,0,0,12,0,0,0,
-[⟨2,1,0,7,[[.f ⟨22,120,0,0,0,0,0,0,0⟩,.f ⟨22,120,1,0,1,0,0,0,0⟩],[.f ⟨6,0,0,0,0,0,0,0,0⟩,.f ⟨6,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨4,3,0,0,0,0,0,0,0⟩,.f ⟨19,3,0,0,0,1,0,0,0⟩],[.f ⟨4,15,0,0,0,0,0,0,0⟩,.f ⟨19,15,0,0,0,1,0,0,0⟩]],[.f ⟨4,3,0,0,0,0,0,0,1⟩,.f ⟨19,3,0,0,0,1,0,0,1⟩]⟩,
-⟨2,1,1,8,[[.s 0 0,.s 0 0],[.f ⟨22,121,0,0,0,0,0,0,0⟩,.f ⟨22,121,1,0,1,0,0,0,0⟩],[.f ⟨6,1,0,0,0,0,0,0,0⟩,.f ⟨6,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨2,1,2,9,[[.s 1 0,.s 1 0],[.f ⟨22,122,0,0,0,0,0,0,0⟩,.f ⟨22,122,1,0,1,0,0,0,0⟩],[.f ⟨6,2,0,0,0,0,0,0,0⟩,.f ⟨6,2,1,0,1,0,0,0,0⟩],[.f ⟨22,124,0,0,0,0,0,0,0⟩,.f ⟨22,124,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨2,1,3,18,[[.f ⟨22,72,0,0,1,0,0,0,0⟩,.f ⟨22,72,1,0,2,0,0,0,0⟩],[.f ⟨22,96,0,0,1,0,0,0,0⟩,.f ⟨22,96,1,0,2,0,0,0,0⟩],[.f ⟨22,123,0,0,0,0,0,0,0⟩,.f ⟨22,123,1,0,1,0,0,0,0⟩],[.f ⟨6,3,0,0,0,0,0,0,0⟩,.f ⟨6,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.s 5 0,.s 5 0]⟩,
-⟨2,1,4,10,[[.s 2 0,.s 2 0],[.f ⟨6,2,0,0,0,0,0,0,0⟩,.f ⟨6,2,1,0,1,0,0,0,0⟩],[.f ⟨22,124,0,0,0,0,0,0,0⟩,.f ⟨22,124,1,0,1,0,0,0,0⟩],[.f ⟨6,4,0,0,0,0,0,0,0⟩,.f ⟨6,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨6,6,0,0,0,0,0,0,0⟩,.f ⟨6,6,1,0,1,0,0,0,0⟩]],[.s 2 4,.s 2 4]⟩,
-⟨2,1,5,17,[[.s 3 0,.s 3 0],[.f ⟨22,125,0,0,0,0,0,0,0⟩,.f ⟨22,125,1,0,1,0,0,0,0⟩],[.f ⟨6,5,0,0,0,0,0,0,0⟩,.f ⟨6,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 7 0,.s 7 0]⟩,
-⟨2,1,6,11,[[.f ⟨22,124,0,0,0,0,0,0,0⟩,.f ⟨22,124,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨22,126,0,0,0,0,0,0,0⟩,.f ⟨22,126,1,0,1,0,0,0,0⟩],[.f ⟨6,6,0,0,0,0,0,0,0⟩,.f ⟨6,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.f ⟨22,124,0,0,0,0,0,0,5⟩,.f ⟨22,124,1,0,1,0,0,0,5⟩]⟩,
-⟨2,1,7,16,[[.s 5 0,.s 5 0],[.f ⟨22,127,0,0,0,0,0,0,0⟩,.f ⟨22,127,1,0,1,0,0,0,0⟩],[.f ⟨6,7,0,0,0,0,0,0,0⟩,.f ⟨6,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨6,8,0,0,0,0,0,0,0⟩,.f ⟨6,8,1,0,1,0,0,0,0⟩]],[.s 8 1,.s 8 1]⟩,
-⟨2,1,8,15,[[.f ⟨22,127,0,0,0,0,0,0,0⟩,.f ⟨22,127,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨22,128,0,0,0,0,0,0,0⟩,.f ⟨22,128,1,0,1,0,0,0,0⟩],[.f ⟨6,8,0,0,0,0,0,0,0⟩,.f ⟨6,8,1,0,1,0,0,0,0⟩],[.f ⟨22,131,0,0,0,0,0,0,0⟩,.f ⟨22,131,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨22,131,0,0,0,0,0,0,1⟩,.f ⟨22,131,1,0,1,0,0,0,1⟩]⟩,
-⟨2,1,9,12,[[.s 6 0,.s 6 0],[.f ⟨22,129,0,0,0,0,0,0,0⟩,.f ⟨22,129,1,0,1,0,0,0,0⟩],[.f ⟨6,9,0,0,0,0,0,0,0⟩,.f ⟨6,9,1,0,1,0,0,0,0⟩],[.f ⟨22,130,0,0,0,0,0,0,0⟩,.f ⟨22,130,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨2,1,10,13,[[.s 9 0,.s 9 0],[.f ⟨6,9,0,0,0,0,0,0,0⟩,.f ⟨6,9,1,0,1,0,0,0,0⟩],[.f ⟨22,130,0,0,0,0,0,0,0⟩,.f ⟨22,130,1,0,1,0,0,0,0⟩],[.f ⟨6,10,0,0,0,0,0,0,0⟩,.f ⟨6,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 9 4,.s 9 4]⟩,
-⟨2,1,11,14,[[.s 8 0,.s 8 0],[.f ⟨6,8,0,0,0,0,0,0,0⟩,.f ⟨6,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨22,131,0,0,0,0,0,0,0⟩,.f ⟨22,131,1,0,1,0,0,0,0⟩],[.f ⟨6,11,0,0,0,0,0,0,0⟩,.f ⟨6,11,1,0,1,0,0,0,0⟩]],[.s 10 4,.s 10 4]⟩]⟩,
-⟨1,-6,2,0,0,[(-1,3,2),(2,6,1),(-2,-6,-2)],-1,3,2,12,0,0,0,0,24,0,0,0,
-[⟨-5,2,0,19,[[.f ⟨8,12,0,0,0,0,0,0,0⟩,.f ⟨8,12,1,0,1,0,0,0,0⟩],[.f ⟨22,0,0,0,0,0,0,0,0⟩,.f ⟨22,0,0,0,0,1,0,1,0⟩],[.s 1 0,.s 1 0],[.f ⟨25,27,0,0,0,0,0,0,0⟩,.f ⟨26,27,1,0,0,0,0,0,0⟩],[.f ⟨25,39,0,0,0,0,0,0,0⟩,.f ⟨26,51,1,0,0,0,0,0,0⟩]],[.f ⟨25,39,0,0,0,0,0,0,0⟩,.f ⟨26,51,1,0,0,0,0,0,0⟩]⟩,
-⟨-5,2,1,20,[[.s 0 0,.s 0 0],[.f ⟨8,13,0,0,0,0,0,0,0⟩,.f ⟨8,13,1,0,1,0,0,0,0⟩],[.f ⟨22,1,0,0,0,0,0,0,0⟩,.f ⟨22,1,0,0,0,1,0,1,0⟩],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨-5,2,2,21,[[.s 1 0,.s 1 0],[.f ⟨8,14,0,0,0,0,0,0,0⟩,.f ⟨8,14,1,0,1,0,0,0,0⟩],[.f ⟨22,2,0,0,0,0,0,0,0⟩,.f ⟨22,2,0,0,0,1,0,1,0⟩],[.f ⟨8,16,0,0,0,0,0,0,0⟩,.f ⟨8,16,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨-5,2,3,30,[[.f ⟨22,120,0,0,0,0,0,1,0⟩,.f ⟨22,120,0,0,0,1,0,2,0⟩],[.f ⟨22,12,0,0,0,0,0,0,0⟩,.f ⟨22,12,0,0,0,1,0,1,0⟩],[.f ⟨8,15,0,0,0,0,0,0,0⟩,.f ⟨8,15,1,0,1,0,0,0,0⟩],[.f ⟨22,3,0,0,0,0,0,0,0⟩,.f ⟨22,3,0,0,0,1,0,1,0⟩],[.s 5 0,.s 5 0]],[.s 5 0,.s 5 0]⟩,
-⟨-5,2,4,22,[[.s 2 0,.s 2 0],[.f ⟨22,2,0,0,0,0,0,0,0⟩,.f ⟨22,2,0,0,0,1,0,1,0⟩],[.f ⟨8,16,0,0,0,0,0,0,0⟩,.f ⟨8,16,1,0,1,0,0,0,0⟩],[.f ⟨22,4,0,0,0,0,0,0,0⟩,.f ⟨22,4,0,0,0,1,0,1,0⟩],[.s 6 0,.s 6 0],[.f ⟨22,6,0,0,0,0,0,0,0⟩,.f ⟨22,6,0,0,0,1,0,1,0⟩]],[.s 2 4,.s 2 4]⟩,
-⟨-5,2,5,29,[[.s 3 0,.s 3 0],[.f ⟨8,17,0,0,0,0,0,0,0⟩,.f ⟨8,17,1,0,1,0,0,0,0⟩],[.f ⟨22,5,0,0,0,0,0,0,0⟩,.f ⟨22,5,0,0,0,1,0,1,0⟩],[.s 7 0,.s 7 0]],[.s 7 0,.s 7 0]⟩,
-⟨-5,2,6,23,[[.f ⟨8,16,0,0,0,0,0,0,0⟩,.f ⟨8,16,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨8,18,0,0,0,0,0,0,0⟩,.f ⟨8,18,1,0,1,0,0,0,0⟩],[.f ⟨22,6,0,0,0,0,0,0,0⟩,.f ⟨22,6,0,0,0,1,0,1,0⟩],[.s 9 0,.s 9 0]],[.f ⟨8,16,0,0,0,0,0,0,5⟩,.f ⟨8,16,1,0,1,0,0,0,5⟩]⟩,
-⟨-5,2,7,28,[[.s 5 0,.s 5 0],[.f ⟨8,19,0,0,0,0,0,0,0⟩,.f ⟨8,19,1,0,1,0,0,0,0⟩],[.f ⟨22,7,0,0,0,0,0,0,0⟩,.f ⟨22,7,0,0,0,1,0,1,0⟩],[.s 8 0,.s 8 0],[.f ⟨22,8,0,0,0,0,0,0,0⟩,.f ⟨22,8,0,0,0,1,0,1,0⟩]],[.s 8 1,.s 8 1]⟩,
-⟨-5,2,8,27,[[.f ⟨8,19,0,0,0,0,0,0,0⟩,.f ⟨8,19,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨8,20,0,0,0,0,0,0,0⟩,.f ⟨8,20,1,0,1,0,0,0,0⟩],[.f ⟨22,8,0,0,0,0,0,0,0⟩,.f ⟨22,8,0,0,0,1,0,1,0⟩],[.f ⟨8,23,0,0,0,0,0,0,0⟩,.f ⟨8,23,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨8,23,0,0,0,0,0,0,1⟩,.f ⟨8,23,1,0,1,0,0,0,1⟩]⟩,
-⟨-5,2,9,24,[[.s 6 0,.s 6 0],[.f ⟨8,21,0,0,0,0,0,0,0⟩,.f ⟨8,21,1,0,1,0,0,0,0⟩],[.f ⟨22,9,0,0,0,0,0,0,0⟩,.f ⟨22,9,0,0,0,1,0,1,0⟩],[.f ⟨8,22,0,0,0,0,0,0,0⟩,.f ⟨8,22,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨-5,2,10,25,[[.s 9 0,.s 9 0],[.f ⟨22,9,0,0,0,0,0,0,0⟩,.f ⟨22,9,0,0,0,1,0,1,0⟩],[.f ⟨8,22,0,0,0,0,0,0,0⟩,.f ⟨8,22,1,0,1,0,0,0,0⟩],[.f ⟨22,10,0,0,0,0,0,0,0⟩,.f ⟨22,10,0,0,0,1,0,1,0⟩],[.s 11 0,.s 11 0]],[.s 9 4,.s 9 4]⟩,
-⟨-5,2,11,26,[[.s 8 0,.s 8 0],[.f ⟨22,8,0,0,0,0,0,0,0⟩,.f ⟨22,8,0,0,0,1,0,1,0⟩],[.s 10 0,.s 10 0],[.f ⟨8,23,0,0,0,0,0,0,0⟩,.f ⟨8,23,1,0,1,0,0,0,0⟩],[.f ⟨22,11,0,0,0,0,0,0,0⟩,.f ⟨22,11,0,0,0,1,0,1,0⟩]],[.s 10 4,.s 10 4]⟩,
-⟨-2,1,0,7,[[.f ⟨7,0,0,0,0,0,0,0,0⟩,.f ⟨8,0,1,0,0,0,0,0,0⟩],[.f ⟨22,72,0,0,0,0,0,0,0⟩,.f ⟨22,72,0,0,0,1,0,1,0⟩],[.s 13 0,.s 13 0],[.f ⟨9,15,0,0,0,0,0,0,0⟩,.f ⟨26,75,1,0,0,0,0,0,0⟩],[.f ⟨9,27,0,0,0,0,0,0,0⟩,.f ⟨26,87,1,0,0,0,0,0,0⟩]],[.f ⟨9,27,0,0,0,0,0,0,0⟩,.f ⟨26,87,1,0,0,0,0,0,0⟩]⟩,
-⟨-2,1,1,8,[[.s 12 0,.s 12 0],[.f ⟨7,1,0,0,0,0,0,0,0⟩,.f ⟨8,1,1,0,0,0,0,0,0⟩],[.f ⟨22,73,0,0,0,0,0,0,0⟩,.f ⟨22,73,0,0,0,1,0,1,0⟩],[.s 14 0,.s 14 0]],[.s 12 2,.s 12 2]⟩,
-⟨-2,1,2,9,[[.s 13 0,.s 13 0],[.f ⟨7,2,0,0,0,0,0,0,0⟩,.f ⟨8,2,1,0,0,0,0,0,0⟩],[.f ⟨22,74,0,0,0,0,0,0,0⟩,.f ⟨22,74,0,0,0,1,0,1,0⟩],[.f ⟨7,4,0,0,0,0,0,0,0⟩,.f ⟨8,4,1,0,0,0,0,0,0⟩],[.s 16 0,.s 16 0]],[.s 13 3,.s 13 3]⟩,
-⟨-2,1,3,18,[[.f ⟨22,48,0,0,0,0,0,0,0⟩,.f ⟨22,48,0,0,0,1,0,1,0⟩],[.f ⟨22,84,0,0,0,0,0,0,0⟩,.f ⟨22,84,0,0,0,1,0,1,0⟩],[.f ⟨7,3,0,0,0,0,0,0,0⟩,.f ⟨8,3,1,0,0,0,0,0,0⟩],[.f ⟨22,75,0,0,0,0,0,0,0⟩,.f ⟨22,75,0,0,0,1,0,1,0⟩],[.s 17 0,.s 17 0]],[.s 17 0,.s 17 0]⟩,
-⟨-2,1,4,10,[[.s 14 0,.s 14 0],[.f ⟨22,74,0,0,0,0,0,0,0⟩,.f ⟨22,74,0,0,0,1,0,1,0⟩],[.f ⟨7,4,0,0,0,0,0,0,0⟩,.f ⟨8,4,1,0,0,0,0,0,0⟩],[.f ⟨22,76,0,0,0,0,0,0,0⟩,.f ⟨22,76,0,0,0,1,0,1,0⟩],[.s 18 0,.s 18 0],[.f ⟨22,78,0,0,0,0,0,0,0⟩,.f ⟨22,78,0,0,0,1,0,1,0⟩]],[.s 14 4,.s 14 4]⟩,
-⟨-2,1,5,17,[[.s 15 0,.s 15 0],[.f ⟨7,5,0,0,0,0,0,0,0⟩,.f ⟨8,5,1,0,0,0,0,0,0⟩],[.f ⟨22,77,0,0,0,0,0,0,0⟩,.f ⟨22,77,0,0,0,1,0,1,0⟩],[.s 19 0,.s 19 0]],[.s 19 0,.s 19 0]⟩,
-⟨-2,1,6,11,[[.f ⟨7,4,0,0,0,0,0,0,0⟩,.f ⟨8,4,1,0,0,0,0,0,0⟩],[.s 16 0,.s 16 0],[.f ⟨7,6,0,0,0,0,0,0,0⟩,.f ⟨8,6,1,0,0,0,0,0,0⟩],[.f ⟨22,78,0,0,0,0,0,0,0⟩,.f ⟨22,78,0,0,0,1,0,1,0⟩],[.s 21 0,.s 21 0]],[.f ⟨7,4,0,0,0,0,0,0,5⟩,.f ⟨8,4,1,0,0,0,0,0,5⟩]⟩,
-⟨-2,1,7,16,[[.s 17 0,.s 17 0],[.f ⟨7,7,0,0,0,0,0,0,0⟩,.f ⟨8,7,1,0,0,0,0,0,0⟩],[.f ⟨22,79,0,0,0,0,0,0,0⟩,.f ⟨22,79,0,0,0,1,0,1,0⟩],[.s 20 0,.s 20 0],[.f ⟨22,80,0,0,0,0,0,0,0⟩,.f ⟨22,80,0,0,0,1,0,1,0⟩]],[.s 20 1,.s 20 1]⟩,
-⟨-2,1,8,15,[[.f ⟨7,7,0,0,0,0,0,0,0⟩,.f ⟨8,7,1,0,0,0,0,0,0⟩],[.s 19 0,.s 19 0],[.f ⟨7,8,0,0,0,0,0,0,0⟩,.f ⟨8,8,1,0,0,0,0,0,0⟩],[.f ⟨22,80,0,0,0,0,0,0,0⟩,.f ⟨22,80,0,0,0,1,0,1,0⟩],[.f ⟨7,11,0,0,0,0,0,0,0⟩,.f ⟨8,11,1,0,0,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.f ⟨7,11,0,0,0,0,0,0,1⟩,.f ⟨8,11,1,0,0,0,0,0,1⟩]⟩,
-⟨-2,1,9,12,[[.s 18 0,.s 18 0],[.f ⟨7,9,0,0,0,0,0,0,0⟩,.f ⟨8,9,1,0,0,0,0,0,0⟩],[.f ⟨22,81,0,0,0,0,0,0,0⟩,.f ⟨22,81,0,0,0,1,0,1,0⟩],[.f ⟨7,10,0,0,0,0,0,0,0⟩,.f ⟨8,10,1,0,0,0,0,0,0⟩],[.s 22 0,.s 22 0]],[.s 18 4,.s 18 4]⟩,
-⟨-2,1,10,13,[[.s 21 0,.s 21 0],[.f ⟨22,81,0,0,0,0,0,0,0⟩,.f ⟨22,81,0,0,0,1,0,1,0⟩],[.f ⟨7,10,0,0,0,0,0,0,0⟩,.f ⟨8,10,1,0,0,0,0,0,0⟩],[.f ⟨22,82,0,0,0,0,0,0,0⟩,.f ⟨22,82,0,0,0,1,0,1,0⟩],[.s 23 0,.s 23 0]],[.s 21 4,.s 21 4]⟩,
-⟨-2,1,11,14,[[.s 20 0,.s 20 0],[.f ⟨22,80,0,0,0,0,0,0,0⟩,.f ⟨22,80,0,0,0,1,0,1,0⟩],[.s 22 0,.s 22 0],[.f ⟨7,11,0,0,0,0,0,0,0⟩,.f ⟨8,11,1,0,0,0,0,0,0⟩],[.f ⟨22,83,0,0,0,0,0,0,0⟩,.f ⟨22,83,0,0,0,1,0,1,0⟩]],[.s 22 4,.s 22 4]⟩]⟩,
-⟨2,3,1,-6,2,[(2,6,3),(-1,3,2)],2,6,3,12,-1,3,2,12,12,24,2,1,
-[⟨-4,2,0,19,[[.f ⟨21,0,0,0,0,0,0,0,0⟩,.s 60 0,.f ⟨21,0,0,1,1,0,0,0,0⟩,.s 60 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨25,39,0,0,0,0,0,0,0⟩,.s 51 0,.f ⟨26,51,0,1,0,0,0,0,0⟩,.s 51 0],[.f ⟨23,3,0,0,0,0,0,0,0⟩,.s 87 0,.f ⟨24,3,0,1,0,0,0,0,0⟩,.s 87 0]],[.f ⟨25,39,0,0,0,0,0,0,1⟩,.s 51 1,.f ⟨26,51,0,1,0,0,0,0,1⟩,.s 51 1]⟩,
-⟨-4,2,1,20,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.f ⟨21,1,0,0,0,0,0,0,0⟩,.s 61 0,.f ⟨21,1,0,1,1,0,0,0,0⟩,.s 61 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.s 0 2,.s 0 2,.s 0 2,.s 0 2]⟩,
-⟨-4,2,2,21,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.f ⟨21,2,0,0,0,0,0,0,0⟩,.s 62 0,.f ⟨21,2,0,1,1,0,0,0,0⟩,.s 62 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.f ⟨21,4,0,0,0,0,0,0,0⟩,.s 64 0,.f ⟨21,4,0,1,1,0,0,0,0⟩,.s 64 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.s 1 3,.s 1 3,.s 1 3,.s 1 3]⟩,
-⟨-4,2,3,30,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.f ⟨21,3,0,0,0,0,0,0,0⟩,.s 63 0,.f ⟨21,3,0,1,1,0,0,0,0⟩,.s 63 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]⟩,
-⟨-4,2,4,22,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.f ⟨21,4,0,0,0,0,0,0,0⟩,.s 64 0,.f ⟨21,4,0,1,1,0,0,0,0⟩,.s 64 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0]],[.s 2 4,.s 2 4,.s 2 4,.s 2 4]⟩,
-⟨-4,2,5,29,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.f ⟨21,5,0,0,0,0,0,0,0⟩,.s 65 0,.f ⟨21,5,0,1,1,0,0,0,0⟩,.s 65 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]⟩,
-⟨-4,2,6,23,[[.f ⟨21,4,0,0,0,0,0,0,0⟩,.s 64 0,.f ⟨21,4,0,1,1,0,0,0,0⟩,.s 64 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.f ⟨21,6,0,0,0,0,0,0,0⟩,.s 66 0,.f ⟨21,6,0,1,1,0,0,0,0⟩,.s 66 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.f ⟨21,4,0,0,0,0,0,0,5⟩,.s 64 5,.f ⟨21,4,0,1,1,0,0,0,5⟩,.s 64 5]⟩,
-⟨-4,2,7,28,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.f ⟨21,7,0,0,0,0,0,0,0⟩,.s 67 0,.f ⟨21,7,0,1,1,0,0,0,0⟩,.s 67 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0]],[.s 8 1,.s 8 1,.s 8 1,.s 8 1]⟩,
-⟨-4,2,8,27,[[.f ⟨21,7,0,0,0,0,0,0,0⟩,.s 67 0,.f ⟨21,7,0,1,1,0,0,0,0⟩,.s 67 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.f ⟨21,8,0,0,0,0,0,0,0⟩,.s 68 0,.f ⟨21,8,0,1,1,0,0,0,0⟩,.s 68 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.f ⟨21,11,0,0,0,0,0,0,0⟩,.s 71 0,.f ⟨21,11,0,1,1,0,0,0,0⟩,.s 71 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.f ⟨21,11,0,0,0,0,0,0,1⟩,.s 71 1,.f ⟨21,11,0,1,1,0,0,0,1⟩,.s 71 1]⟩,
-⟨-4,2,9,24,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.f ⟨21,9,0,0,0,0,0,0,0⟩,.s 69 0,.f ⟨21,9,0,1,1,0,0,0,0⟩,.s 69 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.f ⟨21,10,0,0,0,0,0,0,0⟩,.s 70 0,.f ⟨21,10,0,1,1,0,0,0,0⟩,.s 70 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.s 6 4,.s 6 4,.s 6 4,.s 6 4]⟩,
-⟨-4,2,10,25,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.f ⟨21,10,0,0,0,0,0,0,0⟩,.s 70 0,.f ⟨21,10,0,1,1,0,0,0,0⟩,.s 70 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 9 4,.s 9 4,.s 9 4,.s 9 4]⟩,
-⟨-4,2,11,26,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.f ⟨21,11,0,0,0,0,0,0,0⟩,.s 71 0,.f ⟨21,11,0,1,1,0,0,0,0⟩,.s 71 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 10 4,.s 10 4,.s 10 4,.s 10 4]⟩,
-⟨-4,3,0,31,[[.s 120 0,.s 120 0,.s 120 0,.s 120 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.f ⟨21,3,0,0,0,0,0,0,0⟩,.s 63 0,.f ⟨21,3,0,1,1,0,0,0,0⟩,.s 63 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0]],[.f ⟨21,3,0,0,0,0,0,0,1⟩,.s 63 1,.f ⟨21,3,0,1,1,0,0,0,1⟩,.s 63 1]⟩,
-⟨-4,3,1,32,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 121 0,.s 121 0,.s 121 0,.s 121 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 12 2,.s 12 2,.s 12 2,.s 12 2]⟩,
-⟨-4,3,2,33,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 122 0,.s 122 0,.s 122 0,.s 122 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 124 0,.s 124 0,.s 124 0,.s 124 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 13 3,.s 13 3,.s 13 3,.s 13 3]⟩,
-⟨-4,3,3,42,[[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 96 0,.s 96 0,.s 96 0,.s 96 0],[.s 123 0,.s 123 0,.s 123 0,.s 123 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]⟩,
-⟨-4,3,4,34,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 124 0,.s 124 0,.s 124 0,.s 124 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0]],[.s 14 4,.s 14 4,.s 14 4,.s 14 4]⟩,
-⟨-4,3,5,41,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 125 0,.s 125 0,.s 125 0,.s 125 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]⟩,
-⟨-4,3,6,35,[[.s 124 0,.s 124 0,.s 124 0,.s 124 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 126 0,.s 126 0,.s 126 0,.s 126 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 124 5,.s 124 5,.s 124 5,.s 124 5]⟩,
-⟨-4,3,7,40,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 127 0,.s 127 0,.s 127 0,.s 127 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0]],[.s 20 1,.s 20 1,.s 20 1,.s 20 1]⟩,
-⟨-4,3,8,39,[[.s 127 0,.s 127 0,.s 127 0,.s 127 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 128 0,.s 128 0,.s 128 0,.s 128 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 131 0,.s 131 0,.s 131 0,.s 131 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 131 1,.s 131 1,.s 131 1,.s 131 1]⟩,
-⟨-4,3,9,36,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 129 0,.s 129 0,.s 129 0,.s 129 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 130 0,.s 130 0,.s 130 0,.s 130 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 18 4,.s 18 4,.s 18 4,.s 18 4]⟩,
-⟨-4,3,10,37,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 130 0,.s 130 0,.s 130 0,.s 130 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 21 4,.s 21 4,.s 21 4,.s 21 4]⟩,
-⟨-4,3,11,38,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 131 0,.s 131 0,.s 131 0,.s 131 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 22 4,.s 22 4,.s 22 4,.s 22 4]⟩,
-⟨-3,2,0,19,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨23,3,0,0,0,0,0,0,0⟩,.s 87 0,.f ⟨24,3,0,1,0,0,0,0,0⟩,.s 87 0],[.f ⟨7,3,0,0,0,0,0,0,0⟩,.s 111 0,.f ⟨8,3,0,1,0,0,0,0,0⟩,.s 111 0]],[.f ⟨23,3,0,0,0,0,0,0,1⟩,.s 87 1,.f ⟨24,3,0,1,0,0,0,0,1⟩,.s 87 1]⟩,
-⟨-3,2,1,20,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 24 2,.s 24 2,.s 24 2,.s 24 2]⟩,
-⟨-3,2,2,21,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 25 3,.s 25 3,.s 25 3,.s 25 3]⟩,
-⟨-3,2,3,30,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]⟩,
-⟨-3,2,4,22,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0]],[.s 26 4,.s 26 4,.s 26 4,.s 26 4]⟩,
-⟨-3,2,5,29,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]⟩,
-⟨-3,2,6,23,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 4 5,.s 4 5,.s 4 5,.s 4 5]⟩,
-⟨-3,2,7,28,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0]],[.s 32 1,.s 32 1,.s 32 1,.s 32 1]⟩,
-⟨-3,2,8,27,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 11 1,.s 11 1,.s 11 1,.s 11 1]⟩,
-⟨-3,2,9,24,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 30 4,.s 30 4,.s 30 4,.s 30 4]⟩,
-⟨-3,2,10,25,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 33 4,.s 33 4,.s 33 4,.s 33 4]⟩,
-⟨-3,2,11,26,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 34 4,.s 34 4,.s 34 4,.s 34 4]⟩,
-⟨-3,3,0,31,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0]],[.s 3 1,.s 3 1,.s 3 1,.s 3 1]⟩,
-⟨-3,3,1,32,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 36 2,.s 36 2,.s 36 2,.s 36 2]⟩,
-⟨-3,3,2,33,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 37 3,.s 37 3,.s 37 3,.s 37 3]⟩,
-⟨-3,3,3,42,[[.s 96 0,.s 96 0,.s 96 0,.s 96 0],[.s 120 0,.s 120 0,.s 120 0,.s 120 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]⟩,
-⟨-3,3,4,34,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0]],[.s 38 4,.s 38 4,.s 38 4,.s 38 4]⟩,
-⟨-3,3,5,41,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]⟩,
-⟨-3,3,6,35,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.s 16 5,.s 16 5,.s 16 5,.s 16 5]⟩,
-⟨-3,3,7,40,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0]],[.s 44 1,.s 44 1,.s 44 1,.s 44 1]⟩,
-⟨-3,3,8,39,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 23 1,.s 23 1,.s 23 1,.s 23 1]⟩,
-⟨-3,3,9,36,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.s 42 4,.s 42 4,.s 42 4,.s 42 4]⟩,
-⟨-3,3,10,37,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 45 4,.s 45 4,.s 45 4,.s 45 4]⟩,
-⟨-3,3,11,38,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 46 4,.s 46 4,.s 46 4,.s 46 4]⟩,
-⟨-2,2,0,19,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.f ⟨7,3,0,0,0,0,0,0,0⟩,.s 111 0,.f ⟨8,3,0,1,0,0,0,0,0⟩,.s 111 0],[.f ⟨21,15,0,0,0,0,0,0,0⟩,.s 135 0,.f ⟨21,15,0,1,1,0,0,0,0⟩,.s 135 0]],[.f ⟨7,3,0,0,0,0,0,0,1⟩,.s 111 1,.f ⟨8,3,0,1,0,0,0,0,1⟩,.s 111 1]⟩,
-⟨-2,2,1,20,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0]],[.s 48 2,.s 48 2,.s 48 2,.s 48 2]⟩,
-⟨-2,2,2,21,[[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0]],[.s 49 3,.s 49 3,.s 49 3,.s 49 3]⟩,
-⟨-2,2,3,30,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0]],[.s 53 0,.s 53 0,.s 53 0,.s 53 0]⟩,
-⟨-2,2,4,22,[[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0]],[.s 50 4,.s 50 4,.s 50 4,.s 50 4]⟩,
-⟨-2,2,5,29,[[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0]],[.s 55 0,.s 55 0,.s 55 0,.s 55 0]⟩,
-⟨-2,2,6,23,[[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0]],[.s 28 5,.s 28 5,.s 28 5,.s 28 5]⟩,
-⟨-2,2,7,28,[[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0]],[.s 56 1,.s 56 1,.s 56 1,.s 56 1]⟩,
-⟨-2,2,8,27,[[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 35 1,.s 35 1,.s 35 1,.s 35 1]⟩,
-⟨-2,2,9,24,[[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0]],[.s 54 4,.s 54 4,.s 54 4,.s 54 4]⟩,
-⟨-2,2,10,25,[[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 57 4,.s 57 4,.s 57 4,.s 57 4]⟩,
-⟨-2,2,11,26,[[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.s 58 4,.s 58 4,.s 58 4,.s 58 4]⟩,
-⟨-2,3,0,31,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0]],[.s 27 1,.s 27 1,.s 27 1,.s 27 1]⟩,
-⟨-2,3,1,32,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0]],[.s 60 2,.s 60 2,.s 60 2,.s 60 2]⟩,
-⟨-2,3,2,33,[[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0]],[.s 61 3,.s 61 3,.s 61 3,.s 61 3]⟩,
-⟨-2,3,3,42,[[.s 120 0,.s 120 0,.s 120 0,.s 120 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0]],[.s 65 0,.s 65 0,.s 65 0,.s 65 0]⟩,
-⟨-2,3,4,34,[[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0]],[.s 62 4,.s 62 4,.s 62 4,.s 62 4]⟩,
-⟨-2,3,5,41,[[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0]],[.s 67 0,.s 67 0,.s 67 0,.s 67 0]⟩,
-⟨-2,3,6,35,[[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0]],[.s 40 5,.s 40 5,.s 40 5,.s 40 5]⟩,
-⟨-2,3,7,40,[[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0]],[.s 68 1,.s 68 1,.s 68 1,.s 68 1]⟩,
-⟨-2,3,8,39,[[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 47 1,.s 47 1,.s 47 1,.s 47 1]⟩,
-⟨-2,3,9,36,[[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0]],[.s 66 4,.s 66 4,.s 66 4,.s 66 4]⟩,
-⟨-2,3,10,37,[[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 69 4,.s 69 4,.s 69 4,.s 69 4]⟩,
-⟨-2,3,11,38,[[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 70 4,.s 70 4,.s 70 4,.s 70 4]⟩,
-⟨-1,1,0,7,[[.f ⟨21,12,0,0,0,0,0,0,0⟩,.s 132 0,.f ⟨21,12,0,1,1,0,0,0,0⟩,.s 132 0],[.s 96 0,.s 96 0,.s 96 0,.s 96 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.f ⟨9,27,0,0,0,0,0,0,0⟩,.s 123 0,.f ⟨26,87,0,1,0,0,0,0,0⟩,.s 123 0],[.f ⟨9,39,0,0,0,0,0,0,0⟩,.f ⟨20,3,1,0,0,0,0,0,0⟩,.f ⟨24,15,0,1,0,0,0,0,0⟩,.s 15 0]],[.f ⟨9,27,0,0,0,0,0,0,1⟩,.s 123 1,.f ⟨26,87,0,1,0,0,0,0,1⟩,.s 123 1]⟩,
-⟨-1,1,1,8,[[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.f ⟨21,13,0,0,0,0,0,0,0⟩,.s 133 0,.f ⟨21,13,0,1,1,0,0,0,0⟩,.s 133 0],[.s 97 0,.s 97 0,.s 97 0,.s 97 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0]],[.s 72 2,.s 72 2,.s 72 2,.s 72 2]⟩,
-⟨-1,1,2,9,[[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.f ⟨21,14,0,0,0,0,0,0,0⟩,.s 134 0,.f ⟨21,14,0,1,1,0,0,0,0⟩,.s 134 0],[.s 98 0,.s 98 0,.s 98 0,.s 98 0],[.f ⟨21,16,0,0,0,0,0,0,0⟩,.s 136 0,.f ⟨21,16,0,1,1,0,0,0,0⟩,.s 136 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0]],[.s 73 3,.s 73 3,.s 73 3,.s 73 3]⟩,
-⟨-1,1,3,18,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 108 0,.s 108 0,.s 108 0,.s 108 0],[.f ⟨21,15,0,0,0,0,0,0,0⟩,.s 135 0,.f ⟨21,15,0,1,1,0,0,0,0⟩,.s 135 0],[.s 99 0,.s 99 0,.s 99 0,.s 99 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0]],[.s 77 0,.s 77 0,.s 77 0,.s 77 0]⟩,
-⟨-1,1,4,10,[[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 98 0,.s 98 0,.s 98 0,.s 98 0],[.f ⟨21,16,0,0,0,0,0,0,0⟩,.s 136 0,.f ⟨21,16,0,1,1,0,0,0,0⟩,.s 136 0],[.s 100 0,.s 100 0,.s 100 0,.s 100 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 102 0,.s 102 0,.s 102 0,.s 102 0]],[.s 74 4,.s 74 4,.s 74 4,.s 74 4]⟩,
-⟨-1,1,5,17,[[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.f ⟨21,17,0,0,0,0,0,0,0⟩,.s 137 0,.f ⟨21,17,0,1,1,0,0,0,0⟩,.s 137 0],[.s 101 0,.s 101 0,.s 101 0,.s 101 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0]],[.s 79 0,.s 79 0,.s 79 0,.s 79 0]⟩,
-⟨-1,1,6,11,[[.f ⟨21,16,0,0,0,0,0,0,0⟩,.s 136 0,.f ⟨21,16,0,1,1,0,0,0,0⟩,.s 136 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.f ⟨21,18,0,0,0,0,0,0,0⟩,.s 138 0,.f ⟨21,18,0,1,1,0,0,0,0⟩,.s 138 0],[.s 102 0,.s 102 0,.s 102 0,.s 102 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0]],[.f ⟨21,16,0,0,0,0,0,0,5⟩,.s 136 5,.f ⟨21,16,0,1,1,0,0,0,5⟩,.s 136 5]⟩,
-⟨-1,1,7,16,[[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.f ⟨21,19,0,0,0,0,0,0,0⟩,.s 139 0,.f ⟨21,19,0,1,1,0,0,0,0⟩,.s 139 0],[.s 103 0,.s 103 0,.s 103 0,.s 103 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 104 0,.s 104 0,.s 104 0,.s 104 0]],[.s 80 1,.s 80 1,.s 80 1,.s 80 1]⟩,
-⟨-1,1,8,15,[[.f ⟨21,19,0,0,0,0,0,0,0⟩,.s 139 0,.f ⟨21,19,0,1,1,0,0,0,0⟩,.s 139 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.f ⟨21,20,0,0,0,0,0,0,0⟩,.s 140 0,.f ⟨21,20,0,1,1,0,0,0,0⟩,.s 140 0],[.s 104 0,.s 104 0,.s 104 0,.s 104 0],[.f ⟨21,23,0,0,0,0,0,0,0⟩,.s 143 0,.f ⟨21,23,0,1,1,0,0,0,0⟩,.s 143 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.f ⟨21,23,0,0,0,0,0,0,1⟩,.s 143 1,.f ⟨21,23,0,1,1,0,0,0,1⟩,.s 143 1]⟩,
-⟨-1,1,9,12,[[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.f ⟨21,21,0,0,0,0,0,0,0⟩,.s 141 0,.f ⟨21,21,0,1,1,0,0,0,0⟩,.s 141 0],[.s 105 0,.s 105 0,.s 105 0,.s 105 0],[.f ⟨21,22,0,0,0,0,0,0,0⟩,.s 142 0,.f ⟨21,22,0,1,1,0,0,0,0⟩,.s 142 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0]],[.s 78 4,.s 78 4,.s 78 4,.s 78 4]⟩,
-⟨-1,1,10,13,[[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 105 0,.s 105 0,.s 105 0,.s 105 0],[.f ⟨21,22,0,0,0,0,0,0,0⟩,.s 142 0,.f ⟨21,22,0,1,1,0,0,0,0⟩,.s 142 0],[.s 106 0,.s 106 0,.s 106 0,.s 106 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.s 81 4,.s 81 4,.s 81 4,.s 81 4]⟩,
-⟨-1,1,11,14,[[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 104 0,.s 104 0,.s 104 0,.s 104 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.f ⟨21,23,0,0,0,0,0,0,0⟩,.s 143 0,.f ⟨21,23,0,1,1,0,0,0,0⟩,.s 143 0],[.s 107 0,.s 107 0,.s 107 0,.s 107 0]],[.s 82 4,.s 82 4,.s 82 4,.s 82 4]⟩,
-⟨-1,2,0,19,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 108 0,.s 108 0,.s 108 0,.s 108 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.f ⟨21,15,0,0,0,0,0,0,0⟩,.s 135 0,.f ⟨21,15,0,1,1,0,0,0,0⟩,.s 135 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0]],[.f ⟨21,15,0,0,0,0,0,0,1⟩,.s 135 1,.f ⟨21,15,0,1,1,0,0,0,1⟩,.s 135 1]⟩,
-⟨-1,2,1,20,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 109 0,.s 109 0,.s 109 0,.s 109 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0]],[.s 84 2,.s 84 2,.s 84 2,.s 84 2]⟩,
-⟨-1,2,2,21,[[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 110 0,.s 110 0,.s 110 0,.s 110 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0]],[.s 85 3,.s 85 3,.s 85 3,.s 85 3]⟩,
-⟨-1,2,3,30,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 111 0,.s 111 0,.s 111 0,.s 111 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0]],[.s 89 0,.s 89 0,.s 89 0,.s 89 0]⟩,
-⟨-1,2,4,22,[[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 110 0,.s 110 0,.s 110 0,.s 110 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 112 0,.s 112 0,.s 112 0,.s 112 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 114 0,.s 114 0,.s 114 0,.s 114 0]],[.s 86 4,.s 86 4,.s 86 4,.s 86 4]⟩,
-⟨-1,2,5,29,[[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 113 0,.s 113 0,.s 113 0,.s 113 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0]],[.s 91 0,.s 91 0,.s 91 0,.s 91 0]⟩,
-⟨-1,2,6,23,[[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 114 0,.s 114 0,.s 114 0,.s 114 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0]],[.s 52 5,.s 52 5,.s 52 5,.s 52 5]⟩,
-⟨-1,2,7,28,[[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 115 0,.s 115 0,.s 115 0,.s 115 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 116 0,.s 116 0,.s 116 0,.s 116 0]],[.s 92 1,.s 92 1,.s 92 1,.s 92 1]⟩,
-⟨-1,2,8,27,[[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 116 0,.s 116 0,.s 116 0,.s 116 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.s 59 1,.s 59 1,.s 59 1,.s 59 1]⟩,
-⟨-1,2,9,24,[[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 117 0,.s 117 0,.s 117 0,.s 117 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0]],[.s 90 4,.s 90 4,.s 90 4,.s 90 4]⟩,
-⟨-1,2,10,25,[[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 117 0,.s 117 0,.s 117 0,.s 117 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 118 0,.s 118 0,.s 118 0,.s 118 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.s 93 4,.s 93 4,.s 93 4,.s 93 4]⟩,
-⟨-1,2,11,26,[[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 116 0,.s 116 0,.s 116 0,.s 116 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.s 119 0,.s 119 0,.s 119 0,.s 119 0]],[.s 94 4,.s 94 4,.s 94 4,.s 94 4]⟩,
-⟨0,1,0,7,[[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 120 0,.s 120 0,.s 120 0,.s 120 0],[.s 97 0,.s 97 0,.s 97 0,.s 97 0],[.f ⟨9,39,0,0,0,0,0,0,0⟩,.f ⟨20,3,1,0,0,0,0,0,0⟩,.f ⟨24,15,0,1,0,0,0,0,0⟩,.s 15 0],[.f ⟨0,3,0,0,0,0,0,0,0⟩,.f ⟨6,3,1,0,0,0,0,0,0⟩,.f ⟨8,15,0,1,0,0,0,0,0⟩,.s 39 0]],[.f ⟨9,39,0,0,0,0,0,0,1⟩,.f ⟨20,3,1,0,0,0,0,0,1⟩,.f ⟨24,15,0,1,0,0,0,0,1⟩,.s 15 1]⟩,
-⟨0,1,1,8,[[.s 96 0,.s 96 0,.s 96 0,.s 96 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.s 121 0,.s 121 0,.s 121 0,.s 121 0],[.s 98 0,.s 98 0,.s 98 0,.s 98 0]],[.s 96 2,.s 96 2,.s 96 2,.s 96 2]⟩,
-⟨0,1,2,9,[[.s 97 0,.s 97 0,.s 97 0,.s 97 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 122 0,.s 122 0,.s 122 0,.s 122 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 100 0,.s 100 0,.s 100 0,.s 100 0]],[.s 97 3,.s 97 3,.s 97 3,.s 97 3]⟩,
-⟨0,1,3,18,[[.s 108 0,.s 108 0,.s 108 0,.s 108 0],[.s 132 0,.s 132 0,.s 132 0,.s 132 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 123 0,.s 123 0,.s 123 0,.s 123 0],[.s 101 0,.s 101 0,.s 101 0,.s 101 0]],[.s 101 0,.s 101 0,.s 101 0,.s 101 0]⟩,
-⟨0,1,4,10,[[.s 98 0,.s 98 0,.s 98 0,.s 98 0],[.s 122 0,.s 122 0,.s 122 0,.s 122 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 124 0,.s 124 0,.s 124 0,.s 124 0],[.s 102 0,.s 102 0,.s 102 0,.s 102 0],[.s 126 0,.s 126 0,.s 126 0,.s 126 0]],[.s 98 4,.s 98 4,.s 98 4,.s 98 4]⟩,
-⟨0,1,5,17,[[.s 99 0,.s 99 0,.s 99 0,.s 99 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.s 125 0,.s 125 0,.s 125 0,.s 125 0],[.s 103 0,.s 103 0,.s 103 0,.s 103 0]],[.s 103 0,.s 103 0,.s 103 0,.s 103 0]⟩,
-⟨0,1,6,11,[[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 100 0,.s 100 0,.s 100 0,.s 100 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 126 0,.s 126 0,.s 126 0,.s 126 0],[.s 105 0,.s 105 0,.s 105 0,.s 105 0]],[.s 76 5,.s 76 5,.s 76 5,.s 76 5]⟩,
-⟨0,1,7,16,[[.s 101 0,.s 101 0,.s 101 0,.s 101 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 127 0,.s 127 0,.s 127 0,.s 127 0],[.s 104 0,.s 104 0,.s 104 0,.s 104 0],[.s 128 0,.s 128 0,.s 128 0,.s 128 0]],[.s 104 1,.s 104 1,.s 104 1,.s 104 1]⟩,
-⟨0,1,8,15,[[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 103 0,.s 103 0,.s 103 0,.s 103 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 128 0,.s 128 0,.s 128 0,.s 128 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0],[.s 107 0,.s 107 0,.s 107 0,.s 107 0]],[.s 83 1,.s 83 1,.s 83 1,.s 83 1]⟩,
-⟨0,1,9,12,[[.s 102 0,.s 102 0,.s 102 0,.s 102 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 129 0,.s 129 0,.s 129 0,.s 129 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 106 0,.s 106 0,.s 106 0,.s 106 0]],[.s 102 4,.s 102 4,.s 102 4,.s 102 4]⟩,
-⟨0,1,10,13,[[.s 105 0,.s 105 0,.s 105 0,.s 105 0],[.s 129 0,.s 129 0,.s 129 0,.s 129 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 130 0,.s 130 0,.s 130 0,.s 130 0],[.s 107 0,.s 107 0,.s 107 0,.s 107 0]],[.s 105 4,.s 105 4,.s 105 4,.s 105 4]⟩,
-⟨0,1,11,14,[[.s 104 0,.s 104 0,.s 104 0,.s 104 0],[.s 128 0,.s 128 0,.s 128 0,.s 128 0],[.s 106 0,.s 106 0,.s 106 0,.s 106 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0],[.s 131 0,.s 131 0,.s 131 0,.s 131 0]],[.s 106 4,.s 106 4,.s 106 4,.s 106 4]⟩,
-⟨0,2,0,19,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 132 0,.s 132 0,.s 132 0,.s 132 0],[.s 109 0,.s 109 0,.s 109 0,.s 109 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 99 0,.s 99 0,.s 99 0,.s 99 0]],[.s 75 1,.s 75 1,.s 75 1,.s 75 1]⟩,
-⟨0,2,1,20,[[.s 108 0,.s 108 0,.s 108 0,.s 108 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 133 0,.s 133 0,.s 133 0,.s 133 0],[.s 110 0,.s 110 0,.s 110 0,.s 110 0]],[.s 108 2,.s 108 2,.s 108 2,.s 108 2]⟩,
-⟨0,2,2,21,[[.s 109 0,.s 109 0,.s 109 0,.s 109 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 134 0,.s 134 0,.s 134 0,.s 134 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 112 0,.s 112 0,.s 112 0,.s 112 0]],[.s 109 3,.s 109 3,.s 109 3,.s 109 3]⟩,
-⟨0,2,3,30,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 135 0,.s 135 0,.s 135 0,.s 135 0],[.s 113 0,.s 113 0,.s 113 0,.s 113 0]],[.s 113 0,.s 113 0,.s 113 0,.s 113 0]⟩,
-⟨0,2,4,22,[[.s 110 0,.s 110 0,.s 110 0,.s 110 0],[.s 134 0,.s 134 0,.s 134 0,.s 134 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 136 0,.s 136 0,.s 136 0,.s 136 0],[.s 114 0,.s 114 0,.s 114 0,.s 114 0],[.s 138 0,.s 138 0,.s 138 0,.s 138 0]],[.s 110 4,.s 110 4,.s 110 4,.s 110 4]⟩,
-⟨0,2,5,29,[[.s 111 0,.s 111 0,.s 111 0,.s 111 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 137 0,.s 137 0,.s 137 0,.s 137 0],[.s 115 0,.s 115 0,.s 115 0,.s 115 0]],[.s 115 0,.s 115 0,.s 115 0,.s 115 0]⟩,
-⟨0,2,6,23,[[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 112 0,.s 112 0,.s 112 0,.s 112 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 138 0,.s 138 0,.s 138 0,.s 138 0],[.s 117 0,.s 117 0,.s 117 0,.s 117 0]],[.s 88 5,.s 88 5,.s 88 5,.s 88 5]⟩,
-⟨0,2,7,28,[[.s 113 0,.s 113 0,.s 113 0,.s 113 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 139 0,.s 139 0,.s 139 0,.s 139 0],[.s 116 0,.s 116 0,.s 116 0,.s 116 0],[.s 140 0,.s 140 0,.s 140 0,.s 140 0]],[.s 116 1,.s 116 1,.s 116 1,.s 116 1]⟩,
-⟨0,2,8,27,[[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 115 0,.s 115 0,.s 115 0,.s 115 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 140 0,.s 140 0,.s 140 0,.s 140 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0],[.s 119 0,.s 119 0,.s 119 0,.s 119 0]],[.s 95 1,.s 95 1,.s 95 1,.s 95 1]⟩,
-⟨0,2,9,24,[[.s 114 0,.s 114 0,.s 114 0,.s 114 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 141 0,.s 141 0,.s 141 0,.s 141 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 118 0,.s 118 0,.s 118 0,.s 118 0]],[.s 114 4,.s 114 4,.s 114 4,.s 114 4]⟩,
-⟨0,2,10,25,[[.s 117 0,.s 117 0,.s 117 0,.s 117 0],[.s 141 0,.s 141 0,.s 141 0,.s 141 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 142 0,.s 142 0,.s 142 0,.s 142 0],[.s 119 0,.s 119 0,.s 119 0,.s 119 0]],[.s 117 4,.s 117 4,.s 117 4,.s 117 4]⟩,
-⟨0,2,11,26,[[.s 116 0,.s 116 0,.s 116 0,.s 116 0],[.s 140 0,.s 140 0,.s 140 0,.s 140 0],[.s 118 0,.s 118 0,.s 118 0,.s 118 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0],[.s 143 0,.s 143 0,.s 143 0,.s 143 0]],[.s 118 4,.s 118 4,.s 118 4,.s 118 4]⟩,
-⟨1,1,0,7,[[.s 96 0,.s 96 0,.s 96 0,.s 96 0],[.f ⟨20,0,0,0,0,0,0,0,0⟩,.f ⟨20,0,1,0,1,0,0,0,0⟩,.s 12 0,.s 12 0],[.s 121 0,.s 121 0,.s 121 0,.s 121 0],[.f ⟨0,3,0,0,0,0,0,0,0⟩,.f ⟨6,3,1,0,0,0,0,0,0⟩,.f ⟨8,15,0,1,0,0,0,0,0⟩,.s 39 0],[.f ⟨4,3,0,0,0,0,0,0,0⟩,.f ⟨19,3,0,0,0,1,0,0,0⟩,.f ⟨21,3,0,1,0,0,0,0,0⟩,.s 63 0]],[.f ⟨0,3,0,0,0,0,0,0,1⟩,.f ⟨6,3,1,0,0,0,0,0,1⟩,.f ⟨8,15,0,1,0,0,0,0,1⟩,.s 39 1]⟩,
-⟨1,1,1,8,[[.s 120 0,.s 120 0,.s 120 0,.s 120 0],[.s 97 0,.s 97 0,.s 97 0,.s 97 0],[.f ⟨20,1,0,0,0,0,0,0,0⟩,.f ⟨20,1,1,0,1,0,0,0,0⟩,.s 13 0,.s 13 0],[.s 122 0,.s 122 0,.s 122 0,.s 122 0]],[.s 120 2,.s 120 2,.s 120 2,.s 120 2]⟩,
-⟨1,1,2,9,[[.s 121 0,.s 121 0,.s 121 0,.s 121 0],[.s 98 0,.s 98 0,.s 98 0,.s 98 0],[.f ⟨20,2,0,0,0,0,0,0,0⟩,.f ⟨20,2,1,0,1,0,0,0,0⟩,.s 14 0,.s 14 0],[.s 100 0,.s 100 0,.s 100 0,.s 100 0],[.s 124 0,.s 124 0,.s 124 0,.s 124 0]],[.s 121 3,.s 121 3,.s 121 3,.s 121 3]⟩,
-⟨1,1,3,18,[[.s 132 0,.s 132 0,.s 132 0,.s 132 0],[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 99 0,.s 99 0,.s 99 0,.s 99 0],[.f ⟨20,3,0,0,0,0,0,0,0⟩,.f ⟨20,3,1,0,1,0,0,0,0⟩,.s 15 0,.s 15 0],[.s 125 0,.s 125 0,.s 125 0,.s 125 0]],[.s 125 0,.s 125 0,.s 125 0,.s 125 0]⟩,
-⟨1,1,4,10,[[.s 122 0,.s 122 0,.s 122 0,.s 122 0],[.f ⟨20,2,0,0,0,0,0,0,0⟩,.f ⟨20,2,1,0,1,0,0,0,0⟩,.s 14 0,.s 14 0],[.s 100 0,.s 100 0,.s 100 0,.s 100 0],[.f ⟨20,4,0,0,0,0,0,0,0⟩,.f ⟨20,4,1,0,1,0,0,0,0⟩,.s 16 0,.s 16 0],[.s 126 0,.s 126 0,.s 126 0,.s 126 0],[.f ⟨20,6,0,0,0,0,0,0,0⟩,.f ⟨20,6,1,0,1,0,0,0,0⟩,.s 18 0,.s 18 0]],[.s 122 4,.s 122 4,.s 122 4,.s 122 4]⟩,
-⟨1,1,5,17,[[.s 123 0,.s 123 0,.s 123 0,.s 123 0],[.s 101 0,.s 101 0,.s 101 0,.s 101 0],[.f ⟨20,5,0,0,0,0,0,0,0⟩,.f ⟨20,5,1,0,1,0,0,0,0⟩,.s 17 0,.s 17 0],[.s 127 0,.s 127 0,.s 127 0,.s 127 0]],[.s 127 0,.s 127 0,.s 127 0,.s 127 0]⟩,
-⟨1,1,6,11,[[.s 100 0,.s 100 0,.s 100 0,.s 100 0],[.s 124 0,.s 124 0,.s 124 0,.s 124 0],[.s 102 0,.s 102 0,.s 102 0,.s 102 0],[.f ⟨20,6,0,0,0,0,0,0,0⟩,.f ⟨20,6,1,0,1,0,0,0,0⟩,.s 18 0,.s 18 0],[.s 129 0,.s 129 0,.s 129 0,.s 129 0]],[.s 100 5,.s 100 5,.s 100 5,.s 100 5]⟩,
-⟨1,1,7,16,[[.s 125 0,.s 125 0,.s 125 0,.s 125 0],[.s 103 0,.s 103 0,.s 103 0,.s 103 0],[.f ⟨20,7,0,0,0,0,0,0,0⟩,.f ⟨20,7,1,0,1,0,0,0,0⟩,.s 19 0,.s 19 0],[.s 128 0,.s 128 0,.s 128 0,.s 128 0],[.f ⟨20,8,0,0,0,0,0,0,0⟩,.f ⟨20,8,1,0,1,0,0,0,0⟩,.s 20 0,.s 20 0]],[.s 128 1,.s 128 1,.s 128 1,.s 128 1]⟩,
-⟨1,1,8,15,[[.s 103 0,.s 103 0,.s 103 0,.s 103 0],[.s 127 0,.s 127 0,.s 127 0,.s 127 0],[.s 104 0,.s 104 0,.s 104 0,.s 104 0],[.f ⟨20,8,0,0,0,0,0,0,0⟩,.f ⟨20,8,1,0,1,0,0,0,0⟩,.s 20 0,.s 20 0],[.s 107 0,.s 107 0,.s 107 0,.s 107 0],[.s 131 0,.s 131 0,.s 131 0,.s 131 0]],[.s 107 1,.s 107 1,.s 107 1,.s 107 1]⟩,
-⟨1,1,9,12,[[.s 126 0,.s 126 0,.s 126 0,.s 126 0],[.s 105 0,.s 105 0,.s 105 0,.s 105 0],[.f ⟨20,9,0,0,0,0,0,0,0⟩,.f ⟨20,9,1,0,1,0,0,0,0⟩,.s 21 0,.s 21 0],[.s 106 0,.s 106 0,.s 106 0,.s 106 0],[.s 130 0,.s 130 0,.s 130 0,.s 130 0]],[.s 126 4,.s 126 4,.s 126 4,.s 126 4]⟩,
-⟨1,1,10,13,[[.s 129 0,.s 129 0,.s 129 0,.s 129 0],[.f ⟨20,9,0,0,0,0,0,0,0⟩,.f ⟨20,9,1,0,1,0,0,0,0⟩,.s 21 0,.s 21 0],[.s 106 0,.s 106 0,.s 106 0,.s 106 0],[.f ⟨20,10,0,0,0,0,0,0,0⟩,.f ⟨20,10,1,0,1,0,0,0,0⟩,.s 22 0,.s 22 0],[.s 131 0,.s 131 0,.s 131 0,.s 131 0]],[.s 129 4,.s 129 4,.s 129 4,.s 129 4]⟩,
-⟨1,1,11,14,[[.s 128 0,.s 128 0,.s 128 0,.s 128 0],[.f ⟨20,8,0,0,0,0,0,0,0⟩,.f ⟨20,8,1,0,1,0,0,0,0⟩,.s 20 0,.s 20 0],[.s 130 0,.s 130 0,.s 130 0,.s 130 0],[.s 107 0,.s 107 0,.s 107 0,.s 107 0],[.f ⟨20,11,0,0,0,0,0,0,0⟩,.f ⟨20,11,1,0,1,0,0,0,0⟩,.s 23 0,.s 23 0]],[.s 130 4,.s 130 4,.s 130 4,.s 130 4]⟩,
-⟨1,2,0,19,[[.s 108 0,.s 108 0,.s 108 0,.s 108 0],[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 133 0,.s 133 0,.s 133 0,.s 133 0],[.s 99 0,.s 99 0,.s 99 0,.s 99 0],[.s 123 0,.s 123 0,.s 123 0,.s 123 0]],[.s 99 1,.s 99 1,.s 99 1,.s 99 1]⟩,
-⟨1,2,1,20,[[.s 132 0,.s 132 0,.s 132 0,.s 132 0],[.s 109 0,.s 109 0,.s 109 0,.s 109 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.s 134 0,.s 134 0,.s 134 0,.s 134 0]],[.s 132 2,.s 132 2,.s 132 2,.s 132 2]⟩,
-⟨1,2,2,21,[[.s 133 0,.s 133 0,.s 133 0,.s 133 0],[.s 110 0,.s 110 0,.s 110 0,.s 110 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 112 0,.s 112 0,.s 112 0,.s 112 0],[.s 136 0,.s 136 0,.s 136 0,.s 136 0]],[.s 133 3,.s 133 3,.s 133 3,.s 133 3]⟩,
-⟨1,2,3,30,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 111 0,.s 111 0,.s 111 0,.s 111 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 137 0,.s 137 0,.s 137 0,.s 137 0]],[.s 137 0,.s 137 0,.s 137 0,.s 137 0]⟩,
-⟨1,2,4,22,[[.s 134 0,.s 134 0,.s 134 0,.s 134 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 112 0,.s 112 0,.s 112 0,.s 112 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 138 0,.s 138 0,.s 138 0,.s 138 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0]],[.s 134 4,.s 134 4,.s 134 4,.s 134 4]⟩,
-⟨1,2,5,29,[[.s 135 0,.s 135 0,.s 135 0,.s 135 0],[.s 113 0,.s 113 0,.s 113 0,.s 113 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.s 139 0,.s 139 0,.s 139 0,.s 139 0]],[.s 139 0,.s 139 0,.s 139 0,.s 139 0]⟩,
-⟨1,2,6,23,[[.s 112 0,.s 112 0,.s 112 0,.s 112 0],[.s 136 0,.s 136 0,.s 136 0,.s 136 0],[.s 114 0,.s 114 0,.s 114 0,.s 114 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 141 0,.s 141 0,.s 141 0,.s 141 0]],[.s 112 5,.s 112 5,.s 112 5,.s 112 5]⟩,
-⟨1,2,7,28,[[.s 137 0,.s 137 0,.s 137 0,.s 137 0],[.s 115 0,.s 115 0,.s 115 0,.s 115 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 140 0,.s 140 0,.s 140 0,.s 140 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0]],[.s 140 1,.s 140 1,.s 140 1,.s 140 1]⟩,
-⟨1,2,8,27,[[.s 115 0,.s 115 0,.s 115 0,.s 115 0],[.s 139 0,.s 139 0,.s 139 0,.s 139 0],[.s 116 0,.s 116 0,.s 116 0,.s 116 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 119 0,.s 119 0,.s 119 0,.s 119 0],[.s 143 0,.s 143 0,.s 143 0,.s 143 0]],[.s 119 1,.s 119 1,.s 119 1,.s 119 1]⟩,
-⟨1,2,9,24,[[.s 138 0,.s 138 0,.s 138 0,.s 138 0],[.s 117 0,.s 117 0,.s 117 0,.s 117 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 118 0,.s 118 0,.s 118 0,.s 118 0],[.s 142 0,.s 142 0,.s 142 0,.s 142 0]],[.s 138 4,.s 138 4,.s 138 4,.s 138 4]⟩,
-⟨1,2,10,25,[[.s 141 0,.s 141 0,.s 141 0,.s 141 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 118 0,.s 118 0,.s 118 0,.s 118 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 143 0,.s 143 0,.s 143 0,.s 143 0]],[.s 141 4,.s 141 4,.s 141 4,.s 141 4]⟩,
-⟨1,2,11,26,[[.s 140 0,.s 140 0,.s 140 0,.s 140 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 142 0,.s 142 0,.s 142 0,.s 142 0],[.s 119 0,.s 119 0,.s 119 0,.s 119 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.s 142 4,.s 142 4,.s 142 4,.s 142 4]⟩]⟩,
-⟨0,0,0,0,0,[(0,4,1),(-2,-6,1),(0,-4,-4),(2,6,-2)],0,0,0,0,0,0,0,0,0,0,0,0,
-[⟨-4,1,0,9,[[.f ⟨25,36,0,0,0,0,0,0,0⟩],[.f ⟨7,0,0,0,0,0,0,0,0⟩],[.s 1 0],[.f ⟨10,39,0,0,0,0,0,0,0⟩],[.f ⟨9,3,0,0,0,0,0,0,0⟩]],[.f ⟨7,0,0,0,0,0,0,0,0⟩]⟩,
-⟨-4,1,1,10,[[.s 0 0],[.f ⟨25,37,0,0,0,0,0,0,0⟩],[.f ⟨7,1,0,0,0,0,0,0,0⟩],[.s 2 0]],[.s 0 2]⟩,
-⟨-4,1,2,11,[[.s 1 0],[.f ⟨25,38,0,0,0,0,0,0,0⟩],[.f ⟨7,2,0,0,0,0,0,0,0⟩],[.f ⟨25,40,0,0,0,0,0,0,0⟩],[.s 4 0]],[.s 1 3]⟩,
-⟨-4,1,3,18,[[.f ⟨22,0,0,0,0,0,0,0,0⟩],[.f ⟨22,24,0,0,0,0,0,0,0⟩],[.f ⟨25,39,0,0,0,0,0,0,0⟩],[.f ⟨7,3,0,0,0,0,0,0,0⟩],[.s 5 0]],[.s 5 0]⟩,
-⟨-4,1,4,11,[[.s 2 0],[.f ⟨7,2,0,0,0,0,0,0,0⟩],[.f ⟨25,40,0,0,0,0,0,0,0⟩],[.f ⟨7,4,0,0,0,0,0,0,0⟩],[.s 6 0],[.f ⟨7,6,0,0,0,0,0,0,0⟩]],[.f ⟨7,2,0,0,0,0,0,0,3⟩]⟩,
-⟨-4,1,5,17,[[.s 3 0],[.f ⟨25,41,0,0,0,0,0,0,0⟩],[.f ⟨7,5,0,0,0,0,0,0,0⟩],[.s 7 0]],[.s 7 0]⟩,
-⟨-4,1,6,12,[[.f ⟨25,40,0,0,0,0,0,0,0⟩],[.s 4 0],[.f ⟨25,42,0,0,0,0,0,0,0⟩],[.f ⟨7,6,0,0,0,0,0,0,0⟩],[.s 9 0]],[.s 4 4]⟩,
-⟨-4,1,7,16,[[.s 5 0],[.f ⟨25,43,0,0,0,0,0,0,0⟩],[.f ⟨7,7,0,0,0,0,0,0,0⟩],[.s 8 0],[.f ⟨7,8,0,0,0,0,0,0,0⟩]],[.s 8 1]⟩,
-⟨-4,1,8,15,[[.f ⟨25,43,0,0,0,0,0,0,0⟩],[.s 7 0],[.f ⟨25,44,0,0,0,0,0,0,0⟩],[.f ⟨7,8,0,0,0,0,0,0,0⟩],[.f ⟨25,47,0,0,0,0,0,0,0⟩],[.s 11 0]],[.s 11 0]⟩,
-⟨-4,1,9,13,[[.s 6 0],[.f ⟨25,45,0,0,0,0,0,0,0⟩],[.f ⟨7,9,0,0,0,0,0,0,0⟩],[.f ⟨25,46,0,0,0,0,0,0,0⟩],[.s 10 0]],[.s 6 4]⟩,
-⟨-4,1,10,13,[[.s 9 0],[.f ⟨7,9,0,0,0,0,0,0,0⟩],[.f ⟨25,46,0,0,0,0,0,0,0⟩],[.f ⟨7,10,0,0,0,0,0,0,0⟩],[.s 11 0]],[.f ⟨7,9,0,0,0,0,0,0,3⟩]⟩,
-⟨-4,1,11,14,[[.s 8 0],[.f ⟨7,8,0,0,0,0,0,0,0⟩],[.s 10 0],[.f ⟨25,47,0,0,0,0,0,0,0⟩],[.f ⟨7,11,0,0,0,0,0,0,0⟩]],[.s 10 4]⟩]⟩,
-⟨1,-6,2,0,0,[(0,4,5),(-2,-6,1),(2,6,-2)],0,4,5,8,0,0,0,0,24,0,0,0,
-[⟨-10,3,0,33,[[.f ⟨26,48,0,0,0,0,0,0,0⟩,.f ⟨26,48,1,0,1,0,0,0,0⟩],[.f ⟨8,0,0,0,0,0,0,0,0⟩,.f ⟨8,0,1,0,1,0,0,0,0⟩],[.s 1 0,.s 1 0],[.f ⟨26,39,0,0,0,0,0,0,0⟩,.f ⟨26,39,1,0,1,0,0,0,0⟩],[.f ⟨26,63,0,0,0,0,0,0,0⟩,.f ⟨26,63,1,0,1,0,0,0,0⟩]],[.f ⟨8,0,0,0,0,0,0,0,0⟩,.f ⟨8,0,1,0,1,0,0,0,0⟩]⟩,
-⟨-10,3,1,34,[[.s 0 0,.s 0 0],[.f ⟨26,49,0,0,0,0,0,0,0⟩,.f ⟨26,49,1,0,1,0,0,0,0⟩],[.f ⟨8,1,0,0,0,0,0,0,0⟩,.f ⟨8,1,1,0,1,0,0,0,0⟩],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨-10,3,2,35,[[.s 1 0,.s 1 0],[.f ⟨26,50,0,0,0,0,0,0,0⟩,.f ⟨26,50,1,0,1,0,0,0,0⟩],[.f ⟨8,2,0,0,0,0,0,0,0⟩,.f ⟨8,2,1,0,1,0,0,0,0⟩],[.f ⟨26,52,0,0,0,0,0,0,0⟩,.f ⟨26,52,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨-10,3,3,42,[[.f ⟨22,0,0,0,0,0,0,1,0⟩,.f ⟨22,0,0,0,0,1,0,2,0⟩],[.f ⟨22,24,0,0,0,0,0,1,0⟩,.f ⟨22,24,0,0,0,1,0,2,0⟩],[.f ⟨26,51,0,0,0,0,0,0,0⟩,.f ⟨26,51,1,0,1,0,0,0,0⟩],[.f ⟨8,3,0,0,0,0,0,0,0⟩,.f ⟨8,3,1,0,1,0,0,0,0⟩],[.s 5 0,.s 5 0]],[.s 5 0,.s 5 0]⟩,
-⟨-10,3,4,35,[[.s 2 0,.s 2 0],[.f ⟨8,2,0,0,0,0,0,0,0⟩,.f ⟨8,2,1,0,1,0,0,0,0⟩],[.f ⟨26,52,0,0,0,0,0,0,0⟩,.f ⟨26,52,1,0,1,0,0,0,0⟩],[.f ⟨8,4,0,0,0,0,0,0,0⟩,.f ⟨8,4,1,0,1,0,0,0,0⟩],[.s 6 0,.s 6 0],[.f ⟨8,6,0,0,0,0,0,0,0⟩,.f ⟨8,6,1,0,1,0,0,0,0⟩]],[.f ⟨8,2,0,0,0,0,0,0,3⟩,.f ⟨8,2,1,0,1,0,0,0,3⟩]⟩,
-⟨-10,3,5,41,[[.s 3 0,.s 3 0],[.f ⟨26,53,0,0,0,0,0,0,0⟩,.f ⟨26,53,1,0,1,0,0,0,0⟩],[.f ⟨8,5,0,0,0,0,0,0,0⟩,.f ⟨8,5,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0]],[.s 7 0,.s 7 0]⟩,
-⟨-10,3,6,36,[[.f ⟨26,52,0,0,0,0,0,0,0⟩,.f ⟨26,52,1,0,1,0,0,0,0⟩],[.s 4 0,.s 4 0],[.f ⟨26,54,0,0,0,0,0,0,0⟩,.f ⟨26,54,1,0,1,0,0,0,0⟩],[.f ⟨8,6,0,0,0,0,0,0,0⟩,.f ⟨8,6,1,0,1,0,0,0,0⟩],[.s 9 0,.s 9 0]],[.s 4 4,.s 4 4]⟩,
-⟨-10,3,7,40,[[.s 5 0,.s 5 0],[.f ⟨26,55,0,0,0,0,0,0,0⟩,.f ⟨26,55,1,0,1,0,0,0,0⟩],[.f ⟨8,7,0,0,0,0,0,0,0⟩,.f ⟨8,7,1,0,1,0,0,0,0⟩],[.s 8 0,.s 8 0],[.f ⟨8,8,0,0,0,0,0,0,0⟩,.f ⟨8,8,1,0,1,0,0,0,0⟩]],[.s 8 1,.s 8 1]⟩,
-⟨-10,3,8,39,[[.f ⟨26,55,0,0,0,0,0,0,0⟩,.f ⟨26,55,1,0,1,0,0,0,0⟩],[.s 7 0,.s 7 0],[.f ⟨26,56,0,0,0,0,0,0,0⟩,.f ⟨26,56,1,0,1,0,0,0,0⟩],[.f ⟨8,8,0,0,0,0,0,0,0⟩,.f ⟨8,8,1,0,1,0,0,0,0⟩],[.f ⟨26,59,0,0,0,0,0,0,0⟩,.f ⟨26,59,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.s 11 0,.s 11 0]⟩,
-⟨-10,3,9,37,[[.s 6 0,.s 6 0],[.f ⟨26,57,0,0,0,0,0,0,0⟩,.f ⟨26,57,1,0,1,0,0,0,0⟩],[.f ⟨8,9,0,0,0,0,0,0,0⟩,.f ⟨8,9,1,0,1,0,0,0,0⟩],[.f ⟨26,58,0,0,0,0,0,0,0⟩,.f ⟨26,58,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨-10,3,10,37,[[.s 9 0,.s 9 0],[.f ⟨8,9,0,0,0,0,0,0,0⟩,.f ⟨8,9,1,0,1,0,0,0,0⟩],[.f ⟨26,58,0,0,0,0,0,0,0⟩,.f ⟨26,58,1,0,1,0,0,0,0⟩],[.f ⟨8,10,0,0,0,0,0,0,0⟩,.f ⟨8,10,1,0,1,0,0,0,0⟩],[.s 11 0,.s 11 0]],[.f ⟨8,9,0,0,0,0,0,0,3⟩,.f ⟨8,9,1,0,1,0,0,0,3⟩]⟩,
-⟨-10,3,11,38,[[.s 8 0,.s 8 0],[.f ⟨8,8,0,0,0,0,0,0,0⟩,.f ⟨8,8,1,0,1,0,0,0,0⟩],[.s 10 0,.s 10 0],[.f ⟨26,59,0,0,0,0,0,0,0⟩,.f ⟨26,59,1,0,1,0,0,0,0⟩],[.f ⟨8,11,0,0,0,0,0,0,0⟩,.f ⟨8,11,1,0,1,0,0,0,0⟩]],[.s 10 4,.s 10 4]⟩,
-⟨-7,2,0,21,[[.f ⟨26,84,0,0,0,0,0,0,0⟩,.f ⟨26,84,1,0,1,0,0,0,0⟩],[.f ⟨8,12,0,0,0,0,0,0,0⟩,.f ⟨8,12,1,0,1,0,0,0,0⟩],[.s 13 0,.s 13 0],[.f ⟨25,3,0,0,0,0,0,0,0⟩,.f ⟨26,3,1,0,0,0,0,0,0⟩],[.f ⟨25,15,0,0,0,0,0,0,0⟩,.f ⟨26,15,1,0,0,0,0,0,0⟩]],[.f ⟨8,12,0,0,0,0,0,0,0⟩,.f ⟨8,12,1,0,1,0,0,0,0⟩]⟩,
-⟨-7,2,1,22,[[.s 12 0,.s 12 0],[.f ⟨26,85,0,0,0,0,0,0,0⟩,.f ⟨26,85,1,0,1,0,0,0,0⟩],[.f ⟨8,13,0,0,0,0,0,0,0⟩,.f ⟨8,13,1,0,1,0,0,0,0⟩],[.s 14 0,.s 14 0]],[.s 12 2,.s 12 2]⟩,
-⟨-7,2,2,23,[[.s 13 0,.s 13 0],[.f ⟨26,86,0,0,0,0,0,0,0⟩,.f ⟨26,86,1,0,1,0,0,0,0⟩],[.f ⟨8,14,0,0,0,0,0,0,0⟩,.f ⟨8,14,1,0,1,0,0,0,0⟩],[.f ⟨26,88,0,0,0,0,0,0,0⟩,.f ⟨26,88,1,0,1,0,0,0,0⟩],[.s 16 0,.s 16 0]],[.s 13 3,.s 13 3]⟩,
-⟨-7,2,3,30,[[.f ⟨22,72,0,0,0,0,0,1,0⟩,.f ⟨22,72,0,0,0,1,0,2,0⟩],[.f ⟨22,96,0,0,0,0,0,1,0⟩,.f ⟨22,96,0,0,0,1,0,2,0⟩],[.f ⟨26,87,0,0,0,0,0,0,0⟩,.f ⟨26,87,1,0,1,0,0,0,0⟩],[.f ⟨8,15,0,0,0,0,0,0,0⟩,.f ⟨8,15,1,0,1,0,0,0,0⟩],[.s 17 0,.s 17 0]],[.s 17 0,.s 17 0]⟩,
-⟨-7,2,4,23,[[.s 14 0,.s 14 0],[.f ⟨8,14,0,0,0,0,0,0,0⟩,.f ⟨8,14,1,0,1,0,0,0,0⟩],[.f ⟨26,88,0,0,0,0,0,0,0⟩,.f ⟨26,88,1,0,1,0,0,0,0⟩],[.f ⟨8,16,0,0,0,0,0,0,0⟩,.f ⟨8,16,1,0,1,0,0,0,0⟩],[.s 18 0,.s 18 0],[.f ⟨8,18,0,0,0,0,0,0,0⟩,.f ⟨8,18,1,0,1,0,0,0,0⟩]],[.f ⟨8,14,0,0,0,0,0,0,3⟩,.f ⟨8,14,1,0,1,0,0,0,3⟩]⟩,
-⟨-7,2,5,29,[[.s 15 0,.s 15 0],[.f ⟨26,89,0,0,0,0,0,0,0⟩,.f ⟨26,89,1,0,1,0,0,0,0⟩],[.f ⟨8,17,0,0,0,0,0,0,0⟩,.f ⟨8,17,1,0,1,0,0,0,0⟩],[.s 19 0,.s 19 0]],[.s 19 0,.s 19 0]⟩,
-⟨-7,2,6,24,[[.f ⟨26,88,0,0,0,0,0,0,0⟩,.f ⟨26,88,1,0,1,0,0,0,0⟩],[.s 16 0,.s 16 0],[.f ⟨26,90,0,0,0,0,0,0,0⟩,.f ⟨26,90,1,0,1,0,0,0,0⟩],[.f ⟨8,18,0,0,0,0,0,0,0⟩,.f ⟨8,18,1,0,1,0,0,0,0⟩],[.s 21 0,.s 21 0]],[.s 16 4,.s 16 4]⟩,
-⟨-7,2,7,28,[[.s 17 0,.s 17 0],[.f ⟨26,91,0,0,0,0,0,0,0⟩,.f ⟨26,91,1,0,1,0,0,0,0⟩],[.f ⟨8,19,0,0,0,0,0,0,0⟩,.f ⟨8,19,1,0,1,0,0,0,0⟩],[.s 20 0,.s 20 0],[.f ⟨8,20,0,0,0,0,0,0,0⟩,.f ⟨8,20,1,0,1,0,0,0,0⟩]],[.s 20 1,.s 20 1]⟩,
-⟨-7,2,8,27,[[.f ⟨26,91,0,0,0,0,0,0,0⟩,.f ⟨26,91,1,0,1,0,0,0,0⟩],[.s 19 0,.s 19 0],[.f ⟨26,92,0,0,0,0,0,0,0⟩,.f ⟨26,92,1,0,1,0,0,0,0⟩],[.f ⟨8,20,0,0,0,0,0,0,0⟩,.f ⟨8,20,1,0,1,0,0,0,0⟩],[.f ⟨26,95,0,0,0,0,0,0,0⟩,.f ⟨26,95,1,0,1,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.s 23 0,.s 23 0]⟩,
-⟨-7,2,9,25,[[.s 18 0,.s 18 0],[.f ⟨26,93,0,0,0,0,0,0,0⟩,.f ⟨26,93,1,0,1,0,0,0,0⟩],[.f ⟨8,21,0,0,0,0,0,0,0⟩,.f ⟨8,21,1,0,1,0,0,0,0⟩],[.f ⟨26,94,0,0,0,0,0,0,0⟩,.f ⟨26,94,1,0,1,0,0,0,0⟩],[.s 22 0,.s 22 0]],[.s 18 4,.s 18 4]⟩,
-⟨-7,2,10,25,[[.s 21 0,.s 21 0],[.f ⟨8,21,0,0,0,0,0,0,0⟩,.f ⟨8,21,1,0,1,0,0,0,0⟩],[.f ⟨26,94,0,0,0,0,0,0,0⟩,.f ⟨26,94,1,0,1,0,0,0,0⟩],[.f ⟨8,22,0,0,0,0,0,0,0⟩,.f ⟨8,22,1,0,1,0,0,0,0⟩],[.s 23 0,.s 23 0]],[.f ⟨8,21,0,0,0,0,0,0,3⟩,.f ⟨8,21,1,0,1,0,0,0,3⟩]⟩,
-⟨-7,2,11,26,[[.s 20 0,.s 20 0],[.f ⟨8,20,0,0,0,0,0,0,0⟩,.f ⟨8,20,1,0,1,0,0,0,0⟩],[.s 22 0,.s 22 0],[.f ⟨26,95,0,0,0,0,0,0,0⟩,.f ⟨26,95,1,0,1,0,0,0,0⟩],[.f ⟨8,23,0,0,0,0,0,0,0⟩,.f ⟨8,23,1,0,1,0,0,0,0⟩]],[.s 22 4,.s 22 4]⟩]⟩,
-⟨1,-4,0,0,0,[(-2,-6,3),(0,4,1),(0,-4,-4)],-2,-6,3,8,0,0,0,0,4,0,0,0,
-[⟨-8,1,0,13,[[.s 36 0,.s 36 0],[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.f ⟨10,39,0,0,1,0,0,0,0⟩,.f ⟨10,39,1,0,2,0,0,0,0⟩],[.f ⟨10,3,0,0,0,0,0,0,0⟩,.f ⟨10,3,1,0,1,0,0,0,0⟩]],[.s 12 0,.s 12 0]⟩,
-⟨-8,1,1,14,[[.s 0 0,.s 0 0],[.s 37 0,.s 37 0],[.s 13 0,.s 13 0],[.s 2 0,.s 2 0]],[.s 0 2,.s 0 2]⟩,
-⟨-8,1,2,15,[[.s 1 0,.s 1 0],[.s 38 0,.s 38 0],[.s 14 0,.s 14 0],[.s 40 0,.s 40 0],[.s 4 0,.s 4 0]],[.s 1 3,.s 1 3]⟩,
-⟨-8,1,3,21,[[.f ⟨26,84,0,0,0,0,0,0,0⟩,.f ⟨26,84,0,0,0,1,0,1,0⟩],[.f ⟨24,12,0,0,0,0,0,0,0⟩,.f ⟨26,36,0,0,0,1,0,0,0⟩],[.s 39 0,.s 39 0],[.s 15 0,.s 15 0],[.s 5 0,.s 5 0]],[.s 15 2,.s 15 2]⟩,
-⟨-8,1,4,15,[[.s 2 0,.s 2 0],[.s 14 0,.s 14 0],[.s 40 0,.s 40 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 18 0,.s 18 0]],[.s 14 3,.s 14 3]⟩,
-⟨-8,1,5,20,[[.s 3 0,.s 3 0],[.s 41 0,.s 41 0],[.s 17 0,.s 17 0],[.s 7 0,.s 7 0]],[.s 17 1,.s 17 1]⟩,
-⟨-8,1,6,16,[[.s 40 0,.s 40 0],[.s 4 0,.s 4 0],[.s 42 0,.s 42 0],[.s 18 0,.s 18 0],[.s 9 0,.s 9 0]],[.s 4 4,.s 4 4]⟩,
-⟨-8,1,7,19,[[.s 5 0,.s 5 0],[.s 43 0,.s 43 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 20 0,.s 20 0]],[.s 19 1,.s 19 1]⟩,
-⟨-8,1,8,19,[[.s 43 0,.s 43 0],[.s 7 0,.s 7 0],[.s 44 0,.s 44 0],[.s 20 0,.s 20 0],[.s 47 0,.s 47 0],[.s 11 0,.s 11 0]],[.s 20 2,.s 20 2]⟩,
-⟨-8,1,9,17,[[.s 6 0,.s 6 0],[.s 45 0,.s 45 0],[.s 21 0,.s 21 0],[.s 46 0,.s 46 0],[.s 10 0,.s 10 0]],[.s 6 4,.s 6 4]⟩,
-⟨-8,1,10,17,[[.s 9 0,.s 9 0],[.s 21 0,.s 21 0],[.s 46 0,.s 46 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0]],[.s 21 3,.s 21 3]⟩,
-⟨-8,1,11,18,[[.s 8 0,.s 8 0],[.s 20 0,.s 20 0],[.s 10 0,.s 10 0],[.s 47 0,.s 47 0],[.s 23 0,.s 23 0]],[.s 10 4,.s 10 4]⟩,
-⟨-7,1,0,12,[[.s 0 0,.s 0 0],[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.f ⟨10,3,0,0,0,0,0,0,0⟩,.f ⟨10,3,1,0,1,0,0,0,0⟩],[.f ⟨10,15,0,0,0,0,0,0,0⟩,.f ⟨10,15,1,0,1,0,0,0,0⟩]],[.s 24 0,.s 24 0]⟩,
-⟨-7,1,1,13,[[.s 12 0,.s 12 0],[.s 1 0,.s 1 0],[.s 25 0,.s 25 0],[.s 14 0,.s 14 0]],[.s 12 2,.s 12 2]⟩,
-⟨-7,1,2,14,[[.s 13 0,.s 13 0],[.s 2 0,.s 2 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 16 0,.s 16 0]],[.s 13 3,.s 13 3]⟩,
-⟨-7,1,3,20,[[.f ⟨24,12,0,0,0,0,0,0,0⟩,.f ⟨26,36,0,0,0,1,0,0,0⟩],[.f ⟨8,12,0,0,0,0,0,0,0⟩,.f ⟨26,60,0,0,0,1,0,0,0⟩],[.s 3 0,.s 3 0],[.s 27 0,.s 27 0],[.s 17 0,.s 17 0]],[.s 27 2,.s 27 2]⟩,
-⟨-7,1,4,14,[[.s 14 0,.s 14 0],[.s 26 0,.s 26 0],[.s 4 0,.s 4 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 30 0,.s 30 0]],[.s 26 3,.s 26 3]⟩,
-⟨-7,1,5,19,[[.s 15 0,.s 15 0],[.s 5 0,.s 5 0],[.s 29 0,.s 29 0],[.s 19 0,.s 19 0]],[.s 29 1,.s 29 1]⟩,
-⟨-7,1,6,15,[[.s 4 0,.s 4 0],[.s 16 0,.s 16 0],[.s 6 0,.s 6 0],[.s 30 0,.s 30 0],[.s 21 0,.s 21 0]],[.s 16 4,.s 16 4]⟩,
-⟨-7,1,7,18,[[.s 17 0,.s 17 0],[.s 7 0,.s 7 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 32 0,.s 32 0]],[.s 31 1,.s 31 1]⟩,
-⟨-7,1,8,18,[[.s 7 0,.s 7 0],[.s 19 0,.s 19 0],[.s 8 0,.s 8 0],[.s 32 0,.s 32 0],[.s 11 0,.s 11 0],[.s 23 0,.s 23 0]],[.s 32 2,.s 32 2]⟩,
-⟨-7,1,9,16,[[.s 18 0,.s 18 0],[.s 9 0,.s 9 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 22 0,.s 22 0]],[.s 18 4,.s 18 4]⟩,
-⟨-7,1,10,16,[[.s 21 0,.s 21 0],[.s 33 0,.s 33 0],[.s 10 0,.s 10 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0]],[.s 33 3,.s 33 3]⟩,
-⟨-7,1,11,17,[[.s 20 0,.s 20 0],[.s 32 0,.s 32 0],[.s 22 0,.s 22 0],[.s 11 0,.s 11 0],[.s 35 0,.s 35 0]],[.s 22 4,.s 22 4]⟩,
-⟨-6,1,0,11,[[.s 12 0,.s 12 0],[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨10,15,0,0,0,0,0,0,0⟩,.f ⟨10,15,1,0,1,0,0,0,0⟩],[.f ⟨10,27,0,0,0,0,0,0,0⟩,.f ⟨10,27,1,0,1,0,0,0,0⟩]],[.s 36 0,.s 36 0]⟩,
-⟨-6,1,1,12,[[.s 24 0,.s 24 0],[.s 13 0,.s 13 0],[.s 37 0,.s 37 0],[.s 26 0,.s 26 0]],[.s 24 2,.s 24 2]⟩,
-⟨-6,1,2,13,[[.s 25 0,.s 25 0],[.s 14 0,.s 14 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 28 0,.s 28 0]],[.s 25 3,.s 25 3]⟩,
-⟨-6,1,3,19,[[.f ⟨8,12,0,0,0,0,0,0,0⟩,.f ⟨26,60,0,0,0,1,0,0,0⟩],[.f ⟨21,0,0,0,0,0,0,0,0⟩,.f ⟨26,72,0,0,0,1,0,0,0⟩],[.s 15 0,.s 15 0],[.s 39 0,.s 39 0],[.s 29 0,.s 29 0]],[.s 39 2,.s 39 2]⟩,
-⟨-6,1,4,13,[[.s 26 0,.s 26 0],[.s 38 0,.s 38 0],[.s 16 0,.s 16 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.s 42 0,.s 42 0]],[.s 38 3,.s 38 3]⟩,
-⟨-6,1,5,18,[[.s 27 0,.s 27 0],[.s 17 0,.s 17 0],[.s 41 0,.s 41 0],[.s 31 0,.s 31 0]],[.s 41 1,.s 41 1]⟩,
-⟨-6,1,6,14,[[.s 16 0,.s 16 0],[.s 28 0,.s 28 0],[.s 18 0,.s 18 0],[.s 42 0,.s 42 0],[.s 33 0,.s 33 0]],[.s 28 4,.s 28 4]⟩,
-⟨-6,1,7,17,[[.s 29 0,.s 29 0],[.s 19 0,.s 19 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.s 44 0,.s 44 0]],[.s 43 1,.s 43 1]⟩,
-⟨-6,1,8,17,[[.s 19 0,.s 19 0],[.s 31 0,.s 31 0],[.s 20 0,.s 20 0],[.s 44 0,.s 44 0],[.s 23 0,.s 23 0],[.s 35 0,.s 35 0]],[.s 44 2,.s 44 2]⟩,
-⟨-6,1,9,15,[[.s 30 0,.s 30 0],[.s 21 0,.s 21 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 34 0,.s 34 0]],[.s 30 4,.s 30 4]⟩,
-⟨-6,1,10,15,[[.s 33 0,.s 33 0],[.s 45 0,.s 45 0],[.s 22 0,.s 22 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0]],[.s 45 3,.s 45 3]⟩,
-⟨-6,1,11,16,[[.s 32 0,.s 32 0],[.s 44 0,.s 44 0],[.s 34 0,.s 34 0],[.s 23 0,.s 23 0],[.s 47 0,.s 47 0]],[.s 34 4,.s 34 4]⟩,
-⟨-5,1,0,10,[[.s 24 0,.s 24 0],[.f ⟨23,0,0,0,0,0,0,0,0⟩,.s 0 0],[.s 37 0,.s 37 0],[.f ⟨10,27,0,0,0,0,0,0,0⟩,.f ⟨10,27,1,0,1,0,0,0,0⟩],[.f ⟨10,39,0,0,0,0,0,0,0⟩,.f ⟨10,39,1,0,1,0,0,0,0⟩]],[.f ⟨23,0,0,0,0,0,0,0,0⟩,.s 0 0]⟩,
-⟨-5,1,1,11,[[.s 36 0,.s 36 0],[.s 25 0,.s 25 0],[.f ⟨23,1,0,0,0,0,0,0,0⟩,.s 1 0],[.s 38 0,.s 38 0]],[.s 36 2,.s 36 2]⟩,
-⟨-5,1,2,12,[[.s 37 0,.s 37 0],[.s 26 0,.s 26 0],[.f ⟨23,2,0,0,0,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0],[.s 40 0,.s 40 0]],[.s 37 3,.s 37 3]⟩,
-⟨-5,1,3,18,[[.f ⟨21,0,0,0,0,0,0,0,0⟩,.f ⟨26,72,0,0,0,1,0,0,0⟩],[.f ⟨22,0,0,0,0,0,0,0,0⟩,.f ⟨26,84,0,0,0,1,0,0,0⟩],[.s 27 0,.s 27 0],[.f ⟨23,3,0,0,0,0,0,0,0⟩,.s 3 0],[.s 41 0,.s 41 0]],[.s 41 0,.s 3 2]⟩,
-⟨-5,1,4,12,[[.s 38 0,.s 38 0],[.f ⟨23,2,0,0,0,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0],[.f ⟨23,4,0,0,0,0,0,0,0⟩,.s 4 0],[.s 42 0,.s 42 0],[.f ⟨23,6,0,0,0,0,0,0,0⟩,.s 6 0]],[.f ⟨23,2,0,0,0,0,0,0,3⟩,.s 2 3]⟩,
-⟨-5,1,5,17,[[.s 39 0,.s 39 0],[.s 29 0,.s 29 0],[.f ⟨23,5,0,0,0,0,0,0,0⟩,.s 5 0],[.s 43 0,.s 43 0]],[.s 43 0,.s 5 1]⟩,
-⟨-5,1,6,13,[[.s 28 0,.s 28 0],[.s 40 0,.s 40 0],[.s 30 0,.s 30 0],[.f ⟨23,6,0,0,0,0,0,0,0⟩,.s 6 0],[.s 45 0,.s 45 0]],[.s 40 4,.s 40 4]⟩,
-⟨-5,1,7,16,[[.s 41 0,.s 41 0],[.s 31 0,.s 31 0],[.f ⟨23,7,0,0,0,0,0,0,0⟩,.s 7 0],[.s 44 0,.s 44 0],[.f ⟨23,8,0,0,0,0,0,0,0⟩,.s 8 0]],[.f ⟨23,8,0,0,0,0,0,0,0⟩,.s 7 1]⟩,
-⟨-5,1,8,16,[[.s 31 0,.s 31 0],[.s 43 0,.s 43 0],[.s 32 0,.s 32 0],[.f ⟨23,8,0,0,0,0,0,0,0⟩,.s 8 0],[.s 35 0,.s 35 0],[.s 47 0,.s 47 0]],[.f ⟨23,8,0,0,0,0,0,0,2⟩,.s 8 2]⟩,
-⟨-5,1,9,14,[[.s 42 0,.s 42 0],[.s 33 0,.s 33 0],[.f ⟨23,9,0,0,0,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0],[.s 46 0,.s 46 0]],[.s 42 4,.s 42 4]⟩,
-⟨-5,1,10,14,[[.s 45 0,.s 45 0],[.f ⟨23,9,0,0,0,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0],[.f ⟨23,10,0,0,0,0,0,0,0⟩,.s 10 0],[.s 47 0,.s 47 0]],[.f ⟨23,9,0,0,0,0,0,0,3⟩,.s 9 3]⟩,
-⟨-5,1,11,15,[[.s 44 0,.s 44 0],[.f ⟨23,8,0,0,0,0,0,0,0⟩,.s 8 0],[.s 46 0,.s 46 0],[.s 35 0,.s 35 0],[.f ⟨23,11,0,0,0,0,0,0,0⟩,.s 11 0]],[.s 46 4,.s 46 4]⟩]⟩,
-⟨2,-6,2,-4,0,[(0,4,5),(-2,-6,3)],0,4,5,8,-2,-6,3,8,24,4,1,6,
-[⟨-14,3,0,37,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0]],[.s 12 0,.s 12 0,.s 12 0,.s 12 0]⟩,
-⟨-14,3,1,38,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.s 0 2,.s 0 2,.s 0 2,.s 0 2]⟩,
-⟨-14,3,2,39,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.s 1 3,.s 1 3,.s 1 3,.s 1 3]⟩,
-⟨-14,3,3,45,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.f ⟨24,12,0,0,1,0,0,0,0⟩,.f ⟨24,12,1,0,2,0,0,0,0⟩,.s 36 0,.s 36 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.s 15 2,.s 15 2,.s 15 2,.s 15 2]⟩,
-⟨-14,3,4,39,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0]],[.s 14 3,.s 14 3,.s 14 3,.s 14 3]⟩,
-⟨-14,3,5,44,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 17 1,.s 17 1,.s 17 1,.s 17 1]⟩,
-⟨-14,3,6,40,[[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.s 4 4,.s 4 4,.s 4 4,.s 4 4]⟩,
-⟨-14,3,7,43,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0]],[.s 19 1,.s 19 1,.s 19 1,.s 19 1]⟩,
-⟨-14,3,8,43,[[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 20 2,.s 20 2,.s 20 2,.s 20 2]⟩,
-⟨-14,3,9,41,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.s 6 4,.s 6 4,.s 6 4,.s 6 4]⟩,
-⟨-14,3,10,41,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 21 3,.s 21 3,.s 21 3,.s 21 3]⟩,
-⟨-14,3,11,42,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 10 4,.s 10 4,.s 10 4,.s 10 4]⟩,
-⟨-13,3,0,36,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0]],[.s 24 0,.s 24 0,.s 24 0,.s 24 0]⟩,
-⟨-13,3,1,37,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 12 2,.s 12 2,.s 12 2,.s 12 2]⟩,
-⟨-13,3,2,38,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 13 3,.s 13 3,.s 13 3,.s 13 3]⟩,
-⟨-13,3,3,44,[[.f ⟨24,12,0,0,1,0,0,0,0⟩,.f ⟨24,12,1,0,2,0,0,0,0⟩,.s 36 0,.s 36 0],[.f ⟨8,12,0,0,1,0,0,0,0⟩,.f ⟨8,12,1,0,2,0,0,0,0⟩,.s 60 0,.s 60 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.s 27 2,.s 27 2,.s 27 2,.s 27 2]⟩,
-⟨-13,3,4,38,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0]],[.s 26 3,.s 26 3,.s 26 3,.s 26 3]⟩,
-⟨-13,3,5,43,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 29 1,.s 29 1,.s 29 1,.s 29 1]⟩,
-⟨-13,3,6,39,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 16 4,.s 16 4,.s 16 4,.s 16 4]⟩,
-⟨-13,3,7,42,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0]],[.s 31 1,.s 31 1,.s 31 1,.s 31 1]⟩,
-⟨-13,3,8,42,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 32 2,.s 32 2,.s 32 2,.s 32 2]⟩,
-⟨-13,3,9,40,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 18 4,.s 18 4,.s 18 4,.s 18 4]⟩,
-⟨-13,3,10,40,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 33 3,.s 33 3,.s 33 3,.s 33 3]⟩,
-⟨-13,3,11,41,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 22 4,.s 22 4,.s 22 4,.s 22 4]⟩,
-⟨-12,3,0,35,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0]],[.s 48 0,.s 48 0,.s 48 0,.s 48 0]⟩,
-⟨-12,3,1,36,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 24 2,.s 24 2,.s 24 2,.s 24 2]⟩,
-⟨-12,3,2,37,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 25 3,.s 25 3,.s 25 3,.s 25 3]⟩,
-⟨-12,3,3,43,[[.f ⟨8,12,0,0,1,0,0,0,0⟩,.f ⟨8,12,1,0,2,0,0,0,0⟩,.s 60 0,.s 60 0],[.f ⟨21,0,0,0,1,0,0,0,0⟩,.f ⟨21,0,1,0,2,0,0,0,0⟩,.s 72 0,.s 72 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.s 51 2,.s 51 2,.s 51 2,.s 51 2]⟩,
-⟨-12,3,4,37,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0]],[.s 50 3,.s 50 3,.s 50 3,.s 50 3]⟩,
-⟨-12,3,5,42,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 53 1,.s 53 1,.s 53 1,.s 53 1]⟩,
-⟨-12,3,6,38,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 28 4,.s 28 4,.s 28 4,.s 28 4]⟩,
-⟨-12,3,7,41,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0]],[.s 55 1,.s 55 1,.s 55 1,.s 55 1]⟩,
-⟨-12,3,8,41,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 56 2,.s 56 2,.s 56 2,.s 56 2]⟩,
-⟨-12,3,9,39,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 30 4,.s 30 4,.s 30 4,.s 30 4]⟩,
-⟨-12,3,10,39,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 57 3,.s 57 3,.s 57 3,.s 57 3]⟩,
-⟨-12,3,11,40,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.s 34 4,.s 34 4,.s 34 4,.s 34 4]⟩,
-⟨-11,2,0,25,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.f ⟨25,3,0,0,1,0,0,0,0⟩,.s 3 0,.f ⟨25,3,0,1,2,0,0,0,0⟩,.s 3 0],[.f ⟨25,15,0,0,1,0,0,0,0⟩,.s 15 0,.f ⟨25,15,0,1,2,0,0,0,0⟩,.s 15 0]],[.s 60 0,.s 60 0,.s 60 0,.s 60 0]⟩,
-⟨-11,2,1,26,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 36 2,.s 36 2,.s 36 2,.s 36 2]⟩,
-⟨-11,2,2,27,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 37 3,.s 37 3,.s 37 3,.s 37 3]⟩,
-⟨-11,2,3,33,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.f ⟨24,0,0,0,0,0,0,0,0⟩,.f ⟨24,0,1,0,1,0,0,0,0⟩,.s 0 0,.s 0 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.s 63 2,.s 63 2,.s 63 2,.s 63 2]⟩,
-⟨-11,2,4,27,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0]],[.s 62 3,.s 62 3,.s 62 3,.s 62 3]⟩,
-⟨-11,2,5,32,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 65 1,.s 65 1,.s 65 1,.s 65 1]⟩,
-⟨-11,2,6,28,[[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.s 40 4,.s 40 4,.s 40 4,.s 40 4]⟩,
-⟨-11,2,7,31,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0]],[.s 67 1,.s 67 1,.s 67 1,.s 67 1]⟩,
-⟨-11,2,8,31,[[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 68 2,.s 68 2,.s 68 2,.s 68 2]⟩,
-⟨-11,2,9,29,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.s 42 4,.s 42 4,.s 42 4,.s 42 4]⟩,
-⟨-11,2,10,29,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 69 3,.s 69 3,.s 69 3,.s 69 3]⟩,
-⟨-11,2,11,30,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 46 4,.s 46 4,.s 46 4,.s 46 4]⟩,
-⟨-11,3,0,34,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.f ⟨24,0,0,0,0,0,0,0,0⟩,.f ⟨24,0,1,0,1,0,0,0,0⟩,.s 0 0,.s 0 0],[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0]],[.f ⟨24,0,0,0,0,0,0,0,0⟩,.f ⟨24,0,1,0,1,0,0,0,0⟩,.s 0 0,.s 0 0]⟩,
-⟨-11,3,1,35,[[.s 48 0,.s 48 0,.s 48 0,.s 48 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨24,1,0,0,0,0,0,0,0⟩,.f ⟨24,1,1,0,1,0,0,0,0⟩,.s 1 0,.s 1 0],[.s 50 0,.s 50 0,.s 50 0,.s 50 0]],[.s 48 2,.s 48 2,.s 48 2,.s 48 2]⟩,
-⟨-11,3,2,36,[[.s 49 0,.s 49 0,.s 49 0,.s 49 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.f ⟨24,2,0,0,0,0,0,0,0⟩,.f ⟨24,2,1,0,1,0,0,0,0⟩,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0]],[.s 49 3,.s 49 3,.s 49 3,.s 49 3]⟩,
-⟨-11,3,3,42,[[.f ⟨21,0,0,0,1,0,0,0,0⟩,.f ⟨21,0,1,0,2,0,0,0,0⟩,.s 72 0,.s 72 0],[.f ⟨22,0,0,0,0,0,0,1,0⟩,.f ⟨22,0,0,0,0,1,0,2,0⟩,.s 84 0,.s 84 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.f ⟨24,3,0,0,0,0,0,0,0⟩,.f ⟨24,3,1,0,1,0,0,0,0⟩,.s 3 0,.s 3 0],[.s 53 0,.s 53 0,.s 53 0,.s 53 0]],[.s 53 0,.s 53 0,.s 3 2,.s 3 2]⟩,
-⟨-11,3,4,36,[[.s 50 0,.s 50 0,.s 50 0,.s 50 0],[.f ⟨24,2,0,0,0,0,0,0,0⟩,.f ⟨24,2,1,0,1,0,0,0,0⟩,.s 2 0,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.f ⟨24,4,0,0,0,0,0,0,0⟩,.f ⟨24,4,1,0,1,0,0,0,0⟩,.s 4 0,.s 4 0],[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.f ⟨24,6,0,0,0,0,0,0,0⟩,.f ⟨24,6,1,0,1,0,0,0,0⟩,.s 6 0,.s 6 0]],[.f ⟨24,2,0,0,0,0,0,0,3⟩,.f ⟨24,2,1,0,1,0,0,0,3⟩,.s 2 3,.s 2 3]⟩,
-⟨-11,3,5,41,[[.s 51 0,.s 51 0,.s 51 0,.s 51 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.f ⟨24,5,0,0,0,0,0,0,0⟩,.f ⟨24,5,1,0,1,0,0,0,0⟩,.s 5 0,.s 5 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0]],[.s 55 0,.s 55 0,.s 5 1,.s 5 1]⟩,
-⟨-11,3,6,37,[[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 52 0,.s 52 0,.s 52 0,.s 52 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.f ⟨24,6,0,0,0,0,0,0,0⟩,.f ⟨24,6,1,0,1,0,0,0,0⟩,.s 6 0,.s 6 0],[.s 57 0,.s 57 0,.s 57 0,.s 57 0]],[.s 52 4,.s 52 4,.s 52 4,.s 52 4]⟩,
-⟨-11,3,7,40,[[.s 53 0,.s 53 0,.s 53 0,.s 53 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.f ⟨24,7,0,0,0,0,0,0,0⟩,.f ⟨24,7,1,0,1,0,0,0,0⟩,.s 7 0,.s 7 0],[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.f ⟨24,8,0,0,0,0,0,0,0⟩,.f ⟨24,8,1,0,1,0,0,0,0⟩,.s 8 0,.s 8 0]],[.f ⟨24,8,0,0,0,0,0,0,0⟩,.f ⟨24,8,1,0,1,0,0,0,0⟩,.s 7 1,.s 7 1]⟩,
-⟨-11,3,8,40,[[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 55 0,.s 55 0,.s 55 0,.s 55 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.f ⟨24,8,0,0,0,0,0,0,0⟩,.f ⟨24,8,1,0,1,0,0,0,0⟩,.s 8 0,.s 8 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.f ⟨24,8,0,0,0,0,0,0,2⟩,.f ⟨24,8,1,0,1,0,0,0,2⟩,.s 8 2,.s 8 2]⟩,
-⟨-11,3,9,38,[[.s 54 0,.s 54 0,.s 54 0,.s 54 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.f ⟨24,9,0,0,0,0,0,0,0⟩,.f ⟨24,9,1,0,1,0,0,0,0⟩,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0]],[.s 54 4,.s 54 4,.s 54 4,.s 54 4]⟩,
-⟨-11,3,10,38,[[.s 57 0,.s 57 0,.s 57 0,.s 57 0],[.f ⟨24,9,0,0,0,0,0,0,0⟩,.f ⟨24,9,1,0,1,0,0,0,0⟩,.s 9 0,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.f ⟨24,10,0,0,0,0,0,0,0⟩,.f ⟨24,10,1,0,1,0,0,0,0⟩,.s 10 0,.s 10 0],[.s 59 0,.s 59 0,.s 59 0,.s 59 0]],[.f ⟨24,9,0,0,0,0,0,0,3⟩,.f ⟨24,9,1,0,1,0,0,0,3⟩,.s 9 3,.s 9 3]⟩,
-⟨-11,3,11,39,[[.s 56 0,.s 56 0,.s 56 0,.s 56 0],[.f ⟨24,8,0,0,0,0,0,0,0⟩,.f ⟨24,8,1,0,1,0,0,0,0⟩,.s 8 0,.s 8 0],[.s 58 0,.s 58 0,.s 58 0,.s 58 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.f ⟨24,11,0,0,0,0,0,0,0⟩,.f ⟨24,11,1,0,1,0,0,0,0⟩,.s 11 0,.s 11 0]],[.s 58 4,.s 58 4,.s 58 4,.s 58 4]⟩,
-⟨-10,2,0,24,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.f ⟨25,15,0,0,1,0,0,0,0⟩,.s 15 0,.f ⟨25,15,0,1,2,0,0,0,0⟩,.s 15 0],[.f ⟨25,27,0,0,1,0,0,0,0⟩,.s 27 0,.f ⟨25,27,0,1,2,0,0,0,0⟩,.s 27 0]],[.s 72 0,.s 72 0,.s 72 0,.s 72 0]⟩,
-⟨-10,2,1,25,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0]],[.s 60 2,.s 60 2,.s 60 2,.s 60 2]⟩,
-⟨-10,2,2,26,[[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0]],[.s 61 3,.s 61 3,.s 61 3,.s 61 3]⟩,
-⟨-10,2,3,32,[[.f ⟨24,0,0,0,0,0,0,0,0⟩,.f ⟨24,0,1,0,1,0,0,0,0⟩,.s 0 0,.s 0 0],[.f ⟨8,0,0,0,0,0,0,0,0⟩,.f ⟨8,0,1,0,1,0,0,0,0⟩,.s 12 0,.s 12 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0]],[.s 75 2,.s 75 2,.s 75 2,.s 75 2]⟩,
-⟨-10,2,4,26,[[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0]],[.s 74 3,.s 74 3,.s 74 3,.s 74 3]⟩,
-⟨-10,2,5,31,[[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0]],[.s 77 1,.s 77 1,.s 77 1,.s 77 1]⟩,
-⟨-10,2,6,27,[[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0]],[.s 64 4,.s 64 4,.s 64 4,.s 64 4]⟩,
-⟨-10,2,7,30,[[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0]],[.s 79 1,.s 79 1,.s 79 1,.s 79 1]⟩,
-⟨-10,2,8,30,[[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 80 2,.s 80 2,.s 80 2,.s 80 2]⟩,
-⟨-10,2,9,28,[[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0]],[.s 66 4,.s 66 4,.s 66 4,.s 66 4]⟩,
-⟨-10,2,10,28,[[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0]],[.s 81 3,.s 81 3,.s 81 3,.s 81 3]⟩,
-⟨-10,2,11,29,[[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.s 70 4,.s 70 4,.s 70 4,.s 70 4]⟩,
-⟨-9,2,0,23,[[.s 60 0,.s 60 0,.s 60 0,.s 60 0],[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.f ⟨25,27,0,0,1,0,0,0,0⟩,.s 27 0,.f ⟨25,27,0,1,2,0,0,0,0⟩,.s 27 0],[.f ⟨25,39,0,0,1,0,0,0,0⟩,.s 51 0,.f ⟨25,39,0,1,2,0,0,0,0⟩,.s 51 0]],[.s 84 0,.s 84 0,.s 84 0,.s 84 0]⟩,
-⟨-9,2,1,24,[[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.s 61 0,.s 61 0,.s 61 0,.s 61 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0]],[.s 72 2,.s 72 2,.s 72 2,.s 72 2]⟩,
-⟨-9,2,2,25,[[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.s 62 0,.s 62 0,.s 62 0,.s 62 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0]],[.s 73 3,.s 73 3,.s 73 3,.s 73 3]⟩,
-⟨-9,2,3,31,[[.f ⟨8,0,0,0,0,0,0,0,0⟩,.f ⟨8,0,1,0,1,0,0,0,0⟩,.s 12 0,.s 12 0],[.f ⟨21,12,0,0,1,0,0,0,0⟩,.f ⟨21,12,1,0,2,0,0,0,0⟩,.s 24 0,.s 24 0],[.s 63 0,.s 63 0,.s 63 0,.s 63 0],[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0]],[.s 87 2,.s 87 2,.s 87 2,.s 87 2]⟩,
-⟨-9,2,4,25,[[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0]],[.s 86 3,.s 86 3,.s 86 3,.s 86 3]⟩,
-⟨-9,2,5,30,[[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.s 65 0,.s 65 0,.s 65 0,.s 65 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0]],[.s 89 1,.s 89 1,.s 89 1,.s 89 1]⟩,
-⟨-9,2,6,26,[[.s 64 0,.s 64 0,.s 64 0,.s 64 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 66 0,.s 66 0,.s 66 0,.s 66 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0]],[.s 76 4,.s 76 4,.s 76 4,.s 76 4]⟩,
-⟨-9,2,7,29,[[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0]],[.s 91 1,.s 91 1,.s 91 1,.s 91 1]⟩,
-⟨-9,2,8,29,[[.s 67 0,.s 67 0,.s 67 0,.s 67 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 68 0,.s 68 0,.s 68 0,.s 68 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.s 92 2,.s 92 2,.s 92 2,.s 92 2]⟩,
-⟨-9,2,9,27,[[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.s 69 0,.s 69 0,.s 69 0,.s 69 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0]],[.s 78 4,.s 78 4,.s 78 4,.s 78 4]⟩,
-⟨-9,2,10,27,[[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.s 70 0,.s 70 0,.s 70 0,.s 70 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0]],[.s 93 3,.s 93 3,.s 93 3,.s 93 3]⟩,
-⟨-9,2,11,28,[[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 71 0,.s 71 0,.s 71 0,.s 71 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.s 82 4,.s 82 4,.s 82 4,.s 82 4]⟩,
-⟨-8,2,0,22,[[.s 72 0,.s 72 0,.s 72 0,.s 72 0],[.f ⟨24,12,0,0,0,0,0,0,0⟩,.f ⟨24,12,1,0,1,0,0,0,0⟩,.s 36 0,.s 36 0],[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.f ⟨25,39,0,0,1,0,0,0,0⟩,.s 51 0,.f ⟨25,39,0,1,2,0,0,0,0⟩,.s 51 0],[.f ⟨25,3,0,0,0,0,0,0,0⟩,.s 3 0,.f ⟨25,3,0,1,1,0,0,0,0⟩,.s 3 0]],[.f ⟨24,12,0,0,0,0,0,0,0⟩,.f ⟨24,12,1,0,1,0,0,0,0⟩,.s 36 0,.s 36 0]⟩,
-⟨-8,2,1,23,[[.s 84 0,.s 84 0,.s 84 0,.s 84 0],[.s 73 0,.s 73 0,.s 73 0,.s 73 0],[.f ⟨24,13,0,0,0,0,0,0,0⟩,.f ⟨24,13,1,0,1,0,0,0,0⟩,.s 37 0,.s 37 0],[.s 86 0,.s 86 0,.s 86 0,.s 86 0]],[.s 84 2,.s 84 2,.s 84 2,.s 84 2]⟩,
-⟨-8,2,2,24,[[.s 85 0,.s 85 0,.s 85 0,.s 85 0],[.s 74 0,.s 74 0,.s 74 0,.s 74 0],[.f ⟨24,14,0,0,0,0,0,0,0⟩,.f ⟨24,14,1,0,1,0,0,0,0⟩,.s 38 0,.s 38 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0]],[.s 85 3,.s 85 3,.s 85 3,.s 85 3]⟩,
-⟨-8,2,3,30,[[.f ⟨21,12,0,0,1,0,0,0,0⟩,.f ⟨21,12,1,0,2,0,0,0,0⟩,.s 24 0,.s 24 0],[.f ⟨22,72,0,0,0,0,0,1,0⟩,.f ⟨22,72,0,0,0,1,0,2,0⟩,.s 48 0,.s 48 0],[.s 75 0,.s 75 0,.s 75 0,.s 75 0],[.f ⟨24,15,0,0,0,0,0,0,0⟩,.f ⟨24,15,1,0,1,0,0,0,0⟩,.s 39 0,.s 39 0],[.s 89 0,.s 89 0,.s 89 0,.s 89 0]],[.s 89 0,.s 89 0,.s 39 2,.s 39 2]⟩,
-⟨-8,2,4,24,[[.s 86 0,.s 86 0,.s 86 0,.s 86 0],[.f ⟨24,14,0,0,0,0,0,0,0⟩,.f ⟨24,14,1,0,1,0,0,0,0⟩,.s 38 0,.s 38 0],[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.f ⟨24,16,0,0,0,0,0,0,0⟩,.f ⟨24,16,1,0,1,0,0,0,0⟩,.s 40 0,.s 40 0],[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.f ⟨24,18,0,0,0,0,0,0,0⟩,.f ⟨24,18,1,0,1,0,0,0,0⟩,.s 42 0,.s 42 0]],[.f ⟨24,14,0,0,0,0,0,0,3⟩,.f ⟨24,14,1,0,1,0,0,0,3⟩,.s 38 3,.s 38 3]⟩,
-⟨-8,2,5,29,[[.s 87 0,.s 87 0,.s 87 0,.s 87 0],[.s 77 0,.s 77 0,.s 77 0,.s 77 0],[.f ⟨24,17,0,0,0,0,0,0,0⟩,.f ⟨24,17,1,0,1,0,0,0,0⟩,.s 41 0,.s 41 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0]],[.s 91 0,.s 91 0,.s 41 1,.s 41 1]⟩,
-⟨-8,2,6,25,[[.s 76 0,.s 76 0,.s 76 0,.s 76 0],[.s 88 0,.s 88 0,.s 88 0,.s 88 0],[.s 78 0,.s 78 0,.s 78 0,.s 78 0],[.f ⟨24,18,0,0,0,0,0,0,0⟩,.f ⟨24,18,1,0,1,0,0,0,0⟩,.s 42 0,.s 42 0],[.s 93 0,.s 93 0,.s 93 0,.s 93 0]],[.s 88 4,.s 88 4,.s 88 4,.s 88 4]⟩,
-⟨-8,2,7,28,[[.s 89 0,.s 89 0,.s 89 0,.s 89 0],[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.f ⟨24,19,0,0,0,0,0,0,0⟩,.f ⟨24,19,1,0,1,0,0,0,0⟩,.s 43 0,.s 43 0],[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.f ⟨24,20,0,0,0,0,0,0,0⟩,.f ⟨24,20,1,0,1,0,0,0,0⟩,.s 44 0,.s 44 0]],[.f ⟨24,20,0,0,0,0,0,0,0⟩,.f ⟨24,20,1,0,1,0,0,0,0⟩,.s 43 1,.s 43 1]⟩,
-⟨-8,2,8,28,[[.s 79 0,.s 79 0,.s 79 0,.s 79 0],[.s 91 0,.s 91 0,.s 91 0,.s 91 0],[.s 80 0,.s 80 0,.s 80 0,.s 80 0],[.f ⟨24,20,0,0,0,0,0,0,0⟩,.f ⟨24,20,1,0,1,0,0,0,0⟩,.s 44 0,.s 44 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.f ⟨24,20,0,0,0,0,0,0,2⟩,.f ⟨24,20,1,0,1,0,0,0,2⟩,.s 44 2,.s 44 2]⟩,
-⟨-8,2,9,26,[[.s 90 0,.s 90 0,.s 90 0,.s 90 0],[.s 81 0,.s 81 0,.s 81 0,.s 81 0],[.f ⟨24,21,0,0,0,0,0,0,0⟩,.f ⟨24,21,1,0,1,0,0,0,0⟩,.s 45 0,.s 45 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0]],[.s 90 4,.s 90 4,.s 90 4,.s 90 4]⟩,
-⟨-8,2,10,26,[[.s 93 0,.s 93 0,.s 93 0,.s 93 0],[.f ⟨24,21,0,0,0,0,0,0,0⟩,.f ⟨24,21,1,0,1,0,0,0,0⟩,.s 45 0,.s 45 0],[.s 82 0,.s 82 0,.s 82 0,.s 82 0],[.f ⟨24,22,0,0,0,0,0,0,0⟩,.f ⟨24,22,1,0,1,0,0,0,0⟩,.s 46 0,.s 46 0],[.s 95 0,.s 95 0,.s 95 0,.s 95 0]],[.f ⟨24,21,0,0,0,0,0,0,3⟩,.f ⟨24,21,1,0,1,0,0,0,3⟩,.s 45 3,.s 45 3]⟩,
-⟨-8,2,11,27,[[.s 92 0,.s 92 0,.s 92 0,.s 92 0],[.f ⟨24,20,0,0,0,0,0,0,0⟩,.f ⟨24,20,1,0,1,0,0,0,0⟩,.s 44 0,.s 44 0],[.s 94 0,.s 94 0,.s 94 0,.s 94 0],[.s 83 0,.s 83 0,.s 83 0,.s 83 0],[.f ⟨24,23,0,0,0,0,0,0,0⟩,.f ⟨24,23,1,0,1,0,0,0,0⟩,.s 47 0,.s 47 0]],[.s 94 4,.s 94 4,.s 94 4,.s 94 4]⟩]⟩,
-⟨2,-4,0,-3,-1,[(-1,3,1),(0,-4,1)],-1,3,1,4,0,-4,1,4,4,12,3,1,
-[⟨-7,-1,0,20,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0]],[.s 12 0,.s 12 0,.s 12 0,.s 12 0]⟩,
-⟨-7,-1,1,19,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0]],[.s 13 1,.s 13 1,.s 13 1,.s 13 1]⟩,
-⟨-7,-1,2,18,[[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0]],[.s 14 1,.s 14 1,.s 14 1,.s 14 1]⟩,
-⟨-7,-1,3,11,[[.f ⟨10,12,0,0,0,0,0,0,0⟩,.f ⟨10,12,1,0,1,0,0,0,0⟩,.s 12 0,.s 12 0],[.f ⟨10,24,0,0,0,0,0,0,0⟩,.f ⟨10,24,1,0,1,0,0,0,0⟩,.s 24 0,.s 24 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0]],[.f ⟨10,24,0,0,0,0,0,0,3⟩,.f ⟨10,24,1,0,1,0,0,0,3⟩,.s 24 3,.s 24 3]⟩,
-⟨-7,-1,4,17,[[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0]],[.s 16 2,.s 16 2,.s 16 2,.s 16 2]⟩,
-⟨-7,-1,5,12,[[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0]],[.s 3 4,.s 3 4,.s 3 4,.s 3 4]⟩,
-⟨-7,-1,6,17,[[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0]],[.s 18 2,.s 18 2,.s 18 2,.s 18 2]⟩,
-⟨-7,-1,7,13,[[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0]],[.s 5 3,.s 5 3,.s 5 3,.s 5 3]⟩,
-⟨-7,-1,8,14,[[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 7 3,.s 7 3,.s 7 3,.s 7 3]⟩,
-⟨-7,-1,9,16,[[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0]],[.s 21 1,.s 21 1,.s 21 1,.s 21 1]⟩,
-⟨-7,-1,10,15,[[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0]],[.s 22 2,.s 22 2,.s 22 2,.s 22 2]⟩,
-⟨-7,-1,11,14,[[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 20 4,.s 20 4,.s 20 4,.s 20 4]⟩,
-⟨-6,-1,0,19,[[.s 0 0,.s 0 0,.s 0 0,.s 0 0],[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.f ⟨1,3,0,0,1,0,0,0,0⟩,.s 3 0,.f ⟨1,3,0,1,2,0,0,0,0⟩,.s 3 0]],[.s 24 0,.s 24 0,.s 24 0,.s 24 0]⟩,
-⟨-6,-1,1,18,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 1 0,.s 1 0,.s 1 0,.s 1 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0]],[.s 25 1,.s 25 1,.s 25 1,.s 25 1]⟩,
-⟨-6,-1,2,17,[[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 2 0,.s 2 0,.s 2 0,.s 2 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0]],[.s 26 1,.s 26 1,.s 26 1,.s 26 1]⟩,
-⟨-6,-1,3,10,[[.f ⟨10,24,0,0,0,0,0,0,0⟩,.f ⟨10,24,1,0,1,0,0,0,0⟩,.s 24 0,.s 24 0],[.f ⟨10,36,0,0,0,0,0,0,0⟩,.f ⟨10,36,1,0,1,0,0,0,0⟩,.s 36 0,.s 36 0],[.s 3 0,.s 3 0,.s 3 0,.s 3 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0]],[.f ⟨10,36,0,0,0,0,0,0,3⟩,.f ⟨10,36,1,0,1,0,0,0,3⟩,.s 36 3,.s 36 3]⟩,
-⟨-6,-1,4,16,[[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0]],[.s 28 2,.s 28 2,.s 28 2,.s 28 2]⟩,
-⟨-6,-1,5,11,[[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 5 0,.s 5 0,.s 5 0,.s 5 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0]],[.s 15 4,.s 15 4,.s 15 4,.s 15 4]⟩,
-⟨-6,-1,6,16,[[.s 4 0,.s 4 0,.s 4 0,.s 4 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 6 0,.s 6 0,.s 6 0,.s 6 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0]],[.s 30 2,.s 30 2,.s 30 2,.s 30 2]⟩,
-⟨-6,-1,7,12,[[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0]],[.s 17 3,.s 17 3,.s 17 3,.s 17 3]⟩,
-⟨-6,-1,8,13,[[.s 7 0,.s 7 0,.s 7 0,.s 7 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 8 0,.s 8 0,.s 8 0,.s 8 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 19 3,.s 19 3,.s 19 3,.s 19 3]⟩,
-⟨-6,-1,9,15,[[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 9 0,.s 9 0,.s 9 0,.s 9 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0]],[.s 33 1,.s 33 1,.s 33 1,.s 33 1]⟩,
-⟨-6,-1,10,14,[[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 10 0,.s 10 0,.s 10 0,.s 10 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0]],[.s 34 2,.s 34 2,.s 34 2,.s 34 2]⟩,
-⟨-6,-1,11,13,[[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 11 0,.s 11 0,.s 11 0,.s 11 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 32 4,.s 32 4,.s 32 4,.s 32 4]⟩,
-⟨-5,-1,0,18,[[.s 12 0,.s 12 0,.s 12 0,.s 12 0],[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨1,3,0,0,1,0,0,0,0⟩,.s 3 0,.f ⟨1,3,0,1,2,0,0,0,0⟩,.s 3 0],[.f ⟨12,3,0,0,1,0,0,0,0⟩,.s 15 0,.f ⟨12,3,0,1,2,0,0,0,0⟩,.s 15 0]],[.s 36 0,.s 36 0,.s 36 0,.s 36 0]⟩,
-⟨-5,-1,1,17,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.s 13 0,.s 13 0,.s 13 0,.s 13 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0]],[.s 37 1,.s 37 1,.s 37 1,.s 37 1]⟩,
-⟨-5,-1,2,16,[[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.s 14 0,.s 14 0,.s 14 0,.s 14 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0]],[.s 38 1,.s 38 1,.s 38 1,.s 38 1]⟩,
-⟨-5,-1,3,9,[[.f ⟨10,36,0,0,0,0,0,0,0⟩,.f ⟨10,36,1,0,1,0,0,0,0⟩,.s 36 0,.s 36 0],[.f ⟨9,0,0,0,0,0,0,0,0⟩,.f ⟨10,0,1,0,0,0,0,0,0⟩,.s 0 0,.s 0 0],[.s 15 0,.s 15 0,.s 15 0,.s 15 0],[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0]],[.f ⟨9,0,0,0,0,0,0,0,3⟩,.f ⟨10,0,1,0,0,0,0,0,3⟩,.s 0 3,.s 0 3]⟩,
-⟨-5,-1,4,15,[[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0]],[.s 40 2,.s 40 2,.s 40 2,.s 40 2]⟩,
-⟨-5,-1,5,10,[[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.s 17 0,.s 17 0,.s 17 0,.s 17 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0]],[.s 27 4,.s 27 4,.s 27 4,.s 27 4]⟩,
-⟨-5,-1,6,15,[[.s 16 0,.s 16 0,.s 16 0,.s 16 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 18 0,.s 18 0,.s 18 0,.s 18 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0]],[.s 42 2,.s 42 2,.s 42 2,.s 42 2]⟩,
-⟨-5,-1,7,11,[[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0]],[.s 29 3,.s 29 3,.s 29 3,.s 29 3]⟩,
-⟨-5,-1,8,12,[[.s 19 0,.s 19 0,.s 19 0,.s 19 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 20 0,.s 20 0,.s 20 0,.s 20 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 31 3,.s 31 3,.s 31 3,.s 31 3]⟩,
-⟨-5,-1,9,14,[[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.s 21 0,.s 21 0,.s 21 0,.s 21 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0]],[.s 45 1,.s 45 1,.s 45 1,.s 45 1]⟩,
-⟨-5,-1,10,13,[[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.s 22 0,.s 22 0,.s 22 0,.s 22 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0]],[.s 46 2,.s 46 2,.s 46 2,.s 46 2]⟩,
-⟨-5,-1,11,12,[[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 23 0,.s 23 0,.s 23 0,.s 23 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 44 4,.s 44 4,.s 44 4,.s 44 4]⟩,
-⟨-4,-1,0,17,[[.s 24 0,.s 24 0,.s 24 0,.s 24 0],[.f ⟨1,0,0,0,0,0,0,0,0⟩,.s 0 0,.f ⟨1,0,0,1,1,0,0,0,0⟩,.s 0 0],[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.f ⟨12,3,0,0,1,0,0,0,0⟩,.s 15 0,.f ⟨12,3,0,1,2,0,0,0,0⟩,.s 15 0],[.f ⟨12,27,0,0,1,0,0,0,0⟩,.s 27 0,.f ⟨12,27,0,1,2,0,0,0,0⟩,.s 27 0]],[.s 37 0,.s 0 0,.s 37 0,.s 0 0]⟩,
-⟨-4,-1,1,16,[[.s 36 0,.s 36 0,.s 36 0,.s 36 0],[.s 25 0,.s 25 0,.s 25 0,.s 25 0],[.f ⟨1,1,0,0,0,0,0,0,0⟩,.s 1 0,.f ⟨1,1,0,1,1,0,0,0,0⟩,.s 1 0],[.s 38 0,.s 38 0,.s 38 0,.s 38 0]],[.s 38 0,.s 1 1,.s 38 0,.s 1 1]⟩,
-⟨-4,-1,2,15,[[.s 37 0,.s 37 0,.s 37 0,.s 37 0],[.s 26 0,.s 26 0,.s 26 0,.s 26 0],[.f ⟨1,2,0,0,0,0,0,0,0⟩,.s 2 0,.f ⟨1,2,0,1,1,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0]],[.s 40 0,.s 2 1,.s 40 0,.s 2 1]⟩,
-⟨-4,-1,3,8,[[.f ⟨9,0,0,0,0,0,0,0,0⟩,.f ⟨10,0,1,0,0,0,0,0,0⟩,.s 0 0,.s 0 0],[.f ⟨9,12,0,0,0,0,0,0,0⟩,.f ⟨10,12,1,0,0,0,0,0,0⟩,.s 12 0,.s 12 0],[.s 27 0,.s 27 0,.s 27 0,.s 27 0],[.f ⟨1,3,0,0,0,0,0,0,0⟩,.s 3 0,.f ⟨1,3,0,1,1,0,0,0,0⟩,.s 3 0],[.s 41 0,.s 41 0,.s 41 0,.s 41 0]],[.f ⟨9,12,0,0,0,0,0,0,3⟩,.f ⟨10,12,1,0,0,0,0,0,3⟩,.s 12 3,.s 12 3]⟩,
-⟨-4,-1,4,14,[[.s 38 0,.s 38 0,.s 38 0,.s 38 0],[.f ⟨1,2,0,0,0,0,0,0,0⟩,.s 2 0,.f ⟨1,2,0,1,1,0,0,0,0⟩,.s 2 0],[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.f ⟨1,4,0,0,0,0,0,0,0⟩,.s 4 0,.f ⟨1,4,0,1,1,0,0,0,0⟩,.s 4 0],[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.f ⟨1,6,0,0,0,0,0,0,0⟩,.s 6 0,.f ⟨1,6,0,1,1,0,0,0,0⟩,.s 6 0]],[.f ⟨1,6,0,0,0,0,0,0,0⟩,.s 4 2,.f ⟨1,6,0,1,1,0,0,0,0⟩,.s 4 2]⟩,
-⟨-4,-1,5,9,[[.s 39 0,.s 39 0,.s 39 0,.s 39 0],[.s 29 0,.s 29 0,.s 29 0,.s 29 0],[.f ⟨1,5,0,0,0,0,0,0,0⟩,.s 5 0,.f ⟨1,5,0,1,1,0,0,0,0⟩,.s 5 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0]],[.s 39 4,.s 39 4,.s 39 4,.s 39 4]⟩,
-⟨-4,-1,6,14,[[.s 28 0,.s 28 0,.s 28 0,.s 28 0],[.s 40 0,.s 40 0,.s 40 0,.s 40 0],[.s 30 0,.s 30 0,.s 30 0,.s 30 0],[.f ⟨1,6,0,0,0,0,0,0,0⟩,.s 6 0,.f ⟨1,6,0,1,1,0,0,0,0⟩,.s 6 0],[.s 45 0,.s 45 0,.s 45 0,.s 45 0]],[.f ⟨1,6,0,0,0,0,0,0,2⟩,.s 6 2,.f ⟨1,6,0,1,1,0,0,0,2⟩,.s 6 2]⟩,
-⟨-4,-1,7,10,[[.s 41 0,.s 41 0,.s 41 0,.s 41 0],[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.f ⟨1,7,0,0,0,0,0,0,0⟩,.s 7 0,.f ⟨1,7,0,1,1,0,0,0,0⟩,.s 7 0],[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.f ⟨1,8,0,0,0,0,0,0,0⟩,.s 8 0,.f ⟨1,8,0,1,1,0,0,0,0⟩,.s 8 0]],[.s 41 3,.s 41 3,.s 41 3,.s 41 3]⟩,
-⟨-4,-1,8,11,[[.s 31 0,.s 31 0,.s 31 0,.s 31 0],[.s 43 0,.s 43 0,.s 43 0,.s 43 0],[.s 32 0,.s 32 0,.s 32 0,.s 32 0],[.f ⟨1,8,0,0,0,0,0,0,0⟩,.s 8 0,.f ⟨1,8,0,1,1,0,0,0,0⟩,.s 8 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.s 43 3,.s 43 3,.s 43 3,.s 43 3]⟩,
-⟨-4,-1,9,13,[[.s 42 0,.s 42 0,.s 42 0,.s 42 0],[.s 33 0,.s 33 0,.s 33 0,.s 33 0],[.f ⟨1,9,0,0,0,0,0,0,0⟩,.s 9 0,.f ⟨1,9,0,1,1,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0]],[.f ⟨1,9,0,0,0,0,0,0,1⟩,.s 9 1,.f ⟨1,9,0,1,1,0,0,0,1⟩,.s 9 1]⟩,
-⟨-4,-1,10,12,[[.s 45 0,.s 45 0,.s 45 0,.s 45 0],[.f ⟨1,9,0,0,0,0,0,0,0⟩,.s 9 0,.f ⟨1,9,0,1,1,0,0,0,0⟩,.s 9 0],[.s 34 0,.s 34 0,.s 34 0,.s 34 0],[.f ⟨1,10,0,0,0,0,0,0,0⟩,.s 10 0,.f ⟨1,10,0,1,1,0,0,0,0⟩,.s 10 0],[.s 47 0,.s 47 0,.s 47 0,.s 47 0]],[.f ⟨1,10,0,0,0,0,0,0,2⟩,.s 10 2,.f ⟨1,10,0,1,1,0,0,0,2⟩,.s 10 2]⟩,
-⟨-4,-1,11,11,[[.s 44 0,.s 44 0,.s 44 0,.s 44 0],[.f ⟨1,8,0,0,0,0,0,0,0⟩,.s 8 0,.f ⟨1,8,0,1,1,0,0,0,0⟩,.s 8 0],[.s 46 0,.s 46 0,.s 46 0,.s 46 0],[.s 35 0,.s 35 0,.s 35 0,.s 35 0],[.f ⟨1,11,0,0,0,0,0,0,0⟩,.s 11 0,.f ⟨1,11,0,1,1,0,0,0,0⟩,.s 11 0]],[.f ⟨1,8,0,0,0,0,0,0,4⟩,.s 8 4,.f ⟨1,8,0,1,1,0,0,0,4⟩,.s 8 4]⟩]⟩]
+  ⟨0, 0, 0, 0, 0, [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt 0 0 2434 3362 3458 4 8898 130 10946 0 15 [[.f ⟨0, 0, 0, 0, 0, 0, 0, 0, 0⟩]]⟩,
+  ⟨1, -3, -1, 0, 0, [(1, -3, 0), (-1, 3, 0), (-3, -1, 10)], -3, -1, 10, 10, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt (-3) (-1) 2437 3948 3461 1 886061 387 887085 7 16⟩,
+  ⟨0, 0, 0, 0, 0, [(1, 3, 0), (-1, -3, 0), (3, -1, 1), (-3, 1, -10)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt 3 (-1) 3522 354 4546 4 2178 482 3202 8 11⟩,
+  ⟨1, 3, -1, 0, 0, [(1, 3, 0), (-1, -3, 0), (3, -1, 20)], 3, -1, 20, 10, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt 6 (-2) 3526 419 4550 1 591399 515 592423 20 11⟩,
+  ⟨0, 0, 0, 0, 0, [(0, 1, 0), (0, -1, 0), (1, 0, 1), (-1, 0, -4)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt 1 0 3458 2 4482 4 10946 36 642 1 17 ++
+    tileAt 2 0 4482 4 354 36 642 68 194 2 4 ++
+    tileAt 3 0 354 36 66 68 194 100 610 3 4 ++
+    tileAt 4 0 66 68 482 100 610 162 1634 4 4⟩,
+  ⟨1, 4, 0, 0, 0, [(0, 1, 0), (0, -1, 0), (1, 0, 5)], 1, 0, 5, 4, 0, 0, 0, 0, 4, 0, 0, 0,
+    tileAt 5 0 3703284 3219 547 1 1635 33 2659 5 4 ++
+    tileAt 6 0 547 1 1571 33 2659 65 3683 6 4 ++
+    tileAt 7 0 1571 33 2595 65 3683 97 613 7 4 ++
+    tileAt 8 0 2595 65 3619 97 613 1 1637 8 4⟩,
+  ⟨1, 3, 1, 0, 0, [(-1, 3, 0), (1, -3, 0), (3, 1, 10)], 3, 1, 10, 10, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt 3 1 623757 643 624781 1 8901 620 10949 8 18⟩,
+  ⟨0, 0, 0, 0, 0, [(-1, -3, 0), (1, 3, 0), (-3, 1, 1), (3, -1, -10)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt (-3) 1 290 738 1314 4 2754 1698 4802 8 6⟩,
+  ⟨1, -6, 2, 0, 0, [(-1, -3, 0), (1, 3, 0), (-3, 1, 20)], -3, 1, 20, 20, 0, 0, 0, 0, 24, 0, 0, 0,
+    tileAt (-9) 3 5955 771 6979 1 2758 1701 4806 32 6 ++
+    tileAt (-6) 2 853799 1795 854823 33 8902 675 10950 20 6⟩,
+  ⟨0, 0, 0, 0, 0, [(0, -1, 0), (0, 1, 0), (-1, 0, 1), (1, 0, -4)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt (-4) 0 2914 3394 3938 4 738 36 226 4 5 ++
+    tileAt (-3) 0 3938 4 34 36 226 68 1698 3 5 ++
+    tileAt (-2) 0 34 36 386 68 1698 100 6850 2 19 ++
+    tileAt (-1) 0 386 68 2434 100 6850 2 8898 1 20⟩,
+  ⟨1, -4, 0, 0, 0, [(0, -1, 0), (0, 1, 0), (-1, 0, 5)], -1, 0, 5, 4, 0, 0, 0, 0, 4, 0, 0, 0,
+    tileAt (-8) 0 2917 97 3941 1 803 33 1827 8 5 ++
+    tileAt (-7) 0 3941 1 867 33 1827 65 2851 7 5 ++
+    tileAt (-6) 0 867 33 1891 65 2851 97 3875 6 5 ++
+    tileAt (-5) 0 1891 65 2915 97 3875 307 819943 5 5⟩,
+  ⟨0, 0, 0, 0, 0, [(-1, -3, 1), (1, -3, 1), (1, 3, -1), (-1, 3, -5)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt 2 (-1) 1474 4482 3522 4 1154 66 2178 7 12⟩,
+  ⟨1, -3, -1, 0, 0, [(-1, -3, 2), (1, -3, 1), (-1, 3, -5)], -1, -3, 2, 6, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt (-2) (-1) 97 35 129 1 887085 65 888109 6 21 ++
+    tileAt (-1) (-2) 1477 129 3525 33 65 451 97 18 1 ++
+    tileAt (-1) (-1) 129 1 33 65 888109 97 32775 6 1 ++
+    tileAt 0 (-1) 33 65 451 97 32775 129 147 6 1 ++
+    tileAt 1 (-1) 451 97 1475 129 147 33141 66709 6 1⟩,
+  ⟨1, 3, -1, 0, 0, [(1, -3, 6), (-1, -3, 1), (1, 3, -1)], 1, -3, 6, 6, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt 5 (-2) 1478 5580 3526 1 590375 99 591399 19 12⟩,
+  ⟨2, -3, -1, 3, -1, [(-1, -3, 2), (1, -3, 6)], -1, -3, 2, 6, 1, -3, 6, 6, 12, 12, 1, 1,
+    tileAt 0 (-2) 96 66958 128 0 134542 32 168334 18 1 ++
+    tileAt 1 (-2) 128 0 160 32 168334 96 2585133432 18 1 ++
+    tileAt 2 (-3) 32 160 96 64 96 0 128 30 1 ++
+    tileAt 2 (-2) 160 32 64 96 2585133432 128 98393 18 1 ++
+    tileAt 3 (-2) 64 96 0 128 98393 160 16810480 18 1 ++
+    tileAt 4 (-2) 0 128 32 160 16810480 65969 18973232 18 1⟩,
+  ⟨0, 0, 0, 0, 0, [(0, -4, 1), (1, 3, 1), (0, 4, -4), (-1, -3, -1)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt 4 (-1) 4546 66 5570 4 3202 546 162 9 13⟩,
+  ⟨1, 3, -1, 0, 0, [(0, -4, 5), (1, 3, 1), (-1, -3, -1)], 0, -4, 5, 4, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt 7 (-2) 4550 99 5574 1 592423 579 593447 21 13⟩,
+  ⟨1, 4, 0, 0, 0, [(1, 3, 2), (0, -4, 1), (0, 4, -4)], 1, 3, 2, 4, 0, 0, 0, 0, 4, 0, 0, 0,
+    tileAt 5 (-1) 595401 98805 1638825 1 163 33 1187 10 3 ++
+    tileAt 6 (-1) 1638825 1 2687081 33 1187 65 2211 11 3 ++
+    tileAt 7 (-1) 2687081 33 3736073 65 2211 97 3235 12 3 ++
+    tileAt 8 (-1) 3736073 65 588 97 3235 1 165 13 3⟩,
+  ⟨2, 3, -1, 4, 0, [(0, -4, 5), (1, 3, 2)], 0, -4, 5, 4, 1, 3, 2, 4, 12, 4, 1, 3,
+    tileAt 8 (-2) 5590 98830 33194 0 3639 32 552 22 3 ++
+    tileAt 9 (-2) 33194 0 65642 32 552 64 1576 23 3 ++
+    tileAt 10 (-2) 65642 32 98826 64 1576 96 2600 24 3 ++
+    tileAt 11 (-2) 98826 64 0 96 2600 0 3624 25 3⟩,
+  ⟨2, 4, 0, 3, 1, [(1, -3, 1), (0, 4, 1)], 1, -3, 1, 4, 0, 4, 1, 4, 4, 12, 3, 1,
+    tileAt 4 1 166034 98513 167058 0 43727 32 66191 9 22 [[.s 5 0, .s 39 3, .s 5 0, .s 39 3], [.s 7 0, .s 41 2, .s 7 0, .s 41 2], [.s 8 1, .s 43 2, .s 8 1, .s 43 2], [.f ⟨6, 11, 0, 0, 0, 0, 0, 0, 1⟩, .s 44 3, .f ⟨6, 11, 0, 1, 1, 0, 0, 0, 1⟩, .s 44 3]] ++
+    tileAt 5 1 167058 0 171 32 66191 64 98511 10 7 ++
+    tileAt 6 1 171 32 1195 64 98511 96 0 11 7 ++
+    tileAt 7 1 1195 64 2219 96 0 0 32 12 7⟩,
+  ⟨1, 3, 1, 0, 0, [(2, 6, 3), (-1, 3, 1), (1, -3, -1)], 2, 6, 3, 12, 0, 0, 0, 0, 12, 0, 0, 0,
+    tileAt 2 1 622733 10947 623757 1 6853 195 8901 7 0⟩,
+  ⟨1, -6, 2, 0, 0, [(-1, 3, 2), (2, 6, 1), (-2, -6, -2)], -1, 3, 2, 12, 0, 0, 0, 0, 24, 0, 0, 0,
+    tileAt (-5) 2 854823 1283 5050164 1 10950 716 1740 19 14 ++
+    tileAt (-2) 1 7144756 262375 8194356 33 4812 6860 7884 7 14⟩,
+  ⟨2, 3, 1, -6, 2, [(2, 6, 3), (-1, 3, 2)], 2, 6, 3, 12, -1, 3, 2, 12, 12, 24, 2, 1,
+    tileAt (-4) 2 27397948 164529 25395952 0 32 64 96 19 0 ++
+    tileAt (-4) 3 164529 320 0 32 192 96 256 31 0 ++
+    tileAt (-3) 2 25395952 0 8683760 64 96 128 160 19 0 ++
+    tileAt (-3) 3 0 32 64 96 256 160 320 31 0 ++
+    tileAt (-2) 2 8683760 64 362161 128 160 224 0 19 0 ++
+    tileAt (-2) 3 64 96 128 160 320 0 32 31 0 ++
+    tileAt (-1) 1 262474045 362161 1879706938 192 224 256 288 7 0 ++
+    tileAt (-1) 2 362161 128 192 224 0 288 64 19 0 ++
+    tileAt 0 1 1879706938 192 3263365147 256 288 320 352 7 0 ++
+    tileAt 0 2 192 224 256 288 64 352 128 19 0 ++
+    tileAt 1 1 3263365147 256 190415006 320 352 33422 192 7 0 ++
+    tileAt 1 2 256 288 320 352 128 192 224 19 0⟩,
+  ⟨0, 0, 0, 0, 0, [(0, 4, 1), (-2, -6, 1), (0, -4, -4), (2, 6, -2)], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    tileAt (-4) 1 3394 3874 290 4 706 226 2754 9 8⟩,
+  ⟨1, -6, 2, 0, 0, [(0, 4, 5), (-2, -6, 1), (2, 6, -2)], 0, 4, 5, 8, 0, 0, 0, 0, 24, 0, 0, 0,
+    tileAt (-10) 3 3907 4931 5955 1 710 259 2758 33 8 ++
+    tileAt (-7) 2 852775 8003 853799 33 6854 1283 8902 21 8⟩,
+  ⟨1, -4, 0, 0, 0, [(-2, -6, 3), (0, 4, 1), (0, -4, -4)], -2, -6, 3, 8, 0, 0, 0, 0, 4, 0, 0, 0,
+    tileAt (-8) 1 3397 97 323 1 8012 33 3999497 13 2 ++
+    tileAt (-7) 1 323 1 1347 33 3999497 65 6096137 12 2 ++
+    tileAt (-6) 1 1347 33 2371 65 6096137 97 7144105 11 2 ++
+    tileAt (-5) 1 2371 65 3395 97 7144105 755 8192713 10 9 [[.s 41 0, .s 3 2], [.s 43 0, .s 5 1], [.f ⟨23, 8, 0, 0, 0, 0, 0, 0, 0⟩, .s 7 1]]⟩,
+  ⟨2, -6, 2, -4, 0, [(0, 4, 5), (-2, -6, 3)], 0, 4, 5, 8, -2, -6, 3, 8, 24, 4, 1, 6,
+    tileAt (-14) 3 96 128 160 0 224 32 100106 37 2 ++
+    tileAt (-13) 3 160 0 192 32 100106 64 165130 36 2 ++
+    tileAt (-12) 3 192 32 224 64 165130 128 197290 35 2 ++
+    tileAt (-11) 2 808 224 1832 96 128 160 779 25 2 ++
+    tileAt (-11) 3 224 64 96 128 197290 779 230102 34 9 [[.s 53 0, .s 53 0, .s 3 2, .s 3 2], [.s 55 0, .s 55 0, .s 5 1, .s 5 1], [.f ⟨24, 8, 0, 0, 0, 0, 0, 0, 0⟩, .f ⟨24, 8, 1, 0, 1, 0, 0, 0, 0⟩, .s 7 1, .s 7 1]] ++
+    tileAt (-10) 2 1832 96 2856 160 779 192 33038 24 2 ++
+    tileAt (-9) 2 2856 160 134959 192 33038 224 67242 23 2 ++
+    tileAt (-8) 2 134959 192 823 224 67242 100110 137942 22 9 [[.s 89 0, .s 89 0, .s 39 2, .s 39 2], [.s 91 0, .s 91 0, .s 41 1, .s 41 1], [.f ⟨24, 20, 0, 0, 0, 0, 0, 0, 0⟩, .f ⟨24, 20, 1, 0, 1, 0, 0, 0, 0⟩, .s 43 1, .s 43 1]]⟩,
+  ⟨2, -4, 0, -3, -1, [(-1, 3, 1), (0, -4, 1)], -1, 3, 1, 4, 0, -4, 1, 4, 4, 12, 3, 1,
+    tileAt (-7) (-1) 64 96 96 0 1355 32 2379 11 10 ++
+    tileAt (-6) (-1) 96 0 40 32 2379 64 3403 10 10 ++
+    tileAt (-5) (-1) 40 32 33167 64 3403 96 327986 9 10 ++
+    tileAt (-4) (-1) 33167 64 2440 96 327986 55 329010 8 23 [[.s 37 0, .s 0 0, .s 37 0, .s 0 0], [.s 38 0, .s 1 1, .s 38 0, .s 1 1], [.s 40 0, .s 2 1, .s 40 0, .s 2 1], [.f ⟨1, 6, 0, 0, 0, 0, 0, 0, 0⟩, .s 4 2, .f ⟨1, 6, 0, 1, 1, 0, 0, 0, 0⟩, .s 4 2]]⟩]
 
+/- A separating combination takes one or two inequalities from the first region
+and one from the second. The indices come first and missing weights are one. -/
+def gap (i j : ℕ) (u : ℕ := 1) (v : ℕ := 1) : List (Bool × ℕ × ℕ) :=
+  [(false, i, u), (true, j, v)]
+
+def wedge (i j k : ℕ) (u : ℕ := 1) (v : ℕ := 1) (w : ℕ := 1) : List (Bool × ℕ × ℕ) :=
+  [(false, i, u), (false, j, v), (true, k, w)]
+
+/- Row i contains only the certificates separating i from regions j < i.
+   For the reverse ordering, swap the hypotheses in no_two_zones. -/
 set_option maxRecDepth 100000 in
-noncomputable def certsData : List (List (List (Bool × ℕ × ℕ))) := [
-[[],[(false,0,3),(false,2,1),(true,2,1)],[(false,1,3),(false,2,1),(true,2,1)],[(false,1,3),(false,2,1),(true,2,1)],[(false,1,1),(true,2,1)],[(false,1,1),(true,2,1)],[(false,1,3),(false,3,1),(true,2,1)],[(false,0,3),(false,3,1),(true,2,1)],[(false,0,3),(false,3,1),(true,2,1)],[(false,0,1),(true,2,1)],[(false,0,1),(true,2,1)],[(false,0,1),(false,2,3),(true,0,1)],[(false,0,1),(false,2,3),(true,0,1)],[(false,0,1),(false,2,3),(true,1,1)],[(false,0,1),(false,2,3),(true,0,1)],[(false,2,4),(true,0,1)],[(false,2,4),(true,0,1)],[(false,2,4),(true,1,1)],[(false,2,4),(true,0,1)],[(false,3,4),(true,1,1)],[(false,0,1),(false,3,3),(true,1,1)],[(false,0,1),(false,3,3),(true,0,1)],[(false,0,1),(false,3,3),(true,1,1)],[(false,3,4),(true,0,1)],[(false,3,4),(true,0,1)],[(false,3,4),(true,1,1)],[(false,3,4),(true,0,1)],[(false,2,4),(true,1,1)]],
-[[(false,0,3),(false,2,1),(true,2,10)],[],[(false,0,4),(false,2,3),(true,0,5)],[(false,0,4),(false,2,3),(true,0,5)],[(false,0,3),(false,2,1),(true,0,10)],[(false,0,3),(false,2,1),(true,0,10)],[(false,2,1),(true,2,1)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,3),(false,2,1),(true,1,10)],[(false,0,3),(false,2,1),(true,1,10)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,4),(false,2,3),(true,0,5)],[(false,0,4),(false,2,3),(true,1,5)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,6),(false,2,2),(true,1,5)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,1),(true,0,1)]],
-[[(false,0,1),(false,2,3),(true,1,10)],[(false,0,3),(false,2,4),(true,2,5)],[],[(false,3,1),(true,2,1)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,4),(false,2,3),(true,0,5)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,6),(false,2,2),(true,1,5)],[(false,1,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,2),(true,1,3)]],
-[[(false,0,1),(false,2,3),(true,1,10)],[(false,0,3),(false,2,4),(true,2,5)],[(false,2,1),(true,3,1)],[],[(false,0,1),(false,2,3),(true,3,10)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,4),(false,2,3),(true,0,5)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,6),(false,2,2),(true,1,5)],[(false,1,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,2),(true,1,3)]],
-[[(false,2,1),(true,1,1)],[(false,0,1),(false,2,3),(true,2,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,1,1)],[],[(false,3,1),(true,2,1)],[(false,1,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,3),(false,2,1),(true,0,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,4),(true,0,1)],[(false,0,4),(true,1,1)]],
-[[(false,2,1),(true,1,1)],[(false,0,1),(false,2,3),(true,2,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,2,1),(true,3,1)],[],[(false,1,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,0,6),(false,2,2),(true,2,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,4),(true,0,1)],[(false,0,4),(true,1,1)]],
-[[(false,0,3),(false,2,1),(true,3,10)],[(false,2,1),(true,2,1)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,4),(false,2,3),(true,1,5)],[(false,0,3),(false,2,1),(true,1,10)],[(false,0,3),(false,2,1),(true,1,10)],[],[(false,0,4),(false,2,3),(true,0,5)],[(false,0,4),(false,2,3),(true,0,5)],[(false,0,3),(false,2,1),(true,0,10)],[(false,0,3),(false,2,1),(true,0,10)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,6),(false,2,2),(true,1,5)],[(false,0,6),(false,2,2),(true,0,5)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,0,8),(false,2,6),(true,1,5)],[(false,0,8),(false,2,6),(true,1,5)],[(false,0,8),(false,2,6),(true,0,5)],[(false,0,8),(false,2,6),(true,1,5)],[(false,1,1),(true,0,1)]],
-[[(false,0,1),(false,2,3),(true,0,10)],[(false,1,4),(false,2,3),(true,0,5)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,3),(false,2,4),(true,2,5)],[],[(false,3,1),(true,2,1)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(true,0,2),(true,1,3)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,6),(false,2,2),(true,1,5)]],
-[[(false,0,1),(false,2,3),(true,0,10)],[(false,1,4),(false,2,3),(true,0,5)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,1),(false,2,3),(true,2,10)],[(false,0,3),(false,2,4),(true,2,5)],[(false,2,1),(true,3,1)],[],[(false,0,1),(false,2,3),(true,3,10)],[(false,1,3),(false,2,1),(true,0,10)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(true,0,2),(true,1,3)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,1,1)],[(false,1,2),(true,0,1)],[(false,1,2),(true,1,1)],[(false,1,6),(false,2,2),(true,1,5)]],
-[[(false,2,1),(true,0,1)],[(false,1,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,1,1)],[],[(false,3,1),(true,2,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,3),(false,2,1),(true,0,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,6),(false,2,2),(true,0,1)],[(false,0,6),(false,2,2),(true,1,1)],[(false,0,6),(false,2,2),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,4),(true,0,1)],[(false,1,4),(true,1,1)]],
-[[(false,2,1),(true,0,1)],[(false,1,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,0,3),(false,2,1),(true,0,1)],[(false,2,1),(true,2,1)],[(false,2,1),(true,2,1)],[(false,0,1),(false,2,3),(true,2,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,1,1)],[(false,2,1),(true,3,1)],[],[(false,0,3),(false,2,1),(true,2,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,0,3),(false,2,1),(true,2,1)],[(false,1,3),(false,2,1),(true,1,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,0,1)],[(false,1,4),(true,1,1)],[(false,1,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,6),(false,2,2),(true,0,1)],[(false,0,6),(false,2,2),(true,1,1)],[(false,0,6),(false,2,2),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,0,1)],[(false,0,4),(true,1,1)],[(false,0,4),(true,0,1)],[(false,1,4),(true,1,1)]],
-[[(false,0,1),(false,1,1),(true,2,6)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(false,1,1),(true,0,6)],[(false,0,1),(false,1,1),(true,0,6)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(false,1,1),(true,1,6)],[],[(false,2,1),(true,0,1)],[(false,3,1),(true,0,1)],[(false,2,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(false,1,2),(true,0,3)],[(false,0,2),(false,1,2),(true,0,3)],[(false,2,2),(true,0,1)],[(false,2,2),(true,1,1)],[(false,1,1),(true,0,1)]],
-[[(false,0,1),(false,1,1),(true,2,6)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(false,1,1),(true,0,6)],[(false,0,1),(false,1,1),(true,0,6)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,2,1)],[(false,2,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(true,3,1)],[(false,0,2),(true,2,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,2),(false,1,2),(true,0,3)],[(false,1,1),(true,0,1)]],
-[[(false,0,1),(false,1,1),(true,2,6)],[(false,0,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,0,1),(false,1,1),(true,0,6)],[(false,0,1),(false,1,1),(true,0,6)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(true,3,1)],[(false,0,1),(true,2,1)],[],[(false,2,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,2),(true,0,3)],[(false,0,2),(false,1,2),(true,0,3)],[(false,2,2),(true,0,1)],[(false,2,2),(true,1,1)],[(false,0,1),(true,0,1)]],
-[[(false,0,1),(false,1,1),(true,2,6)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(false,1,1),(true,0,6)],[(false,0,1),(false,1,1),(true,0,6)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(false,1,1),(true,1,6)],[(false,0,1),(true,2,1)],[(false,1,1),(true,2,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(true,3,1)],[(false,0,2),(true,2,1)],[(false,0,2),(false,1,2),(true,1,3)],[(false,0,2),(false,1,2),(true,0,3)],[(false,1,1),(true,0,1)]],
-[[(false,0,1),(true,2,4)],[(false,0,3),(false,1,2),(true,1,2)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,0,3),(false,1,2),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[],[(false,2,1),(true,0,1)],[(false,3,1),(true,0,1)],[(false,2,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,3,2),(true,0,1)],[(false,0,3),(false,1,2),(true,0,2)],[(false,3,2),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,2),(true,0,2)]],
-[[(false,0,1),(true,2,4)],[(false,0,3),(false,1,2),(true,1,2)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,0,3),(false,1,2),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,2,1)],[(false,2,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,2,2),(true,0,1)],[(false,0,3),(false,1,2),(true,0,2)],[(false,2,2),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,2),(true,0,2)]],
-[[(false,1,1),(true,2,4)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,1,1),(true,0,4)],[(false,1,1),(true,0,4)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,4)],[(false,1,1),(true,1,4)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,3,1)],[(false,0,1),(true,2,1)],[],[(false,2,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(true,2,1)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(true,1,1)],[(false,0,2),(true,1,1)],[(false,0,2),(true,0,1)],[(false,0,2),(true,1,1)],[(false,0,2),(false,1,3),(true,0,2)]],
-[[(false,0,1),(true,2,4)],[(false,0,3),(false,1,2),(true,1,2)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,0,3),(false,1,2),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,2,1)],[(false,1,1),(true,2,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,1,1)],[(false,0,3),(false,1,2),(true,1,2)],[(false,1,2),(true,2,1)],[(false,0,3),(false,1,2),(true,1,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,2),(true,0,2)]],
-[[(false,1,1),(true,3,4)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(false,1,3),(true,1,2)],[(false,1,1),(true,1,4)],[(false,1,1),(true,1,4)],[(false,0,1),(true,0,1)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,2),(false,1,3),(true,0,2)],[(false,1,1),(true,0,4)],[(false,1,1),(true,0,4)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(false,1,3),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,3),(true,1,1)],[(false,0,2),(false,1,3),(true,1,1)],[(false,0,2),(false,1,3),(true,0,1)],[(false,0,2),(false,1,3),(true,1,1)],[(false,0,1),(true,0,1)]],
-[[(false,0,1),(false,1,2),(true,3,12)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,2)],[(false,0,1),(true,1,2)],[(false,0,1),(false,1,2),(true,1,12)],[(false,0,1),(false,1,2),(true,1,12)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,2)],[(false,0,1),(true,0,2)],[(false,0,1),(false,1,2),(true,0,12)],[(false,0,1),(false,1,2),(true,0,12)],[(false,0,1),(true,0,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,1,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,3,2)],[(false,0,1),(true,2,2)],[(false,0,1),(false,1,2),(true,1,3)],[(false,0,1),(false,1,2),(true,0,3)],[(false,1,1),(true,0,1)],[],[(false,0,1),(true,2,1)],[(false,2,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(false,1,2),(true,1,3)]],
-[[(false,0,2),(false,1,1),(true,3,12)],[(false,0,1),(true,0,1)],[(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,0,2),(false,1,1),(true,1,12)],[(false,0,2),(false,1,1),(true,1,12)],[(false,0,1),(true,1,1)],[(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,0,2),(false,1,1),(true,0,12)],[(false,0,2),(false,1,1),(true,0,12)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,1),(true,0,3)],[(false,0,2),(false,1,1),(true,0,3)],[(false,2,1),(true,0,2)],[(false,2,1),(true,1,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,2,1)],[],[(false,2,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,0,2),(false,1,1),(true,1,3)]],
-[[(false,0,1),(false,1,2),(true,3,12)],[(false,1,1),(true,0,1)],[(false,0,1),(true,1,2)],[(false,0,1),(true,1,2)],[(false,0,1),(false,1,2),(true,1,12)],[(false,0,1),(false,1,2),(true,1,12)],[(false,1,1),(true,1,1)],[(false,0,1),(true,0,2)],[(false,0,1),(true,0,2)],[(false,0,1),(false,1,2),(true,0,12)],[(false,0,1),(false,1,2),(true,0,12)],[(false,0,1),(true,0,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,1,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,3,2)],[(false,0,1),(true,2,2)],[(false,0,1),(false,1,2),(true,1,3)],[(false,0,1),(false,1,2),(true,0,3)],[(false,1,1),(true,0,1)],[(false,1,1),(true,2,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(false,1,2),(true,1,3)]],
-[[(false,0,1),(true,3,4)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,0,3),(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,0,3),(false,1,1),(true,1,2)],[(false,3,1),(true,0,2)],[(false,0,3),(false,1,1),(true,0,2)],[(false,3,1),(true,0,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[],[(false,2,1),(true,0,1)],[(false,3,1),(true,0,1)],[(false,2,1),(true,0,1)],[(false,0,1),(true,1,1)]],
-[[(false,0,1),(true,3,4)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,0,3),(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,0,3),(false,1,1),(true,1,2)],[(false,2,1),(true,0,2)],[(false,0,3),(false,1,1),(true,0,2)],[(false,2,1),(true,0,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,2,1)],[(false,2,1),(true,1,1)],[(false,0,1),(true,1,1)]],
-[[(false,1,1),(true,3,4)],[(false,0,1),(false,1,3),(true,0,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,0,2)],[(false,1,1),(true,1,4)],[(false,1,1),(true,1,4)],[(false,0,1),(false,1,3),(true,1,2)],[(false,0,1),(true,1,2)],[(false,0,1),(true,1,2)],[(false,1,1),(true,0,4)],[(false,1,1),(true,0,4)],[(false,0,1),(true,2,2)],[(false,0,1),(false,1,3),(true,1,2)],[(false,0,1),(true,2,2)],[(false,0,1),(false,1,3),(true,1,2)],[(false,0,1),(true,1,2)],[(false,0,1),(true,1,2)],[(false,0,1),(true,0,2)],[(false,0,1),(true,1,2)],[(false,0,1),(false,1,3),(true,0,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,3,1)],[(false,0,1),(true,2,1)],[],[(false,2,1),(true,0,1)],[(false,1,1),(true,1,1)]],
-[[(false,0,1),(true,3,4)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,1,1),(true,0,2)],[(false,0,1),(true,1,4)],[(false,0,1),(true,1,4)],[(false,0,3),(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,1,1),(true,1,2)],[(false,0,1),(true,0,4)],[(false,0,1),(true,0,4)],[(false,1,1),(true,2,2)],[(false,0,3),(false,1,1),(true,1,2)],[(false,1,1),(true,2,2)],[(false,0,3),(false,1,1),(true,1,2)],[(false,0,1),(true,0,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,3),(false,1,1),(true,0,2)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[(false,0,1),(true,2,1)],[(false,1,1),(true,2,1)],[(false,0,1),(true,2,1)],[],[(false,0,1),(true,1,1)]],
-[[(false,1,1),(true,2,4)],[(false,0,1),(true,0,1)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,2),(false,1,3),(true,0,2)],[(false,1,1),(true,0,4)],[(false,1,1),(true,0,4)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(false,1,3),(true,1,2)],[(false,1,1),(true,1,4)],[(false,1,1),(true,1,4)],[(false,0,1),(true,1,1)],[(false,0,1),(true,1,1)],[(false,0,1),(true,0,1)],[(false,0,1),(true,1,1)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,2),(false,1,3),(true,0,2)],[(false,0,2),(false,1,3),(true,1,2)],[(false,0,1),(true,0,1)],[(false,0,2),(false,1,3),(true,0,1)],[(false,0,2),(false,1,3),(true,1,1)],[(false,0,2),(false,1,3),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,0,1)],[(false,1,1),(true,1,1)],[(false,1,1),(true,0,1)],[]]]
+noncomputable def certsData : List (List (List (Bool × ℕ × ℕ))) :=
+  -- Each pair of regions selects one of these separating inequalities.
+  -- Row r holds r indices of 6 bits each, starting with column 0 at the low end.
+  let choices : List (List (Bool × ℕ × ℕ)) := [gap 1 0, gap 0 0, gap 0 1, gap 1 1, gap 0 2, gap 0 0 1 2, gap 0 0 1 4, gap 0 1 1 4, gap 0 1 1 2, gap 2 2, wedge 0 1 1 2 3 2, wedge 0 1 0 2 3 2, wedge 0 2 1 3, wedge 0 1 0 1 1 6, wedge 0 1 1 1 1 6, gap 1 0 1 4, gap 1 1 1 4, gap 1 1 1 2, gap 1 0 1 2, wedge 0 1 0 3 1 2, wedge 0 1 1 3 1 2, wedge 0 2 2 3 4 5, gap 2 3, wedge 0 2 2 1 3, wedge 0 2 2 1 3 10, wedge 0 2 0 3, wedge 0 1 2 1 1 6, gap 1 2, wedge 0 1 1 1 2 12, wedge 0 1 0 1 2 12, gap 0 2 1 2, gap 0 3, gap 0 2 1 4, wedge 0 1 1 3 2 2, wedge 0 1 0 3 2 2, gap 2 0 1 2, gap 0 3 1 4, wedge 0 1 1 1 3 2, wedge 0 2 1 1 3 10, gap 2 1, wedge 0 2 1 4 3 5, wedge 0 2 1 3 1 10, wedge 0 2 0 1 3 10, wedge 1 2 0 4 3 5, gap 2 0, wedge 1 2 0 3, gap 1 2 1 4, gap 1 3 1 4, wedge 0 1 3 1 2 12, gap 0 3 1 2, wedge 0 1 1 1 2 3, wedge 0 1 0 1 2 3, wedge 0 1 1 2 1 12, wedge 0 1 0 2 1 12, wedge 0 1 0 2 1 3, gap 3 0 1 2, wedge 0 1 0 1 3 2, gap 1 2 1 2, wedge 0 1 0 2 3, wedge 0 2 2 3 1 10, wedge 0 2 3 3 1 10, wedge 0 1 3 2 1 12, gap 2 1 1 2, wedge 0 1 1 2 3]
+  let rows : List ℕ := [0, 59, 1382, 91494, 3196391, 372295143, 44721930876, 1469283867370, 98226307111658, 3432066647956332, 399748833856559980, 16393674403852062938, 311541579583204888794, 21193256156964159750298, 1336741256231692800364762, 906702561264636701456480, 4952666859702785736297953376, 355308743365816500537071772334, 22426522658396510324709235898464, 15212023048772809263313611956399, 16806413959718693794267780993810480, 5357983137193192615045119227673776253, 376188329221090910725571665840331325488, 255606724493246915635241589824629056740, 1394052181632656806310908027291618412930276, 100010521403639596626709038399059791359270447, 6312504943365799005582193672386485764171048164, 4282064296720955988672028720655180175296475246]
+  rows.zipIdx.map λ p ↦ (lr p.2).map λ k ↦
+    choices.getD ((p.1 >>> (6 * k)) % 64) []
 
 noncomputable def cfg : GalCert.Cfg 12 := ⟨adjL, (0, 0, 9), 24, regsData, certsData, 0, 9⟩
 
-set_option maxRecDepth 100000 in
-theorem hh : cfg.head = true := by decide +kernel
+/- Split the checks for large regions into blocks of 48 entries. -/
+lemma chunks (r : ℕ)
+    (h : lr (cfg.rg r).bv.length = (lrs 0 48) ++ (lrs 48 48) ++ (lrs 96 48))
+    (h0 : (lrs 0 48).all (cfg.bOk r) = true)
+    (γ : (lrs 48 48).all (cfg.bOk r) = true)
+    (δ : (lrs 96 48).all (cfg.bOk r) = true)
+    : (lr (cfg.rg r).bv.length).all (cfg.bOk r) = true := by
+  rw [h]
+  simp only [List.all_append, h0, γ, δ, Bool.and_true]
 
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr0 : cfg.regOk 0 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr1 : cfg.regOk 1 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr2 : cfg.regOk 2 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr3 : cfg.regOk 3 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr4 : cfg.regOk 4 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr5 : cfg.regOk 5 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr6 : cfg.regOk 6 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr7 : cfg.regOk 7 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr8 : cfg.regOk 8 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr9 : cfg.regOk 9 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr10 : cfg.regOk 10 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr11 : cfg.regOk 11 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr12 : cfg.regOk 12 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr13 : cfg.regOk 13 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr14 : cfg.regOk 14 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr15 : cfg.regOk 15 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr16 : cfg.regOk 16 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr17 : cfg.regOk 17 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr18 : cfg.regOk 18 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr19 : cfg.regOk 19 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr20 : cfg.regOk 20 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr21 : cfg.regOk 21 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr22 : cfg.regOk 22 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr23 : cfg.regOk 23 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr24 : cfg.regOk 24 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr25 : cfg.regOk 25 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr26 : cfg.regOk 26 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hr27 : cfg.regOk 27 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq0 : cfg.certRow 0 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq1 : cfg.certRow 1 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq2 : cfg.certRow 2 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq3 : cfg.certRow 3 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq4 : cfg.certRow 4 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq5 : cfg.certRow 5 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq6 : cfg.certRow 6 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq7 : cfg.certRow 7 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq8 : cfg.certRow 8 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq9 : cfg.certRow 9 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq10 : cfg.certRow 10 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq11 : cfg.certRow 11 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq12 : cfg.certRow 12 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq13 : cfg.certRow 13 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq14 : cfg.certRow 14 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq15 : cfg.certRow 15 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq16 : cfg.certRow 16 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq17 : cfg.certRow 17 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq18 : cfg.certRow 18 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq19 : cfg.certRow 19 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq20 : cfg.certRow 20 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq21 : cfg.certRow 21 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq22 : cfg.certRow 22 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq23 : cfg.certRow 23 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq24 : cfg.certRow 24 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq25 : cfg.certRow 25 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq26 : cfg.certRow 26 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hq27 : cfg.certRow 27 = true := by decide +kernel
-
-theorem hc : cfg.check = true := by
-  have e : cfg.regs.length = 28 := by decide +kernel
-  refine GalCert.Cfg.check_of_parts cfg hh (fun r hr => ?_) (fun r hr => ?_) <;> rw [e] at hr <;> interval_cases r
-  exacts [hr0, hr1, hr2, hr3, hr4, hr5, hr6, hr7, hr8, hr9, hr10, hr11, hr12, hr13, hr14, hr15, hr16, hr17, hr18, hr19, hr20, hr21, hr22, hr23, hr24, hr25, hr26, hr27, hq0, hq1, hq2, hq3, hq4, hq5, hq6, hq7, hq8, hq9, hq10, hq11, hq12, hq13, hq14, hq15, hq16, hq17, hq18, hq19, hq20, hq21, hq22, hq23, hq24, hq25, hq26, hq27]
+set_option maxHeartbeats 4000000 in
+lemma hc : cfg.ck = true := by
+  have both : ∀ r < 28, cfg.regOk r = true ∧ cfg.certRow r = true := by
+    intro r ι
+    interval_cases r <;> rw [GalCert.Cfg.regOk, bAnd] <;>
+      refine ⟨⟨by decide +kernel, ?_⟩, by decide +kernel⟩
+    all_goals first | (refine chunks _ ?_  ?_  ?_  ?_ <;> decide +kernel) | decide +kernel
+  exact GalCert.Cfg.check_of_parts cfg (by decide +kernel)
+    (λ r ι ↦ (both r ι).1) (λ r ι ↦ (both r ι).2)
 
 set_option maxHeartbeats 0 in
-theorem hV : cfg.vbound 65 = true := by decide +kernel
+lemma hV : cfg.vbound 65 = true := by decide +kernel
 
 /-- The sphere sizes read off the balls of the frame. -/
 def aZ : ℕ → ℤ
   | 0 => 1
   | n + 1 => ((GalCert.ball adjL (0, 0, 9) (n + 1)).card : ℤ) - (GalCert.ball adjL (0, 0, 9) n).card
 
-theorem ha (n : ℕ) (hn : 1 ≤ n) : aZ n = (cfg.A n : ℤ) := by
+lemma ha (n : ℕ) (hn : 1 ≤ n) : aZ n = (cfg.A n : ℤ) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
   exact GalCert.Cfg.card_step hc k
 
@@ -2959,205 +1840,44 @@ set_option maxRecDepth 100000 in
 def Avals : List ℕ := [1,5,10,16,21,25,30,35,39,44,50,55,60,65,70,76,81,85,90,95,99,104,110,115,120,125,130,136,141,145,150,155,159,164,170,175,180,185,190,196,201,205,210,215,219,224,230,235,240,245,250,256,261,265,270,275,279,284,290,295,300,305,310,316,321,325,330,335,339,344,350,355,360,365,370,376,381,385,390,395,399,404,410,415,420,425,430,436,441,445,450,455,459,464,470,475,480,485,490,496,501,505,510,515,519,524,530,535,540,545,550,556,561,565,570,575,579,584,590,595,600,605,610,616,621,625,630]
 
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA0 : (List.range' 0 4).map cfg.Af = [1,5,10,16] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA1 : (List.range' 4 4).map cfg.Af = [21,25,30,35] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA2 : (List.range' 8 4).map cfg.Af = [39,44,50,55] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA3 : (List.range' 12 4).map cfg.Af = [60,65,70,76] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA4 : (List.range' 16 4).map cfg.Af = [81,85,90,95] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA5 : (List.range' 20 4).map cfg.Af = [99,104,110,115] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA6 : (List.range' 24 4).map cfg.Af = [120,125,130,136] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA7 : (List.range' 28 4).map cfg.Af = [141,145,150,155] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA8 : (List.range' 32 4).map cfg.Af = [159,164,170,175] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA9 : (List.range' 36 4).map cfg.Af = [180,185,190,196] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA10 : (List.range' 40 4).map cfg.Af = [201,205,210,215] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA11 : (List.range' 44 4).map cfg.Af = [219,224,230,235] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA12 : (List.range' 48 4).map cfg.Af = [240,245,250,256] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA13 : (List.range' 52 4).map cfg.Af = [261,265,270,275] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA14 : (List.range' 56 4).map cfg.Af = [279,284,290,295] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA15 : (List.range' 60 4).map cfg.Af = [300,305,310,316] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA16 : (List.range' 64 4).map cfg.Af = [321,325,330,335] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA17 : (List.range' 68 4).map cfg.Af = [339,344,350,355] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA18 : (List.range' 72 4).map cfg.Af = [360,365,370,376] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA19 : (List.range' 76 4).map cfg.Af = [381,385,390,395] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA20 : (List.range' 80 4).map cfg.Af = [399,404,410,415] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA21 : (List.range' 84 4).map cfg.Af = [420,425,430,436] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA22 : (List.range' 88 4).map cfg.Af = [441,445,450,455] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA23 : (List.range' 92 4).map cfg.Af = [459,464,470,475] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA24 : (List.range' 96 4).map cfg.Af = [480,485,490,496] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA25 : (List.range' 100 4).map cfg.Af = [501,505,510,515] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA26 : (List.range' 104 4).map cfg.Af = [519,524,530,535] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA27 : (List.range' 108 4).map cfg.Af = [540,545,550,556] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA28 : (List.range' 112 4).map cfg.Af = [561,565,570,575] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA29 : (List.range' 116 4).map cfg.Af = [579,584,590,595] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA30 : (List.range' 120 4).map cfg.Af = [600,605,610,616] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-theorem hA31 : (List.range' 124 3).map cfg.Af = [621,625,630] := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem hAv : (List.range 127).map cfg.Af = Avals := by
-  rw [List.range_eq_range']
-  exact GalCert.Cfg.rmap_app cfg.Af 0 4 123 hA0 (GalCert.Cfg.rmap_app cfg.Af 4 4 119 hA1 (GalCert.Cfg.rmap_app cfg.Af 8 4 115 hA2 (GalCert.Cfg.rmap_app cfg.Af 12 4 111 hA3 (GalCert.Cfg.rmap_app cfg.Af 16 4 107 hA4 (GalCert.Cfg.rmap_app cfg.Af 20 4 103 hA5 (GalCert.Cfg.rmap_app cfg.Af 24 4 99 hA6 (GalCert.Cfg.rmap_app cfg.Af 28 4 95 hA7 (GalCert.Cfg.rmap_app cfg.Af 32 4 91 hA8 (GalCert.Cfg.rmap_app cfg.Af 36 4 87 hA9 (GalCert.Cfg.rmap_app cfg.Af 40 4 83 hA10 (GalCert.Cfg.rmap_app cfg.Af 44 4 79 hA11 (GalCert.Cfg.rmap_app cfg.Af 48 4 75 hA12 (GalCert.Cfg.rmap_app cfg.Af 52 4 71 hA13 (GalCert.Cfg.rmap_app cfg.Af 56 4 67 hA14 (GalCert.Cfg.rmap_app cfg.Af 60 4 63 hA15 (GalCert.Cfg.rmap_app cfg.Af 64 4 59 hA16 (GalCert.Cfg.rmap_app cfg.Af 68 4 55 hA17 (GalCert.Cfg.rmap_app cfg.Af 72 4 51 hA18 (GalCert.Cfg.rmap_app cfg.Af 76 4 47 hA19 (GalCert.Cfg.rmap_app cfg.Af 80 4 43 hA20 (GalCert.Cfg.rmap_app cfg.Af 84 4 39 hA21 (GalCert.Cfg.rmap_app cfg.Af 88 4 35 hA22 (GalCert.Cfg.rmap_app cfg.Af 92 4 31 hA23 (GalCert.Cfg.rmap_app cfg.Af 96 4 27 hA24 (GalCert.Cfg.rmap_app cfg.Af 100 4 23 hA25 (GalCert.Cfg.rmap_app cfg.Af 104 4 19 hA26 (GalCert.Cfg.rmap_app cfg.Af 108 4 15 hA27 (GalCert.Cfg.rmap_app cfg.Af 112 4 11 hA28 (GalCert.Cfg.rmap_app cfg.Af 116 4 7 hA29 (GalCert.Cfg.rmap_app cfg.Af 120 4 3 hA30 (hA31)))))))))))))))))))))))))))))))
+set_option maxHeartbeats 4000000 in
+lemma hAv : (lr 127).map cfg.Af = Avals := by
+  have entry (i : ℕ) (hi : i < 127) : cfg.Af i = Avals.getD i 0 := by
+    interval_cases i <;> decide +kernel
+  apply List.ext_getElem
+  · rw [List.length_map, List.length_range]
+    decide +kernel
+  · intro i hi hj
+    rw [List.getElem_map, List.getElem_range]
+    have e := entry i (by simpa using hi)
+    rwa [getE _ _ hj] at e
 
 set_option maxHeartbeats 0 in
-theorem hrec : ∀ k, (([(1, 13), (-2, 12), (2, 11), (-2, 10), (2, 9), (-2, 8), (2, 7), (-2, 6), (2, 5), (-2, 4), (2, 3), (-2, 2), (1, 1)] : List (ℤ × ℕ)).map fun p => p.1 * (cfg.A (k + p.2) : ℤ)).sum = 0 :=
+lemma hrec : ∀ k, (([(1, 13), (-2, 12), (2, 11), (-2, 10), (2, 9), (-2, 8), (2, 7), (-2, 6), (2, 5), (-2, 4), (2, 3), (-2, 2), (1, 1)] : List (ℤ × ℕ)).map λ p ↦ p.1 * (cfg.A (k + p.2) : ℤ)).sum = 0 :=
   GalCert.Cfg.lin_zero hc hV _ (by decide)
     (GalCert.Cfg.window_of_list hAv _ _ (by decide +kernel) (by decide +kernel))
 
 set_option maxHeartbeats 0 in
-theorem hgfw : ∀ n < 65 + 2 * cfg.L, ((GalCert.csOf [1, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 1] 13).map fun p => p.1 * (cfg.A (n + p.2) : ℤ)).sum = 0 :=
+lemma hgfw : ∀ n < 65 + 2 * cfg.L, ((GalCert.csOf [1, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 1] 13).map λ p ↦ p.1 * (cfg.A (n + p.2) : ℤ)).sum = 0 :=
   GalCert.Cfg.window_of_list hAv _ _ (by decide +kernel) (by decide +kernel)
 
 set_option maxHeartbeats 0 in
-theorem hsmall : ∀ n < 13, GalCert.conv aZ [1, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 1] n = ([1, 3, 2, 4, 1, 3, 2, 3, 1, 4, 2, 3, 1] : List ℤ).getD n 0 := by
-  have e : aZ = fun n => if n = 0 then 1 else if n < 127 then (Avals.getD n 0 : ℤ) else (cfg.A n : ℤ) := by
+lemma hsmall : ∀ n < 13, GalCert.conv aZ [1, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 1] n = ([1, 3, 2, 4, 1, 3, 2, 3, 1, 4, 2, 3, 1] : List ℤ).getD n 0 := by
+  have e : aZ = λ n ↦ if n = 0 then 1 else if n < 127 then (Avals.getD n 0 : ℤ) else (cfg.A n : ℤ) := by
     funext n
     rcases Nat.eq_zero_or_pos n with h | h
     · subst h; rfl
     · have h0 : n ≠ 0 := by omega
       rw [if_neg h0]
-      split_ifs with h2
-      · rw [ha n h, GalCert.Cfg.A_of_list hAv h2]
+      split_ifs with δ
+      · rw [ha n h, GalCert.Cfg.A_of_list hAv δ]
       · exact ha n h
   rw [e]
   decide +kernel
 
-theorem hrecZ : ∀ n : ℕ, 12 < n → aZ n = 2 * aZ (n - 1) - 2 * aZ (n - 2) + 2 * aZ (n - 3) - 2 * aZ (n - 4) + 2 * aZ (n - 5) - 2 * aZ (n - 6) + 2 * aZ (n - 7) - 2 * aZ (n - 8) + 2 * aZ (n - 9) - 2 * aZ (n - 10) + 2 * aZ (n - 11) - aZ (n - 12) := by
-  intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 13 := ⟨n - 13, by omega⟩
-  have h := hrec k
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at h
-  rw [show k + 13 - 1 = k + 12 by omega,
-    show k + 13 - 2 = k + 11 by omega,
-    show k + 13 - 3 = k + 10 by omega,
-    show k + 13 - 4 = k + 9 by omega,
-    show k + 13 - 5 = k + 8 by omega,
-    show k + 13 - 6 = k + 7 by omega,
-    show k + 13 - 7 = k + 6 by omega,
-    show k + 13 - 8 = k + 5 by omega,
-    show k + 13 - 9 = k + 4 by omega,
-    show k + 13 - 10 = k + 3 by omega,
-    show k + 13 - 11 = k + 2 by omega,
-    show k + 13 - 12 = k + 1 by omega,
-    ha (k + 13) (by omega),
-    ha (k + 12) (by omega),
-    ha (k + 11) (by omega),
-    ha (k + 10) (by omega),
-    ha (k + 9) (by omega),
-    ha (k + 8) (by omega),
-    ha (k + 7) (by omega),
-    ha (k + 6) (by omega),
-    ha (k + 5) (by omega),
-    ha (k + 4) (by omega),
-    ha (k + 3) (by omega),
-    ha (k + 2) (by omega),
-    ha (k + 1) (by omega)]
-  linarith
+lemma hpx : SGBridge.pathOk adjL (0, 0, 9) [(1, 0, 9)] (1, 0, 9) = true := by decide +kernel
 
-open PowerSeries in
-theorem hgfZ : PowerSeries.mk aZ * (((X - 1) ^ 2 * (X ^ 2 + 1) * (X ^ 2 - X + 1) * (X ^ 2 + X + 1) * (X ^ 4 - X ^ 2 + 1)) : PowerSeries ℤ) = (X ^ 12 + 3 * X ^ 11 + 2 * X ^ 10 + 4 * X ^ 9 + X ^ 8 + 3 * X ^ 7 + 2 * X ^ 6 + 3 * X ^ 5 + X ^ 4 + 4 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : PowerSeries ℤ) := by
-  have hD : (((X - 1) ^ 2 * (X ^ 2 + 1) * (X ^ 2 - X + 1) * (X ^ 2 + X + 1) * (X ^ 4 - X ^ 2 + 1)) : PowerSeries ℤ) = GalCert.polyOf [1, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 1] := by
-    simp only [GalCert.polyOf, map_neg, map_one, map_zero, map_ofNat, map_intCast]; ring
-  have hP : (X ^ 12 + 3 * X ^ 11 + 2 * X ^ 10 + 4 * X ^ 9 + X ^ 8 + 3 * X ^ 7 + 2 * X ^ 6 + 3 * X ^ 5 + X ^ 4 + 4 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : PowerSeries ℤ) = GalCert.polyOf [1, 3, 2, 4, 1, 3, 2, 3, 1, 4, 2, 3, 1] := by
-    simp only [GalCert.polyOf, map_neg, map_one, map_zero, map_ofNat, map_intCast]; ring
-  rw [hD, hP]
-  exact GalCert.Cfg.gf_from hc hV aZ ha _ _ 13 (by decide) (by decide) hgfw hsmall
-
-theorem hpx : SGBridge.pathOk adjL (0, 0, 9) [(1, 0, 9)] (1, 0, 9) = true := by decide +kernel
-
-theorem hpy : SGBridge.pathOk adjL (0, 0, 9) [(-1, 0, 10), (-1, 0, 11), (-1, 0, 8), (-2, 0, 7), (-2, 0, 5), (-2, 0, 3), (-1, 1, 0), (-1, 1, 1), (-1, 1, 2), (-1, 1, 4), (0, 1, 6), (0, 1, 9)] (0, 1, 9) = true := by decide +kernel
+lemma hpy : SGBridge.pathOk adjL (0, 0, 9) [(-1, 0, 10), (-1, 0, 11), (-1, 0, 8), (-2, 0, 7), (-2, 0, 5), (-2, 0, 3), (-1, 1, 0), (-1, 1, 1), (-1, 1, 2), (-1, 1, 4), (0, 1, 6), (0, 1, 9)] (0, 1, 9) = true := by decide +kernel
 
 def clsW : Fin 12 → (ℤ × ℤ) × List (ℤ × ℤ × Fin 12) := ![
   ((-1, 0), [(0, 0, 6), (-1, 0, 4), (-1, 0, 2), (-1, 0, 1), (-1, 0, 0)]),
@@ -3173,33 +1893,39 @@ def clsW : Fin 12 → (ℤ × ℤ) × List (ℤ × ℤ × Fin 12) := ![
   ((-1, 0), [(-1, 0, 10)]),
   ((-1, 0), [(-1, 0, 10), (-1, 0, 11)])]
 
-theorem hpc : ∀ i : Fin 12, SGBridge.pathOk adjL (0, 0, 9) (clsW i).2 ((clsW i).1.1, (clsW i).1.2, i) = true := by
+lemma hpc : ∀ i : Fin 12, SGBridge.pathOk adjL (0, 0, 9) (clsW i).2 ((clsW i).1.1, (clsW i).1.2, i) = true := by
   decide +kernel
 
-theorem hconn : ∀ v, (SimpleGraph.fromRel (SGBridge.Rel E)).Reachable (0, 0, 9) v :=
+lemma hconn : ∀ v, (relG (SGBridge.Rel E)).Reachable (0, 0, 9) v :=
   SGBridge.connected 9 (SGBridge.reach_of_path hadj _ _ _ hpx) (SGBridge.reach_of_path hadj _ _ _ hpy)
-    (fun i => ⟨(clsW i).1, SGBridge.reach_of_path hadj _ _ _ (hpc i)⟩)
+    (λ i ↦ ⟨(clsW i).1, SGBridge.reach_of_path hadj _ _ _ (hpc i)⟩)
 
-theorem hbr : ∀ n, (a n : ℤ) = aZ n
+lemma hbr : ∀ n, (a n : ℤ) = aZ n
   | 0 => by
     have h := SGBridge.ncard_zero hadj hconn
-    exact congrArg (fun k : ℕ => (k : ℤ)) h
+    exact congrArg (λ k : ℕ => (k : ℤ)) h
   | k + 1 => SGBridge.ncard_succ hadj hconn k
 
 end P313859
 
-open PowerSeries OMA.S_oeis_a313859 in
+open P313859 PowerSeries OMA.S_oeis_a313859 in
+set_option maxHeartbeats 2500000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a313859.main := by
   refine ⟨?_, ?_⟩
-  · have hm : PowerSeries.mk (fun n => (a n : ℚ)) = PowerSeries.map (Int.castRingHom ℚ) (PowerSeries.mk P313859.aZ) := by
+  · have hm : PowerSeries.mk (λ n ↦ (a n : ℚ)) = PowerSeries.map (Int.castRingHom ℚ) (PowerSeries.mk P313859.aZ) := by
       ext n
       rw [PowerSeries.coeff_mk, PowerSeries.coeff_map, PowerSeries.coeff_mk, ← P313859.hbr n]
       simp
-    have hD : (((X - 1) ^ 2 * (X ^ 2 + 1) * (X ^ 2 - X + 1) * (X ^ 2 + X + 1) * (X ^ 4 - X ^ 2 + 1)) : PowerSeries ℚ) = PowerSeries.map (Int.castRingHom ℚ) (((X - 1) ^ 2 * (X ^ 2 + 1) * (X ^ 2 - X + 1) * (X ^ 2 + X + 1) * (X ^ 4 - X ^ 2 + 1)) : PowerSeries ℤ) := by
-      simp only [map_add, map_sub, map_mul, map_pow, map_neg, PowerSeries.map_X, map_one, map_ofNat]
-    have hN : (X ^ 12 + 3 * X ^ 11 + 2 * X ^ 10 + 4 * X ^ 9 + X ^ 8 + 3 * X ^ 7 + 2 * X ^ 6 + 3 * X ^ 5 + X ^ 4 + 4 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : PowerSeries ℚ) = PowerSeries.map (Int.castRingHom ℚ) (X ^ 12 + 3 * X ^ 11 + 2 * X ^ 10 + 4 * X ^ 9 + X ^ 8 + 3 * X ^ 7 + 2 * X ^ 6 + 3 * X ^ 5 + X ^ 4 + 4 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : PowerSeries ℤ) := by
-      simp only [map_add, map_sub, map_mul, map_pow, map_neg, PowerSeries.map_X, map_one, map_ofNat]
-    rw [hm, hD, hN, ← map_mul, P313859.hgfZ]
+    rw [hm]
+    have e := GalCert.Cfg.gf_from hc hV aZ ha _ _ 13 (by decide) (by decide) hgfw hsmall
+    have f := congrArg (PowerSeries.map (Int.castRingHom ℚ)) e
+    simp only [GalCert.polyOf, map_add, map_mul, map_neg, map_zero, PowerSeries.map_X,
+      map_one, map_ofNat, map_intCast] at f
+    linear_combination f
   · intro n hn
-    rw [P313859.hbr n, P313859.hbr (n - 1), P313859.hbr (n - 2), P313859.hbr (n - 3), P313859.hbr (n - 4), P313859.hbr (n - 5), P313859.hbr (n - 6), P313859.hbr (n - 7), P313859.hbr (n - 8), P313859.hbr (n - 9), P313859.hbr (n - 10), P313859.hbr (n - 11), P313859.hbr (n - 12)]
-    exact P313859.hrecZ n hn
+    simp only [hbr]
+    obtain ⟨k, rfl⟩ : ∃ k, n = k + 13 := ⟨n - 13, by omega⟩
+    have h := hrec k
+    simp only [lCons, List.map_nil, sumC, List.sum_nil] at h
+    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, ha]
+    linarith

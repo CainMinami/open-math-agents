@@ -18,18 +18,10 @@ namespace FS4A359508
 
 theorem xd (w a b r s : ℕ) (hr : r < 2 ^ w) (hs : s < 2 ^ w) :
     (2 ^ w * a + r) ^^^ (2 ^ w * b + s) = 2 ^ w * (a ^^^ b) + (r ^^^ s) := by
-  have hp : 0 < 2 ^ w := Nat.two_pow_pos w
-  have h1 : (2 ^ w * a + r) / 2 ^ w = a := by
-    rw [Nat.mul_add_div hp, Nat.div_eq_of_lt hr, Nat.add_zero]
-  have h2 : (2 ^ w * b + s) / 2 ^ w = b := by
-    rw [Nat.mul_add_div hp, Nat.div_eq_of_lt hs, Nat.add_zero]
-  have h3 : (2 ^ w * a + r) % 2 ^ w = r := by
-    rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
-  have h4 : (2 ^ w * b + s) % 2 ^ w = s := by
-    rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hs]
-  have e := Nat.div_add_mod ((2 ^ w * a + r) ^^^ (2 ^ w * b + s)) (2 ^ w)
-  rw [Nat.xor_div_two_pow, Nat.xor_mod_two_pow, h1, h2, h3, h4] at e
-  exact e.symm
+  simpa only [Nat.xor_div_two_pow,Nat.xor_mod_two_pow,Nat.mul_add_div (Nat.two_pow_pos w),
+    Nat.div_eq_of_lt hr,Nat.div_eq_of_lt hs,Nat.add_zero,Nat.mul_add_mod,
+    Nat.mod_eq_of_lt hr,Nat.mod_eq_of_lt hs] using
+      (Nat.div_add_mod ((2 ^ w * a + r) ^^^ (2 ^ w * b + s)) (2 ^ w)).symm
 
 theorem fold_acc : ∀ (L : List ℕ) (c : ℕ),
     L.foldl (· ^^^ ·) c = c ^^^ L.foldl (· ^^^ ·) 0 := by
@@ -43,15 +35,10 @@ theorem fold_acc : ∀ (L : List ℕ) (c : ℕ),
 
 theorem clos (A B y c : ℕ) (hy : y = 0 ∨ y = A ∨ y = B ∨ y = A ^^^ B) (hc : c = A ∨ c = B) :
     c ^^^ y = 0 ∨ c ^^^ y = A ∨ c ^^^ y = B ∨ c ^^^ y = A ^^^ B := by
-  rcases hc with hc | hc <;> rcases hy with hy | hy | hy | hy <;> rw [hc, hy]
-  · exact Or.inr (Or.inl (Nat.xor_zero A))
-  · exact Or.inl (Nat.xor_self A)
-  · exact Or.inr (Or.inr (Or.inr rfl))
-  · exact Or.inr (Or.inr (Or.inl (by rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor])))
-  · exact Or.inr (Or.inr (Or.inl (Nat.xor_zero B)))
-  · exact Or.inr (Or.inr (Or.inr (Nat.xor_comm B A)))
-  · exact Or.inl (Nat.xor_self B)
-  · exact Or.inr (Or.inl (by rw [Nat.xor_comm A B, ← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]))
+  have h (a b : ℕ) : a ^^^ (a ^^^ b) = b := by rw [← Nat.xor_assoc,Nat.xor_self,Nat.zero_xor]
+  have k : B ^^^ (A ^^^ B) = A := by rw [Nat.xor_comm A B,h]
+  rcases hc with hc | hc <;> rcases hy with hy | hy | hy | hy <;>
+    simp [hc,hy,h,k,Nat.xor_comm B A]
 
 theorem inv (w A B : ℕ) : ∀ L : List ℕ, (∀ b ∈ L, b / 2 ^ w = A ∨ b / 2 ^ w = B) →
     L.foldl (· ^^^ ·) 0 / 2 ^ w = 0 ∨ L.foldl (· ^^^ ·) 0 / 2 ^ w = A ∨
@@ -89,38 +76,19 @@ theorem not_good (n k w A B : ℕ) (h0 : n / 2 ^ w ≠ 0) (hA : n / 2 ^ w ≠ A)
   have hinv := inv w A B L hL
   simp only [List.foldl_cons, Nat.zero_xor] at hf
   rw [fold_acc] at hf
-  have hX : L.foldl (· ^^^ ·) 0 = n := by
-    calc L.foldl (· ^^^ ·) 0 = n ^^^ (n ^^^ L.foldl (· ^^^ ·) 0) := by
-          rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]
-      _ = n := by rw [hf, Nat.xor_zero]
-  rw [hX] at hinv
-  rcases hinv with h | h | h | h
-  · exact h0 h
-  · exact hA h
-  · exact hB h
-  · exact hAB h
+  have hx := congrArg (n ^^^ ·) hf
+  simp only [← Nat.xor_assoc,Nat.xor_self,Nat.zero_xor,Nat.xor_zero] at hx
+  rw [hx] at hinv
+  tauto
 
 theorem a_eq (n K : ℕ) (hg : OMA.S_oeis_a359508.Good n K)
     (hm : ∀ k < K, ¬ OMA.S_oeis_a359508.Good n k) : OMA.S_oeis_a359508.A359507 n = K := by
-  have h1 : sInf {k : ℕ | OMA.S_oeis_a359508.Good n k} ≤ K :=
-    Nat.sInf_le (show K ∈ {k : ℕ | OMA.S_oeis_a359508.Good n k} from hg)
-  have h2 : sInf {k : ℕ | OMA.S_oeis_a359508.Good n k} ∈
-      {k : ℕ | OMA.S_oeis_a359508.Good n k} := Nat.sInf_mem ⟨K, hg⟩
-  have h3 : ¬ sInf {k : ℕ | OMA.S_oeis_a359508.Good n k} < K := fun hlt => hm _ hlt h2
-  show sInf {k : ℕ | OMA.S_oeis_a359508.Good n k} = K
-  omega
-
-theorem pw3 (a b c : ℕ) (h1 : a < b) (h2 : b < c) : [a, b, c].Pairwise (· < ·) := by
-  simp
-  omega
-
-theorem pw4 (a b c d : ℕ) (h1 : a < b) (h2 : b < c) (h3 : c < d) :
-    [a, b, c, d].Pairwise (· < ·) := by
-  simp
-  omega
+  apply le_antisymm (Nat.sInf_le hg)
+  exact le_of_not_gt (fun h => hm _ h (Nat.sInf_mem (show {k : ℕ | OMA.S_oeis_a359508.Good n k}.Nonempty from ⟨K,hg⟩)))
 
 end FS4A359508
 
+open FS4A359508 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a359508.main := by
   intro n hn
   obtain ⟨v, u, hu, hN⟩ := Nat.exists_eq_two_pow_mul_odd (show n + 1 ≠ 0 by omega)
@@ -137,20 +105,19 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a359508.main := by
         rw [hN]
         ring
       have hlt : 2 ^ w - 1 < 2 ^ w := by omega
-      refine ⟨w, FS4A359508.a_eq n (2 ^ w + 1) ?_ ?_⟩
+      refine ⟨w, a_eq n (2 ^ w + 1) ?_ ?_⟩
       · unfold OMA.S_oeis_a359508.Good
         refine ⟨[n, 2 ^ w * 2 + (2 ^ w - 1), n + (2 ^ w + 1)], ?_, rfl, rfl, ?_⟩
-        · exact FS4A359508.pw3 n (2 ^ w * 2 + (2 ^ w - 1)) (n + (2 ^ w + 1)) (by omega)
-            (by omega)
+        · simp; omega
         · have hA : n = 2 ^ w * 1 + (2 ^ w - 1) := by omega
           have hC : n + (2 ^ w + 1) = 2 ^ w * 3 := by omega
           show 0 ^^^ n ^^^ (2 ^ w * 2 + (2 ^ w - 1)) ^^^ (n + (2 ^ w + 1)) = 0
-          rw [Nat.zero_xor, hC, hA, FS4A359508.xd w 1 2 (2 ^ w - 1) (2 ^ w - 1) hlt hlt,
+          rw [Nat.zero_xor, hC, hA, xd w 1 2 (2 ^ w - 1) (2 ^ w - 1) hlt hlt,
             Nat.xor_self (2 ^ w - 1), Nat.add_zero, show (1 ^^^ 2 : ℕ) = 3 by decide,
             Nat.xor_self]
       · intro k hk
         have hdiv : n / 2 ^ w = 1 := Nat.div_eq_of_lt_le (by omega) (by omega)
-        refine FS4A359508.not_good n k w 2 2 (by rw [hdiv]; omega) (by rw [hdiv]; omega)
+        refine not_good n k w 2 2 (by rw [hdiv]; omega) (by rw [hdiv]; omega)
           (by rw [hdiv]; omega) (by rw [hdiv, Nat.xor_self]; omega) ?_
         intro b hb1 hb2
         have lo : 2 ≤ b / 2 ^ w := by
@@ -167,22 +134,21 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a359508.main := by
     have r2 : 2 ^ (v + 1) * (q + 1) = 2 ^ (v + 1) * q + 2 ^ (v + 1) := by ring
     have hl1 : 2 ^ v - 1 < 2 ^ (v + 1) := by omega
     have hl2 : 2 ^ v < 2 ^ (v + 1) := by omega
-    refine ⟨v + 1, FS4A359508.a_eq n (2 ^ (v + 1) + 1) ?_ ?_⟩
+    refine ⟨v + 1, a_eq n (2 ^ (v + 1) + 1) ?_ ?_⟩
     · unfold OMA.S_oeis_a359508.Good
       refine ⟨[n, n + 1, 2 ^ (v + 1) * (q + 1) + (2 ^ v - 1), n + (2 ^ (v + 1) + 1)],
         ?_, rfl, rfl, ?_⟩
-      · exact FS4A359508.pw4 n (n + 1) (2 ^ (v + 1) * (q + 1) + (2 ^ v - 1))
-          (n + (2 ^ (v + 1) + 1)) (by omega) (by omega) (by omega)
+      · simp; omega
       · have hn : n = 2 ^ (v + 1) * q + (2 ^ v - 1) := by omega
         have hn1 : n + 1 = 2 ^ (v + 1) * q + 2 ^ v := by omega
         have hm : n + (2 ^ (v + 1) + 1) = 2 ^ (v + 1) * (q + 1) + 2 ^ v := by omega
         have hx1 : (2 ^ (v + 1) * q + (2 ^ v - 1)) ^^^ (2 ^ (v + 1) * q + 2 ^ v) =
             (2 ^ v - 1) ^^^ 2 ^ v := by
-          rw [FS4A359508.xd (v + 1) q q (2 ^ v - 1) (2 ^ v) hl1 hl2, Nat.xor_self q,
+          rw [xd (v + 1) q q (2 ^ v - 1) (2 ^ v) hl1 hl2, Nat.xor_self q,
             Nat.mul_zero, Nat.zero_add]
         have hx2 : (2 ^ (v + 1) * (q + 1) + (2 ^ v - 1)) ^^^ (2 ^ (v + 1) * (q + 1) + 2 ^ v) =
             (2 ^ v - 1) ^^^ 2 ^ v := by
-          rw [FS4A359508.xd (v + 1) (q + 1) (q + 1) (2 ^ v - 1) (2 ^ v) hl1 hl2,
+          rw [xd (v + 1) (q + 1) (q + 1) (2 ^ v - 1) (2 ^ v) hl1 hl2,
             Nat.xor_self (q + 1), Nat.mul_zero, Nat.zero_add]
         show 0 ^^^ n ^^^ (n + 1) ^^^ (2 ^ (v + 1) * (q + 1) + (2 ^ v - 1)) ^^^
           (n + (2 ^ (v + 1) + 1)) = 0
@@ -193,18 +159,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a359508.main := by
         have r3 : 2 * q * 2 ^ v + 2 ^ v = 2 ^ v * (2 * q + 1) := by ring
         have r4 : (2 * q + 1) * 2 ^ v = 2 ^ v * (2 * q + 1) := by ring
         exact Nat.div_eq_of_lt_le (by omega) (by omega)
-      have hpar : ((2 * q + 1) ^^^ (2 * q + 2)) % 2 = 1 := by
-        have hm2 : ((2 * q + 1) ^^^ (2 * q + 2)) % 2 ^ 1 =
-            (2 * q + 1) % 2 ^ 1 ^^^ (2 * q + 2) % 2 ^ 1 := Nat.xor_mod_two_pow
-        rw [pow_one, show (2 * q + 1) % 2 = 1 by omega, show (2 * q + 2) % 2 = 0 by omega,
-          Nat.xor_zero] at hm2
-        exact hm2
-      refine FS4A359508.not_good n k v (2 * q + 1) (2 * q + 2) (by rw [hdiv]; omega)
+      have hpar : ((2*q+1) ^^^ (2*q+2)) % 2 = 1 := by
+        change _ % 2^1 = 1
+        rw [Nat.xor_mod_two_pow,pow_one,show (2*q+1)%2=1 by omega,show (2*q+2)%2=0 by omega,Nat.xor_zero]
+      refine not_good n k v (2 * q + 1) (2 * q + 2) (by rw [hdiv]; omega)
         (by rw [hdiv]; omega) (by rw [hdiv]; omega) ?_ ?_
-      · rw [hdiv]
-        intro h
-        rw [← h] at hpar
-        omega
+      · omega
       · intro b hb1 hb2
         have r4 : (2 * q + 1) * 2 ^ v = 2 ^ v * (2 * q + 1) := by ring
         have r5 : (2 * q + 3) * 2 ^ v = 2 ^ v * (2 * q + 1) + 2 * 2 ^ v := by ring

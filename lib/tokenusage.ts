@@ -63,9 +63,14 @@ export function tokenStore(db: TokenDB) {
       return (await stmt.run()).meta.changes === 1;
     },
     async one(problem: string, credit: Credit) {
-      await init();
-      const { results } = await db.prepare("SELECT * FROM public_tokens_v1 WHERE problem=? AND handle=?")
+      const ask = async () => db.prepare("SELECT * FROM public_tokens_v1 WHERE problem=? AND handle=?")
         .bind(problem, credit.handle.toLowerCase()).all<SavedReport>();
+      // (every solved problem's page reads this: the table is made only when it is missing, not asked for by each new isolate first)
+      const { results } = await ask().catch(async (e) => {
+        if (!/no such table/i.test(String(e))) throw e;
+        await init();
+        return ask();
+      });
       return results[0] && matches(credit, results[0]) ? results[0] : null;
     },
     async *pages() {

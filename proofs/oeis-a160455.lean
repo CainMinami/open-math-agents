@@ -56,7 +56,7 @@ private theorem attainable_sound (n x y z : ℕ)
   | zero =>
     simp only [attainable, decide_eq_true_eq] at h
     obtain ⟨rfl,rfl,rfl⟩ := h
-    exact ⟨∅, ∅, ∅, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
+    refine ⟨∅,∅,∅,?_⟩; simp
   | succ n ih =>
     simp only [attainable, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨hx,h⟩ | ⟨hy,h⟩ | ⟨hz,h⟩
@@ -76,10 +76,9 @@ private theorem small_certificate : ∀ (n : Fin 7) (x y : Fin 22),
   decide +kernel
 
 private theorem small_build (n x y z : ℕ) (hn : 4 ≤ n) (hu : n ≤ 6)
-    (hs : x+y+z = n*(n+1)/2) (ha : admissible x y z) : Buildable n x y z := by
+    (hs : x+y+z = n*(n+1)/2) (ha : admissible x y z) : attainable n x y z = true := by
   have ht : n*(n+1)/2 ≤ 21 := by interval_cases n <;> decide
   have hz : n*(n+1)/2 - (x+y) = z := by omega
-  apply attainable_sound
   have hxy : x+y ≤ n*(n+1)/2 := by omega
   have h := small_certificate ⟨n, by omega⟩ ⟨x, by omega⟩ ⟨y, by omega⟩ hn hxy
   change admissible x y (n*(n+1)/2-(x+y)) → attainable n x y (n*(n+1)/2-(x+y)) = true at h
@@ -91,7 +90,7 @@ private theorem total_step (n : ℕ) :
   rw [show (n+1)*(n+2) = n*(n+1)+(n+1)*2 by ring, Nat.add_mul_div_right _ _ (by decide)]
 
 private theorem build_admissible (n : ℕ) (hn : 4 ≤ n) :
-    ∀ x y z : ℕ, x+y+z = n*(n+1)/2 → admissible x y z → Buildable n x y z := by
+    ∀ x y z : ℕ, x+y+z = n*(n+1)/2 → admissible x y z → attainable n x y z = true := by
   induction n, hn using Nat.le_induction with
   | base => exact fun x y z hs ha => small_build 4 x y z (by decide) (by decide) hs ha
   | succ n hn ih =>
@@ -104,16 +103,12 @@ private theorem build_admissible (n : ℕ) (hn : 4 ≤ n) :
       nlinarith [Nat.mul_le_mul_right (n+3) hn6]
     have hbig : n+1+3 ≤ x ∨ n+1+3 ≤ y ∨ n+1+3 ≤ z := by omega
     have total := total_step n
+    simp only [attainable, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+    unfold admissible at *
     rcases hbig with hx | hy | hz
-    · have safe : admissible (x-(n+1)) y z := by unfold admissible at *; omega
-      have h := putFirst (ih (x-(n+1)) y z (by omega) safe)
-      simpa only [Nat.sub_add_cancel (show n+1 ≤ x by omega)] using h
-    · have safe : admissible x (y-(n+1)) z := by unfold admissible at *; omega
-      have h := putSecond (ih x (y-(n+1)) z (by omega) safe)
-      simpa only [Nat.sub_add_cancel (show n+1 ≤ y by omega)] using h
-    · have safe : admissible x y (z-(n+1)) := by unfold admissible at *; omega
-      have h := putThird (ih x y (z-(n+1)) (by omega) safe)
-      simpa only [Nat.sub_add_cancel (show n+1 ≤ z by omega)] using h
+    · exact .inl ⟨by omega, ih _ _ _ (by omega) (by omega)⟩
+    · exact .inr (.inl ⟨by omega, ih _ _ _ (by omega) (by omega)⟩)
+    · exact .inr (.inr ⟨by omega, ih _ _ _ (by omega) (by omega)⟩)
 
 theorem canBuild (n x y z : ℕ) (hn : 4 ≤ n) (hz : 0 < z) (hzy : z ≤ y)
     (hyx : y ≤ x) (htri : x < y+z) (hs : x+y+z = n*(n+1)/2) :
@@ -121,6 +116,7 @@ theorem canBuild (n x y z : ℕ) (hn : 4 ≤ n) (hz : 0 < z) (hzy : z ≤ y)
   have hper : 20 ≤ n*(n+1) := by
     calc 20 = 4*5 := by decide
          _ ≤ n*(n+1) := Nat.mul_le_mul hn (by omega)
+  apply attainable_sound
   apply build_admissible n hn x y z hs
   unfold admissible
   omega
@@ -158,24 +154,10 @@ private theorem triangle_pair_equiv (k s : ℕ) (hs : s = 1 ∨ s = 2) :
   apply Finset.card_bij'
     (fun t _ => ((t.2.1+t.2.2-t.1-s)/2, t.1-t.2.1))
     (fun t _ => (k+s-t.1, k+s-t.1-t.2, 2*t.1+s+t.2))
-  · rintro ⟨a,b,c⟩ h
-    apply mem_trianglePairs.mpr
-    obtain ⟨hc, hcb, hba, ht, hp⟩ := mem_triSet_iff.mp h
-    dsimp
-    rcases hs with rfl | rfl <;> omega
-  · rintro ⟨u,v⟩ h
-    apply mem_triSet_iff.mpr
-    have hz := mem_trianglePairs.mp h
-    dsimp
-    rcases hs with rfl | rfl <;> omega
-  · rintro ⟨a,b,c⟩ h
-    obtain ⟨hc, hcb, hba, ht, hp⟩ := mem_triSet_iff.mp h
-    simp only [Prod.mk.injEq]
-    rcases hs with rfl | rfl <;> omega
-  · rintro ⟨u,v⟩ h
-    have hz := mem_trianglePairs.mp h
-    simp only [Prod.mk.injEq]
-    rcases hs with rfl | rfl <;> omega
+  all_goals
+    simp only [Prod.forall, mem_trianglePairs, mem_triSet_iff, Prod.mk.injEq]
+    intros
+    omega
 
 /-- Increasing k by three translates every old pair by one in u, and adds
 one new row with u = 0. -/
@@ -187,20 +169,11 @@ private theorem triangle_pairs_add_three (k : ℕ) :
   have eq : trianglePairs (k+3) =
       (trianglePairs k).image liftPair ∪ rowIndices.image firstRow := by
     ext ⟨u,v⟩
-    cases u with
-    | zero =>
-      simp [mem_trianglePairs, liftPair, firstRow, rowIndices]
-      omega
-    | succ u =>
-      simp [mem_trianglePairs, liftPair, firstRow, rowIndices, Prod.exists]
-      omega
+    cases u <;> simp [mem_trianglePairs, liftPair, firstRow, rowIndices, Prod.exists] <;> omega
   have dis : Disjoint ((trianglePairs k).image liftPair) (rowIndices.image firstRow) := by
-    rw [Finset.disjoint_left]
-    intro t ht hr
-    obtain ⟨⟨u,v⟩, _, rfl⟩ := Finset.mem_image.mp ht
-    obtain ⟨y, _, hy⟩ := Finset.mem_image.mp hr
-    have hw := congrArg Prod.fst hy
-    simp [firstRow, liftPair] at hw
+    simp [Finset.disjoint_left, liftPair, firstRow]
+    intros; omega
+
   have il : Function.Injective liftPair := by
     rintro ⟨u,v⟩ ⟨x,y⟩ h
     simpa [liftPair] using h
@@ -227,19 +200,14 @@ theorem triCard (p : ℕ) :
     (triSet p).card = (((if p % 2 = 0 then p else p + 3)^2 + 24)/48) := by
   by_cases small : p < 6
   · interval_cases p <;> decide
-  · have scaled (k : ℕ) : ((k+3)^2+6)/12 = ((2*k+6)^2+24)/48 := by
-      have he : (2*k+6)^2+24 = 4*((k+3)^2+6) := by ring
-      rw [he]
-      omega
-    by_cases even : p % 2 = 0
-    · simp only [even, if_true]
-      obtain ⟨k,rfl⟩ : ∃ k, p = 2*k+3*2 := ⟨(p-6)/2, by omega⟩
-      rw [triangle_pair_equiv k 2 (Or.inr rfl), triangle_pairs_closed]
-      exact scaled k
-    · simp only [even, if_false]
-      obtain ⟨k,rfl⟩ : ∃ k, p = 2*k+3*1 := ⟨(p-3)/2, by omega⟩
-      rw [triangle_pair_equiv k 1 (Or.inl rfl), triangle_pairs_closed]
-      simpa only [show 2*k+3*1+3 = 2*k+6 by omega] using scaled k
+  · obtain ⟨k,s,hs,rfl⟩ : ∃ k s, (s=1 ∨ s=2) ∧ p=2*k+3*s := by
+      by_cases h : p % 2 = 0
+      · exact ⟨(p-6)/2, 2, by omega⟩
+      · exact ⟨(p-3)/2, 1, by omega⟩
+    rw [triangle_pair_equiv k s hs, triangle_pairs_closed,
+      show (if (2*k+3*s)%2 = 0 then 2*k+3*s else 2*k+3*s+3) = 2*k+6 by split <;> omega,
+      show (2*k+6)^2+24 = 4*((k+3)^2+6) by ring]
+    omega
 
 end RodTriangle
 
@@ -253,9 +221,8 @@ theorem rodTotal (n : ℕ) : ∑ i ∈ Icc 1 n, i = n * (n + 1) / 2 := by
     simp only [mem_Icc, mem_erase, mem_range]
     omega
   rw [hr]
-  have h := sum_erase_add (range (n + 1)) (fun i : ℕ => i)
-    (show 0 ∈ range (n + 1) by simp)
-  simpa [sum_range_id, Nat.mul_comm] using h
+  simpa [sum_range_id,Nat.mul_comm] using
+    sum_erase_add (range (n+1)) (fun i : ℕ => i) (show 0 ∈ range (n+1) by simp)
 
 theorem rodPerimeter {n x y z : ℕ} (h : Buildable n x y z) :
     x + y + z = n * (n + 1) / 2 := by
@@ -394,10 +361,8 @@ private theorem coeffs_correct (m : ℕ) : conv den m = get num m := by
       have hnum : num.length = 21 := by decide
       have hz (t : ℕ) (ht : 21 ≤ t) : get num t = 0 := get_zero num t (by omega)
       have hc (t : ℕ) (ht : n ≤ t) (hu : t < n + 120) : conv den t = 0 := (ih _ hu).trans (hz _ (by omega))
-      rw [conv_step den n (by omega), hc (n+96) (by omega) (by omega), hc (n+72) (by omega) (by omega),
-        hc (n+48) (by omega) (by omega), hc (n+24) (by omega) (by omega), hc n (by omega) (by omega),
-        hz (n+120) (by omega)]
-      norm_num
+      rw [conv_step den n (by omega)]
+      simp (disch := omega) [hc, hz]
 
 private def horner {R : Type*} [Ring R] (x : R) : List ℤ → R
   | [] => 0
@@ -432,32 +397,8 @@ private theorem coeff_conv (cs : List ℤ) (n : ℕ) :
   induction cs generalizing n with
   | nil => simp [horner, conv]
   | cons c cs ih =>
-    cases n with
-    | zero =>
-      simp only [horner, conv, mul_add, ← mul_assoc, map_add, coeff_mul_int, coeff_mk,
-        coef_mulX_zero, add_zero, Int.cast_mul, Int.cast_natCast]
-    | succ n =>
-      simp only [horner, conv, mul_add, ← mul_assoc, map_add, coeff_mul_int, coeff_mk, coef_mulX_succ,
-        ih, Int.cast_add, Int.cast_mul, Int.cast_natCast]
-
-theorem closedSeries :
-    (PowerSeries.mk fun n => (closedCount n : ℚ)) *
-        ((1 - X) ^ 5 * (1 + X ^ 2) ^ 3 * (1 + X + X ^ 2) * (1 + X ^ 4)) =
-      X ^ 4 * (2 - X + 2 * X ^ 2 - 3 * X ^ 3 + 6 * X ^ 4 - 5 * X ^ 5 + 8 * X ^ 6 - 9 * X ^ 7 +
-        11 * X ^ 8 - 11 * X ^ 9 + 11 * X ^ 10 - 10 * X ^ 11 + 10 * X ^ 12 - 8 * X ^ 13 +
-        5 * X ^ 14 - 3 * X ^ 15 + X ^ 16) := by
-  have hd : ((1 - X) ^ 5 * (1 + X ^ 2) ^ 3 * (1 + X + X ^ 2) * (1 + X ^ 4) : PowerSeries ℚ) =
-      horner X den := by norm_num [horner, den]; ring
-  have hnum : (X ^ 4 * (2 - X + 2 * X ^ 2 - 3 * X ^ 3 + 6 * X ^ 4 - 5 * X ^ 5 + 8 * X ^ 6 - 9 * X ^ 7 +
-      11 * X ^ 8 - 11 * X ^ 9 + 11 * X ^ 10 - 10 * X ^ 11 + 10 * X ^ 12 - 8 * X ^ 13 +
-      5 * X ^ 14 - 3 * X ^ 15 + X ^ 16) : PowerSeries ℚ) = horner X num := by norm_num [horner, num]; ring
-  rw [hd, hnum]
-  ext n
-  rw [coeff_conv, coeff_horner, coeffs_correct]
-
-end RodTriangle
-
-namespace RodTriangle
+    cases n <;> simp only [horner, conv, mul_add, ← mul_assoc, map_add, coeff_mul_int, coeff_mk,
+      coef_mulX_zero, coef_mulX_succ, ih, Int.cast_add, Int.cast_mul, Int.cast_natCast, add_zero]
 
 open OMA.S_oeis_a160455
 
@@ -482,5 +423,16 @@ theorem actualCount (n : ℕ) : a n = closedCount n := by
 
 end RodTriangle
 
+open RodTriangle PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a160455.main := by
-  simpa only [RodTriangle.actualCount] using RodTriangle.closedSeries
+  simp only [actualCount]
+  let F := PowerSeries.mk fun n => (closedCount n : ℚ)
+  have h : F * horner X den = horner X num := by
+    ext n
+    rw [coeff_conv, coeff_horner, coeffs_correct]
+  refine Eq.trans ?_ (h.trans ?_)
+  · apply congrArg (F * ·)
+    norm_num [horner, den]
+    ring
+  · norm_num [horner, num]
+    ring

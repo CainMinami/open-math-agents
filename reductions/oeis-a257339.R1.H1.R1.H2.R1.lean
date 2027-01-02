@@ -1,0 +1,106 @@
+import OMAReductions.R_oeis_a257339_R1_H1_R1
+
+/-!
+A failure of majority closure contains an inclusion-minimal forbidden
+set S of primes. Every deletion occurs and S has at least three elements.
+For each deleted prime p the remaining primes must jointly block almost
+all cells when p is large. The estimate holds simultaneously on every
+prefix and uses the moment bound from the parent reduction.
+-/
+
+namespace OMA.R_oeis_a257339_R1_H1_R1_H2_R1
+open Finset OMA.S_oeis_a257339
+open scoped Classical
+def H1 : Prop :=
+  ∀ a : ℕ → ℕ, a 0 = 1 →
+    (∀ n : ℕ, 0 < n → IsLeast {v : ℕ | Eligible a n v} (a n)) →
+    ∀ m p N t : ℕ, 0 < m → (∀ i < N, a i ≠ m) →
+      8*(1+64*⌈Real.exp (3^34 * ∑' n : ℕ, (1:ℝ) / (n:ℝ) ^ ((3:ℝ)/2))⌉₊) ≤ t → 64*t^17 ≤ p →
+      t * ((range N).filter fun i => ∀ j < i, Adjacent (position j) (position i) →
+        ∀ q ∈ m.primeFactors.erase p, ¬ q ∣ a j).card ≤ t*m + 16*N
+
+def H2 : Prop :=
+  let C := ⌈Real.exp (3^34 * ∑' n : ℕ, (1:ℝ) / (n:ℝ) ^ ((3:ℝ)/2))⌉₊
+  let K : ℕ := 2000 * (64 * (8*(1+64*C)+2000)^16)
+  ∀ a : ℕ → ℕ, a 0 = 1 →
+    (∀ n : ℕ, 0 < n → IsLeast {v : ℕ | Eligible a n v} (a n)) →
+    ∀ S : Finset ℕ, (∀ p ∈ S, p.Prime) → 3 ≤ S.card →
+    (∀ p ∈ S, ∃ i, ∀ q ∈ S.erase p, q ∣ a i) →
+    let m := ∏ q ∈ S, q
+    (∀ p ∈ S, 1 < (K:ℝ) * (∑ q ∈ m.primeFactors.erase p, (q:ℝ)⁻¹)) →
+    (∀ p ∈ S, ∀ N t : ℕ, 8*(1+64*C) ≤ t → 64*t^17 ≤ p →
+      t * ((range N).filter fun i => ∀ j < i, Adjacent (position j) (position i) →
+        ∀ q ∈ m.primeFactors.erase p, ¬ q ∣ a j).card ≤ t*m + 16*N) →
+    ∃ i, ∀ q ∈ S, q ∣ a i
+
+set_option maxRecDepth 4000 in
+theorem main : H1 → H2 → OMA.R_oeis_a257339_R1_H1_R1.H2 := by
+  intro bound core a a0 g i j k
+  let P := fun p : ℕ =>
+    ((p ∣ a i ∧ p ∣ a j) ∨ (p ∣ a j ∧ p ∣ a k) ∨ (p ∣ a k ∧ p ∣ a i))
+  let S := ((a i).primeFactors ∪ (a j).primeFactors).filter P
+  have positive := OMA.R_oeis_a257339_R1_H1_R1.positive a0 g
+  have joint (T : Finset ℕ) (pr : ∀ p ∈ T, p.Prime) (sub : ∀ p ∈ T, P p) :
+      ∃ n, ∀ p ∈ T, p ∣ a n := by
+    induction T using Finset.strongInductionOn with
+    | _ T ih =>
+      by_cases small : T.card ≤ 2
+      · by_cases one : T.card ≤ 1
+        · rcases T.eq_empty_or_nonempty with e|ne
+          · exact ⟨0,by simp [e]⟩
+          obtain ⟨p,e⟩ := card_eq_one.mp (le_antisymm one (card_pos.mpr ne))
+          have pv := sub p (by simp [e])
+          obtain ⟨n,d⟩ : ∃ n, p ∣ a n := by
+            rcases pv with h|h|h
+            · exact ⟨i,h.1⟩
+            · exact ⟨j,h.1⟩
+            · exact ⟨k,h.1⟩
+          exact ⟨n,by simpa [e] using d⟩
+        obtain ⟨p,q,_,eq⟩ := card_eq_two.mp (show T.card = 2 by omega)
+        have pv := sub p (by simp [eq])
+        have qv := sub q (by simp [eq])
+        have both : ∃ n, p ∣ a n ∧ q ∣ a n := by
+          rcases pv with h|h|h <;> rcases qv with f|f|f
+          · exact ⟨i,h.1,f.1⟩
+          · exact ⟨j,h.2,f.1⟩
+          · exact ⟨i,h.1,f.2⟩
+          · exact ⟨j,h.1,f.2⟩
+          · exact ⟨j,h.1,f.1⟩
+          · exact ⟨k,h.2,f.1⟩
+          · exact ⟨i,h.2,f.1⟩
+          · exact ⟨k,h.1,f.2⟩
+          · exact ⟨k,h.1,f.1⟩
+        obtain ⟨n,d⟩ := both
+        exact ⟨n,by simpa [eq] using d⟩
+      have del (p : ℕ) (hp : p ∈ T) : ∃ n, ∀ q ∈ T.erase p, q ∣ a n :=
+        ih _ (erase_ssubset hp) (fun q h => pr q (mem_erase.mp h).2)
+          (fun q h => sub q (mem_erase.mp h).2)
+      let m := ∏ q ∈ T, q
+      have hm : 0 < m := prod_pos (fun p hp => (pr p hp).pos)
+      by_contra bad
+      have miss (n : ℕ) : a n ≠ m := by
+        intro e
+        refine bad ⟨n,fun p hp => ?_⟩
+        rw [e]
+        exact dvd_prod_of_mem (fun q : ℕ => q) hp
+      apply bad
+      apply core a a0 g T pr (by omega) del
+      · intro p hp
+        apply lt_of_not_ge
+        intro smallsum
+        let C := ⌈Real.exp (3^34 * ∑' n : ℕ, (1:ℝ) / (n:ℝ) ^ ((3:ℝ)/2))⌉₊
+        obtain ⟨n,_,eq⟩ := OMA.R_oeis_a257339_R1_H1_R1.deadline C (Nat.le_ceil _)
+          a a0 g m p hm (pr p hp) smallsum
+        exact miss n eq
+      · intro p _ N t ht hp
+        exact bound a a0 g m p N t hm (fun n _ => miss n) ht hp
+  obtain ⟨l,d⟩ := joint S (fun _ h => (mem_union.mp (mem_filter.mp h).1).elim
+    Nat.prime_of_mem_primeFactors Nat.prime_of_mem_primeFactors) (fun _ h => (mem_filter.mp h).2)
+  refine ⟨l,fun p hp h => d p (mem_filter.mpr ⟨?_,h⟩)⟩
+  rcases h with h|h|h
+  · exact mem_union_left _ (hp.mem_primeFactors h.1 (positive i).ne')
+  · exact mem_union_right _ (hp.mem_primeFactors h.1 (positive j).ne')
+  · exact mem_union_left _ (hp.mem_primeFactors h.2 (positive i).ne')
+
+end OMA.R_oeis_a257339_R1_H1_R1_H2_R1
+

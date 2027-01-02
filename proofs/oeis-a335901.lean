@@ -20,9 +20,6 @@ lemma R (j) : D (j + 1) = 2 ^ j * D j + 1 := by
 lemma M : StrictMono D :=
   strictMono_nat_of_lt_succ fun j => by rw [R]; nlinarith [Nat.two_pow_pos j]
 
-lemma N : StrictMono C :=
-  strictMono_nat_of_lt_succ fun i => by simp only [C]; nlinarith [Nat.two_pow_pos (i + 2)]
-
 lemma G (j) : 2 ^ j ≤ D j := by
   induction j with
   | zero => decide
@@ -36,14 +33,10 @@ lemma P (s) : C s < 2 ^ s * D (s + 1) := by
 lemma L {s t : ℕ} (h : s < t) : C s < 2 ^ s * D t :=
   (P s).trans_le (Nat.mul_le_mul_left _ (M.monotone h))
 
-lemma Q (s) : 2 ^ (s + 3) * (C s + 1) + 3 ≤ D (s + 3) := by
-  induction s with
-  | zero => decide
-  | succ s ih => rw [C, R (s + 3)]; simp only [pow_succ] at *; nlinarith [Nat.two_pow_pos s]
-
 lemma A : ∀ {m}, 1 ≤ m → a (m + 1) = 2 * a (m / a m)
   | _ + 1, _ => by rw [a]
 
+-- Localize all occurrences in a common interval before identifying its first point.
 theorem I (n : ℕ) : 1 ≤ n → ∃ s, a n = 2 ^ s ∧ D s ≤ n ∧ n ≤ C s :=
   n.strong_induction_on fun n ih hn => by
   obtain _ | _ | m := n
@@ -61,10 +54,14 @@ theorem I (n : ℕ) : 1 ≤ n → ∃ s, a n = 2 ^ s ∧ D s ≤ n ∧ n ≤ C s
   have hst : s ≤ t + 2 := by
     by_contra h
     obtain ⟨u, rfl⟩ : ∃ u, s = u + 3 := ⟨s - 3, by omega⟩
-    nlinarith [Q u, N.monotone (show t ≤ u by omega)]
-  refine ⟨t + 1, by rw [A (by omega), hs, ht, pow_succ, mul_comm], ?_, ?_⟩
+    have bound : C t + 1 ≤ 2^u * D (u+1) :=
+      (P t).trans_le (by gcongr <;> first | omega | exact M.monotone (by omega))
+    rw [R, R (u+1)] at h1
+    simp only [pow_succ] at h1 hq' h4
+    nlinarith [Nat.two_pow_pos u]
+  refine ⟨t + 1, by rw [a, hs, ht, pow_succ, mul_comm], ?_, ?_⟩
   · rw [R]; nlinarith [Nat.pow_le_pow_right two_pos hts]
-  · show _ ≤ 2 ^ (t + 2) * (C t + 1); nlinarith [Nat.pow_le_pow_right two_pos hst]
+  · rw [C]; nlinarith [Nat.pow_le_pow_right two_pos hst]
 
 lemma T (j) : a (D j) = 2 ^ j := by
   induction j with

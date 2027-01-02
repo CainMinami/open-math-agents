@@ -1,8 +1,9 @@
 import OMAStatements.S_mo_220581
 
-namespace OMA.P_mo_220581
-
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/cba4988e2d02ef84c53a0880f53a85db91f22d53/proofs/mo-220581.lean
 open MvPolynomial OMA.S_mo_220581
+
+namespace OMA.P_mo_220581
 
 /-- The six quadratic monomials in three variables. -/
 noncomputable def q : Fin 6 → MvPolynomial (Fin 3) ℂ :=
@@ -43,67 +44,34 @@ theorem mem_iff (d : ℕ) (p : MvPolynomial (Fin 6) ℂ) :
     simp
   · rw [← phi_eval, h, map_zero]
 
-theorem surj_aux : ∀ d a b c : ℕ, a + b + c = 2 * d →
-    ∃ p : MvPolynomial (Fin 6) ℂ, p.IsHomogeneous d ∧
-      phi p = X 0 ^ a * X 1 ^ b * X 2 ^ c := by
-  intro d
-  induction d with
-  | zero =>
-    intro a b c h
-    obtain ⟨rfl, rfl, rfl⟩ : a = 0 ∧ b = 0 ∧ c = 0 := by omega
-    exact ⟨1, isHomogeneous_one _ _, by simp⟩
-  | succ d ih =>
-    intro a b c h
-    have step : ∀ (k : Fin 6) (a' b' c' : ℕ), a' + b' + c' = 2 * d →
-        q k * (X 0 ^ a' * X 1 ^ b' * X 2 ^ c') = X 0 ^ a * X 1 ^ b * X 2 ^ c →
-        ∃ p : MvPolynomial (Fin 6) ℂ, p.IsHomogeneous (d + 1) ∧
-          phi p = X 0 ^ a * X 1 ^ b * X 2 ^ c := by
-      intro k a' b' c' h' e
-      obtain ⟨p, hp, hpe⟩ := ih a' b' c' h'
-      refine ⟨X k * p, ?_, ?_⟩
-      · have := (isHomogeneous_X ℂ k).mul hp
-        rwa [add_comm] at this
-      · rw [map_mul, hpe, ← e]
-        simp [phi]
-    by_cases ha : 2 ≤ a
-    · obtain ⟨a', rfl⟩ := Nat.exists_eq_add_of_le' ha
-      exact step 0 a' b c (by omega) (by simp [q]; ring)
-    by_cases hb : 2 ≤ b
-    · obtain ⟨b', rfl⟩ := Nat.exists_eq_add_of_le' hb
-      exact step 1 a b' c (by omega) (by simp [q]; ring)
-    by_cases hc : 2 ≤ c
-    · obtain ⟨c', rfl⟩ := Nat.exists_eq_add_of_le' hc
-      exact step 2 a b c' (by omega) (by simp [q]; ring)
-    have hd : d = 0 := by omega
-    subst hd
-    have h3 : (a = 1 ∧ b = 1 ∧ c = 0) ∨ (a = 1 ∧ b = 0 ∧ c = 1) ∨ (a = 0 ∧ b = 1 ∧ c = 1) := by
-      omega
-    rcases h3 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-    · exact step 3 0 0 0 rfl (by simp [q])
-    · exact step 4 0 0 0 rfl (by simp [q])
-    · exact step 5 0 0 0 rfl (by simp [q])
-
 theorem surj (d : ℕ) (g : MvPolynomial (Fin 3) ℂ) (hg : g ∈ homogeneousSubmodule (Fin 3) ℂ (2 * d)) :
     ∃ p : MvPolynomial (Fin 6) ℂ, p.IsHomogeneous d ∧ phi p = g := by
   have key : homogeneousSubmodule (Fin 3) ℂ (2 * d) ≤
       (homogeneousSubmodule (Fin 6) ℂ d).map phi.toLinearMap := by
-    have e : homogeneousSubmodule (Fin 3) ℂ (2 * d) =
-        restrictSupport ℂ {m : Fin 3 →₀ ℕ | m.degree = 2 * d} :=
-      homogeneousSubmodule_eq_finsupp_supported _ _ _
-    rw [e, restrictSupport_eq_span, Submodule.span_le]
-    rintro _ ⟨m, hm, rfl⟩
-    have hm' : m 0 + m 1 + m 2 = 2 * d := by
-      have := hm
-      rw [Set.mem_ofPred_eq, Finsupp.degree_eq_sum, Fin.sum_univ_three] at this
-      exact this
-    obtain ⟨p, hp, hpe⟩ := surj_aux d (m 0) (m 1) (m 2) hm'
-    refine ⟨p, hp, ?_⟩
-    show phi.toLinearMap p = monomial m 1
-    rw [AlgHom.toLinearMap_apply, hpe, monomial_eq, Finsupp.prod_fintype _ _ (by simp),
-      Fin.prod_univ_three]
-    simp
-  obtain ⟨p, hp, hpe⟩ := key hg
-  exact ⟨p, hp, hpe⟩
+    -- Degree 2d is the d-th power of the degree-two space. Pullback commutes
+    -- with these powers, so it suffices to lift products of two variables.
+    rw [← homogeneousSubmodule_one_pow (R := ℂ) (2 * d), pow_mul,
+        ← homogeneousSubmodule_one_pow (R := ℂ) d, Submodule.map_pow]
+    apply pow_le_pow_left'
+    rw [pow_two, homogeneousSubmodule_one_eq_span_X, Submodule.span_mul_span,
+        Submodule.span_le]
+    rintro _ ⟨_, ⟨i, rfl⟩, _, ⟨j, rfl⟩, rfl⟩
+    -- The diagonal products are the first three coordinates. Each off-diagonal
+    -- product is one of the last three, in either order.
+    have pair : ∃ k, q k = X i * X j := by
+      fin_cases i <;> fin_cases j
+      · exact ⟨0, pow_two _⟩
+      · exact ⟨3, rfl⟩
+      · exact ⟨4, rfl⟩
+      · exact ⟨3, mul_comm _ _⟩
+      · exact ⟨1, pow_two _⟩
+      · exact ⟨5, rfl⟩
+      · exact ⟨4, mul_comm _ _⟩
+      · exact ⟨5, mul_comm _ _⟩
+      · exact ⟨2, pow_two _⟩
+    obtain ⟨k, hk⟩ := pair
+    exact ⟨X k, isHomogeneous_X ℂ k, by simpa [phi] using hk⟩
+  exact key hg
 
 theorem finrank_hom (n k : ℕ) :
     Module.finrank ℂ (homogeneousSubmodule (Fin n) ℂ k) = (n + k - 1).choose k := by
@@ -118,8 +86,12 @@ theorem finrank_hom (n k : ℕ) :
   rw [hs, Set.ncard_coe_finset, Finset.card_finsuppAntidiag_nat_eq_choose]
   simp
 
-theorem key (d : ℕ) :
-    Module.finrank ℂ (vanishingForms d) + (2 * d + 2).choose 2 = (d + 5).choose 5 := by
+end OMA.P_mo_220581
+
+open OMA.P_mo_220581
+
+theorem OMA.solution : type_of% @OMA.S_mo_220581.main := by
+  intro d
   have hmap : ∀ p ∈ homogeneousSubmodule (Fin 6) ℂ d,
       phi.toLinearMap p ∈ homogeneousSubmodule (Fin 3) ℂ (2 * d) :=
     fun p hp => IsHomogeneous.aeval hp q q_hom
@@ -141,16 +113,7 @@ theorem key (d : ℕ) :
     exact ⟨⟨p, hp⟩, Subtype.ext e⟩
   have h1 := LinearMap.finrank_range_add_finrank_ker (phi.toLinearMap.restrict hmap)
   rw [hr, finrank_top, (Submodule.equivSubtypeMap _ _).finrank_eq, hk, finrank_hom,
-    finrank_hom] at h1
-  have e1 : (3 + 2 * d - 1).choose (2 * d) = (2 * d + 2).choose 2 := by
-    rw [show 3 + 2 * d - 1 = 2 * d + 2 by omega, Nat.choose_symm_add]
-  have e2 : (6 + d - 1).choose d = (d + 5).choose 5 := by
-    rw [show 6 + d - 1 = d + 5 by omega, Nat.choose_symm_add]
-  rw [e1, e2] at h1
+    finrank_hom, show 3 + 2 * d - 1 = 2 * d + 2 by omega,
+    show 6 + d - 1 = d + 5 by omega, Nat.choose_symm_add (b := 2),
+    Nat.choose_symm_add (b := 5)] at h1
   omega
-
-end OMA.P_mo_220581
-
-theorem OMA.solution : type_of% @OMA.S_mo_220581.main := by
-  intro d
-  exact OMA.P_mo_220581.key d

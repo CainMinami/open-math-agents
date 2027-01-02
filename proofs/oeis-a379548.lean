@@ -1,302 +1,114 @@
 import OMAStatements.S_oeis_a379548
 import Mathlib.NumberTheory.Primorial
-import Mathlib.Order.Filter.Cofinite
-import Mathlib.Tactic
+import Mathlib.Data.Fintype.Pigeonhole
+import Mathlib.Data.Set.Finite.Lattice
 
-/-!
-# A379548 permutes the squarefree positive integers
+open Set OMA.S_oeis_a379548
 
-Source: https://oeis.org/A379548 (David James Sycamore, December 25, 2024).
+noncomputable def sel (x : ℕ) := sInf {p : ℕ | p.Prime ∧ ¬p∣x}
 
-This proves existence of the original greedy sequence, injectivity, and
-coverage of every positive squarefree integer. A repeatedly selected prime
-exhausts its squarefree multiples. If queue 2 stopped, all late terms would
-be even and the selected odd primes would be bounded by the early terms.
-A fresh large prime r gives missing odd squarefree candidates p*r and
-therefore bounds all late outputs, contradicting injectivity. Primorials
-multiplied by fresh primes then force every prime queue to recur.
+noncomputable def build : ℕ → ℕ
+  | 0 => 1
+  | n+1 => sInf {m : ℕ | 0<m ∧ Squarefree m ∧ sel (build n) ∣ m ∧ ∀ i, ∀ _ : i≤n, build i ≠ m}
+termination_by n => n
+decreasing_by all_goals omega
 
-Related queue-exhaustion method for a different selector:
-https://the-omega-institute.github.io/trureturing-mdbook/Library/Factorization/shannon2023a363956.html
-Related unrestricted conjecture and concurrent proof:
-https://github.com/lefttosolve2/open-math-agents/pull/38679
--/
+theorem large {x : ℕ} (h : 0<x) (s : Squarefree x) (B : ℕ) :
+    ∃ r : ℕ, r.Prime ∧ B<r ∧ B<x*r ∧ Squarefree (x*r) := by
+  obtain ⟨r,l,p⟩ := Nat.exists_infinite_primes (B+x+1)
+  have := Nat.le_mul_of_pos_left r h
+  have c := p.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt h (by omega))
+  exact ⟨r,p,by omega,by omega,(Nat.squarefree_mul c.symm).mpr ⟨s,p.squarefree⟩⟩
 
-open scoped BigOperators
-open OMA.S_oeis_a379548
-
-namespace A379548Proof
-
-section Coverage
-variable (a p : ℕ → ℕ)
-variable (h0 : a 0 = 1)
-variable (hp : ∀ n, IsLeast {q : ℕ | q.Prime ∧ ¬ q ∣ a n} (p n))
-variable (hs : ∀ n, IsLeast {m : ℕ | 0 < m ∧ Squarefree m ∧ p n ∣ m ∧ ∀ i ≤ n, a i ≠ m} (a (n+1)))
-include h0 hp hs
-
-lemma positive (n : ℕ) : 0 < a n := by
-  cases n with
-  | zero => omega
-  | succ n => exact (hs n).1.1
-
-lemma squarefree (n : ℕ) : Squarefree (a n) := by
-  cases n with
-  | zero => simpa [h0] using (squarefree_one : Squarefree (1 : ℕ))
-  | succ n => exact (hs n).1.2.1
-
-lemma injective : Function.Injective a := by
-  have hnot : ∀ i j, i < j → a i ≠ a j := by
-    intro i j hij
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : j ≠ 0)
-    exact (hs k).1.2.2.2 i (by omega)
-  intro i j hij
-  rcases lt_trichotomy i j with h | h | h
-  · exact False.elim (hnot i j h hij)
-  · exact h
-  · exact False.elim (hnot j i h hij.symm)
-
-lemma eventually_large (B : ℕ) : ∃ N, ∀ n ≥ N, B < a n := by
-  have hi := injective a p h0 hp hs
-  obtain ⟨N, hN⟩ := Filter.eventually_atTop.1
-    (hi.nat_tendsto_atTop.eventually (Filter.eventually_ge_atTop (B+1)))
-  exact ⟨N, fun n hn => by have := hN n hn; omega⟩
-
-lemma selector_of_odd (n : ℕ) (ho : Odd (a n)) : p n = 2 := by
-  have hle := (hp n).2 (show (2 : ℕ).Prime ∧ ¬ 2 ∣ a n from
-    ⟨Nat.prime_two, by simpa using ho.not_two_dvd_nat⟩)
-  have hge := (hp n).1.1.two_le
-  omega
-
-/-- A queue chosen arbitrarily late exhausts all its positive multiples. -/
-lemma queue_full (q : ℕ) (hrec : ∀ N, ∃ n ≥ N, p n = q)
-    (m : ℕ) (hm : 0 < m) (hms : Squarefree m) (hqm : q ∣ m) : m ∈ Set.range a := by
-  by_contra hmiss
-  have hmiss' : ∀ i, a i ≠ m := by simpa [Set.mem_range] using hmiss
-  obtain ⟨N, hN⟩ := eventually_large a p h0 hp hs m
-  obtain ⟨n, hn, hpn⟩ := hrec N
-  have hle := (hs n).2 (show 0 < m ∧ Squarefree m ∧ p n ∣ m ∧ ∀ i ≤ n, a i ≠ m from
-    ⟨hm, hms, hpn ▸ hqm, fun i _ => hmiss' i⟩)
-  have hgt := hN (n+1) (by omega)
-  omega
-
-/-- Queue 2 cannot stop: otherwise all late values are even, forcing all late
-queues into the finite set of prime values already seen. Multiplication by
-a fresh prime gives missing odd squarefree candidates and bounds every late output. -/
-lemma two_recurrent : ∀ N, ∃ n ≥ N, p n = 2 := by
-  classical
-  by_contra h
-  push Not at h
-  obtain ⟨N, hN⟩ := h
-  let B := 2 + ∑ i ∈ Finset.range (N+1), a i
-  have hB : 2 ≤ B := by dsimp [B]; omega
-  have hearly : ∀ i ≤ N, a i < B := by
-    intro i hi
-    have := Finset.single_le_sum (fun j _ => Nat.zero_le (a j))
-      (Finset.mem_range.mpr (by omega : i < N+1))
-    dsimp [B]
-    omega
-  have hoddmiss : ∀ m, B < m → Odd m → ∀ i, a i ≠ m := by
-    intro m hm ho i heq
-    by_cases hi : i ≤ N
-    · have := hearly i hi; omega
-    · have hp2 := selector_of_odd a p h0 hp hs i (heq ▸ ho)
-      exact hN i (by omega) hp2
-  have hbound : ∀ n ≥ N, p n ≤ B := by
-    intro n hn
-    by_contra hbig
-    have hbig' : B < p n := by omega
-    have hodd := (hp n).1.1.odd_of_ne_two (hN n hn)
-    have hmissing := hoddmiss (p n) hbig' hodd
-    have hle := (hs n).2 (show 0 < p n ∧ Squarefree (p n) ∧ p n ∣ p n ∧ ∀ i ≤ n, a i ≠ p n from
-      ⟨(hp n).1.1.pos, (hp n).1.1.squarefree, dvd_rfl, fun i _ => hmissing i⟩)
-    have hge := Nat.le_of_dvd (positive a p h0 hp hs (n+1)) (hs n).1.2.2.1
-    have heq : a (n+1) = p n := by omega
-    have hp2 := selector_of_odd a p h0 hp hs (n+1) (heq ▸ hodd)
-    exact hN (n+1) (by omega) hp2
-  obtain ⟨r, hrB, hr⟩ := Nat.exists_infinite_primes (B+1)
-  have hro : Odd r := hr.odd_of_ne_two (by omega)
-  obtain ⟨K, hK⟩ := eventually_large a p h0 hp hs (B*r)
-  let n := max K N
-  have hnN : N ≤ n := le_max_right _ _
-  have hpB := hbound n hnN
-  have hpo := (hp n).1.1.odd_of_ne_two (hN n hnN)
-  have hpr : p n ≠ r := by omega
-  have hsf : Squarefree (p n*r) :=
-    (Nat.squarefree_mul ((Nat.coprime_primes (hp n).1.1 hr).mpr hpr)).mpr
-      ⟨(hp n).1.1.squarefree, hr.squarefree⟩
-  have hmB : B < p n*r := by
-    have := Nat.le_mul_of_pos_left r (hp n).1.1.pos
-    omega
-  have hmiss := hoddmiss (p n*r) hmB (hpo.mul hro)
-  have hle := (hs n).2 (show 0 < p n*r ∧ Squarefree (p n*r) ∧
-      p n ∣ p n*r ∧ ∀ i ≤ n, a i ≠ p n*r from
-    ⟨by omega, hsf, dvd_mul_right _ _, fun i _ => hmiss i⟩)
-  have hgt := hK (n+1) (by dsimp [n]; omega)
-  have := Nat.mul_le_mul_right r hpB
-  omega
-
-/-- Squarefree even multiples of `primorial (q-1)` avoiding `q` force
-arbitrarily late activations of queue `q`. -/
-lemma prime_recurrent (q : ℕ) (hq : q.Prime) : ∀ N, ∃ n ≥ N, p n = q := by
-  classical
-  by_cases hq2 : q = 2
-  · subst q
-    exact two_recurrent a p h0 hp hs
-  have hqgt : 2 < q := lt_of_le_of_ne hq.two_le (Ne.symm hq2)
-  intro N
-  let B := 2 + ∑ i ∈ Finset.range (N+1), a i
-  let D := primorial (q-1)
-  obtain ⟨r, hrbig, hr⟩ := Nat.exists_infinite_primes (max B q+1)
-  let m := D*r
-  have hDpos : 0 < D := primorial_pos _
-  have hm : B < m := by
-    have hmul : r ≤ D*r := Nat.le_mul_of_pos_left _ hDpos
-    dsimp [m]
-    have := le_max_left B q
-    omega
-  have htwo : 2 ∣ m := dvd_mul_of_dvd_left
-    (Nat.prime_two.dvd_primorial_iff.mpr (by omega : 2 ≤ q-1)) _
-  have hrD : ¬ r ∣ D := by
-    intro h
-    have := hr.dvd_primorial_iff.mp h
-    have := le_max_right B q
-    omega
-  have hsf : Squarefree m :=
-    (Nat.squarefree_mul (hr.coprime_iff_not_dvd.mpr hrD).symm).mpr
-      ⟨squarefree_primorial _, hr.squarefree⟩
-  have hqm : ¬ q ∣ m := by
-    intro hdiv
-    rcases hq.dvd_mul.mp hdiv with h | h
-    · have := hq.dvd_primorial_iff.mp h
-      omega
-    · have hqr := (Nat.dvd_prime hr).mp h
-      have := le_max_right B q
-      rcases hqr with h | h <;> omega
-  obtain ⟨i, hi⟩ := queue_full a p h0 hp hs 2 (two_recurrent a p h0 hp hs) m (by omega) hsf htwo
-  have hiN : N < i := by
-    by_contra hn
-    have hsum := Finset.single_le_sum (fun j _ => Nat.zero_le (a j))
-      (Finset.mem_range.mpr (by omega : i < N+1))
-    dsimp [B] at hm
-    omega
-  refine ⟨i, by omega, ?_⟩
-  have hle : p i ≤ q := (hp i).2 ⟨hq, by simpa [hi] using hqm⟩
-  have hge : q ≤ p i := by
-    by_contra hlt
-    have hdD : p i ∣ D := (hp i).1.1.dvd_primorial_iff.mpr (by omega)
-    have hdM : p i ∣ m := dvd_mul_of_dvd_left hdD _
-    exact (hp i).1.2 (hi ▸ hdM)
-  omega
-
-lemma covers : Set.range a = {m : ℕ | 0 < m ∧ Squarefree m} := by
-  ext m
-  constructor
-  · rintro ⟨n, rfl⟩
-    exact ⟨positive a p h0 hp hs n, squarefree a p h0 hp hs n⟩
-  · intro hm
-    by_cases hm1 : m = 1
-    · exact ⟨0, by simpa [hm1] using h0⟩
-    obtain ⟨q, hq, hqm⟩ := Nat.exists_prime_and_dvd hm1
-    exact queue_full a p h0 hp hs q (prime_recurrent a p h0 hp hs q hq) m hm.1 hm.2 hqm
-
-end Coverage
-
-/-- Euclid supplies a prime outside the finite prime support of a positive value. -/
-lemma least_prime (x : ℕ) (hx : 0 < x) :
-    ∃ p, IsLeast {q : ℕ | q.Prime ∧ ¬ q ∣ x} p := by
-  classical
-  have hex : ∃ p, p.Prime ∧ ¬ p ∣ x := by
-    obtain ⟨p, hpx, hp⟩ := Nat.exists_infinite_primes (x+1)
-    exact ⟨p, hp, Nat.not_dvd_of_pos_of_lt hx (by omega)⟩
-  exact ⟨Nat.find hex, Nat.find_spec hex, fun q hq => Nat.find_min' hex hq⟩
-
-lemma least_fresh (S : Finset ℕ) (p : ℕ) (hp : p.Prime) :
-    ∃ m, IsLeast {m : ℕ | 0 < m ∧ Squarefree m ∧ p ∣ m ∧ m ∉ S} m := by
-  classical
-  have hex : ∃ m, 0 < m ∧ Squarefree m ∧ p ∣ m ∧ m ∉ S := by
-    obtain ⟨r, hrbig, hr⟩ := Nat.exists_infinite_primes (max (S.sup id) p+1)
-    have hpr : p ≠ r := by have := le_max_right (S.sup id) p; omega
-    have hsf := (Nat.squarefree_mul ((Nat.coprime_primes hp hr).mpr hpr)).mpr
-      ⟨hp.squarefree, hr.squarefree⟩
-    refine ⟨p*r, Nat.mul_pos hp.pos hr.pos, hsf, dvd_mul_right _ _, ?_⟩
-    intro hm
-    have hle : p*r ≤ S.sup id := Finset.le_sup (f := id) hm
-    have hge := Nat.le_mul_of_pos_left r hp.pos
-    have := le_max_left (S.sup id) p
-    omega
-  exact ⟨Nat.find hex, Nat.find_spec hex, fun m hm => Nat.find_min' hex hm⟩
-
-structure BuildState where
-  value : ℕ
-  history : Finset ℕ
-  pos : 0 < value
-
-noncomputable def primeOf (s : BuildState) : ℕ :=
-  (least_prime s.value s.pos).choose
-
-lemma primeOf_spec (s : BuildState) :
-    IsLeast {q : ℕ | q.Prime ∧ ¬ q ∣ s.value} (primeOf s) :=
-  (least_prime s.value s.pos).choose_spec
-
-noncomputable def freshOf (s : BuildState) : ℕ :=
-  (least_fresh s.history (primeOf s) (primeOf_spec s).1.1).choose
-
-lemma freshOf_spec (s : BuildState) :
-    IsLeast {m : ℕ | 0 < m ∧ Squarefree m ∧ primeOf s ∣ m ∧ m ∉ s.history} (freshOf s) :=
-  (least_fresh s.history (primeOf s) (primeOf_spec s).1.1).choose_spec
-
-noncomputable def advance (s : BuildState) : BuildState where
-  value := freshOf s
-  history := insert (freshOf s) s.history
-  pos := (freshOf_spec s).1.1
-
-noncomputable def states : ℕ → BuildState
-  | 0 => ⟨1, {1}, by decide⟩
-  | n+1 => advance (states n)
-
-lemma history_eq (n : ℕ) :
-    (states n).history = (Finset.range (n+1)).image (fun i => (states i).value) := by
-  classical
-  induction n with
-  | zero => simp [states]
-  | succ n ih =>
-    change insert (freshOf (states n)) (states n).history = _
-    rw [ih, Finset.range_add_one (n := n+1), Finset.image_insert]
-    rfl
-
-lemma exists_greedy : ∃ a, Greedy a := by
-  classical
-  refine ⟨fun n => (states n).value, rfl, ?_⟩
-  intro n
-  refine ⟨primeOf (states n), primeOf_spec _, ?_⟩
-  have hf := freshOf_spec (states n)
-  change IsLeast {m : ℕ | 0 < m ∧ Squarefree m ∧ primeOf (states n) ∣ m ∧
-    ∀ i ≤ n, (states i).value ≠ m} (freshOf (states n))
-  have hmem (m : ℕ) : m ∈ (states n).history ↔ ∃ i ≤ n, (states i).value = m := by
-    rw [history_eq]
-    simp only [Finset.mem_image, Finset.mem_range]
-    constructor
-    · rintro ⟨i, hi, heq⟩; exact ⟨i, by omega, heq⟩
-    · rintro ⟨i, hi, heq⟩; exact ⟨i, by omega, heq⟩
-  constructor
-  · refine ⟨hf.1.1, hf.1.2.1, hf.1.2.2.1, ?_⟩
-    intro i hi heq
-    exact hf.1.2.2.2 ((hmem _).mpr ⟨i, hi, heq⟩)
-  · intro m hm
-    refine hf.2 ⟨hm.1, hm.2.1, hm.2.2.1, ?_⟩
-    intro h
-    obtain ⟨i, hi, heq⟩ := (hmem m).mp h
-    exact hm.2.2.2 i hi heq
-
-end A379548Proof
+theorem construction (n : ℕ) : IsLeast {p : ℕ | p.Prime ∧ ¬p∣build n} (sel (build n)) ∧
+    IsLeast {m : ℕ | 0<m ∧ Squarefree m ∧ sel (build n) ∣ m ∧ ∀ i ≤ n, build i ≠ m}
+      (build (n+1)) := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    have h : 0 < build n := by
+      cases n with
+      | zero => simp [build]
+      | succ k => exact (ih k (by omega)).2.1.1
+    have p : IsLeast {p : ℕ | p.Prime ∧ ¬p∣build n} (sel (build n)) := by
+      obtain ⟨r,l,t⟩ := Nat.exists_infinite_primes (build n+1)
+      exact ⟨Nat.sInf_mem ⟨r,t,Nat.not_dvd_of_pos_of_lt h l⟩,fun _ u => Nat.sInf_le u⟩
+    obtain ⟨r,_,_,l,s⟩ := large p.1.1.pos p.1.1.squarefree ((Finset.range (n+1)).sup build)
+    rw [build]
+    refine ⟨p, Nat.sInf_mem ⟨_,by omega,s,dvd_mul_right _ r,?_⟩,fun _ u => Nat.sInf_le u⟩
+    exact fun i e => ne_of_lt (lt_of_le_of_lt (Finset.le_sup (Finset.mem_range.mpr (by omega))) l)
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a379548.main := by
-  refine ⟨A379548Proof.exists_greedy, ?_⟩
-  intro a ha
-  let p : ℕ → ℕ := fun n => (ha.2 n).choose
-  have hp : ∀ n, IsLeast {q : ℕ | q.Prime ∧ ¬ q ∣ a n} (p n) :=
-    fun n => (ha.2 n).choose_spec.1
-  have hs : ∀ n, IsLeast {m : ℕ | 0 < m ∧ Squarefree m ∧ p n ∣ m ∧ ∀ i ≤ n, a i ≠ m} (a (n+1)) :=
-    fun n => (ha.2 n).choose_spec.2
-  exact ⟨A379548Proof.injective a p ha.1 hp hs,
-    A379548Proof.covers a p ha.1 hp hs⟩
+  classical
+  constructor
+  · exact ⟨build,by rw [build],fun n => ⟨_,construction n⟩⟩
+  rintro a ⟨z,h⟩
+  choose p hp step using h
+  have diff {i j} (l : i<j) : a i ≠ a j := by
+    obtain _|j := j
+    · omega
+    exact (step j).1.2.2.2 i (by omega)
+  have inj : Function.Injective a := fun i j e => le_antisymm
+    (le_of_not_gt fun l => diff l e.symm) (le_of_not_gt fun l => diff l e)
+  have prime (i) := (hp i).1.1
+  let R (q : ℕ) := {i | p i=q}.Infinite
+  have full {q x : ℕ} (r : R q) (l : 0<x) (s : Squarefree x) (d : q ∣ x) : x ∈ range a := by
+    by_contra m
+    apply r.image (inj.comp Nat.succ_injective).injOn
+    refine (finite_Iic x).subset ?_
+    rintro _ ⟨i,e,rfl⟩
+    exact (step i).2 ⟨l,s,by rwa [show p i=q from e],fun j _ t => m ⟨j,t⟩⟩
+  -- A recurring selector forces every possible next selector.
+  -- Multiplication by a fresh large prime leaves the first missing prime unchanged.
+  have force {q d t : ℕ} (r : R q) (l : 0<d) (s : Squarefree d) (v : q ∣ d)
+      (pt : t.Prime) (w : ¬t∣d) (u : ∀ x : ℕ, x.Prime → x<t → x∣d) : R t := by
+    intro f
+    obtain ⟨B,H⟩ := (f.image a).bddAbove
+    obtain ⟨x,px,b,k,g⟩ := large l s (B+t)
+    obtain ⟨i,e⟩ := full r (by omega : 0<d*x) g (dvd_mul_of_dvd_left v _)
+    have m : p i = t := by
+      apply le_antisymm
+      · refine (hp i).2 ⟨pt,?_⟩
+        rw [e,pt.dvd_mul]
+        exact not_or.mpr ⟨w,fun y => (Nat.dvd_prime px).mp y |>.elim pt.ne_one (by omega)⟩
+      exact le_of_not_gt fun a => (hp i).1.2 (by rw [e]; exact dvd_mul_of_dvd_left (u _ (prime i) a) _)
+    have := H (show a i ∈ a '' {j | p j=t} from ⟨i,m,rfl⟩)
+    omega
+  have two : R 2 := by
+    intro f
+    have b : (range p).Finite := by
+      apply ((f.image a).insert 2).subset
+      rintro _ ⟨i,rfl⟩
+      by_cases t : p i=2
+      · exact Or.inl t
+      have seen : p i ∈ range a := by
+        by_contra m
+        have h := step i
+        exact m ⟨i+1,le_antisymm (h.2 ⟨(prime i).pos,(prime i).squarefree,dvd_rfl,fun j _ e => m ⟨j,e⟩⟩)
+          (Nat.le_of_dvd h.1.1 h.1.2.2.1)⟩
+      obtain ⟨j,e⟩ := seen
+      have v : p j ≤ 2 := (hp j).2 ⟨Nat.prime_two,by rw [e]; exact fun l => ((Nat.dvd_prime (prime i)).mp l).elim (by decide) (Ne.symm t)⟩
+      exact Or.inr ⟨j,le_antisymm v (prime j).two_le,e⟩
+    let _ := b.fintype
+    obtain ⟨⟨q,i,rfl⟩,u⟩ := Finite.exists_infinite_fiber (fun j => (⟨p j,j,rfl⟩ : range p))
+    have r : R (p i) := (infinite_coe_iff.mp u).mono fun j e =>
+      congrArg Subtype.val (show (⟨p j,j,rfl⟩ : range p)=⟨p i,i,rfl⟩ from e)
+    have t : p i ≠ 2 := fun e => (show R 2 by rwa [← e]) f
+    exact force r (prime i).pos (prime i).squarefree dvd_rfl Nat.prime_two
+      (fun l => ((Nat.dvd_prime (prime i)).mp l).elim (by decide) (Ne.symm t))
+      (fun x hx e => (e.not_ge hx.two_le).elim) f
+  have all (q : ℕ) (g : q.Prime) : R q := by
+    by_cases e : q=2
+    · rwa [e]
+    have := g.two_le
+    exact force two (primorial_pos (q-1)) (squarefree_primorial _)
+      (Nat.prime_two.dvd_primorial_iff.mpr (by omega)) g
+      (fun d => by have := g.dvd_primorial_iff.mp d; omega)
+      (fun x h t => h.dvd_primorial_iff.mpr (by omega))
+  refine ⟨inj,Set.ext fun x => ⟨?_,fun ⟨l,s⟩ => ?_⟩⟩
+  · rintro ⟨_|i,rfl⟩
+    · simp [z]
+    exact ⟨(step i).1.1,(step i).1.2.1⟩
+  by_cases u : x=1
+  · exact ⟨0,z.trans u.symm⟩
+  obtain ⟨q,pq,d⟩ := Nat.exists_prime_and_dvd u
+  exact full (all q pq) l s d

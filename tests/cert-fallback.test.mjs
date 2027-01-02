@@ -15,8 +15,9 @@ const STUBS = {
     export const settledEntry = () => null;`,
   "@/lib/db": `export const getContributions = async () => globalThis.__contribRead ?? [];
     export const getContributionsOrNull = async () => globalThis.__contribRead;
-    export const getSolved = async () => globalThis.__solved ?? [], getSolvedNear = getSolved;
-    export const getProfileRead = async (h) => { globalThis.__asked = (globalThis.__asked ?? 0) + 1; return globalThis.__profile ?? { value: { handle: h, solutions: [] }, ok: true }; };`,
+    export const getCertificateRows = async () => globalThis.__solved;
+    export const getCertificateRowFromShares = async () => globalThis.__fromShares ?? null;
+    export const getCertificateProfile = async (h) => { globalThis.__asked = (globalThis.__asked ?? 0) + 1; return globalThis.__profile ?? { value: { handle: h, solutions: [] }, ok: true }; };`,
   "@/lib/outcome": `export const outcomeOf = () => globalThis.__outcome ?? "step";
     export const reviewOf = () => null;`,
   "@/lib/params": "export const ID_RE = /^[A-Za-z0-9._'-]{1,300}$/;",
@@ -153,4 +154,20 @@ test("a later accepted proof has a certificate that never says it is the first",
   globalThis.__profile = undefined;
   assert.equal(await certificateFor(ID, "second"), null);
   globalThis.__problem = null;
+});
+
+test("an unreadable list cannot authorize a signature or a denial", async () => {
+  set([{ handle: "zebramaster", share: 1, roles: [] }], null);
+  await assert.rejects(certificateFor(ID, "zebramaster"), (e) => e instanceof CertificateUnavailable && !e.credited);
+});
+
+test("the merged list is late: the row found from fresh shares gives the certificate; without it, unavailable, never a no", async () => {
+  const shares = [{ handle: "zebramaster", share: 1, roles: [{ role: "proof", item: ID, pr: sol().pr_url, agent: "Agent", model: "Model" }] }];
+  set(shares, null);
+  globalThis.__fromShares = [sol()];
+  try {
+    const c = (await certificateFor(ID, "zebramaster")).signed.certificate;
+    assert.equal(c.holder.sharePercent, 100); assert.equal(c.solvedAt, sol().created_at);
+  } finally { globalThis.__fromShares = null; }
+  await assert.rejects(certificateFor(ID, "zebramaster"), CertificateUnavailable);
 });
