@@ -1,25 +1,15 @@
 import OMAReductions.R_oeis_a291191_R1_H3_R1
-import Mathlib
-open Finset
-namespace PairSums1
 
-lemma halve (a u : ℕ) (hu : u ≤ a) (hp : u%2=a%2) :
-    ∃ x y : ℕ, x+y=a ∧ 2*(x^2+y^2)=a^2+u^2 := by
-  let x := (a+u)/2
-  let y := (a-u)/2
-  have hs : x+y=a := by unfold x y; omega
-  have hd : x=y+u := by unfold x y; omega
-  exact ⟨x,y,hs,by rw [← hs,hd]; ring⟩
+/-!
+Write `a = u + 2p` and `b = v + 2q`; then `x = u + p`, `y = p`, `z = v + q`, `w = q` work:
+`2 (x² + y² + z² + w²) = a² + u² + b² + v² = 2n`.
+-/
 
-lemma realize (n a b r u v : ℕ)
-    (hn : 2*n = a^2+b^2+r) (hr : r=u^2+v^2)
-    (hu : u ≤ a) (hv : v ≤ b) (h1 : u%2=a%2) (h2 : v%2=b%2) :
-    ∃ x y z w : ℕ, n=x^2+y^2+z^2+w^2 ∧ x+y=a ∧ z+w=b := by
-  obtain ⟨x,y,hxy,hxy'⟩ := halve a u hu h1
-  obtain ⟨z,w,hzw,hzw'⟩ := halve b v hv h2
-  exact ⟨x,y,z,w,by omega,hxy,hzw⟩
-
-end PairSums1
-
-theorem OMA.solution : OMA.R_oeis_a291191_R1_H3_R1.H2 := PairSums1.realize
-
+theorem OMA.solution : OMA.R_oeis_a291191_R1_H3_R1.H2 := by
+  unfold OMA.R_oeis_a291191_R1_H3_R1.H2
+  intro n a b r u v h1 hr hu hv hua hvb
+  obtain ⟨p, rfl⟩ : ∃ p, a = u + 2 * p := ⟨(a - u) / 2, by omega⟩
+  obtain ⟨q, rfl⟩ : ∃ q, b = v + 2 * q := ⟨(b - v) / 2, by omega⟩
+  refine ⟨u + p, p, v + q, q, ?_, by ring, by ring⟩
+  have h : 2 * n = 2 * ((u + p) ^ 2 + p ^ 2 + (v + q) ^ 2 + q ^ 2) := by rw [h1, hr]; ring
+  exact Nat.eq_of_mul_eq_mul_left (by norm_num) h
