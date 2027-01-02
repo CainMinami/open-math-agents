@@ -50,7 +50,14 @@ def H2 : Prop :=
 theorem main : H1 → H2 → type_of% @OMA.S_positivity_order_6.main := by
   rintro ⟨D, hD, hs⟩ ⟨test, ht, spec⟩
   have hg : Computable (fun x => (x, D x)) := Computable.id.pair hD
-  refine ComputablePred.of_eq (Computable.computablePred (ht.comp hg)) ?_
+  have hpred : ComputablePred (fun x => test (x, D x) = true) := by
+    have hb : Computable (fun x => decide (test (x, D x) = true)) := by
+      refine (ht.comp hg).of_eq ?_
+      intro x
+      change test (x, D x) = decide (test (x, D x) = true)
+      cases test (x, D x) <;> rfl
+    exact Computable.computablePred hb
+  refine ComputablePred.of_eq hpred ?_
   intro x
   change test (x, D x) = true ↔ Positive x
   rw [spec x (D x) (fun hc hu => (hs x hc hu).1)]
