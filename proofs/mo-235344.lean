@@ -12,13 +12,9 @@ private def left : Matrix (Fin 6) (Fin 6) ℚ :=
     1 / 3, 1 / 3, 1 / 3, 2 / 3, -1 / 3, -1 / 3;
     1 / 3, 1 / 3, 1 / 3, -1 / 3, 2 / 3, -1 / 3]
 
+-- The inverse transposes just the bottom-right 3 by 3 block.
 private def right : Matrix (Fin 6) (Fin 6) ℚ :=
-  !![-4 / 3, -1 / 3, 5 / 3, 1 / 3, 1 / 3, 1 / 3;
-    5 / 3, 2 / 3, -7 / 3, 1 / 3, 1 / 3, 1 / 3;
-    -1 / 3, -1 / 3, 2 / 3, 1 / 3, 1 / 3, 1 / 3;
-    1 / 3, 1 / 3, 1 / 3, -1 / 3, 2 / 3, -1 / 3;
-    1 / 3, 1 / 3, 1 / 3, -1 / 3, -1 / 3, 2 / 3;
-    1 / 3, 1 / 3, 1 / 3, 2 / 3, -1 / 3, -1 / 3]
+  Matrix.of fun i j => if 3 ≤ i ∧ 3 ≤ j then left j i else left i j
 
 def Q0 : {n : ℕ} → Matrix (Fin n) (Fin n) ℚ → ℚ
   | 0, _ => 1
@@ -86,13 +82,8 @@ private noncomputable def B := right.map (Rat.castHom ℝ)
 
 lemma Q8 : A * B = 1 := by
   rw [A, B, ← Matrix.map_mul]
-  have h : left * right = 1 := Matrix.ext Q7
-  rw [h]
-  ext i j
-  by_cases hij : i = j
-  · subst j
-    simp
-  · simp [hij]
+  rw [show left * right = 1 from Matrix.ext Q7]
+  simp
 
 lemma Q3 : A⁻¹ = B := Matrix.inv_eq_right_inv Q8
 
@@ -123,25 +114,24 @@ private lemma obstruction (d : Fin 6 → ℝ) (hd : ∀ i, d i ≠ 0) :
     ¬ (A * diagonal d = diagonal d * A⁻¹ ∨
         A.transpose * diagonal d = diagonal d * A⁻¹) := by
   rw [Q3]
+  -- Diagonal similarity preserves every product around a directed triangle.
+  have cycle (X : Matrix (Fin 6) (Fin 6) ℝ) (h : X * diagonal d = diagonal d * B)
+      (i j k : Fin 6) : X i j * X j k * X k i = B i j * B j k * B k i := by
+    have e (a b) : X a b * d b = d a * B a b := by
+      simpa only [mul_diagonal,diagonal_mul] using congrFun (congrFun h a) b
+    apply mul_right_cancel₀ (mul_ne_zero (mul_ne_zero (hd j) (hd k)) (hd i))
+    calc
+      _ = (X i j * d j) * (X j k * d k) * (X k i * d i) := by ring
+      _ = _ := by rw [e,e,e]; ring
   rintro (h | h)
-  · have h1 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 0 3) h
-    have h2 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 3 4) h
-    have h3 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 4 0) h
-    simp only [Matrix.mul_diagonal, Matrix.diagonal_mul] at h1 h2 h3
-    change ((1 / 3 : ℚ) : ℝ) * d 3 = d 0 * ((1 / 3 : ℚ) : ℝ) at h1
-    change ((-1 / 3 : ℚ) : ℝ) * d 4 = d 3 * ((2 / 3 : ℚ) : ℝ) at h2
-    change ((1 / 3 : ℚ) : ℝ) * d 0 = d 4 * ((1 / 3 : ℚ) : ℝ) at h3
-    norm_num at h1 h2 h3
-    exact hd 0 (by linarith)
-  · have h1 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 0 1) h
-    have h2 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 1 2) h
-    have h3 := congrArg (fun M : Matrix (Fin 6) (Fin 6) ℝ => M 2 0) h
-    simp only [Matrix.mul_diagonal, Matrix.diagonal_mul] at h1 h2 h3
-    change ((5 / 3 : ℚ) : ℝ) * d 1 = d 0 * ((-1 / 3 : ℚ) : ℝ) at h1
-    change ((-1 / 3 : ℚ) : ℝ) * d 2 = d 1 * ((-7 / 3 : ℚ) : ℝ) at h2
-    change ((5 / 3 : ℚ) : ℝ) * d 0 = d 2 * ((-1 / 3 : ℚ) : ℝ) at h3
-    norm_num at h1 h2 h3
-    exact hd 0 (by linarith)
+  · have c := cycle _ h 0 3 4
+    change ((1/3 : ℚ):ℝ)*((-1/3 : ℚ):ℝ)*((1/3 : ℚ):ℝ) =
+      ((1/3 : ℚ):ℝ)*((2/3 : ℚ):ℝ)*((1/3 : ℚ):ℝ) at c
+    norm_num at c
+  · have c := cycle _ h 0 1 2
+    change ((5/3 : ℚ):ℝ)*((-1/3 : ℚ):ℝ)*((5/3 : ℚ):ℝ) =
+      ((-1/3 : ℚ):ℝ)*((-7/3 : ℚ):ℝ)*((-1/3 : ℚ):ℝ) at c
+    norm_num at c
 
 lemma counterexample : ¬ (type_of% @OMA.S_mo_235344.main) := by
   intro h
@@ -152,3 +142,4 @@ end N0
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_235344.main) :=
   N0.counterexample
+

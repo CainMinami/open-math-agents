@@ -1,0 +1,5 @@
+import OMAReductions.R_mse_3286093_R1_H1_R1_H2_R1_H1_R1_H2_R1
+
+theorem OMA.solution : OMA.R_mse_3286093_R1_H1_R1_H2_R1_H1_R1_H2_R1.H2 := by
+  intro a _ h1 h2
+  omega

@@ -1,0 +1,12 @@
+import OMAReductions.R_Mersenne_infinitely_many_mersenne_primes_R1_H2_R1_H2_R1_H2_R1
+
+-- Step Mersenne.infinitely_many_mersenne_primes.R1.H2.R1.H2.R1.H2.R1.H1: contradictory hypotheses (mod_conflict)
+-- Credit: @xterLeVrai
+
+theorem OMA.solution : OMA.R_Mersenne_infinitely_many_mersenne_primes_R1_H2_R1_H2_R1_H2_R1.H1 := by
+  intro v0
+  intro hh0
+  intro hh1
+  exfalso
+  try clear v0
+  omega

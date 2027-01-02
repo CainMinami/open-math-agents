@@ -10,26 +10,18 @@ private theorem mirror {n d : ℕ} (hn : 0 < n) (hd : d ∣ n) :
   have hd0 := Nat.pos_of_dvd_of_pos hd hn
   have he := Nat.div_mul_cancel hd
   have he0 : 0 < n/d := Nat.div_pos (Nat.le_of_dvd hn hd) hd0
-  have h : 2*d < n/d ↔ 2*d^2<n := by
-    constructor
-    · intro h
-      have := Nat.mul_lt_mul_of_pos_right h hd0
-      nlinarith
-    · intro h
-      exact Nat.lt_of_mul_lt_mul_right (show (2*d)*d < (n/d)*d by nlinarith only [h,he])
-  refine ⟨?_, ?_⟩
-  · rw [← h]
-    constructor
-    · intro h
-      have := Nat.mul_lt_mul_of_pos_right h he0
-      nlinarith
-    · intro h
-      exact Nat.lt_of_mul_lt_mul_right (show (2*d)*(n/d) < (n/d)*(n/d) by nlinarith only [h,he])
+  have h : 2 * d < n / d ↔ 2 * d ^ 2 < n := by
+    simpa only [mul_assoc, ← pow_two, he] using
+      (mul_lt_mul_iff_left₀ hd0 (b := 2 * d) (c := n / d)).symm
+  have he' : d * (n / d) = n := (mul_comm _ _).trans he
+  refine ⟨h.symm.trans ?_, ?_⟩
+  · simpa only [mul_assoc, ← pow_two, he'] using
+      (mul_lt_mul_iff_left₀ he0 (b := 2 * d) (c := n / d)).symm
   · rw [← Nat.not_even_iff_odd, even_iff_two_dvd, Nat.dvd_div_iff_mul_dvd hd, mul_comm d 2]
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a001227.main := by
   intro n hn
-  have hn0 : 0<n := by omega
+  have hn0 : 0<n := hn
   let L := n.divisors.filter fun d=>d^2<2*n
   let S := n.divisors.filter fun d=>2*d^2<n
   let D := S.filter fun d=>2*d ∣ n
@@ -37,22 +29,18 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a001227.main := by
   have a : A082647 n+(L.filter Even).card=L.card := by
     have h := card_filter_add_card_filter_not (s:=L) Even
     have e : L.filter (fun d=>¬ Even d) = (n.divisors.filter fun d=>Odd d ∧ d^2<2*n) := by
-      ext d; simp [L, Nat.not_even_iff_odd, and_left_comm, and_assoc, and_comm]
+      ext d; simp [L, Nat.not_even_iff_odd] <;> tauto
     rw [e] at h
     unfold A082647
     omega
   have b : S.card+A067742 n=L.card := by
     have h := card_filter_add_card_filter_not (s:=L) (fun d=>2*d^2<n)
     have e : L.filter (fun d=>2*d^2<n)=S := by
-      ext d; simp only [L,S,mem_filter]
-      constructor
-      · rintro ⟨⟨hd,_⟩,h⟩; exact ⟨hd,h⟩
-      · rintro ⟨hd,h⟩; exact ⟨⟨hd,by omega⟩,h⟩
+      ext d
+      simp [L, S] <;> omega
     have f : L.filter (fun d=>¬ 2*d^2<n)=n.divisors.filter (fun d=>n≤2*d^2 ∧ d^2<2*n) := by
-      ext d; simp only [L,mem_filter]
-      constructor
-      · rintro ⟨⟨hd,hlt⟩,h⟩; exact ⟨hd,by omega,hlt⟩
-      · rintro ⟨hd,h,hlt⟩; exact ⟨⟨hd,hlt⟩,by omega⟩
+      ext d
+      simp [L] <;> tauto
     rw [e,f] at h
     exact h
   have c : D.card+C.card=S.card := card_filter_add_card_filter_not _
@@ -93,18 +81,16 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a001227.main := by
   have g : A082647 n+A131576 n=A001227 n := by
     unfold A001227 A082647 A131576
     have h := card_filter_add_card_filter_not (s:=n.divisors.filter Odd) (fun d=>d^2<2*n)
-    rw [filter_filter,filter_filter] at h
+    simp only [filter_filter] at h
     have eq : n.divisors.filter (fun d=>Odd d ∧ ¬ d^2<2*n) =
         n.divisors.filter (fun d=>Odd d ∧ 2*n<d^2) := by
       ext d
-      simp only [mem_filter]
-      constructor
-      · rintro ⟨hd,ho,hge⟩
-        have hne : d^2≠2*n := by
-          intro h; have hp : Odd (d^2) := ho.pow; rw [h] at hp
-          exact (Nat.not_even_iff_odd.mpr hp) ⟨n,by ring⟩
-        exact ⟨hd,ho,by omega⟩
-      · rintro ⟨hd,ho,hlt⟩; exact ⟨hd,ho,by omega⟩
+      by_cases ho : Odd d
+      · have hlt : ¬ d ^ 2 < 2 * n ↔ 2 * n < d ^ 2 := by
+          have := Nat.odd_iff.mp (ho.pow (n := 2))
+          omega
+        simp only [mem_filter, ho, true_and, hlt]
+      · simp [ho]
     rw [eq] at h
     exact h
   omega

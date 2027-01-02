@@ -112,38 +112,29 @@ lemma embed_pow (u : Coeff) (f n : ℕ) (hn : n < 2^f) :
       congr 1
       omega
 
+lemma embed_pow_cert (u r : Coeff) (f n : ℕ) (h : cpow u f n = r) (hn : n < 2^f) :
+    (embed u)^n = embed r := by
+  rw [← embed_pow u f n hn, h]
+
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 0 in
 lemma coefficient_certificate : cpow (0,1,0) 36 52437986833 =
     (38758512007,47878161892,20519212239) := by decide +kernel
 
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 0 in
+lemma inv_cert : cpow (52437986832,0,1) 36 52437986833 =
+    (41038424477,13679474826,43318336950) := by decide +kernel
+
 theorem powers : X ^ 52437986833 = !![38758512007, 47878161892, 20519212239; 20519212239, 6839737413, 47878161892; 47878161892, 15959387298, 6839737413] ∧
     Y ^ 52437986833 = !![41038424477, 13679474826, 43318336950; 43318336950, 31918774594, 13679474826; 13679474826, 4559824943, 31918774594] := by
-  let R : Matrix (Fin 3) (Fin 3) (ZMod 52437986833) :=
-    !![38758512007,47878161892,20519212239;20519212239,6839737413,47878161892;
-       47878161892,15959387298,6839737413]
-  let S : Matrix (Fin 3) (Fin 3) (ZMod 52437986833) :=
-    !![41038424477,13679474826,43318336950;43318336950,31918774594,13679474826;
-       13679474826,4559824943,31918774594]
-  have hx : X^52437986833 = R := by
-    have he := embed_pow (0,1,0) 36 52437986833 (by decide)
-    rw [coefficient_certificate] at he
-    have hbase : embed (0,1,0) = X := by decide
-    have hend : embed (38758512007,47878161892,20519212239) = R := by decide +kernel
-    rw [hbase, hend] at he
-    exact he.symm
-  have hxy : X*Y=1 := by decide +kernel
-  have hyx : Y*X=1 := by decide +kernel
-  have hcomm : Commute X Y := hxy.trans hyx.symm
-  have hp : R*Y^52437986833=1 := by
-    rw [← hx, ← hcomm.mul_pow, hxy, one_pow]
-  have hsr : S*R=1 := by decide +kernel
-  have hy : Y^52437986833=S := by
-    calc
-      _ = (S*R)*Y^52437986833 := by rw [hsr, one_mul]
-      _ = S*(R*Y^52437986833) := mul_assoc _ _ _
-      _ = S := by rw [hp, mul_one]
-  exact ⟨hx,hy⟩
+  have hx := embed_pow_cert (0,1,0) (38758512007,47878161892,20519212239) 36 52437986833
+    coefficient_certificate (by decide)
+  rw [show embed (0,1,0) = X by decide] at hx
+  have hy := embed_pow_cert (52437986832,0,1) (41038424477,13679474826,43318336950) 36 52437986833
+    inv_cert (by decide)
+  rw [show embed (52437986832,0,1) = Y by decide] at hy
+  exact ⟨hx.trans (by decide +kernel), hy.trans (by decide +kernel)⟩
 
 end OMA.P_oeis_a018187
 

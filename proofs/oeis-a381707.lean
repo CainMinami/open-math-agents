@@ -27,11 +27,8 @@ theorem rises (n x : ℕ) (h : ∀ j < n, T^[j] x % 2 = 1) :
     rw [Function.iterate_succ_apply', T_odd hodd]
     generalize T^[j] x = v at hodd ih' ⊢
     have e : 2 * ((3 * v + 1) / 2 + 1) = 3 * (v + 1) := by omega
-    generalize (3 * v + 1) / 2 = w at e ⊢
-    calc 2 ^ (j + 1) * (w + 1) = 2 ^ j * (2 * (w + 1)) := by ring
-      _ = 2 ^ j * (3 * (v + 1)) := by rw [e]
-      _ = 3 * (2 ^ j * (v + 1)) := by ring
-      _ = 3 ^ (j + 1) * (x + 1) := by rw [ih']; ring
+    rw [pow_succ, pow_succ, mul_assoc, e, mul_left_comm, ih']
+    ring
 
 theorem ge_of_rel {j v x : ℕ} (h : 2 ^ j * (v + 1) = 3 ^ j * (x + 1)) : x ≤ v := by
   have h1 : 2 ^ j ≤ 3 ^ j := Nat.pow_le_pow_left (by norm_num) j
@@ -108,10 +105,7 @@ theorem nonempty_glide (n : ℕ) (hn : 1 ≤ n) : ∃ x, UnimodalGlide n x := by
   have hP : 0 < 2 ^ n := by positivity
   have h1 : 1 < 2 ^ (n + 1) := by omega
   obtain ⟨t, -, ht⟩ := Nat.exists_mul_mod_eq_one_of_coprime hcop h1
-  have ht0 : 0 < t := by
-    rcases Nat.eq_zero_or_pos t with h | h
-    · aesop
-    · exact h
+  have ht0 : 0 < t := by by_contra! h; simp [show t = 0 by omega] at ht
   obtain ⟨c, hc⟩ : ∃ c, 3 ^ n * t = 2 ^ (n + 1) * c + 1 := by
     refine ⟨3 ^ n * t / 2 ^ (n + 1), ?_⟩
     have := Nat.div_add_mod (3 ^ n * t) (2 ^ (n + 1))
@@ -125,33 +119,16 @@ theorem nonempty_glide (n : ℕ) (hn : 1 ≤ n) : ∃ x, UnimodalGlide n x := by
     | succ j ih =>
       intro hj
       have ih' := ih (by omega)
-      obtain ⟨d, hd1, hd2⟩ : ∃ d, n - j = d + 1 ∧ n - (j + 1) = d := ⟨n - (j + 1), by omega, rfl⟩
-      rw [hd1, pow_succ] at ih'
-      rw [hd2, Function.iterate_succ_apply']
-      have e1 : 3 ^ j * (2 ^ d * 2) * t = 2 * (3 ^ j * 2 ^ d * t) := by ring
-      have e2 : 3 ^ (j + 1) * 2 ^ d * t = 3 * (3 ^ j * 2 ^ d * t) := by ring
-      rw [e1] at ih'
-      rw [e2]
-      generalize 3 ^ j * 2 ^ d * t = w at ih' ⊢
-      generalize T^[j] x = v at ih' ⊢
-      have hodd : v % 2 = 1 := by omega
-      rw [T_odd hodd]
+      rw [show n-j = n-(j+1)+1 by omega, pow_succ, ← mul_assoc, mul_right_comm _ 2] at ih'
+      rw [Function.iterate_succ_apply', T_odd (by omega), pow_succ]
+      rw [mul_right_comm _ 3, mul_right_comm _ 3]
       omega
   have hodd : ∀ j < n, T^[j] x % 2 = 1 := by
     intro j hj
     have h1 := hrise j hj.le
-    obtain ⟨d, hd⟩ : ∃ d, n - j = d + 1 := ⟨n - j - 1, by omega⟩
-    rw [hd, pow_succ] at h1
-    grind
-  have hlow : ∀ j ≤ n, x ≤ T^[j] x := by
-    intro j hj
-    have h1 := hrise j hj
-    have h2 : 2 ^ j * 2 ^ (n - j) = 2 ^ n := by
-      rw [← pow_add, Nat.add_sub_of_le hj]
-    have h3 : 2 ^ j ≤ 3 ^ j := Nat.pow_le_pow_left (by norm_num) j
-    have h4 : 2 ^ j * 2 ^ (n - j) * t ≤ 3 ^ j * 2 ^ (n - j) * t :=
-      Nat.mul_le_mul (Nat.mul_le_mul h3 le_rfl) le_rfl
-    nlinarith
+    rw [show n-j = n-j-1+1 by omega, pow_succ, ← mul_assoc, mul_right_comm _ 2] at h1
+    omega
+  have hlow : ∀ j ≤ n, x ≤ T^[j] x := fun j hj => ge_of_rel (rises n x hodd j hj)
   have hv : T^[n] x = 2 ^ (n + 1) * c := by grind
   have hfall : ∀ i ≤ n + 1, T^[n + i] x = 2 ^ (n + 1 - i) * c := by
     intro i
@@ -160,14 +137,8 @@ theorem nonempty_glide (n : ℕ) (hn : 1 ≤ n) : ∃ x, UnimodalGlide n x := by
     | succ i ih =>
       intro hi
       have ih' := ih (by omega)
-      obtain ⟨d, hd1, hd2⟩ : ∃ d, n + 1 - i = d + 1 ∧ n + 1 - (i + 1) = d :=
-        ⟨n + 1 - (i + 1), by omega, rfl⟩
-      rw [hd1, pow_succ] at ih'
-      rw [hd2, show n + (i + 1) = n + i + 1 by omega, Function.iterate_succ_apply', ih']
-      have e : 2 ^ d * 2 * c = 2 * (2 ^ d * c) := by ring
-      rw [e]
-      generalize 2 ^ d * c = w
-      rw [T_even (show 2 * w % 2 = 0 by omega)]
+      rw [show n+1-i = n+1-(i+1)+1 by omega, pow_succ, mul_right_comm _ 2] at ih'
+      rw [Nat.add_succ, Function.iterate_succ_apply', T_even (by omega)]
       omega
   have hcx : c < x := by
     by_contra hcon
@@ -186,10 +157,7 @@ theorem nonempty_glide (n : ℕ) (hn : 1 ≤ n) : ∃ x, UnimodalGlide n x := by
     have hm : Nat.find hex ≤ n + 1 := Nat.find_min' hex hlast
     obtain ⟨i, rfl⟩ : ∃ i, j = n + i := ⟨j - n, by omega⟩
     rw [hfall i (by omega)]
-    obtain ⟨d, hd⟩ : ∃ d, n + 1 - i = d + 1 := ⟨n - i, by omega⟩
-    rw [hd, pow_succ]
-    have e : 2 ^ d * 2 * c = 2 * (2 ^ d * c) := by ring
-    rw [e]
+    rw [show n+1-i = n-i+1 by omega, pow_succ, mul_right_comm _ 2]
     omega
   · intro j hj
     rcases Nat.lt_or_ge j n with h | h
@@ -434,3 +402,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a381707.main := by
       decide
     · exact residue h (a_mem n hn)
   omega
+

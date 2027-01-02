@@ -1,9 +1,8 @@
 import OMAStatements.S_oeis_a188153
 
 /-! An ordered walk on a square board determines an origin-anchored self-avoiding
-path and one translation on each axis. The twenty bounding rectangles for seven
-moves are counted by kernel computation. Their placement counts give the small
-board values and the eventual quadratic, hence both identities of A188153.
+path and one translation on each axis. For each path the placement count is quadratic from side seven on.
+Summing the third-difference identity leaves only ten initial boards to check.
 The adjacent seven-site problem also uses the bounding-rectangle idea (PR 28679).
 Credit: @ryansolves
 -/
@@ -29,50 +28,6 @@ def axisSpan (f : Point → ℤ) (t : Trace) : ℕ :=
   ((values.foldl max (f t.1)) - values.foldl min (f t.1)).toNat
 
 def span (t : Trace) : ℕ × ℕ := (axisSpan Prod.fst t, axisSpan Prod.snd t)
-
-abbrev Counts := List ((ℕ × ℕ) × ℕ)
-
-def increment (key : ℕ × ℕ) : Counts → Counts
-  | [] => [(key,1)]
-  | (s,m) :: rest =>
-    if s = key then (s,m+1) :: rest else (s,m) :: increment key rest
-
-def tally (l : List Trace) : Counts := l.foldl (fun acc t => increment (span t) acc) []
-
-def weighted (f : ℕ × ℕ → ℕ) (table : Counts) :=
-  (table.map fun e => e.2 * f e.1).sum
-
-theorem weighted_increment (f : ℕ × ℕ → ℕ) (s : ℕ × ℕ) (table : Counts) :
-    weighted f (increment s table) = weighted f table + f s := by
-  induction table with
-  | nil => simp [increment, weighted]
-  | cons e t ih =>
-    obtain ⟨key,m⟩ := e
-    by_cases he : key = s
-    · subst key; simp [increment, weighted, Nat.add_mul]; omega
-    · simp [increment, he, weighted] at ih ⊢; omega
-
-theorem weighted_fold (f : ℕ × ℕ → ℕ) (l : List Trace) (acc : Counts) :
-    weighted f (l.foldl (fun c t => increment (span t) c) acc) =
-      weighted f acc + (l.map fun t => f (span t)).sum := by
-  induction l generalizing acc with
-  | nil => simp
-  | cons p t ih => simp [ih, weighted_increment, Nat.add_assoc]
-
-def census : Counts :=
-  [((7,0),2), ((6,1),28), ((5,1),68), ((5,2),84), ((4,1),72),
-   ((4,2),208), ((4,3),140), ((3,1),28), ((3,2),280), ((3,3),240),
-   ((3,4),140), ((2,2),112), ((2,3),280), ((2,4),208), ((2,5),84),
-   ((1,3),28), ((1,4),72), ((1,5),68), ((1,6),28), ((0,7),2)]
-
-set_option maxRecDepth 24000 in
-set_option maxHeartbeats 3000000 in
-theorem census_correct : tally (paths 7) = census := by
-  decide +kernel
-
-end EightSites
-
-namespace EightSites
 
 def sites (t : Trace) := t.1 :: t.2
 def base (t : Trace) := t.2.getLastD t.1
@@ -357,19 +312,11 @@ def initial : ℕ → ℤ
   | n => quadratic n
 
 set_option maxRecDepth 12000 in
-theorem evaluate_series (seq : ℕ → ℤ) (count : ∀ n, seq n = initial n) :
+theorem evaluate_series (seq : ℕ → ℤ) (count : ∀ n ≤ 9, seq n = initial n)
+    (difference : ∀ n : ℕ, 9 < n → seq n = 3*seq (n-1) - 3*seq (n-2) + seq (n-3)) :
     (mk seq * (1 - X)^3 =
       8 * X^3 * (2 + X) * (7 + 99*X + 111*X^2 - 15*X^3 - 18*X^4 - 3*X^5)) ∧
     ∀ n : ℕ, 9 < n → seq n = 3*seq (n-1) - 3*seq (n-2) + seq (n-3) := by
-  have stable (n : ℕ) (hn : 7 ≤ n) : seq n = quadratic n := by
-    rw [count]
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hn
-    rw [Nat.add_comm 7 k]
-    rfl
-  have difference (n : ℕ) (hn : 9 < n) :
-      seq n = 3*seq (n-1) - 3*seq (n-2) + seq (n-3) := by
-    simp (disch := omega) only [stable, quadratic, Nat.cast_sub, Nat.cast_one, Nat.cast_ofNat]
-    ring
   refine ⟨?_, difference⟩
   let F := mk seq
   change F*(1-X)^3 = _
@@ -381,7 +328,7 @@ theorem evaluate_series (seq : ℕ → ℤ) (count : ∀ n, seq n = initial n) :
   ext n
   simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow', coeff_C, F, coeff_mk]
   by_cases hn : n ≤ 9
-  · interval_cases n <;> norm_num [count, initial, quadratic]
+  · interval_cases n <;> simp (disch := decide) only [count] <;> norm_num [initial, quadratic]
   · simp (disch := omega) only [if_pos, if_neg, add_zero, sub_zero]
     linarith [difference n (by omega)]
 
@@ -392,7 +339,9 @@ open OMA.S_oeis_a188153
 
 def placements (n : ℕ) (s : ℕ × ℕ) := (n-s.1)*(n-s.2)
 
-theorem enumerate_board (n : ℕ) : a n = weighted (placements n) census := by
+def total (L : List Trace) (n : ℕ) := (L.map fun t => placements n (span t)).sum
+
+theorem enumerate_board (n : ℕ) : a n = total (paths 7) n := by
   classical
   let e := (Equiv.ofBijective _ (traceBoard_bijective n)).trans
     ((Equiv.ofBijective _ (place_bijective n)).symm.trans
@@ -408,31 +357,41 @@ theorem enumerate_board (n : ℕ) : a n = weighted (placements n) census := by
     _ = ∑ t ∈ shapeSet, placements n (span t) := Finset.sum_attach _ _
     _ = ((paths 7).map fun t => placements n (span t)).sum := by
       rw [Finset.sum_eq_multiset_sum]; rfl
-    _ = weighted (placements n) (tally (paths 7)) := by
-      simpa [tally, weighted] using (weighted_fold (placements n) (paths 7) []).symm
-    _ = _ := by rw [census_correct]
+
+theorem difference (L : List Trace) (n : ℕ) (hn : 9 < n)
+    (h : ∀ t ∈ L, (span t).1 ≤ 7 ∧ (span t).2 ≤ 7) :
+    (total L n : ℤ) = 3*total L (n-1) - 3*total L (n-2) + total L (n-3) := by
+  induction L with
+  | nil => simp [total]
+  | cons t l ih =>
+    rw [List.forall_mem_cons] at h
+    specialize ih h.2
+    have hs := h.1
+    simp only [total, List.map_cons, List.sum_cons, Nat.cast_add]
+    unfold total at ih
+    rw [ih]
+    simp (disch := omega) only [placements, Nat.cast_mul, Nat.cast_sub, Nat.cast_one, Nat.cast_ofNat]
+    ring
 
 set_option maxRecDepth 24000 in
-theorem evaluate_census (n : ℕ) : (weighted (placements n) census : ℤ) = initial n := by
-  by_cases hn : n < 7
-  · interval_cases n <;> decide
-  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_le (show 7 ≤ n by omega)
-  rw [Nat.add_comm] at hk
-  subst n
-  change _ = quadratic (k+7 : ℕ)
-  simp only [weighted, census, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-    placements, quadratic]
-  push_cast [Nat.cast_sub (show 0 ≤ k+7 by omega),Nat.cast_sub (show 1 ≤ k+7 by omega),
-    Nat.cast_sub (show 2 ≤ k+7 by omega),Nat.cast_sub (show 3 ≤ k+7 by omega),
-    Nat.cast_sub (show 4 ≤ k+7 by omega),Nat.cast_sub (show 5 ≤ k+7 by omega),
-    Nat.cast_sub (show 6 ≤ k+7 by omega),Nat.cast_sub (show 7 ≤ k+7 by omega)]
-  ring
+set_option maxHeartbeats 3000000 in
+theorem small : ∀ n ≤ 9, (total (paths 7) n : ℤ) = initial n := by
+  intro n hn
+  interval_cases n <;> decide +kernel
+
+set_option maxRecDepth 24000 in
+theorem bounded : ∀ t ∈ paths 7, (span t).1 ≤ 7 ∧ (span t).2 ≤ 7 := by
+  decide +kernel
 
 end EightSites
 
 open EightSites OMA.S_oeis_a188153 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a188153.main := by
   apply evaluate_series
-  intro n
-  rw [enumerate_board]
-  exact evaluate_census n
+  · intro n hn
+    rw [enumerate_board]
+    exact small n hn
+  · intro n hn
+    simp only [enumerate_board]
+    exact difference _ n hn bounded
+

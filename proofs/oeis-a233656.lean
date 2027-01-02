@@ -1,22 +1,15 @@
 import OMAStatements.S_oeis_a233656
 
-/-! After checking the first period, the recurrence propagates equality of the last digits. -/
-
 open OMA.S_oeis_a233656
 
+-- Verify the cyclic transition table, then induct directly on the index.
 theorem OMA.solution : type_of% @OMA.S_oeis_a233656.main := by
-  have period (n : ℕ) : a (n + 20) % 10 = a n % 10 := by
-    induction n with
-    | zero => decide
-    | succ n ih =>
-      change a ((n + 20) + 1) % 10 = a (n + 1) % 10
-      simp only [a, Nat.cast_add, Nat.cast_ofNat]
-      omega
   refine ⟨?_, by decide⟩
+  have next : ∀ i < 20, pattern.getD ((i + 1) % 20) 0 =
+      (3 * pattern.getD i 0 - 2 * (i : ℤ)) % 10 := by decide
   intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    by_cases h : n < 20
-    · interval_cases n <;> decide
-    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 20 := ⟨n - 20, by omega⟩
-      rw [period, ih m (by omega), Nat.add_mod_right]
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    rw [a, ← Nat.mod_add_mod, next _ (by omega)]
+    omega

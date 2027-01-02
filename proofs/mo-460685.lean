@@ -2,32 +2,22 @@ import OMAStatements.S_mo_460685
 import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_460685.main := by
-  intro c hc p a ⟨hp, hun, hmax⟩
-  have hp0 := hp 0
-  have hp1 := hp 1
-  have u0 := hun 0
-  have u1 := hun 1
-  have A1 := hmax 0 Finset.univ
-  have A2 := hmax 0 ∅
-  have B1 := hmax 1 ∅
-  have B2 := hmax 1 {0}
-  have B3 := hmax 1 {1}
-  have hu : (Finset.univ : Finset (Fin 2)) = {0, 1} := by decide
-  have h01 : ({0} : Finset (Fin 2)) ≠ {0, 1} := by decide
-  have h11 : ({1} : Finset (Fin 2)) ≠ {0, 1} := by decide
-  have h0e : ({0} : Finset (Fin 2)) ≠ ∅ := by decide
-  have h1e : ({1} : Finset (Fin 2)) ≠ ∅ := by decide
-  have hee : (∅ : Finset (Fin 2)) ≠ {0, 1} := by decide
-  have hue : ({0, 1} : Finset (Fin 2)) ≠ ∅ := by decide
-  have h2 : ∀ x : Fin 2, x = 0 ∨ x = 1 := by decide
-  rcases h0 : a 0 with _ | x <;> rcases h1 : a 1 with _ | y
-  all_goals first
-    | (rcases h2 x with rfl | rfl <;> rcases h2 y with rfl | rfl)
-    | (rcases h2 x with rfl | rfl)
-    | (rcases h2 y with rfl | rfl)
-    | skip
-  all_goals
-    simp [OMA.S_mo_460685.val, OMA.S_mo_460685.hired, Finset.filter_insert,
-      Finset.filter_singleton, h0, h1,
-      hu, h01, h11, h0e, h1e, hee, hue] at A1 A2 B1 B2 B3 u0 u1
-  all_goals linarith
+  intro c hc p a ⟨h0, hn, hf⟩
+  have p0 := h0 0
+  have p1 := h0 1
+  have n0 := hn 0
+  have n1 := hn 1
+  have h1 := hf 0 Finset.univ
+  have h2 := hf 1 ∅
+  have h3 := hf 1 {0}
+  have h4 := hf 1 {1}
+  have h5 := hf 0 ∅
+  have h6 := hf 1 Finset.univ
+  have h7 := hf 0 {0}
+  have h8 := hf 0 {1}
+  clear hf hn h0
+  have key : ∀ o : Option (Fin 2), o = none ∨ o = some 0 ∨ o = some 1 := by decide
+  rcases key (a 0) with e0 | e0 | e0 <;> rcases key (a 1) with e1 | e1 | e1 <;>
+  simp [OMA.S_mo_460685.val, OMA.S_mo_460685.hired, Finset.sum_filter, Finset.filter_true_of_mem, Fin.sum_univ_two, e0, e1,
+    Fin.forall_fin_two] at h1 h2 h3 h4 h5 h6 h7 h8 n0 n1 <;>
+  (first | linarith | (simp [Finset.ext_iff, Fin.forall_fin_two] at *; try linarith))

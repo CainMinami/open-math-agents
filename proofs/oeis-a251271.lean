@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a251271
-import Mathlib
+-- Credit: @Salofe (#29241) for the transfer recursion, tables and closed form.
+-- Credit: @jleguina (#24919) for the statement.
 
 /-!
 Proof of Barker's conjectures for A251271.
@@ -301,48 +302,26 @@ namespace OMA.Helpers
 
 open OMA.S_oeis_a251271 PowerSeries
 
-theorem vals251271 : (a 1 : ℚ) = 337 ∧ (a 2 : ℚ) = 2058 ∧ (a 3 : ℚ) = 9109 ∧ (a 4 : ℚ) = 32636 ∧ (a 5 : ℚ) = 100843 ∧ (a 6 : ℚ) = 279718 ∧ (a 7 : ℚ) = 715685 ∧ (a 8 : ℚ) = 1722176 ∧ (a 9 : ℚ) = 3954037 ∧ (a 10 : ℚ) = 8757506 :=
-  ⟨by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num, by rw [closedQ251271]; norm_num⟩
-
 set_option maxRecDepth 20000 in
 theorem gen_fun251271 :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
       ((1 - X) ^ 9 * (1 - 2 * X)) =
         X * (337 - 1649 * X + 4669 * X ^ 2 - 9003 * X ^ 3 + 11763 * X ^ 4 - 10549 * X ^ 5 +
           6447 * X ^ 6 - 2573 * X ^ 7 + 606 * X ^ 8 - 64 * X ^ 9) := by
-  set F : ℕ → ℚ := fun n => if n = 0 then (0 : ℚ) else (a n : ℚ) with hF
-  have key : PowerSeries.mk F * ((1 - X) ^ 9 * (1 - 2 * X)) =
-      PowerSeries.mk F * X ^ 0 - C 11 * (PowerSeries.mk F * X ^ 1) + C 54 * (PowerSeries.mk F * X ^ 2) - C 156 * (PowerSeries.mk F * X ^ 3) + C 294 * (PowerSeries.mk F * X ^ 4) - C 378 * (PowerSeries.mk F * X ^ 5) + C 336 * (PowerSeries.mk F * X ^ 6) - C 204 * (PowerSeries.mk F * X ^ 7) + C 81 * (PowerSeries.mk F * X ^ 8) - C 19 * (PowerSeries.mk F * X ^ 9) + C 2 * (PowerSeries.mk F * X ^ 10) := by
-    simp only [map_ofNat]
-    ring
-  have hrhs : (X : ℚ⟦X⟧) * (337 - 1649 * X + 4669 * X ^ 2 - 9003 * X ^ 3 + 11763 * X ^ 4 -
-      10549 * X ^ 5 + 6447 * X ^ 6 - 2573 * X ^ 7 + 606 * X ^ 8 - 64 * X ^ 9) =
-      C 337 * X ^ 1 - C 1649 * X ^ 2 + C 4669 * X ^ 3 - C 9003 * X ^ 4 + C 11763 * X ^ 5 - C 10549 * X ^ 6 + C 6447 * X ^ 7 - C 2573 * X ^ 8 + C 606 * X ^ 9 - C 64 * X ^ 10 := by
-    simp only [map_ofNat]
-    ring
-  rw [key, hrhs]
+  ring_nf
   ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := vals251271
+  simp only [map_add, map_sub, ← map_ofNat C, coeff_mul_C,
+    coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_mk]
   by_cases hk : k < 11
-  · interval_cases k <;> norm_num [hF, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 11 := ⟨k - 11, by omega⟩
-    simp only [show 1 ≤ j + 11 by omega, show 2 ≤ j + 11 by omega, show 3 ≤ j + 11 by omega, show 4 ≤ j + 11 by omega, show 5 ≤ j + 11 by omega, show 6 ≤ j + 11 by omega, show 7 ≤ j + 11 by omega, show 8 ≤ j + 11 by omega, show 9 ≤ j + 11 by omega, show 10 ≤ j + 11 by omega, show j + 11 - 0 = j + 11 by omega, show j + 11 - 1 = j + 10 by omega, show j + 11 - 2 = j + 9 by omega, show j + 11 - 3 = j + 8 by omega, show j + 11 - 4 = j + 7 by omega, show j + 11 - 5 = j + 6 by omega, show j + 11 - 6 = j + 5 by omega, show j + 11 - 7 = j + 4 by omega, show j + 11 - 8 = j + 3 by omega, show j + 11 - 9 = j + 2 by omega, show j + 11 - 10 = j + 1 by omega, show ¬ (j + 1 = 0) by omega, show ¬ (j + 2 = 0) by omega, show ¬ (j + 3 = 0) by omega, show ¬ (j + 4 = 0) by omega, show ¬ (j + 5 = 0) by omega, show ¬ (j + 6 = 0) by omega, show ¬ (j + 7 = 0) by omega, show ¬ (j + 8 = 0) by omega, show ¬ (j + 9 = 0) by omega, show ¬ (j + 10 = 0) by omega, show ¬ (j + 11 = 0) by omega, show ¬ (j + 11 = 1) by omega,
-      show ¬ (j + 11 = 2) by omega, show ¬ (j + 11 = 3) by omega, show ¬ (j + 11 = 4) by omega,
-      show ¬ (j + 11 = 5) by omega, show ¬ (j + 11 = 6) by omega, show ¬ (j + 11 = 7) by omega,
-      show ¬ (j + 11 = 8) by omega, show ¬ (j + 11 = 9) by omega, show ¬ (j + 11 = 10) by omega,
-      if_true, if_false, hF, zero_le]
-    rw [closedQ251271 (j + 1), closedQ251271 (j + 2), closedQ251271 (j + 3), closedQ251271 (j + 4), closedQ251271 (j + 5), closedQ251271 (j + 6), closedQ251271 (j + 7), closedQ251271 (j + 8), closedQ251271 (j + 9), closedQ251271 (j + 10), closedQ251271 (j + 11)]
+  · interval_cases k <;> norm_num [closedQ251271]
+  · obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.mp hk)
+    simp (disch := omega) only [coeff_succ_mul_X, coeff_mk, if_neg, if_pos, closedQ251271]
     push_cast
     ring
-
-theorem closed_main251271 : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) =
-    (20160 * (1369 * 2 ^ n - 1365) - 18907464 * n - 6363848 * n ^ 2 - 1352064 * n ^ 3 -
-      190036 * n ^ 4 - 16401 * n ^ 5 - 637 * n ^ 6 + 9 * n ^ 7 + n ^ 8) / 2520 :=
-  fun n _ => closedQ251271 n
 
 end OMA.Helpers
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a251271.main :=
-  ⟨OMA.Helpers.gen_fun251271, OMA.Helpers.closed_main251271⟩
+  ⟨OMA.Helpers.gen_fun251271, fun n _ => OMA.Helpers.closedQ251271 n⟩
+
+

@@ -1,114 +1,92 @@
 import OMAStatements.S_mo_505910
-import Mathlib
 
-namespace OMA.S_mo_505910
+-- Problem: Jacobian ideal of an ideal (MathOverflow 505910)
+-- Upstream: statements/mo-505910.lean (declaration OMA.S_mo_505910.main)
+-- Compute the minors; -2y^3 is not a multiple of x, by its coefficient of y^3.
 
-private lemma pderiv_x_zero : MvPowerSeries.pderiv ℂ 0 x = 1 := by
-  simp [x]
+namespace OMA.P505910
 
-private lemma pderiv_x_one : MvPowerSeries.pderiv ℂ 1 x = 0 := by
-  simp [x]
+open OMA.S_mo_505910
 
-private lemma pderiv_y_zero : MvPowerSeries.pderiv ℂ 0 y = 0 := by
-  simp [y]
+theorem d0x : MvPowerSeries.pderiv ℂ 0 x = 1 := by simp [x]
+theorem d1x : MvPowerSeries.pderiv ℂ 1 x = 0 := by simp [x]
+theorem d0y : MvPowerSeries.pderiv ℂ 0 y = 0 := by simp [y]
+theorem d1y : MvPowerSeries.pderiv ℂ 1 y = 1 := by simp [y]
 
-private lemma pderiv_y_one : MvPowerSeries.pderiv ℂ 1 y = 1 := by
-  simp [y]
-
-private lemma minor_x2_y2 : minor (x ^ 2) (y ^ 2) = 4 * x * y := by
-  unfold minor
-  simp only [pow_two, Derivation.leibniz, smul_eq_mul, pderiv_x_zero, pderiv_x_one,
-    pderiv_y_zero, pderiv_y_one]
+theorem m12 : minor (x ^ 2) (y ^ 2) = 4 * x * y := by
+  simp only [minor, Derivation.leibniz_pow, d0x, d1x, d0y, d1y]
+  simp
   ring
 
-private lemma minor_x2_xy2 : minor (x ^ 2) (x * y ^ 2) = 4 * x ^ 2 * y := by
-  unfold minor
-  simp only [pow_two, Derivation.leibniz, smul_eq_mul, pderiv_x_zero, pderiv_x_one,
-    pderiv_y_zero, pderiv_y_one]
+theorem m13 : minor (x ^ 2) (x * y ^ 2) = 4 * x ^ 2 * y := by
+  simp only [minor, Derivation.leibniz_pow, Derivation.leibniz, d0x, d1x, d0y, d1y]
+  simp
   ring
 
-private lemma minor_y2_xy2 : minor (y ^ 2) (x * y ^ 2) = -2 * y ^ 3 := by
-  unfold minor
-  simp only [pow_two, Derivation.leibniz, smul_eq_mul, pderiv_x_zero, pderiv_x_one,
-    pderiv_y_zero, pderiv_y_one]
+theorem m23 : minor (y ^ 2) (x * y ^ 2) = -2 * y ^ 3 := by
+  simp only [minor, Derivation.leibniz_pow, Derivation.leibniz, d0x, d1x, d0y, d1y]
+  simp
   ring
 
-private theorem w_main :
-    Ideal.span {x ^ 2, y ^ 2} = Ideal.span {x ^ 2, y ^ 2, x * y ^ 2} ∧
-      Jac ![x ^ 2, y ^ 2] = Ideal.span {4 * x * y} ∧
-      Jac ![x ^ 2, y ^ 2, x * y ^ 2] = Ideal.span {4 * x * y, 4 * x ^ 2 * y, -2 * y ^ 3} ∧
-      Jac ![x ^ 2, y ^ 2] < Jac ![x ^ 2, y ^ 2, x * y ^ 2] := by
-  have h1 : Ideal.span ({x ^ 2, y ^ 2} : Set R) = Ideal.span {x ^ 2, y ^ 2, x * y ^ 2} := by
-    apply le_antisymm
-    · exact Ideal.span_mono (by intro p hp; simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp ⊢; tauto)
+theorem jac2 : Jac ![x ^ 2, y ^ 2] = Ideal.span {4 * x * y} := by
+  unfold Jac
+  congr 1
+  ext p
+  simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨i, j, hij, rfl⟩
+    fin_cases i <;> fin_cases j <;> simp at hij
+    simpa using m12
+  · rintro rfl
+    exact ⟨0, 1, by decide, by simpa using m12.symm⟩
+
+theorem jac3 : Jac ![x ^ 2, y ^ 2, x * y ^ 2] =
+    Ideal.span {4 * x * y, 4 * x ^ 2 * y, -2 * y ^ 3} := by
+  unfold Jac
+  congr 1
+  ext p
+  simp only [Set.mem_ofPred_eq, Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨i, j, hij, rfl⟩
+    fin_cases i <;> fin_cases j <;> simp at hij
+    · left; simpa using m12
+    · right; left; simpa using m13
+    · right; right; simpa using m23
+  · rintro (rfl | rfl | rfl)
+    · exact ⟨0, 1, by decide, by simpa using m12.symm⟩
+    · exact ⟨0, 2, by decide, by simpa using m13.symm⟩
+    · exact ⟨1, 2, by decide, by simpa using m23.symm⟩
+
+theorem not_mem : (-2 * y ^ 3 : R) ∉ Ideal.span {4 * x * y} := by
+  intro h
+  rw [Ideal.mem_span_singleton] at h
+  have hx : (MvPowerSeries.X 0 : R) ∣ -2 * y ^ 3 :=
+    dvd_trans ⟨4 * y, by simp only [x]; ring⟩ h
+  rw [MvPowerSeries.X_dvd_iff] at hx
+  have := hx (Finsupp.single 1 3) (by simp)
+  have e : (-2 * y ^ 3 : R) = MvPowerSeries.C (-2 : ℂ) * MvPowerSeries.X 1 ^ 3 := by
+    simp [y, map_ofNat]
+  rw [e, MvPowerSeries.coeff_C_mul, MvPowerSeries.coeff_X_pow] at this
+  simp at this
+
+end OMA.P505910
+
+open OMA.P505910 OMA.S_mo_505910 in
+theorem OMA.solution : type_of% @OMA.S_mo_505910.main := by
+  refine ⟨?_, jac2, jac3, ?_⟩
+  · apply le_antisymm
+    · exact Ideal.span_mono (by intro p hp; simp only [Set.mem_insert_iff,
+        Set.mem_singleton_iff] at hp ⊢; tauto)
     · rw [Ideal.span_le]
       intro p hp
       simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
       rcases hp with rfl | rfl | rfl
       · exact Ideal.subset_span (by simp)
       · exact Ideal.subset_span (by simp)
-      · exact Ideal.mul_mem_left _ x (Ideal.subset_span (by simp))
-  have h2 : Jac ![x ^ 2, y ^ 2] = Ideal.span {4 * x * y} := by
-    unfold Jac
-    congr 1
-    ext p
-    simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨i, j, hij, rfl⟩
-      fin_cases i <;> fin_cases j <;> simp_all [minor_x2_y2]
-    · rintro rfl
-      exact ⟨0, 1, by decide, minor_x2_y2.symm⟩
-  have h3 : Jac ![x ^ 2, y ^ 2, x * y ^ 2] = Ideal.span {4 * x * y, 4 * x ^ 2 * y, -2 * y ^ 3} := by
-    unfold Jac
-    congr 1
-    ext p
-    simp only [Set.mem_ofPred_eq, Set.mem_insert_iff, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨i, j, hij, rfl⟩
-      fin_cases i <;> fin_cases j <;>
-        simp_all [minor_x2_y2, minor_x2_xy2, minor_y2_xy2]
-    · rintro (rfl | rfl | rfl)
-      · exact ⟨0, 1, by decide, minor_x2_y2.symm⟩
-      · exact ⟨0, 2, by decide, minor_x2_xy2.symm⟩
-      · exact ⟨1, 2, by decide, minor_y2_xy2.symm⟩
-  have h4 : Jac ![x ^ 2, y ^ 2] < Jac ![x ^ 2, y ^ 2, x * y ^ 2] := by
-    rw [h2, h3]
+      · exact Ideal.mul_mem_left _ _ (Ideal.subset_span (by simp))
+  · rw [jac2, jac3]
     refine lt_of_le_of_ne (Ideal.span_mono (by simp)) ?_
-    intro heq
-    have hmem : -2 * y ^ 3 ∈ Ideal.span ({4 * x * y} : Set R) := by
-      rw [heq]
-      exact Ideal.subset_span (by simp)
-    rw [Ideal.mem_span_singleton] at hmem
-    obtain ⟨g, hg⟩ := hmem
-    have hcoeff := congrArg (MvPowerSeries.coeff (Finsupp.single (1 : Fin 2) 3)) hg
-    have hlhs : MvPowerSeries.coeff (Finsupp.single (1 : Fin 2) 3) (-2 * y ^ 3) = (-2 : ℂ) := by
-      have hy3 : y ^ 3 = MvPowerSeries.monomial (Finsupp.single (1 : Fin 2) 3) (1 : ℂ) := by
-        simp [y, MvPowerSeries.X_pow_eq]
-      have hneg : (-2 : R) * y ^ 3 = (-2 : ℂ) • y ^ 3 := by
-        rw [Algebra.smul_def, map_neg, map_ofNat]
-      rw [hneg, map_smul, hy3, MvPowerSeries.coeff_monomial_same]
-      simp
-    have hrhs : MvPowerSeries.coeff (Finsupp.single (1 : Fin 2) 3) (4 * x * y * g) = 0 := by
-      have hmul : 4 * x * y * g = x * (4 * y * g) := by ring
-      rw [hmul, MvPowerSeries.coeff_mul]
-      refine Finset.sum_eq_zero (fun p hp => ?_)
-      have hp_eq : p.1 + p.2 = Finsupp.single (1 : Fin 2) 3 :=
-        Finset.HasAntidiagonal.mem_antidiagonal.1 hp
-      have hp0 : p.1 0 = 0 := by
-        have hsum0 := congrArg (fun d : Fin 2 →₀ ℕ => d 0) hp_eq
-        simp at hsum0
-        omega
-      have hcx : MvPowerSeries.coeff p.1 x = 0 := by
-        rw [x, MvPowerSeries.coeff_X]
-        rw [if_neg]
-        intro hpeq
-        have := congrArg (fun d : Fin 2 →₀ ℕ => d 0) hpeq
-        simp [hp0] at this
-      rw [hcx, zero_mul]
-    rw [hlhs, hrhs] at hcoeff
-    norm_num at hcoeff
-  exact ⟨h1, h2, h3, h4⟩
-
-end OMA.S_mo_505910
-
-theorem OMA.solution : type_of% @OMA.S_mo_505910.main := OMA.S_mo_505910.w_main
+    intro h
+    apply not_mem
+    rw [h]
+    exact Ideal.subset_span (by simp)

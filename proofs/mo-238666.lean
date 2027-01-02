@@ -4,9 +4,6 @@ import Mathlib
 open OMA.S_mo_238666
 open scoped ContDiff
 
-private theorem aff_smooth (a b : ℝ) : ContDiff ℝ ∞ (fun x : ℝ => a * x + b) :=
-  (contDiff_const.mul contDiff_id).add contDiff_const
-
 private theorem aff_deriv (a b : ℝ) : deriv (fun x : ℝ => a * x + b) = fun _ => a := by
   funext x
   have h := ((hasDerivAt_id x).const_mul a).add_const b
@@ -14,7 +11,7 @@ private theorem aff_deriv (a b : ℝ) : deriv (fun x : ℝ => a * x + b) = fun _
 
 private theorem aff_preserves (a b : ℝ) (ha : a ≠ 0) :
     Preserves Set.univ (fun x => a * x + b) := by
-  refine ⟨(aff_smooth a b).contDiffOn, fun x _ => ?_⟩
+  refine ⟨by fun_prop, fun x _ => ?_⟩
   rw [aff_deriv]
   exact ⟨ha, deriv_const x a⟩
 
@@ -22,22 +19,8 @@ private theorem jet_family (k : ℕ) (x : ℝ) :
     Continuous (fun a : ℝ => jet k (fun t => a * t) x) := by
   refine continuous_const.prodMk (continuous_pi fun i => ?_)
   change Continuous (fun a : ℝ => iteratedDeriv i.val (fun t => a * t) x)
-  rcases i.val with _ | n
-  · simp only [iteratedDeriv_zero]
-    exact continuous_id.mul continuous_const
-  · rw [show (fun a : ℝ => iteratedDeriv (n+1) (fun t => a * t) x) =
-          fun a => iteratedDeriv n (fun _ : ℝ => a) x by
-        funext a
-        rw [iteratedDeriv_succ']
-        congr 1
-        funext t
-        simpa using congrFun (aff_deriv a 0) t]
-    cases n with
-    | zero => exact continuous_id
-    | succ n =>
-      convert (continuous_const : Continuous (fun _ : ℝ => (0 : ℝ))) using 1
-      funext a
-      simp [iteratedDeriv_const]
+  simp_rw [iteratedDeriv_const_mul_field (f := fun t : ℝ => t)]
+  exact continuous_id.mul continuous_const
 
 private theorem closed_test {P : Set ℝ} (hP : IsClosed P)
     (h : ∀ a : ℝ, a ≠ 0 → a ∈ P) : (0 : ℝ) ∈ P := by
@@ -89,6 +72,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_238666.main := by
         simpa using aff_preserves a 0 ha
       exact (hP _ _ isOpen_univ hp.1).mp hp x (Set.mem_univ x)
     have hs : ContDiffOn ℝ ∞ (fun t : ℝ => (0:ℝ) * t) Set.univ := by
-      simpa using (aff_smooth 0 0).contDiffOn (s := Set.univ)
+      fun_prop
     have hp := (hP _ _ isOpen_univ hs).mpr (fun x _ => hall x)
     simpa using (hp.2 0 (Set.mem_univ 0)).1

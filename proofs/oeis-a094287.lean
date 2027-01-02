@@ -192,7 +192,7 @@ theorem column (n : ℕ) : counts n = fun i => (step ^ n) i 0 := by
   induction n with
   | zero =>
     funext i
-    simp only [counts, kbase094287, pow_zero, Matrix.one_apply]
+    simp only [counts, kbase094287, pow_zero]
     fin_cases i <;> decide
   | succ n ih =>
     rw [advance, ih]
@@ -210,7 +210,7 @@ theorem initial :
 
 end A094287Transfer
 
-open OMA.S_oeis_a094287 A094287Transfer in
+open OMA.S_oeis_a094287 A094287Transfer Nat Finset Matrix PowerSeries
 theorem OMA.solution : type_of% @OMA.S_oeis_a094287.main := by
   obtain ⟨v1, v2, v3, v4, v5, v6⟩ := initial
   rw [← entry 1] at v1
@@ -222,15 +222,15 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a094287.main := by
   have hrec : ∀ n : ℕ, 6 ≤ n → (a n : ℤ) = 6 * a (n - 1) - 10 * a (n - 2) + 9 * a (n - 4) -
       2 * a (n - 5) - a (n - 6) := by
     intro n hn
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-    simp only [Nat.reduceSubDiff, Nat.add_sub_cancel, entry]
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+    simp only [reduceSubDiff, entry]
     have split (r : ℕ) : (step ^ (m + r)) 0 0 = ∑ i, (step ^ r) 0 i * (step ^ m) i 0 := by
-      rw [Nat.add_comm, pow_add, Matrix.mul_apply]
+      rw [add_comm, pow_add, mul_apply]
     have split_zero := split 0
-    rw [Nat.add_zero] at split_zero
+    rw [add_zero] at split_zero
     rw [split 6, split 5, split 4, split 2, split 1, split_zero]
     simp only [recurrence_row, pow_zero, pow_one, sub_mul, add_mul, mul_assoc,
-      Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum]
+      sum_sub_distrib, sum_add_distrib, ← mul_sum]
   refine ⟨hrec, ?_⟩
   have q1 : (a 1 : ℚ) = 1 := by exact_mod_cast v1
   have q2 : (a 2 : ℚ) = 2 := by exact_mod_cast v2
@@ -238,76 +238,13 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a094287.main := by
   have q4 : (a 4 : ℚ) = 9 := by exact_mod_cast v4
   have q5 : (a 5 : ℚ) = 21 := by exact_mod_cast v5
   have q6 : (a 6 : ℚ) = 51 := by exact_mod_cast v6
-  have e : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      ((PowerSeries.X ^ 3 + 3 * PowerSeries.X ^ 2 - 4 * PowerSeries.X + 1) *
-        (PowerSeries.X ^ 3 - PowerSeries.X ^ 2 - 2 * PowerSeries.X + 1)) =
-      PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
-        - (PowerSeries.C : ℚ →+* PowerSeries ℚ) 6 *
-          (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 1)
-        + (PowerSeries.C : ℚ →+* PowerSeries ℚ) 10 *
-          (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 2)
-        - (PowerSeries.C : ℚ →+* PowerSeries ℚ) 9 *
-          (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 4)
-        + (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2 *
-          (PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 5)
-        + PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * PowerSeries.X ^ 6 := by
-    rw [map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 6,
-      map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 10,
-      map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 9,
-      map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2]
-    ring
-  have e2 : (-PowerSeries.X * (-1 + 4 * PowerSeries.X - 2 * PowerSeries.X ^ 2 -
-      5 * PowerSeries.X ^ 3 + 2 * PowerSeries.X ^ 4 + PowerSeries.X ^ 5) : PowerSeries ℚ) =
-      PowerSeries.X ^ 1
-        - PowerSeries.X ^ 2 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 4
-        + PowerSeries.X ^ 3 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2
-        + PowerSeries.X ^ 4 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 5
-        - PowerSeries.X ^ 5 * (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2
-        - PowerSeries.X ^ 6 := by
-    rw [map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 4,
-      map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2,
-      map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 5]
-    ring
-  refine e.trans (Eq.trans ?_ e2.symm)
-  ext m
-  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_X_pow',
-    PowerSeries.coeff_mk, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_C,
-    PowerSeries.coeff_X_pow]
-  rcases Nat.lt_or_ge m 7 with hm | hm
-  · interval_cases m
-    · norm_num
-    · norm_num [q1]
-    · norm_num [q1, q2]
-    · norm_num [q1, q2, q3]
-    · norm_num [q2, q3, q4]
-    · norm_num [q1, q3, q4, q5]
-    · norm_num [q1, q2, q4, q5, q6]
-  · obtain ⟨k, rfl⟩ : ∃ k, m = k + 7 := ⟨m - 7, by omega⟩
-    have n0 : ¬ (k + 7 = 0) := by omega
-    have n1 : ¬ (k + 7 = 1) := by omega
-    have n6 : ¬ (k + 7 = 6) := by omega
-    have p1 : 1 ≤ k + 7 := by omega
-    have p2 : 2 ≤ k + 7 := by omega
-    have p3 : 3 ≤ k + 7 := by omega
-    have p4 : 4 ≤ k + 7 := by omega
-    have p5 : 5 ≤ k + 7 := by omega
-    have p6 : 6 ≤ k + 7 := by omega
-    have m1 : ¬ (k + 7 - 1 = 0) := by omega
-    have m2 : ¬ (k + 7 - 2 = 0) := by omega
-    have m3 : ¬ (k + 7 - 3 = 0) := by omega
-    have m4 : ¬ (k + 7 - 4 = 0) := by omega
-    have m5 : ¬ (k + 7 - 5 = 0) := by omega
-    have m6 : ¬ (k + 7 - 6 = 0) := by omega
-    rw [if_neg n0, if_pos p1, if_neg m1, if_pos p2, if_pos p2, if_neg m2, if_neg m2,
-      if_pos p4, if_pos p4, if_neg m4, if_neg m4, if_pos p5, if_pos p5, if_neg m5, if_neg m5,
-      if_pos p6, if_neg m6, if_neg n1, if_pos p3, if_neg m3, if_neg n6,
-      show k + 7 - 1 = k + 6 by omega, show k + 7 - 2 = k + 5 by omega,
-      show k + 7 - 4 = k + 3 by omega, show k + 7 - 5 = k + 2 by omega,
-      show k + 7 - 6 = k + 1 by omega]
-    have h := hrec (k + 7) (by omega)
-    rw [show k + 7 - 1 = k + 6 by omega, show k + 7 - 2 = k + 5 by omega,
-      show k + 7 - 4 = k + 3 by omega, show k + 7 - 5 = k + 2 by omega,
-      show k + 7 - 6 = k + 1 by omega] at h
-    have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-    push_cast at hq
-    linear_combination hq
+  rw [show ((X^3 + 3*X^2 - 4*X + 1)*(X^3 - X^2 - 2*X + 1) : ℚ⟦X⟧) =
+    1 - 6*X + 10*X^2 - 9*X^4 + 2*X^5 + X^6 by ring]
+  ext (_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ, mul_sub, mul_add, ← mul_assoc, coeff_succ_mul_X, coeff_X, ← map_ofNat (PowerSeries.C : ℚ →+* _)]
+  all_goals try (norm_num [q1, q2, q3, q4, q5, q6]; done)
+  · exact_mod_cast v1
+  have h := hrec (m+7) (by omega)
+  qify at h
+  simp only [Nat.reduceSubDiff] at h
+  linear_combination h

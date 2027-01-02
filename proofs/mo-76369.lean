@@ -1,24 +1,16 @@
 import OMAStatements.S_mo_76369
-import Mathlib
-open CategoryTheory CategoryTheory.Limits AlgebraicGeometry
+
+open CategoryTheory CategoryTheory.Limits AlgebraicGeometry in
+open OMA.S_mo_76369 in
 theorem OMA.solution : type_of% @OMA.S_mo_76369.main := by
-  intro C D A B A' B' X Y i j k l _ _ _ _ a b a' b' P Q u v s t hs ht he
-  obtain ⟨f,hf⟩ := he (v.symm ≪≫ u)
-  let w := t ≪≫ f
-  have hw : j ≫ w.hom = u.hom ≫ l := by
-    dsimp [w]
-    rw [← Category.assoc, ht, Category.assoc, hf]
-    simp
-  have h : i ≫ s.hom ≫ a' = j ≫ w.hom ≫ b' := by
-    rw [← Category.assoc, hs, Category.assoc, Q.w, ← Category.assoc, ← hw, Category.assoc]
-  have si : k ≫ s.inv = u.inv ≫ i := by
-    rw [← cancel_epi u.hom, ← Category.assoc, ← hs]
-    simp
-  have wi : l ≫ w.inv = u.inv ≫ j := by
-    rw [← cancel_epi u.hom, ← Category.assoc, ← hw]
-    simp
-  have h' : k ≫ s.inv ≫ a = l ≫ w.inv ≫ b := by
-    rw [← Category.assoc, si, Category.assoc, P.w, ← Category.assoc, ← wi, Category.assoc]
-  refine ⟨⟨P.desc _ _ h, Q.desc _ _ h', ?_, ?_⟩⟩
-  · apply P.hom_ext <;> simp
-  · apply Q.hom_ext <;> simp
+  intro C D A B A' B' X Y i j k l _ _ _ _ a b a' b' h1 h2 u v s t hs ht hext
+  obtain ⟨f, hf⟩ := hext (v.symm ≪≫ u)
+  have ht' : j ≫ (t ≪≫ f).hom = u.hom ≫ l := by
+    calc j ≫ (t ≪≫ f).hom = (j ≫ t.hom) ≫ f.hom := by simp
+      _ = (v.hom ≫ l) ≫ f.hom := by rw [ht]
+      _ = v.hom ≫ (l ≫ f.hom) := Category.assoc _ _ _
+      _ = v.hom ≫ ((v.symm ≪≫ u).hom ≫ l) := by rw [hf]
+      _ = u.hom ≫ l := by simp
+  have h3 : IsPushout k l (s.inv ≫ a) ((t ≪≫ f).inv ≫ b) :=
+    h1.of_iso u s (t ≪≫ f) (Iso.refl X) hs ht' (by simp) (by simp)
+  exact ⟨h3.isColimit.coconePointUniqueUpToIso h2.isColimit⟩

@@ -37,30 +37,15 @@ theorem den_val (q : ℚ) (e : ℕ) (h : padicValRat 2 q = -(e : ℤ)) : padicVa
 
 theorem coeff_val (m k : ℕ) :
     padicValRat 2 (legendreCoeff m k) = -((m + vf (m - k) + vf k : ℕ) : ℤ) := by
-  have hN0 : (2 * m + 2 * k).factorial ≠ 0 := Nat.factorial_ne_zero _
-  have hD0 : 2 ^ (2 * m) * (m - k).factorial * (m + k).factorial * (2 * k).factorial ≠ 0 := by
-    positivity
-  have e : legendreCoeff m k = (-1) ^ (m - k) * (((2 * m + 2 * k).factorial : ℕ) : ℚ) /
-      (((2 ^ (2 * m) * (m - k).factorial * (m + k).factorial * (2 * k).factorial : ℕ)) : ℚ) := by
-    rw [legendreCoeff]
-    push_cast
-    ring
-  have hvN : padicValNat 2 (2 * m + 2 * k).factorial = vf (m + k) + (m + k) := by
-    rw [show 2 * m + 2 * k = 2 * (m + k) by ring]
-    exact vf_double (m + k)
-  have hvD : padicValNat 2 (2 ^ (2 * m) * (m - k).factorial * (m + k).factorial * (2 * k).factorial)
-      = 2 * m + vf (m - k) + vf (m + k) + (vf k + k) := by
-    have h2k := vf_double k
-    unfold vf at h2k ⊢
-    rw [padicValNat.mul, padicValNat.mul, padicValNat.mul, padicValNat.prime_pow]
-    · omega
-    all_goals positivity
-  have hq1 : ((-1 : ℚ) ^ (m - k)) ≠ 0 := pow_ne_zero _ (by norm_num)
-  have hq2 : (((2 * m + 2 * k).factorial : ℕ) : ℚ) ≠ 0 := by exact_mod_cast hN0
-  have hq3 : (((2 ^ (2 * m) * (m - k).factorial * (m + k).factorial * (2 * k).factorial : ℕ)) : ℚ)
-      ≠ 0 := by exact_mod_cast hD0
-  rw [e, padicValRat.div (mul_ne_zero hq1 hq2) hq3, padicValRat.mul hq1 hq2, padicValRat.pow,
-    padicValRat.neg, padicValRat.one, padicValRat.of_nat, padicValRat.of_nat, hvN, hvD]
+  have hn : (-1 : ℚ) ^ (m-k) ≠ 0 := by simp
+  rw [legendreCoeff, ← mul_add, padicValRat.div (mul_ne_zero hn (by positivity)) (by positivity),
+    padicValRat.mul hn (by positivity), padicValRat.pow, padicValRat.neg, padicValRat.one]
+  simp (disch := positivity) only [padicValRat.mul, padicValRat.pow, padicValRat.of_nat]
+  have h2 : padicValRat 2 2 = 1 := by simpa using padicValRat.self (p := 2) (by decide)
+  have ha := vf_double (m+k)
+  have hb := vf_double k
+  unfold vf at ha hb ⊢
+  rw [ha,hb,h2]
   push_cast
   ring
 
@@ -422,3 +407,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a077071.main := by
   intro n hn
   rw [OMA.A077071Proof.a_eq_E n hn]
   exact OMA.A077071Proof.phases n hn (n - 1) le_rfl
+

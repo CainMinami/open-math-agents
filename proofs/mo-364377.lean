@@ -90,21 +90,15 @@ theorem reduce {B : Mat 7} (ho : orthogonal B) (hs : ∀ i j, U i j = 0 → B i 
   have hj := congrArg (fun M : Mat 7 => M p j) ho
   change (∑ i, B i p * B i j) = (1 : Mat 7) p j at hj
   rw [Matrix.one_apply_ne hpj] at hj
-  have hterms (i : Fin 7) : B i p * B i j =
-      (if i = p then B p p * B p j else 0) + (if i = q then B q p * B q j else 0) := by
-    by_cases hip : i=p
-    · subst i; simp [hpq]
-    by_cases hiq : i=q
-    · subst i; simp [hip]
-    simp only [if_neg hip, if_neg hiq, add_zero]
-    by_cases hi : hit i p
-    · have hn : ¬ hit i j := fun hj => (h i hi hj).elim hip hiq
-      rw [hs i j (supported hn), mul_zero]
-    · rw [hs i p (supported hi), zero_mul]
-  rw [Finset.sum_congr rfl (fun i _ => hterms i)] at hj
-  rw [Finset.sum_add_distrib] at hj
-  simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true] at hj
-  have ha := congrArg abs (eq_neg_of_add_eq_zero_left hj)
+  have hz : ∑ i ∈ ({p,q} : Finset _), B i p * B i j = 0 := by
+    refine Eq.trans (Finset.sum_subset (Finset.subset_univ _) ?_) hj
+    intro i _ hi
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hi
+    by_cases hip : hit i p
+    · rw [hs i j (supported (fun hij => hi (h i hip hij))), mul_zero]
+    · rw [hs i p (supported hip), zero_mul]
+  rw [Finset.sum_pair hpq] at hz
+  have ha := congrArg abs (eq_neg_of_add_eq_zero_left hz)
   simpa [abs_mul] using ha
 
 theorem pairs {B : Mat 7} (ho : orthogonal B) (hs : ∀ i j, U i j = 0 → B i j = 0) (j : Fin 7) :
@@ -118,12 +112,8 @@ theorem pairs {B : Mat 7} (ho : orthogonal B) (hs : ∀ i j, U i j = 0 → B i j
   refine ⟨reduce ho hs _ _ _ ?_ ?_ ?_, reduce ho hs _ _ _ ?_ ?_ ?_, reduce ho hs _ _ _ ?_ ?_ ?_⟩
   all_goals revert j; decide
 
-theorem incoming (j : Fin 7) :
-    U (j-1) j = 1/2 ∧ U (j-2) j = 1/2 ∧ U (j-4) j = 1/2 := by
-  have h (j : Fin 7) : j-1 ≠ j ∧ j-2 ≠ j ∧ j-4 ≠ j ∧
-      j-(j-1) = 1 ∧ j-(j-2) = 2 ∧ j-(j-4) = 4 := by revert j; decide
-  obtain ⟨h1,h2,h4,d1,d2,d4⟩ := h j
-  simp [U,h1,h2,h4,d1,d2,d4]
+theorem incoming (j : Fin 7) : U (j-1) j = 1/2 := by
+  simp [U, show j-1 ≠ j by revert j; decide]
 
 open OMA.S_mo_364377
 theorem cycle_bound {x y z a b c p q t : ℝ}
@@ -131,29 +121,20 @@ theorem cycle_bound {x y z a b c p q t : ℝ}
     (ha : 1/2 < a) (hb : 1/2 ≤ b) (hc : 1/2 ≤ c)
     (hp : p ≤ 1/2) (hq : q ≤ 1/2) (ht : t ≤ 1/2)
     (h1 : a*x=p*y) (h2 : b*y=q*z) (h3 : c*z=t*x) : False := by
-  have hxy : (1/2)*x < (1/2)*y :=
-    (mul_lt_mul_of_pos_right ha hx).trans_le (h1 ▸ mul_le_mul_of_nonneg_right hp hy)
-  have hyz : (1/2)*y ≤ (1/2)*z :=
-    (mul_le_mul_of_nonneg_right hb hy).trans (h2 ▸ mul_le_mul_of_nonneg_right hq hz)
-  have hzx : (1/2)*z ≤ (1/2)*x :=
-    (mul_le_mul_of_nonneg_right hc hz).trans (h3 ▸ mul_le_mul_of_nonneg_right ht hx.le)
-  exact (hyz.trans hzx).not_gt hxy
+  nlinarith only [h1,h2,h3,mul_lt_mul_of_pos_right ha hx,
+    mul_le_mul_of_nonneg_right hb hy, mul_le_mul_of_nonneg_right hc hz,
+    mul_le_mul_of_nonneg_right hp hy, mul_le_mul_of_nonneg_right hq hz,
+    mul_le_mul_of_nonneg_right ht hx.le]
 
 theorem square_entry_le (A B : Mat 7) (i j : Fin 7) :
     (A i j - B i j)^2 ≤ frobSq A B :=
   (Finset.single_le_sum (fun k _ => sq_nonneg (A i k-B i k)) (Finset.mem_univ j)).trans
     (Finset.single_le_sum (fun k _ => Finset.sum_nonneg (fun l _ => sq_nonneg (A k l-B k l))) (Finset.mem_univ i))
 
-theorem rules_out_move
-    (hA : orthogonal U) (hd : ∀ i, U i i = -(1/2:ℝ))
-    (hb : ∀ i j, |U i j| ≤ 1/2)
-    (hin : ∀ j : Fin 7, U (j-1) j = 1/2)
-    (hpairs : ∀ B : Mat 7, orthogonal B → (∀ i j, U i j = 0 → B i j = 0) →
-      ∀ j : Fin 7, let a:=j-1; let b:=j-2; let c:=j-4
-      |B a a| * |B a j| = |B b a| * |B b j| ∧
-      |B b b| * |B b j| = |B c b| * |B c j| ∧
-      |B c c| * |B c j| = |B a c| * |B a j|) :
-    ¬ (type_of% @OMA.S_mo_364377.main) := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_364377.main) := by
+  have hA := _root_.orthogonal
+  have hd := diagonal
+  have hb := bound
   have hns : ¬ signedPermutation U := by
     rintro ⟨σ,s,hs,he⟩
     have heq := he 0 0
@@ -188,14 +169,11 @@ theorem rules_out_move
     apply abs_pos.mpr
     intro hzero
     have hh := (square_entry_le U B (j-1) j).trans_lt hclose
-    rw [hin j,hzero] at hh
+    rw [incoming j,hzero] at hh
     norm_num at hh
-  obtain ⟨h1,h2,h3⟩ := hpairs B hB hs j
+  obtain ⟨h1,h2,h3⟩ := pairs hB hs j
   have hne : ∀ v : Fin 7, v-2 ≠ v-1 ∧ v-4 ≠ v-2 ∧ v-1 ≠ v-4 := by decide
   apply cycle_bound hpos (abs_nonneg _) (abs_nonneg _) (ha ▸ hstrict) (hdiag _) (hdiag _)
     (hoff _ _ (hne j).1) (hoff _ _ (hne j).2.1) (hoff _ _ (hne j).2.2) h1 h2 h3
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_364377.main) :=
-  rules_out_move orthogonal
-    diagonal bound (fun j => (incoming j).1)
-    (fun _ hB hs j => pairs hB hs j)
+

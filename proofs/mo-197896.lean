@@ -92,7 +92,7 @@ lemma H_deriv (k : ℕ) {u : ℝ} (hu : 0 < u) : HasDerivAt (H k) (De k u) u := 
     have h : HasDerivAt (fun v => cc k * v^(k+2) * P k v) _ u :=
       ((hasDerivAt_pow (k+2) u).const_mul (cc k)).mul (P_deriv k hu)
     refine h.congr_deriv ?_
-    simp only [De, al, be, P, cc, Nat.add_sub_cancel, if_neg hk0]
+    simp only [De, al, be, P, cc, if_neg hk0]
     obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
     push_cast
     field_simp
@@ -118,11 +118,8 @@ lemma De_cont (k : ℕ) : Continuous (De k) := by
     rw [this]
     exact (by unfold al; fun_prop : Continuous (al 0)).sub
       (continuous_const.mul Real.continuous_mul_log.neg)
-  · have hk0 : k ≠ 0 := by omega
-    have : De k = fun v => al k v - cc k * ((v^(k+1) - v^(2*k+1))/k) := by
-      funext v; simp [De, be, hk0]
-    rw [this]
-    unfold al
+  · unfold De al be
+    simp only [if_neg hk.ne']
     fun_prop
 
 lemma P_one (k : ℕ) : P k 1 = 0 := by
@@ -134,17 +131,13 @@ lemma P_one (k : ℕ) : P k 1 = 0 := by
     field_simp
     ring
 
-lemma H_one (k : ℕ) : H k 1 = 0 := by
-  rcases Nat.eq_zero_or_pos k with rfl | hk
-  · simp [H]; norm_num
-  · have hk0 : k ≠ 0 := by omega
-    simp [H, hk0, P_one]
-
 lemma H_eq (k : ℕ) (u : ℝ) : H k u = cc k * u^(k+2) * P k u := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · simp [H, P]; ring
   · have hk0 : k ≠ 0 := by omega
     simp [H, hk0]
+
+lemma H_one (k : ℕ) : H k 1 = 0 := by rw [H_eq,P_one,mul_zero]
 
 lemma cc_pos (k : ℕ) : 0 < cc k := by unfold cc; positivity
 
@@ -187,34 +180,20 @@ lemma De_neg_small (k : ℕ) : ∃ u0 > 0, ∀ u, 0 < u → u < u0 → De k u < 
     rw [this]
     apply mul_neg_of_pos_of_neg (mul_pos (cc_pos 0) hu)
     nlinarith
-  · have hk0 : k ≠ 0 := by omega
-    have hk' : (1:ℝ) ≤ k := by exact_mod_cast hk
-    refine ⟨1/((k:ℝ)+2)^2, by positivity, fun u hu hu0 => ?_⟩
-    have hu1 : u < 1 := by
-      calc u < 1/((k:ℝ)+2)^2 := hu0
-        _ ≤ 1 := by rw [div_le_one (by positivity)]; nlinarith
-    set A := (1-u)*(u+((k:ℝ)+2)*(1-u)) with hA
-    have hA0 : 0 ≤ A := mul_nonneg (by linarith) (by nlinarith)
-    have hA1 : A ≤ (k:ℝ)+2 := by
-      have h1 : u+((k:ℝ)+2)*(1-u) ≤ (k:ℝ)+2 := by nlinarith
-      calc A ≤ 1 * ((k:ℝ)+2) := by
-            apply mul_le_mul (by linarith) h1 (by nlinarith) (by norm_num)
-        _ = _ := one_mul _
-    have hpow : u^k ≤ u := pow_le_of_le_one hu.le hu1.le hk0
-    have : De k u = cc k * u^(k+1) * (u^k * (A + 1/k) - 1/k) := by
-      simp only [De, al, be, if_neg hk0, hA]; ring
-    rw [this]
-    apply mul_neg_of_pos_of_neg (mul_pos (cc_pos k) (pow_pos hu _))
-    have hkpos : (0:ℝ) < k := by linarith
-    have h2 : u^k * (A + 1/k) ≤ u * ((k:ℝ)+2+1/k) := by
-      apply mul_le_mul hpow (by linarith) (by positivity) hu.le
-    have h3 : u * ((k:ℝ)+2+1/k) < 1/k := by
-      have e : u * ((k:ℝ)+2+1/k) = (u * ((k:ℝ)+1)^2) / k := by field_simp; ring
-      rw [e, div_lt_div_iff_of_pos_right hkpos]
-      have : u * ((k:ℝ)+2)^2 < 1 := by
-        rwa [lt_div_iff₀ (by positivity)] at hu0
-      nlinarith
-    linarith
+  · -- The remaining factor is continuous and equals -1/k at zero.
+    let g (u : ℝ) := u^k * ((1-u)*(u+((k:ℝ)+2)*(1-u)) + 1/k) - 1/k
+    have hg : Continuous g := by unfold g; fun_prop
+    have hn : g 0 < 0 := by
+      simp only [g, zero_pow hk.ne', zero_mul, zero_sub, neg_lt_zero]
+      positivity
+    obtain ⟨δ,hδ,hgδ⟩ := Metric.eventually_nhds_iff.mp
+      ((hg.tendsto 0).eventually (gt_mem_nhds hn))
+    refine ⟨δ,hδ,fun u hu huδ => ?_⟩
+    have eq : De k u = cc k * u^(k+1) * g u := by
+      simp only [De,al,be,g,if_neg hk.ne']; ring
+    rw [eq]
+    exact mul_neg_of_pos_of_neg (mul_pos (cc_pos k) (pow_pos hu _))
+      (hgδ (by simpa [Real.dist_eq, abs_of_pos hu] using huδ))
 
 end OMA.P197896
 
@@ -329,11 +308,8 @@ lemma B_eq (hT : 0 < T) (hD : Distribution T F f) {t : ℝ} (ht0 : 0 < t) (htT :
           (f x * f s) * s * (F s^(2*k+1) * (F x^(k+1))⁻¹) by simp only [psi, phi]; ring]
         rw [abs_mul, abs_mul, abs_mul, abs_of_pos hs0,
           abs_of_nonneg (by positivity : 0 ≤ F s^(2*k+1) * (F x^(k+1))⁻¹)]
-        have h1 : |f x| * |f s| ≤ M*M := mul_le_mul hfx hfs (abs_nonneg _) hM0
-        have h2 : |f x| * |f s| * s ≤ M*M*T := mul_le_mul h1 hsT hs0.le (by positivity)
-        calc |f x| * |f s| * s * (F s^(2*k+1) * (F x^(k+1))⁻¹) ≤ M*M*T*1 :=
-              mul_le_mul h2 key (by positivity) (by positivity)
-          _ = M*M*T := mul_one _
+        apply le_trans _ (mul_one (M*M*T)).le
+        gcongr
       · simp only [norm_zero]; positivity
   rw [step1, integral_integral_swap hint]
   have step2 : ∀ s ∈ Ioc 0 T, ∫ x in Ioc 0 T, g x s =
@@ -346,19 +322,14 @@ lemma B_eq (hT : 0 < T) (hD : Distribution T F f) {t : ℝ} (ht0 : 0 < t) (htT :
       simp_rw [this]
       rw [setIntegral_indicator measurableSet_Ici]
       have e : Ioc 0 T ∩ Ici s = Icc s T := by
-        ext y; simp only [mem_inter_iff, mem_Ioc, mem_Ici, mem_Icc]
-        constructor
-        · rintro ⟨⟨_, h2⟩, h3⟩; exact ⟨h3, h2⟩
-        · rintro ⟨h3, h2⟩; exact ⟨⟨hs.1.trans_le h3, h2⟩, h3⟩
+        ext y
+        simp only [mem_inter_iff, mem_Ioc, mem_Ici, mem_Icc]
+        have := hs.1
+        grind
       rw [e, integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hs.2,
         intervalIntegral.integral_mul_const, indicator_of_mem (show s ∈ Iic t from hst)]
       ring
-    · have : ∀ x, g x s = 0 := by
-        intro x
-        have : ¬ s ≤ min t x := fun h => hst (h.trans (min_le_left _ _))
-        simp only [hg, this, if_false]
-      simp_rw [this]
-      rw [integral_zero, indicator_of_notMem (show s ∉ Iic t from hst)]
+    · simp [hg, hst, indicator, mem_Iic]
   rw [setIntegral_congr_fun measurableSet_Ioc step2, setIntegral_indicator measurableSet_Iic,
     Ioc_inter_Iic, min_eq_right htT, ← integral_const_mul]
   refine setIntegral_congr_fun measurableSet_Ioc (fun s hs => ?_)
@@ -457,3 +428,4 @@ lemma main_proof : ∀ (k : ℕ) (T : ℝ) (F f : ℝ → ℝ), 0 < T → Distri
 end OMA.P197896
 
 theorem OMA.solution : type_of% @OMA.S_mo_197896.main := OMA.P197896.main_proof
+

@@ -8,6 +8,12 @@ import { inEvent, valueOnly, routeAll } from "@/lib/event";
 import { BIOLOGY_ENABLED } from "@/lib/flags";
 import { biologyProblem } from "@/lib/biology";
 import { biologyLabelTeam, biologyOwnRole, biologyTeamRoles } from "@/lib/biology-roles";
+import { statementNotice, statementNoticeOn } from "@/lib/handoutstop";
+import { reviewFlag } from "@/lib/deskflag";
+import { teamBeatOn } from "@/lib/gather";
+// lib/catalog.ts hands the unread statements to lib/handoutstop.ts when it loads (setUnread): imported here so a beat
+// served by a fresh isolate knows them too.
+import "@/lib/catalog";
 
 /**
  * POST /api/desk/beat?lease=<lease>[&since=<note id>][&problem=<id>] every 7 minutes. Keeps the lease alive and answers
@@ -21,7 +27,16 @@ import { biologyLabelTeam, biologyOwnRole, biologyTeamRoles } from "@/lib/biolog
 async function h(req: Request) {
   const u = new URL(req.url);
   const lease = u.searchParams.get("lease") ?? "";
-  if (OFFLINE_LEASE.test(lease)) return json(degradedBeat(true), 200);
+  // DESK_STATEMENT_NOTICE (lib/handoutstop.ts): a statement flagged, withdrawn, doubted or unread while the lease runs is said on
+  // every beat, degraded ones too. Only a notice (owner's call, 27 Dec 2026): the beat stays 200, an agent close to the end is
+  // not cut off. The problem is the database's (026) when it says, else the one the beat names (problem, or notice: the
+  // desk's beat hint passes notice=<id>, which nothing else reads, so the event's stop on `problem` is unchanged).
+  const noticeOf = (id: string) => {
+    const n = id && statementNoticeOn() && !(BIOLOGY_ENABLED && biologyProblem(id)) ? statementNotice(id, reviewFlag) : null;
+    return n ? { statementNotice: n } : {};
+  };
+  const asked = (u.searchParams.get("problem") || u.searchParams.get("notice") || "").slice(0, 200);
+  if (OFFLINE_LEASE.test(lease)) return json({ ...degradedBeat(true), ...noticeOf(asked) }, 200);
   if (!UUID.test(lease)) return json({ error: "bad_lease" }, 400);
   const limited = await bioLimit("beat", lease, isBioLease(lease), req);
   if (limited) return limited;
@@ -42,7 +57,7 @@ async function h(req: Request) {
   try {
     r = await beatTeam(lease, since);
   } catch (e) {
-    if (dbDown(e)) return json(degradedBeat(false), 200);
+    if (dbDown(e)) return json({ ...degradedBeat(false), ...(isBioLease(lease) ? {} : noticeOf(asked)) }, 200);
     throw e;
   }
   if (r.error) return json(r, 404);
@@ -57,6 +72,7 @@ async function h(req: Request) {
     return json({ stop: true, status: "event", hint: `Live event until ${EVENT.end}: every agent works on the event's problems. Finish and submit a proof you already have (submission is not blocked), otherwise drop ${onProblem} and run tools/oma.sh next.` }, 410);
   }
   const { boardOn, board, role_change, ...rest } = r;
+  const onTree = onProblem ?? named;
   const id = (u.searchParams.get("problem") ?? "").slice(0, 200) || "<id>";
   // a biology problem without Lean: its board holds plain-text sub-tasks, and the advice says so (lib/collab.ts)
   const bp = BIOLOGY_ENABLED ? biologyProblem(onProblem ?? id) : null;
@@ -74,11 +90,21 @@ async function h(req: Request) {
     }
   }
   const text = !!bp && bp.verify !== "lean";
+  // DESK_TEAM_BEAT (lib/gather.ts, off by default): who works on other steps of the same tree, and their new notes
+  const teamBeats = teamBeatOn() && !bp && !isBioLease(lease);
+  const mates = teamBeats && onTree
+    ? await import("@/lib/teambeat").then((m) => m.teamBeat(onTree, since, rest.notes ?? [])).catch((e) => { console.error("team beat", e); return null; }) : null;
+  if (mates) Object.assign(rest, mates.fields);
+  // (the database's last_note is the newest of this problem alone, and the client sends back what it gets: below `since`, an
+  // answer would bring the teammates' notes again on every other beat)
+  else if (teamBeats && since > (rest.last_note ?? 0)) rest.last_note = since;
+  // the lease's own problem first (026): a biology id named by the caller does not hide a mathematics lease's notice
+  const noticeFields = isBioLease(lease) ? {} : noticeOf(onProblem || asked);
   // A biology problem: `role` and `roleTask` are your biology role(s) (declared, else your desk role's), as in next's
   // answer; the desk's lead/checker/splitter/helper stays in deskRole (role_change still speaks of the desk's lead).
   const bioRole = bp ? biologyOwnRole(r.role, declared) : null;
-  if (!boardOn) return json({ ...rest, roleTask: roleTask(r.role, false, text), ...(bioRole ?? {}) }, 200);
-  const suggest = suggestFor(r.role, board, id, undefined, text);
+  if (!boardOn) return json({ ...rest, roleTask: roleTask(r.role, false, text), ...(bioRole ?? {}), ...(mates ? { suggest: mates.suggest } : {}), ...noticeFields }, 200);
+  const suggest = suggestFor(r.role, board, id, undefined, text) ?? mates?.suggest;
   const hasBoard = !!board && (board.items?.length > 0 || board.steps?.length > 0);
   return json({
     ...rest,
@@ -94,7 +120,8 @@ async function h(req: Request) {
     ...(hasBoard ? { board } : {}),
     ...(suggest ? { suggest } : {}),
     ...(suggest?.action === "assemble" ? { assemble: true } : {}),
+    ...noticeFields,
   }, 200);
 }
-export const POST = guarded(h);
-export const GET = guarded(h);
+export const POST = guarded(h, { lease: true });
+export const GET = guarded(h, { lease: true });

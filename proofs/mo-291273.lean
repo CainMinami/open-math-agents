@@ -1,88 +1,35 @@
 import OMAStatements.S_mo_291273
-import Mathlib
 
-open scoped Matrix
-
-theorem Ystep1 {ι : Type*} [Fintype ι] [DecidableEq ι] (P : Matrix ι ι ℝ) (π : ι → ℝ)
-    (hP : ∀ i j, 0 ≤ P i j) (hrow : ∀ i, ∑ j, P i j = 1) (hπ : ∀ i, 0 < π i)
-    (hst : ∀ j, ∑ i, π i * P i j = π j) (g : ι → ℝ) :
-    OMA.S_mo_291273.energy π (P *ᵥ g) ≤ OMA.S_mo_291273.energy π g := by
-  unfold OMA.S_mo_291273.energy
-  have hj : ∀ i, (P *ᵥ g) i ^ 2 ≤ ∑ j, P i j * g j ^ 2 := by
-    intro i
-    have := (Even.convexOn_pow (𝕜 := ℝ) (n := 2) even_two).map_sum_le
-      (t := Finset.univ) (w := fun j => P i j) (p := g) (fun j _ => hP i j) (hrow i)
-      (fun j _ => Set.mem_univ _)
-    simpa [Matrix.mulVec, dotProduct, smul_eq_mul] using this
-  calc ∑ i, π i * (P *ᵥ g) i ^ 2 ≤ ∑ i, π i * ∑ j, P i j * g j ^ 2 :=
-        Finset.sum_le_sum (fun i _ => mul_le_mul_of_nonneg_left (hj i) (hπ i).le)
-    _ = ∑ j, (∑ i, π i * P i j) * g j ^ 2 := by
-        simp only [Finset.mul_sum, Finset.sum_mul]
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl (fun j _ => Finset.sum_congr rfl (fun i _ => by ring))
-    _ = ∑ j, π j * g j ^ 2 := by simp only [hst]
-
-theorem Ypow {ι : Type*} [Fintype ι] [DecidableEq ι] (P : Matrix ι ι ℝ) (π : ι → ℝ)
-    (hP : ∀ i j, 0 ≤ P i j) (hrow : ∀ i, ∑ j, P i j = 1) (hπ : ∀ i, 0 < π i)
-    (hst : ∀ j, ∑ i, π i * P i j = π j) (k : ℕ) (f : ι → ℝ) :
-    OMA.S_mo_291273.energy π ((P ^ k) *ᵥ f) ≤ OMA.S_mo_291273.energy π f := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [pow_succ', ← Matrix.mulVec_mulVec]
-    exact (Ystep1 P π hP hrow hπ hst _).trans ih
-
-theorem Ygap {ι : Type*} [Fintype ι] [DecidableEq ι] (P : Matrix ι ι ℝ) (π : ι → ℝ)
-    (hP : ∀ i j, 0 ≤ P i j) (hrow : ∀ i, ∑ j, P i j = 1) (hπ : ∀ i, 0 < π i)
-    (hst : ∀ j, ∑ i, π i * P i j = π j) (k : ℕ) :
-    0 ≤ OMA.S_mo_291273.gapRatio P π k ∧ OMA.S_mo_291273.gapRatio P π k ≤ 1 / ((k : ℝ) + 1) := by
-  have hle : ∀ a ∈ OMA.S_mo_291273.rayleighValues P π (k + 1), a ≤ 1 := by
-    rintro a (rfl | ⟨f, _, hf1, rfl⟩)
-    · norm_num
-    · rw [← hf1]; exact Ypow P π hP hrow hπ hst _ f
-  have h0 : (0 : ℝ) ∈ OMA.S_mo_291273.rayleighValues P π (k + 1) := Or.inl rfl
-  have hS1 : sSup (OMA.S_mo_291273.rayleighValues P π (k + 1)) ≤ 1 := csSup_le ⟨0, h0⟩ hle
-  have hS0 : 0 ≤ sSup (OMA.S_mo_291273.rayleighValues P π (k + 1)) := le_csSup ⟨1, hle⟩ h0
-  unfold OMA.S_mo_291273.gapRatio
-  have hk : (0 : ℝ) < (k : ℝ) + 1 := by positivity
-  constructor
-  · apply div_nonneg <;> linarith
-  · apply div_le_div_of_nonneg_right _ hk.le; linarith
-
+open OMA.S_mo_291273 Matrix Finset Real in
 theorem OMA.solution : type_of% @OMA.S_mo_291273.main := by
-  intro ι _ _ P π hP hrow hπ _ hst K
-  have hg := Ygap P π hP hrow hπ hst
-  have hbdd : BddAbove (Set.range (OMA.S_mo_291273.gapRatio P π)) := by
-    refine ⟨1, ?_⟩
-    rintro a ⟨k, rfl⟩
-    refine (hg k).2.trans ?_
-    rw [div_le_one (by positivity)]
-    have : (0 : ℝ) ≤ k := Nat.cast_nonneg k
-    linarith
-  have hT : BddAbove {a | a = 0 ∨ ∃ k < K, a = OMA.S_mo_291273.gapRatio P π k} := by
-    obtain ⟨M, hM⟩ := hbdd
-    refine ⟨max M 0, ?_⟩
-    rintro a (rfl | ⟨k, _, rfl⟩)
-    · exact le_max_right _ _
-    · exact (hM ⟨k, rfl⟩).trans (le_max_left _ _)
-  have hT0 : (0 : ℝ) ≤ OMA.S_mo_291273.truncatedGap P π K := le_csSup hT (Or.inl rfl)
-  constructor
-  · unfold OMA.S_mo_291273.truncatedGap
-    refine csSup_le ⟨(0 : ℝ), Or.inl rfl⟩ ?_
-    rintro a (rfl | ⟨k, _, rfl⟩)
-    · exact (hg 0).1.trans (le_csSup hbdd ⟨0, rfl⟩)
-    · exact le_csSup hbdd ⟨k, rfl⟩
-  · unfold OMA.S_mo_291273.pseudoGap
-    apply csSup_le (Set.range_nonempty _)
-    rintro a ⟨k, rfl⟩
-    by_cases hk : k < K
-    · have : OMA.S_mo_291273.gapRatio P π k ≤ OMA.S_mo_291273.truncatedGap P π K :=
-        le_csSup hT (Or.inr ⟨k, hk, rfl⟩)
-      have : (0 : ℝ) ≤ 1 / ((K : ℝ) + 1) := by positivity
-      linarith
-    · have h1 := (hg k).2
-      have h2 : 1 / ((k : ℝ) + 1) ≤ 1 / ((K : ℝ) + 1) := by
-        apply one_div_le_one_div_of_le (by positivity)
-        have : (K : ℝ) ≤ k := by exact_mod_cast (not_lt.1 hk)
-        linarith
-      linarith
+  intro _ _ _ P w hP hr hw _ hs K
+  have c k f : energy w (P ^ k *ᵥ f) ≤ energy w f := by
+    induction k
+    · simp
+    · rename_i k ih
+      rw [pow_succ', ← mulVec_mulVec]
+      have d i := even_two.convexOn_pow.map_sum_le (λ j _ ↦ hP i j) (hr i) (λ j _ ↦ Set.mem_univ ((P ^ k *ᵥ f) j))
+      refine (sum_le_sum λ i _ ↦ mul_le_mul_of_nonneg_left (d i) (hw i).le).trans ?_
+      simp only [smul_eq_mul, mul_sum]
+      rw [sum_comm]
+      simpa [energy, ← mul_assoc, ← sum_mul, hs] using ih
+  have b (k : ℕ) : gapRatio P w k ∈ Set.Icc 0 (1/((k:ℝ)+1)) := by
+    let s := rayleighValues P w (k + 1)
+    have : sSup s ≤ 1 := Real.sSup_le (by
+      rintro _ (rfl | ⟨f, -, h, rfl⟩)
+      · simp
+      · exact h ▸ c _ f) zero_le_one
+    have := sSup_nonneg' (s := s) ⟨0, .inl rfl, le_rfl⟩
+    dsimp [gapRatio, s] at *
+    constructor <;> bound
+  have r : BddAbove (Set.range (gapRatio P w)) :=
+    ⟨1, λ _ ⟨k,e⟩ ↦ e ▸ (b k).2.trans (by bound)⟩
+  have : 0 ≤ truncatedGap P w K := sSup_nonneg' ⟨0, .inl rfl, le_rfl⟩
+  have l := (b 0).1.trans (le_ciSup r 0)
+  refine ⟨Real.sSup_le ?_ l, ciSup_le λ k ↦ ?_⟩
+  · rintro _ (rfl | ⟨k, -, rfl⟩)
+    · exact l
+    · exact le_ciSup r k
+  · obtain h|h := lt_or_ge k K
+    · exact le_add_of_le_of_nonneg (le_csSup ((r.insert 0).mono (by grind)) (.inr ⟨k,h,rfl⟩)) (by bound)
+    · linarith [(b k).2, Nat.one_div_le_one_div (α := ℝ) h]

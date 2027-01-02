@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a055938
+open Finset
 
 /-! Ralf Stephan's recurrence for the complement of A005187 (OEIS A055938).
 First proof #29449, intermediate shortening #64698. We retain the gap invariant
@@ -6,46 +7,32 @@ and identify the term by counting the excluded values below it. -/
 
 namespace OMA.S_oeis_a055938
 
-private theorem c_eq (n : ℕ) : c n = c (n / 2) + n := by
+lemma c_eq (n : ℕ) : c n = c (n / 2) + n := by
   cases n with
   | zero => rfl
   | succ n => rw [c.eq_2]
 
-private theorem c_even (k : ℕ) : c (2 * k) = c k + 2 * k := by
-  rw [c_eq (2 * k), show 2 * k / 2 = k by omega]
+lemma c_strictMono : StrictMono c := by
+  intro a b hab
+  induction b using Nat.strong_induction_on generalizing a with
+  | h b ih =>
+    rw [c_eq a, c_eq b]
+    apply Nat.add_lt_add_of_le_of_lt _ hab
+    obtain e | lt : a/2 = b/2 ∨ a/2 < b/2 := by omega
+    · rw [e]
+    · exact (ih _ (by omega) lt).le
 
-private theorem c_odd (k : ℕ) : c (2 * k + 1) = c k + 2 * k + 1 := by
-  rw [c_eq (2 * k + 1), show (2 * k + 1) / 2 = k by omega]
-  omega
-
-private theorem c_strictMono : StrictMono c := by
-  apply strictMono_nat_of_lt_succ
-  intro n
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    rw [c_eq n, c_eq (n + 1)]
-    by_cases same : n / 2 = (n + 1) / 2
-    · rw [same]
-      omega
-    · rw [show (n + 1) / 2 = n / 2 + 1 by omega]
-      have := ih (n / 2) (by omega)
-      omega
-
-private theorem index_le_c (k : ℕ) : k ≤ c k := by
-  rw [c_eq k]
-  omega
-
-private theorem gap_outside_range {k r : ℕ} (hlo : c k < r) (hhi : r < c (k + 1)) :
+lemma gap_outside_range {k r : ℕ} (hlo : c k < r) (hhi : r < c (k + 1)) :
     r ∉ Set.range c := by
   rintro ⟨j, rfl⟩
-  exact (c_strictMono.lt_iff_lt.mp hlo).not_ge
-    (Nat.lt_succ_iff.mp (c_strictMono.lt_iff_lt.mp hhi))
+  exact (c_strictMono.lt_iff_lt.1 hlo).not_ge
+    (Nat.lt_succ_iff.1 (c_strictMono.lt_iff_lt.1 hhi))
 
-private theorem b_gap (n : ℕ) :
+lemma b_gap (n : ℕ) :
     ∃ k : ℕ, c k < n + 1 ∧ n + 1 ≤ c (k + 1) ∧ b (n + 1) = (n + 1) + 2 * k + 1 := by
   classical
   induction n with
-  | zero => exact ⟨0, by simp [c.eq_1], index_le_c 1, by simp [b]⟩
+  | zero => exact ⟨0, by simp [c.eq_1], by rw [c_eq 1]; omega, by simp [b]⟩
   | succ n ih =>
     obtain ⟨k, hlo, hhi, hb⟩ := ih
     by_cases he : n + 1 = c (k + 1)
@@ -60,29 +47,27 @@ private theorem b_gap (n : ℕ) :
       omega
 
 open Classical in
-private theorem complement_rank {k x : ℕ} (lo : c k < x) (hi : x < c (k + 1)) :
+lemma complement_rank {k x : ℕ} (lo : c k < x) (hi : x < c (k + 1)) :
     (Nat.count (· ∈ S) x) + (k + 1) = x := by
   classical
-  have excluded : (Finset.range x).filter (fun t => t ∉ S) =
-      (Finset.range (k + 1)).image c := by
+  have excluded : (range x).filter (fun t => t ∉ S) =
+      (range (k + 1)).image c := by
     ext t
-    simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_image]
+    simp only [mem_filter, mem_range, mem_image]
     constructor
     · rintro ⟨ht, h⟩
       have hr : t ∈ Set.range c := by
-        by_contra hn
-        apply h
-        refine ⟨Nat.pos_of_ne_zero ?_, hn⟩
-        rintro rfl
-        exact hn ⟨0, c.eq_1⟩
+        cases t with
+        | zero => exact ⟨0, c.eq_1⟩
+        | succ t => exact Classical.byContradiction fun hn => h ⟨by omega, hn⟩
       obtain ⟨j, rfl⟩ := hr
-      exact ⟨j, c_strictMono.lt_iff_lt.mp (ht.trans hi), rfl⟩
+      exact ⟨j, c_strictMono.lt_iff_lt.1 (ht.trans hi), rfl⟩
     · rintro ⟨j, hj, rfl⟩
       exact ⟨(c_strictMono.monotone (by omega : j ≤ k)).trans_lt lo,
         fun h => h.2 ⟨j, rfl⟩⟩
   rw [Nat.count_eq_card_filter_range]
-  simpa only [excluded, Finset.card_image_of_injective _ c_strictMono.injective,
-    Finset.card_range] using (Finset.range x).card_filter_add_card_filter_not (· ∈ S)
+  simpa only [excluded, card_image_of_injective _ c_strictMono.injective,
+    card_range] using (range x).card_filter_add_card_filter_not (· ∈ S)
 
 end OMA.S_oeis_a055938
 
@@ -92,9 +77,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a055938.main := by
   rintro (_ | n) hn
   · omega
   obtain ⟨k, lo, hi, hb⟩ := b_gap n
-  have h₁ : c (2*k+1) < b (n+1) := by rw [c_odd]; omega
+  have h₁ : c (2*k+1) < b (n+1) := by
+    rw [c_eq (2*k+1), show (2*k+1)/2 = k by omega]
+    omega
   have h₂ : b (n+1) < c (2*k+1+1) := by
-    rw [show 2*k+1+1 = 2*(k+1) by omega, c_even]
+    rw [c_eq (2*k+1+1), show (2*k+1+1)/2 = k+1 by omega]
     omega
   have hm : b (n+1) ∈ S := ⟨by omega, gap_outside_range h₁ h₂⟩
   have rank := complement_rank h₁ h₂

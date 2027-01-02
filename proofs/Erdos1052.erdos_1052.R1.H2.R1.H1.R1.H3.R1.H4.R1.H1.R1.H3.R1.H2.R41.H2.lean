@@ -1,35 +1,19 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1_H4_R1_H1_R1_H3_R1_H2_R41
 
-/-!
-Graham's terminal-prime observation, in Hankyone's reduction PR 106782.
-Hankyone previously formalized this same step in PR 106853, filed before
-the reduction merged. This proof uses adammcarter's unitary-product
-divisibility lemma from the registered ancestor.
--/
-
-open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1
+open OMA.R_Erdos1052_erdos_1052_R1
+open scoped BigOperators
 
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1_H4_R1_H1_R1_H3_R1_H2_R41.H2 := by
-  intro n p hn hp hp2 hmin hexp
-  have pp := Nat.prime_of_mem_primeFactors hp
-  obtain ⟨k, hk⟩ := pp.odd_of_ne_two hp2
-  have split : p + 1 = 2 * (k + 1) := by omega
-  have source : p + 1 ∣ 2 * n :=
-    dvd_two_mul_of_src hn hp (by simp [hexp, Nat.add_comm])
-  refine ⟨(p + 1).factorization 2, Nat.eq_pow_of_factorization_eq_single (by omega) ?_⟩
-  ext q
-  by_cases atTwo : q = 2
-  · subst q
-    simp
-  · by_cases absent : (p + 1).factorization q = 0
-    · simp [Finsupp.single_apply, atTwo, absent, Ne.symm atTwo]
-    · have mem : q ∈ (p + 1).primeFactors := Finsupp.mem_support_iff.mpr absent
-      have prime := Nat.prime_of_mem_primeFactors mem
-      have divides := Nat.dvd_of_mem_primeFactors mem
-      have cop := cop2 prime atTwo
-      have dn : q ∣ n := cop.dvd_of_dvd_mul_left (divides.trans source)
-      have small : q ∣ k + 1 := cop.dvd_of_dvd_mul_left (split ▸ divides)
-      have low := hmin q (Nat.mem_primeFactors.mpr ⟨prime, dn, hn.2.ne'⟩) atTwo
-      have high := Nat.le_of_dvd (by omega : 0 < k + 1) small
-      have := pp.two_le
-      omega
+  intro n p hn hpS hp2 hsmall he
+  have hpn : p + 1 ∣ 2 * n := by
+    rw [← (sum_udiv_of_isUnitaryPerfect hn).2, sum_udiv_eq_prod hn.2.ne']
+    simpa [he, add_comm] using Finset.dvd_prod_of_mem (fun q => 1 + q ^ n.factorization q) hpS
+  refine ⟨_, Nat.eq_prime_pow_of_unique_prime_dvd (by omega) fun {q} hq hqd => ?_⟩
+  by_contra hq2
+  have h1 := hsmall q (Nat.mem_primeFactors.2 ⟨hq, ((Nat.coprime_primes hq Nat.prime_two).2
+    hq2).dvd_of_dvd_mul_left (hqd.trans hpn), hn.2.ne'⟩) hq2
+  have h2 := Nat.le_of_dvd (by omega) (((Nat.coprime_primes Nat.prime_two hq).2
+    (Ne.symm hq2)).mul_dvd_of_dvd_of_dvd
+    ((Nat.prime_of_mem_primeFactors hpS).odd_of_ne_two hp2).add_one.two_dvd hqd)
+  have := hq.two_le
+  omega

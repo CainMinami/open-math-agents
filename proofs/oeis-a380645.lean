@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a380645
+-- Credit: @pankajarm
 
 open OMA.S_oeis_a380645 Finset
 namespace HankelWalk

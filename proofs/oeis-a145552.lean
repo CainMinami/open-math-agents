@@ -2,121 +2,33 @@ import OMAStatements.S_oeis_a145552
 
 namespace OMA.S_oeis_a145552_proof
 
-private lemma exists_prime_mod_three_eq_two_of_mod_three_eq_two (n : ℕ) (hn : n % 3 = 2) :
-    ∃ p, Nat.Prime p ∧ p ∣ n ∧ p % 3 = 2 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-      have hn2 : 2 ≤ n := by omega
-      let p := n.minFac
-      have hp : p.Prime := Nat.minFac_prime (by omega)
-      have hpdvd : p ∣ n := Nat.minFac_dvd n
-      have hmod : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega
-      rcases hmod with h0 | h1 | h2
-      · have h3p : 3 ∣ p := Nat.dvd_of_mod_eq_zero h0
-        have hp3 : p = 3 := ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp h3p).symm
-        rw [hp3] at hpdvd
-        omega
-      · have hlt : n / p < n := Nat.div_lt_self (by omega) hp.one_lt
-        have hmul : p * (n / p) = n := Nat.mul_div_cancel' hpdvd
-        have hmod_div : (n / p) % 3 = 2 := by
-          have := congrArg (· % 3) hmul
-          rw [Nat.mul_mod, h1, one_mul, Nat.mod_mod] at this
-          omega
-        obtain ⟨q, hq, hqdvd, hqmod⟩ := ih (n / p) hlt hmod_div
-        exact ⟨q, hq, dvd_trans hqdvd (Nat.div_dvd_of_dvd hpdvd), hqmod⟩
-      · exact ⟨p, hp, hpdvd, h2⟩
-
-private lemma exists_gt_prime_mod_three_eq_two (N : ℕ) :
-    ∃ p > N, Nat.Prime p ∧ p % 3 = 2 := by
-  let M := 3 * (N + 2).factorial - 1
-  have hfac : 2 ≤ (N + 2).factorial := by
-    have h1 := Nat.factorial_pos (N + 1)
-    rw [Nat.factorial_succ]
-    nlinarith
-  have hM : M % 3 = 2 := by
-    dsimp [M]
-    omega
-  obtain ⟨p, hp, hpdvd, hpmod⟩ := exists_prime_mod_three_eq_two_of_mod_three_eq_two M hM
-  refine ⟨p, ?_, hp, hpmod⟩
-  by_contra hle
-  push Not at hle
-  have hle2 : p ≤ N + 2 := by omega
-  have hpfac : p ∣ (N + 2).factorial := Nat.dvd_factorial hp.pos hle2
-  have hp3 : p ∣ 3 * (N + 2).factorial := dvd_mul_of_dvd_right hpfac 3
-  have hMeq : 3 * (N + 2).factorial = M + 1 := by
-    dsimp [M]
-    omega
-  rw [hMeq] at hp3
-  have hp1 : p ∣ 1 := (Nat.dvd_add_right hpdvd).mp hp3
-  exact hp.not_dvd_one hp1
-
-private lemma legendreSym_neg_three_eq_neg_one {p : ℕ} [Fact p.Prime] (hp2 : p ≠ 2)
-    (hp3 : p % 3 = 2) : legendreSym p (-3) = -1 := by
-  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
-  have hneg : legendreSym p (-3) = ZMod.χ₄ p * legendreSym p 3 := by
-    simpa using legendreSym.at_neg hp2 3
-  have hqr : legendreSym p 3 = (-1) ^ (3 / 2 * (p / 2)) * legendreSym 3 p := by
-    simpa using legendreSym.quadratic_reciprocity' (p := 3) (q := p) (by norm_num) hp2
-  have h3p : legendreSym 3 p = -1 := by
-    rw [legendreSym.mod 3 (p : ℤ)]
-    have hp_mod : (p : ℤ) % (3 : ℕ) = 2 := by omega
-    rw [hp_mod, legendreSym.eq_neg_one_iff]
-    norm_cast
-    rw [ZMod.exists_sq_eq_two_iff (by norm_num)]
-    norm_num
-  have hp_odd : p % 2 = 1 := (Nat.Prime.mod_two_eq_one_iff_ne_two Fact.out).mpr hp2
-  have hchi : ZMod.χ₄ p = (-1) ^ (p / 2) := ZMod.χ₄_eq_neg_one_pow hp_odd
-  rw [hneg, hqr, h3p, hchi]
-  have hpow : (-1 : ℤ) ^ (p / 2) * (-1 : ℤ) ^ (p / 2) = 1 := by
-    rw [← pow_add, ← two_mul, pow_mul, neg_one_sq, one_pow]
-  norm_num at hpow ⊢
-  linarith
-
 private lemma prime_dvd_sq_sub_mul_add_sq {p : ℕ} (hp : p.Prime) (hp3 : p % 3 = 2) {a b : ℤ}
     (h : (p : ℤ) ∣ a ^ 2 - a * b + b ^ 2) : (p : ℤ) ∣ a ∧ (p : ℤ) ∣ b := by
-  rcases eq_or_ne p 2 with rfl | hp2
-  · rcases Int.even_or_odd a with ⟨k, rfl⟩ | ⟨k, rfl⟩ <;>
-      rcases Int.even_or_odd b with ⟨l, rfl⟩ | ⟨l, rfl⟩
-    · exact ⟨⟨k, by ring⟩, ⟨l, by ring⟩⟩
-    · exfalso
-      obtain ⟨m, hm⟩ := h
-      have hform : (k + k) ^ 2 - (k + k) * (2 * l + 1) + (2 * l + 1) ^ 2 =
-          2 * (2 * k ^ 2 - k * (2 * l + 1) + 2 * l ^ 2 + 2 * l) + 1 := by ring
-      rw [hform] at hm
+  let : Fact p.Prime := ⟨hp⟩
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at h
+  push_cast at h
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd, ← ZMod.intCast_zmod_eq_zero_iff_dvd]
+  have h3 : (3 : ZMod p) ≠ 0 := by
+    have nd : ¬ p ∣ 3 := fun d => by
+      have := (Nat.prime_dvd_prime_iff_eq hp Nat.prime_three).mp d
       omega
-    · exfalso
-      obtain ⟨m, hm⟩ := h
-      have hform : (2 * k + 1) ^ 2 - (2 * k + 1) * (l + l) + (l + l) ^ 2 =
-          2 * (2 * k ^ 2 + 2 * k - (2 * k + 1) * l + 2 * l ^ 2) + 1 := by ring
-      rw [hform] at hm
-      omega
-    · exfalso
-      obtain ⟨m, hm⟩ := h
-      have hform : (2 * k + 1) ^ 2 - (2 * k + 1) * (2 * l + 1) + (2 * l + 1) ^ 2 =
-          2 * (2 * k ^ 2 + k - 2 * k * l + l + 2 * l ^ 2) + 1 := by ring
-      rw [hform] at hm
-      omega
-  · have : Fact p.Prime := ⟨hp⟩
-    have hleg : legendreSym p (-3) = -1 := legendreSym_neg_three_eq_neg_one hp2 hp3
-    have h4 : (p : ℤ) ∣ (2 * a - b) ^ 2 - (-3) * b ^ 2 := by
-      have hid : (2 * a - b) ^ 2 - (-3) * b ^ 2 = 4 * (a ^ 2 - a * b + b ^ 2) := by ring
-      rw [hid]
-      exact dvd_mul_of_dvd_right h 4
-    obtain ⟨h1, hb⟩ := legendreSym.prime_dvd_of_eq_neg_one hleg h4
-    have h2a : (p : ℤ) ∣ 2 * a := by
-      have hid : 2 * a = (2 * a - b) + b := by ring
-      rw [hid]
-      exact dvd_add h1 hb
-    have hprime_int : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
-    have ha : (p : ℤ) ∣ a := by
-      rcases hprime_int.dvd_or_dvd h2a with hp_dvd_2 | ha
-      · exfalso
-        have hp2_nat : p ∣ 2 := Int.natCast_dvd_natCast.mp hp_dvd_2
-        have hp_le : p ≤ 2 := Nat.le_of_dvd (by norm_num) hp2_nat
-        have hp_ge : 2 ≤ p := hp.two_le
-        omega
-      · exact ha
-    exact ⟨ha, hb⟩
+    simpa [← ZMod.natCast_eq_zero_iff] using nd
+  -- The quadratic factor gives equality of the cubes. As 3 divides p+1,
+  -- Fermat turns this into equality of the squares, even in characteristic two.
+  have cube : (a : ZMod p)^3 = (-(b : ZMod p))^3 := by
+    linear_combination ((a : ZMod p) + b) * h
+  obtain ⟨k, hk⟩ : 3 ∣ p+1 := by omega
+  have sq : (a : ZMod p)^2 = (b : ZMod p)^2 := by
+    have e := congrArg (fun z : ZMod p => z ^ k) cube
+    rw [← pow_mul, ← pow_mul, ← hk, pow_succ, pow_succ, ZMod.pow_card, ZMod.pow_card, neg_mul_neg] at e
+    simpa only [sq] using e
+  rcases eq_or_eq_neg_of_sq_eq_sq _ _ sq with e | e
+  · rw [e] at h ⊢
+    have z : (b : ZMod p)^2 = 0 := by linear_combination h
+    exact ⟨eq_zero_of_pow_eq_zero z, eq_zero_of_pow_eq_zero z⟩
+  · rw [e] at h ⊢
+    have z : (3 : ZMod p) * (b : ZMod p)^2 = 0 := by linear_combination h
+    simp [show (b : ZMod p) = 0 from eq_zero_of_pow_eq_zero ((mul_eq_zero.mp z).resolve_left h3)]
 
 private lemma prime_dvd_of_sum_cubes_eq_pow {p k m x y : ℕ} (hp : p.Prime) (hp3 : p % 3 = 2)
     (hk : 1 ≤ k) (hbound : 4 * m < p ^ (2 * k)) (hx : 1 ≤ x) (hy : 1 ≤ y)
@@ -455,7 +367,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a145552.main := by
   rw [Set.infinite_iff_exists_gt]
   intro N
   obtain ⟨p, hp_gt, hp_prime, hp3⟩ :=
-    OMA.S_oeis_a145552_proof.exists_gt_prime_mod_three_eq_two (max N (4 * 6080256576))
+    Nat.forall_exists_prime_gt_and_modEq (max N (4 * 6080256576)) (by decide : 3 ≠ 0) (by decide : Nat.Coprime 2 3)
   have hp_gt_N : N < p := lt_of_le_of_lt (le_max_left _ _) hp_gt
   have hp_gt_4m : 4 * 6080256576 < p := lt_of_le_of_lt (le_max_right _ _) hp_gt
   have hp6_ge_p : p ≤ p ^ 6 := Nat.le_self_pow (by norm_num) p
@@ -465,3 +377,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a145552.main := by
   · have hlt : p ≤ p ^ 6 * 6080256576 :=
       le_trans hp6_ge_p (Nat.le_mul_of_pos_right _ (by norm_num))
     omega
+

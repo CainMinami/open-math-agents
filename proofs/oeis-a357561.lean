@@ -11,20 +11,7 @@ open Finset
 private theorem reflect_sum {R : Type*} [AddCommMonoid R] {p k : ℕ} (hk : k < p)
     (f : ℕ → R) :
     (∑ j ∈ Ico 1 (k+1), f (p-j)) = ∑ j ∈ Ico (p-k) p, f j := by
-  refine Finset.sum_bij (fun j _ => p-j) ?_ ?_ ?_ ?_
-  · intro j hj
-    obtain ⟨hl,hr⟩ := mem_Ico.mp hj
-    apply mem_Ico.mpr
-    omega
-  · intro i hi j hj h
-    obtain ⟨hi0,hi1⟩ := mem_Ico.mp hi
-    obtain ⟨hj0,hj1⟩ := mem_Ico.mp hj
-    omega
-  · intro j hj
-    obtain ⟨h0,h1⟩ := mem_Ico.mp hj
-    refine ⟨p-j, mem_Ico.mpr ⟨by omega,by omega⟩, by omega⟩
-  · intro j hj
-    rfl
+  rw [sum_Ico_reflect f 1 (by omega), Nat.add_sub_add_right, Nat.add_sub_cancel]
 
 section Nilpotent
 variable {R : Type*} [CommRing R]
@@ -54,10 +41,7 @@ private theorem harmon_step (x : ℕ → R) {k : ℕ} (hk : 1 ≤ k) :
   rw [harmon, harmon, show k-1+1 = k by omega, Finset.sum_Ico_succ_top hk]
 
 private theorem cancel_two (h2 : IsUnit (2 : R)) {y : R} (h : 2*y=0) : y=0 := by
-  obtain ⟨u, hu⟩ := h2
-  rw [← hu] at h
-  have hh := congrArg (fun z : R => (↑(u⁻¹) : R)*z) h
-  simpa [← mul_assoc] using hh
+  exact h2.mul_left_cancel (h.trans (mul_zero _).symm)
 
 private theorem inv_reflect {p : ℕ} {x : ℕ → R} (hP : (p:R)^2=0)
     (hx : ∀ j ∈ Ico 1 p, (j:R)*x j=1) {j : ℕ} (hj : j ∈ Ico 1 p) :
@@ -67,10 +51,7 @@ private theorem inv_reflect {p : ℕ} {x : ℕ → R} (hP : (p:R)^2=0)
   have hz : ((p-j:ℕ):R)*(-x j -(p:R)*x j^2)=1 := by
     rw [Nat.cast_sub (by omega : j ≤ p)]
     linear_combination (1+(p:R)*x j)*hx j hj - (x j)^2*hP
-  calc
-    x (p-j) = x (p-j)*(((p-j:ℕ):R)*(-x j-(p:R)*x j^2)) := by rw [hz,mul_one]
-    _ = ((p-j:ℕ):R)*x (p-j)*(-x j-(p:R)*x j^2) := by ring
-    _ = _ := by rw [hy,one_mul]
+  exact left_inv_eq_right_inv (by rw [mul_comm]; exact hy) hz
 
 private theorem pow_inv_reflect {p r : ℕ} {x : ℕ → R} (hP : (p:R)^2=0)
     (hx : ∀ j ∈ Ico 1 p, (j:R)*x j=1) (hr : Odd r) {j : ℕ} (hj : j ∈ Ico 1 p) :
@@ -166,31 +147,14 @@ private theorem mul_prime_of_reduce_zero (a : ZMod (p^2)) (ha : reduce p a=0) :
 
 private theorem inverse_power_sum_field (r : ℕ) (hr : 0 < r) (hl : r < p-1) :
     (∑ j ∈ Ico 1 p, ((j : ZMod p)⁻¹)^r) = 0 := by
-  classical
-  have hNz (j : ℕ) (hj : j ∈ Ico 1 p) : (j : ZMod p) ≠ 0 := by
-    intro hz
-    exact Nat.not_dvd_of_pos_of_lt (mem_Ico.mp hj).1 (mem_Ico.mp hj).2
-      ((ZMod.natCast_eq_zero_iff j p).1 hz)
-  have hb :
-      (∑ j ∈ Ico 1 p, ((j : ZMod p)⁻¹)^r) = ∑ u : (ZMod p)ˣ, (↑u⁻¹ : ZMod p)^r := by
-    refine Finset.sum_bij'
-      (fun j hj => Units.mk0 (j : ZMod p) (hNz j hj))
-      (fun u _ => (u : ZMod p).val)
-      (fun _ _ => Finset.mem_univ _)
-      (fun u _ => ?_)
-      (fun j hj => ?_)
-      (fun u _ => ?_)
-      (fun j hj => ?_)
-    · exact mem_Ico.mpr ⟨Nat.one_le_of_lt (ZMod.val_pos.mpr u.ne_zero), ZMod.val_lt _⟩
-    · exact ZMod.val_cast_of_lt (mem_Ico.mp hj).2
-    · exact Units.ext (ZMod.natCast_zmod_val _)
-    · simp
-  rw [hb]
-  calc
-    _ = ∑ u : (ZMod p)ˣ, (↑u : ZMod p)^r :=
-      Equiv.sum_comp (Equiv.inv ((ZMod p)ˣ)) (fun u : (ZMod p)ˣ => (↑u : ZMod p)^r)
-    _ = 0 := by
-      rw [FiniteField.sum_pow_units, ZMod.card, if_neg (Nat.not_dvd_of_pos_of_lt hr hl)]
+  rw [sum_Ico_eq_sub _ (Nat.Prime.pos (Fact.out : p.Prime)), sum_range_one,
+    Nat.cast_zero, inv_zero, zero_pow hr.ne', sub_zero]
+  have h := FiniteField.sum_pow_lt_card_sub_one (K := ZMod p) r (by rwa [ZMod.card])
+  rw [← h, ← Equiv.sum_comp (Equiv.inv (ZMod p)) (fun a => a^r)]
+  exact sum_bij' (fun j _ => (j : ZMod p)) (fun a _ => a.val)
+    (fun _ _ => mem_univ _) (fun _ _ => mem_range.mpr (ZMod.val_lt _))
+    (fun _ hj => ZMod.val_cast_of_lt (mem_range.mp hj))
+    (fun _ _ => ZMod.natCast_zmod_val _) (fun _ _ => rfl)
 
 private theorem inverse_power_sum_mod (r : ℕ) (hr : 0 < r) (hl : r < p-1)
     {x : ℕ → ZMod (p^2)} (hx : ∀ j ∈ Ico 1 p, (j:ZMod (p^2))*x j = 1) :
@@ -202,9 +166,8 @@ private theorem inverse_power_sum_mod (r : ℕ) (hr : 0 < r) (hl : r < p-1)
     exact eq_inv_of_mul_eq_one_right h
   rw [map_sum]
   simp_rw [map_pow]
-  calc
-    _ = ∑ j ∈ Ico 1 p, ((j : ZMod p)⁻¹)^r := sum_congr rfl (fun j hj => by rw [hw j hj])
-    _ = 0 := inverse_power_sum_field r hr hl
+  exact (sum_congr rfl fun j hj => congrArg (· ^ r) (hw j hj)).trans
+    (inverse_power_sum_field r hr hl)
 
 end Residues
 
@@ -453,3 +416,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a357561.main := by
       exact ⟨-25, by norm_num⟩
     · let : Fact p.Prime := ⟨hp⟩
       exact A357561Proof.numerator_divisibility 3 (by decide) (by omega)
+

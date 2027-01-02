@@ -88,15 +88,8 @@ private lemma rev_pow {n} {P : Mat n} {π} (h : reversible P π) (t) (i j : Fin 
 private lemma scalar_overlap (p a b : ℝ) (hp : 0<p) (ha : 0 ≤ a) (hb : 0 ≤ b) :
     p-max (p-a) 0-max (p-b) 0 ≤ a*b/p := by
   apply (le_div_iff₀ hp).mpr
-  rcases le_total p a with h|h <;> rcases le_total p b with h'|h'
-  · rw [max_eq_right (by linarith),max_eq_right (by linarith)]
-    nlinarith [mul_le_mul h h' hp.le ha]
-  · rw [max_eq_right (by linarith),max_eq_left (by linarith)]
-    nlinarith [mul_nonneg (sub_nonneg.mpr h) hb]
-  · rw [max_eq_left (by linarith),max_eq_right (by linarith)]
-    nlinarith [mul_nonneg (sub_nonneg.mpr h') ha]
-  · rw [max_eq_left (by linarith),max_eq_left (by linarith)]
-    nlinarith [mul_nonneg (sub_nonneg.mpr h) (sub_nonneg.mpr h')]
+  simp only [max_def]
+  split_ifs <;> nlinarith
 private lemma mixed_minor {n} {P : Mat n} {π} (h : reversible P π) {t}
     (hm : mixed P π t) (i j : Fin n) : π j/2 ≤ (P^(2*t)) i j := by
   let Q := P^t
@@ -168,15 +161,14 @@ private lemma bal_raw {N} (i j : Fin (N+1)) : rat N i*K N i j=rat N j*K N j i :=
     omega
   simp only [K,if_neg hij,if_neg (Ne.symm hij),zero_add,
     (step hij).1,(step hij).2,(step (Ne.symm hij)).1,(step (Ne.symm hij)).2]
-  rcases lt_trichotomy (i.val+1) j.val with h|h|h
-  · simp only [if_neg (by omega : i.val+1 ≠ j.val),if_neg (by omega : j.val+1 ≠ i.val)]
-    ring
-  · simp only [if_pos h,if_neg (by omega : j.val+1 ≠ i.val),add_zero,zero_add,rat]
-    rw [← h,pow_succ]; ring
-  · by_cases h' : j.val+1=i.val
-    · simp only [if_pos h',if_neg (by omega : i.val+1 ≠ j.val),add_zero,zero_add,rat]
-      rw [← h',pow_succ]; ring
-    · simp [h',show i.val+1 ≠ j.val by omega]
+  unfold rat
+  by_cases h : i.val+1=j.val
+  · simp only [if_pos h, if_neg (by omega : j.val+1 ≠ i.val)]
+    rw [← h, pow_succ]; ring
+  by_cases h' : j.val+1=i.val
+  · simp only [if_neg h, if_pos h']
+    rw [← h', pow_succ]; ring
+  simp [h,h']
 private noncomputable def normLaw {N : ℕ} (a : Fin (N+1) → ℝ) (i) := a i/(∑ j,a j)
 private lemma sum_pos {N : ℕ} {a : Fin (N+1) → ℝ} (ha : ∀ i,0<a i) : 0<∑ i,a i :=
   Finset.sum_pos (fun i _ => ha i) univ_nonempty
@@ -279,13 +271,11 @@ private lemma path_gap {N : ℕ} (hN : 0<N) : gap (K N) (1/8) := by
     dsimp [d]
     linarith
   have hh : 32 * |θ| * |d k| ≤ 28*|d k| := by
-    calc _ = |32*θ*d k| := by simp [abs_mul]
-         _ = _ := congrArg abs heq
-         _ ≤ |22*d k + (f (up k.succ)-f (up k.castSucc))| +
-           |9*(f (dn k.succ)-f (dn k.castSucc))| := abs_add_le _ _
-         _ ≤ (|22*d k| + |f (up k.succ)-f (up k.castSucc)|) +
-           |9*(f (dn k.succ)-f (dn k.castSucc))| := by gcongr; exact abs_add_le _ _
-         _ ≤ _ := by rw [abs_mul,abs_mul]; norm_num; linarith
+    rw [show 32 * |θ| * |d k| = |32*θ*d k| by simp [abs_mul], heq]
+    apply abs_le.mpr
+    obtain ⟨hl,hu⟩ := abs_le.mp hU
+    obtain ⟨hl',hu'⟩ := abs_le.mp hD
+    constructor <;> linarith [le_abs_self (d k),neg_le_abs (d k)]
   have := (mul_le_mul_iff_left₀ hp).mp hh
   linarith
 end OMA.S_mo_188072
@@ -334,3 +324,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_188072.main := by
     rw [←sub_eq_add_neg] at hb
     have hf : (4/5:ℝ) ≤ (1-ε)^(2*t) := by linarith
     nlinarith [mul_le_mul_of_nonneg_right hf (hp.2.2.1 j).le]
+

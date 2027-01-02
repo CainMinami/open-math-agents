@@ -1,6 +1,6 @@
 import OMAStatements.S_mo_215301
 
-/-! STATUS: NEW
+/-!
 For every positive integer there is a finite set of distinct positive unit
 fractions with that total and no proper positive integer subsum.
 Source: https://mathoverflow.net/questions/215301
@@ -17,9 +17,7 @@ namespace R
 
 abbrev g (S : Finset ℕ) : ℚ := ∑ k ∈ S, 1 / (k : ℚ)
 
-lemma A {k : ℕ} (hk : 0 < k) : (1 / (k : ℚ)).den = k := by
-  rw [one_div, Rat.den_inv_of_ne_zero (by exact_mod_cast hk.ne')]
-  simp
+lemma A {k : ℕ} (hk : 0 < k) : (1 / (k : ℚ)).den = k := by aesop
 
 lemma I {p : ℕ} (hp : p.Prime) (S : Finset ℕ)
     (hs : ∀ k ∈ S, 0 < k ∧ ¬p ∣ k) : ¬p ∣ (g S).den := by
@@ -30,9 +28,8 @@ lemma I {p : ℕ} (hp : p.Prime) (S : Finset ℕ)
     rw [g, sum_insert hk]
     intro h
     rcases hp.dvd_mul.mp (h.trans (Rat.add_den_dvd _ _)) with h | h
-    · rw [A (hs k (mem_insert_self ..)).1] at h
-      exact (hs k (mem_insert_self ..)).2 h
-    · exact ih (fun j hj => hs j (mem_insert_of_mem hj)) h
+    · aesop
+    · simp_all
 
 lemma O {p : ℕ} (hp : p.Prime) {S : Finset ℕ} (hm : p ∈ S)
     (hs : ∀ k ∈ S, k ≠ p → 0 < k ∧ ¬p ∣ k) : p ∣ (g S).den := by
@@ -58,31 +55,18 @@ lemma o (n : ℕ) : ∃ N, (n:ℚ)-1 < g (l N) := by
   classical
   by_contra! h
   apply not_summable_one_div_on_primes
-  apply summable_of_sum_range_le (c := (n:ℝ)+1) (fun i => Set.indicator_nonneg (fun _ _ => by positivity) _)
-  intro N
-  have q3 : (∑ p ∈ l N, 1/(p:ℝ)) ≤ (n:ℝ)-1 := by
-    have hh := h N
-    unfold g at hh
-    have hr := (Rat.cast_le (K := ℝ)).mpr hh
-    push_cast at hr
-    exact hr
-  have he : ∀ i : ℕ, Set.indicator {p : ℕ | p.Prime} (fun p => (1:ℝ)/p) i =
-      (if i.Prime ∧ 2 < i then 1/(i:ℝ) else 0) +
-      (if i = 2 then 1/(2:ℝ) else 0) := by
-    intro i
-    by_cases hp : i.Prime
-    · by_cases h2 : i = 2
-      · subst i; norm_num [Set.indicator]
-      · have hh : 2 < i := lt_of_le_of_ne hp.two_le (Ne.symm h2)
-        simp [Set.indicator, hp, hh, h2]
-    · have h2 : i ≠ 2 := fun e => hp (e ▸ Nat.prime_two)
-      simp [Set.indicator, hp, h2]
-  simp_rw [he, sum_add_distrib]
-  simp only [l, sum_filter] at q3
-  have Q : (∑ x ∈ range N, if x = 2 then 1/(2:ℝ) else 0) ≤ 1 := by
-    simp only [sum_ite_eq', Finset.mem_range]
-    split <;> norm_num
-  linarith
+  let f (p : ℕ) : ℝ := if p.Prime ∧ 2 < p then 1/p else 0
+  have hf : Summable f := by
+    refine summable_of_sum_range_le (c := (n:ℝ)-1) (fun i => by unfold f; split <;> positivity) ?_
+    intro N
+    have H := h N
+    unfold g at H
+    replace H := (Rat.cast_le (K := ℝ)).mpr H
+    push_cast at H
+    simpa [f,l,sum_filter,g] using H
+  refine (summable_congr_atTop ?_).mp hf
+  filter_upwards [Filter.eventually_gt_atTop 2] with p hp
+  simp [f, Set.indicator, hp]
 
 lemma E (n : ℕ) (hn : 0 < n) :
     ∃ U : Finset ℕ, (∀ p ∈ U, p.Prime ∧ 2 < p) ∧
@@ -162,7 +146,7 @@ lemma q9 (q b : ℕ) (hb : b < q) :
     intro k h₁ h₂
     obtain ⟨hk, _, _, hx⟩ := ht' k h₂
     have hy := (hs' k h₁).2.2.1
-    nlinarith [Nat.mul_le_mul_left v hy, Nat.mul_lt_mul_of_pos_right hv q8]
+    nlinarith
   refine ⟨s D u ∪ s (q*D) v, ?_, ?_⟩
   · rw [g, sum_union V]
     change g (s D u) + g (s (q*D) v) = _
@@ -171,10 +155,7 @@ lemma q9 (q b : ℕ) (hb : b < q) :
     have hrat : (v:ℚ)+q*u=b*D := by exact_mod_cast q7
     field_simp
     linarith
-  · intro k hk
-    rcases Finset.mem_union.mp hk with h | h
-    · exact ⟨(hs' k h).1, (hs' k h).2.1.trans (dvd_mul_left D q)⟩
-    · exact ⟨(ht' k h).1, (ht' k h).2.1⟩
+  · grind
 
 lemma G (r : ℚ) (hr : 0 < r) (hr' : r < 1) :
     ∃ (z : ℕ) (F : Finset ℕ), r.den < z ∧ r.den ∣ z ∧
@@ -191,11 +172,7 @@ lemma G (r : ℚ) (hr : 0 < r) (hr' : r < 1) :
   have hdQ : 0 < (d:ℚ) := by exact_mod_cast hd
   have hlt : a < d := by
     exact_mod_cast (div_lt_one hdQ).mp (L.trans_lt hr')
-  have ha0 : 0 < a := by
-    by_contra! hz
-    have h0 : a=0 := by omega
-    simp [h0] at L
-    linarith
+  have ha0 : 0 < a := by positivity
   obtain ⟨j, _, hj⟩ := Nat.exists_mul_mod_eq_one_of_coprime r.reduced (show 1 < d by omega)
   let q := j + 2*d
   have hq : 1 < q := by dsimp [q]; omega
@@ -240,7 +217,7 @@ lemma Z (n : ℕ) (hn : 0 < n) :
       ⟨(hU k hk).1.pos, fun h => q4 ((Nat.prime_dvd_prime_iff_eq (hU p hp).1 (hU k hk).1).mp h).symm⟩)
     have e : g U = n-r := by dsimp [r]; ring
     rw [e] at hd
-    simpa using hd.trans (Rat.sub_den_dvd (n:ℚ) r)
+    simp_all
   obtain ⟨z, F, hz, hdz, q18, hF⟩ := G r hr hr'
   have hz0 : 0 < z := lt_trans r.den_pos hz
   have w {p k} (hp : p ∈ U) (hk : k ∈ F) : ¬p ∣ k :=
@@ -250,89 +227,60 @@ lemma Z (n : ℕ) (hn : 0 < n) :
     apply Finset.disjoint_left.mpr
     intro k hp hk
     exact w hp hk (dvd_refl _)
-  have y : ∀ k ∈ U ∪ F, 0 < k := by
-    intro k hk
-    rcases mem_union.mp hk with h | h
-    · exact (hU k h).1.pos
-    · exact (hF k h).1
-  have hUn : U.Nonempty := by
-    by_contra! h
-    rw [h] at Y
-    simp [g] at Y
-    have h1 : (1:ℚ) ≤ n := by exact_mod_cast hn
-    linarith
-  obtain ⟨p₀, hp₀⟩ := hUn
-  have q6 : z ∉ U ∪ F := by
+  have y : ∀ k ∈ U ∪ F, 0 < k := by grind
+  have fresh : z ∉ U ∪ F := by
     intro h
     rcases mem_union.mp h with hu | hf
     · exact (not_le.mpr hz) (Nat.le_of_dvd r.den_pos (J z hu))
-    · exact w hp₀ hf ((J p₀ hp₀).trans hdz)
+    · have hU' : U.Nonempty := by
+        by_contra! h
+        simp [h,g] at Y
+        have : (1:ℚ) ≤ n := by exact_mod_cast hn
+        linarith
+      obtain ⟨p,hp⟩ := hU'
+      exact w hp hf ((J p hp).trans hdz)
   let S := insert z (U ∪ F)
-  have q0 : ∀ k ∈ S, 0 < k := by
-    intro k hk
-    rcases mem_insert.mp hk with rfl | h
-    · exact hz0
-    · exact y k h
-  have hS : g S = n := by
-    change g (insert z (U ∪ F)) = _
-    rw [g, sum_insert q6, sum_union V]
+  have total : g S = n := by
+    unfold S
+    rw [g, sum_insert fresh, sum_union V]
     change 1/(z:ℚ) + (g U + g F) = n
     dsimp [r] at q18
     linarith
-  have Q : g F < 1 := by
-    have : (0:ℚ) < 1 / z := by positivity
-    linarith
-  have H (T : Finset ℕ) (ht : T ⊆ U ∪ F) (hT : T.Nonempty)
-      (j : ℤ) (he : g T = j) : False := by
-    have q13 : T ⊆ F := by
-      intro p hpt
-      rcases mem_union.mp (ht hpt) with hp | hf
-      · exfalso
-        have hd := O (hU p hp).1 hpt (fun k hk q4 => by
-          refine ⟨y k (ht hk), ?_⟩
-          rcases mem_union.mp (ht hk) with h | h
-          · exact fun h' => q4 ((Nat.prime_dvd_prime_iff_eq (hU p hp).1 (hU k h).1).mp h').symm
-          · exact w hp h)
-        rw [he, Rat.den_intCast] at hd
-        exact (hU p hp).1.not_dvd_one hd
-      · exact hf
-    have hle : g T ≤ g F :=
-      sum_le_sum_of_subset_of_nonneg q13 (fun i _ _ => by positivity)
-    have q10 : 0 < g T :=
-      Finset.sum_pos (fun i hi => by exact one_div_pos.mpr (by exact_mod_cast y i (ht hi))) hT
-    have h1 : (j:ℚ) < 1 := he ▸ hle.trans_lt Q
-    have h2 : 0 < (j:ℚ) := he ▸ q10
-    have : j < 1 := by exact_mod_cast h1
-    have : 0 < j := by exact_mod_cast h2
-    omega
-  refine ⟨S,q0,hS,?_⟩
+  refine ⟨S,by unfold S; grind,total,?_⟩
   intro T hT m hm he
-  by_cases hzt : z ∈ T
-  · let C := S \ T
-    have hc : C.Nonempty := Finset.sdiff_nonempty.mpr (not_subset_of_ssubset hT)
-    have q2 : C ⊆ U ∪ F := by
-      intro k hk
-      rcases mem_sdiff.mp hk with ⟨hkS,hkT⟩
-      rcases mem_insert.mp hkS with rfl | h
-      · exact (hkT hzt).elim
-      · exact h
-    apply H C q2 hc ((n:ℤ)-m)
-    have X := Finset.sum_sdiff hT.subset (f := fun k : ℕ => 1 / (k:ℚ))
-    change g C + g T = g S at X
-    push_cast
-    linarith
-  · have hts : T ⊆ U ∪ F := by
-      intro k hk
-      rcases mem_insert.mp (hT.subset hk) with rfl | h
-      · exact (hzt hk).elim
-      · exact h
-    have q16 : T.Nonempty := by
-      apply Finset.nonempty_iff_ne_empty.mpr
-      intro h0
-      have he0 : (0:ℚ) = m := by simpa [h0, g] using he
-      exact (Nat.cast_pos.mpr hm : (0:ℚ) < m).ne he0
-    exact H T hts q16 m (by exact_mod_cast he)
+  -- In an integral partition, take whichever side omits the connector.
+  have side : ∃ B ⊆ U ∪ F, B.Nonempty ∧ ∃ j : ℤ, g B = j := by
+    have sub := hT.subset
+    by_cases hzT : z ∈ T
+    · refine ⟨S \ T,by unfold S; grind,sdiff_nonempty.mpr (not_subset_of_ssubset hT),n-m,?_⟩
+      push_cast
+      rw [← total,← he]
+      exact eq_sub_of_add_eq (sum_sdiff sub)
+    · refine ⟨T,by unfold S at sub; grind,?_,m,by exact_mod_cast he⟩
+      by_contra! e
+      have hp : 0 < g T := by rw [he]; positivity
+      simp [e,g] at hp
+  obtain ⟨B,hB,ne,j,eq⟩ := side
+  have small : B ⊆ F := by
+    intro p hp
+    rcases mem_union.mp (hB hp) with hu | hf
+    · exfalso
+      have hd := O (hU p hu).1 hp (fun k hk ne => by
+        refine ⟨y k (hB hk), ?_⟩
+        rcases mem_union.mp (hB hk) with h | h
+        · exact fun d => ne ((Nat.prime_dvd_prime_iff_eq (hU p hu).1 (hU k h).1).mp d).symm
+        · exact w hu h)
+      rw [eq, Rat.den_intCast] at hd
+      exact (hU p hu).1.not_dvd_one hd
+    · exact hf
+  have pos : 0 < (j:ℚ) := eq ▸ (show 0 < g B from
+    sum_pos (fun i hi => one_div_pos.mpr (by exact_mod_cast y i (hB hi))) ne)
+  have jp : 0 < j := by exact_mod_cast pos
+  have low : (1:ℚ) ≤ j := by exact_mod_cast (show (1:ℤ) ≤ j by omega)
+  have le : g B ≤ g F := sum_le_sum_of_subset_of_nonneg small (fun _ _ _ => by positivity)
+  linarith [show (0:ℚ) < 1 / z by positivity]
 
 end R
 
 theorem OMA.solution : type_of% @OMA.S_mo_215301.main := R.Z
+

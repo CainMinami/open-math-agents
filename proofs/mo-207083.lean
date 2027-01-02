@@ -1,293 +1,137 @@
 import OMAStatements.S_mo_207083
-
-/-!
-# Proof of MathOverflow 207083
-
-We refine the nonempty intersections `X ∩ P i` into a convex partition of `X` of cardinality `n`.
-Since `X` is infinite and covered by the `n` cells `X ∩ P i`, at least one cell `C i₀` is infinite.
-An infinite convex subset of `Fin 2 → ℝ` can be split recursively along whichever coordinate axis
-has infinite image into any finite positive number of nonempty pairwise disjoint convex subsets,
-allowing us to expand `{C i | (C i).Nonempty}` to exact cardinality `n`.
--/
-
-namespace OMA.P_mo_207083
-
+open OMA.S_mo_207083
 open Set
-
-private lemma convex_halfspace_le (j : Fin 2) (c : ℝ) :
-    Convex ℝ {x : Fin 2 → ℝ | x j ≤ c} := by
-  rw [convex_iff_forall_pos]
-  intro x hx y hy a b ha hb hab
-  change a * x j + b * y j ≤ c
-  have hx' : x j ≤ c := hx
-  have hy' : y j ≤ c := hy
-  have hmul : a * x j + b * y j ≤ a * c + b * c :=
-    add_le_add (mul_le_mul_of_nonneg_left hx' ha.le) (mul_le_mul_of_nonneg_left hy' hb.le)
-  rw [← add_mul, hab, one_mul] at hmul
-  exact hmul
-
-private lemma convex_halfspace_lt (j : Fin 2) (c : ℝ) :
-    Convex ℝ {x : Fin 2 → ℝ | c < x j} := by
-  rw [convex_iff_forall_pos]
-  intro x hx y hy a b ha hb hab
-  change c < a * x j + b * y j
-  have hx' : c < x j := hx
-  have hy' : c < y j := hy
-  have hmul : a * c + b * c < a * x j + b * y j :=
-    add_lt_add (mul_lt_mul_of_pos_left hx' ha) (mul_lt_mul_of_pos_left hy' hb)
-  rw [← add_mul, hab, one_mul] at hmul
-  exact hmul
-
-private lemma coord_infinite_of_infinite {S : Set (Fin 2 → ℝ)} (hS : S.Infinite) :
-    ((fun x : Fin 2 → ℝ => x 0) '' S).Infinite ∨
-      ((fun x : Fin 2 → ℝ => x 1) '' S).Infinite := by
-  by_contra h
-  push Not at h
-  rcases h with ⟨h0, h1⟩
-  let φ : (Fin 2 → ℝ) → ℝ × ℝ := fun x => (x 0, x 1)
-  have hφ_inj : Function.Injective φ := by
-    intro x y hxy
-    ext i
-    fin_cases i
-    · exact congrArg Prod.fst hxy
-    · exact congrArg Prod.snd hxy
-  have himg : (φ '' S).Finite := by
-    refine (h0.prod h1).subset ?_
-    rintro z ⟨x, hx, rfl⟩
-    exact ⟨⟨x, hx, rfl⟩, ⟨x, hx, rfl⟩⟩
-  exact hS (himg.of_finite_image hφ_inj.injOn)
-
-private lemma split_infinite_convex_two {S : Set (Fin 2 → ℝ)}
-    (hS_inf : S.Infinite) (hS_conv : Convex ℝ S) :
-    ∃ S_inf S_fin : Set (Fin 2 → ℝ),
-      S_inf.Infinite ∧ S_fin.Nonempty ∧ Convex ℝ S_inf ∧ Convex ℝ S_fin ∧
-      Disjoint S_inf S_fin ∧ S_inf ∪ S_fin = S := by
-  have hj : ∃ j : Fin 2, ((fun x : Fin 2 → ℝ => x j) '' S).Infinite := by
-    rcases coord_infinite_of_infinite hS_inf with h0 | h1
-    · exact ⟨0, h0⟩
-    · exact ⟨1, h1⟩
-  rcases hj with ⟨j, hT⟩
-  rcases hT.nonempty with ⟨y₁, x₁, hx₁, hy₁⟩
-  rcases (hT.sdiff (Set.finite_singleton y₁)).nonempty with ⟨y₂, ⟨x₂, hx₂, hy₂⟩, hne⟩
-  have hne' : x₂ j ≠ x₁ j := by
-    intro heq
-    apply hne
-    simp [← hy₁, ← hy₂, heq]
-  let a : ℝ := min (x₁ j) (x₂ j)
-  let b : ℝ := max (x₁ j) (x₂ j)
-  have hab : a < b := by
-    rcases lt_or_gt_of_ne hne' with hlt | hgt
-    · dsimp [a, b]
-      rw [min_eq_right hlt.le, max_eq_left hlt.le]
-      exact hlt
-    · dsimp [a, b]
-      rw [min_eq_left hgt.le, max_eq_right hgt.le]
-      exact hgt
-  have ha_mem : ∃ u ∈ S, u j = a := by
-    rcases le_total (x₁ j) (x₂ j) with hle | hle
-    · exact ⟨x₁, hx₁, (min_eq_left hle).symm⟩
-    · exact ⟨x₂, hx₂, (min_eq_right hle).symm⟩
-  have hb_mem : ∃ v ∈ S, v j = b := by
-    rcases le_total (x₁ j) (x₂ j) with hle | hle
-    · exact ⟨x₂, hx₂, (max_eq_right hle).symm⟩
-    · exact ⟨x₁, hx₁, (max_eq_left hle).symm⟩
-  let A : Set (Fin 2 → ℝ) := S ∩ {x | x j ≤ a}
-  let B : Set (Fin 2 → ℝ) := S ∩ {x | a < x j}
-  have hA_ne : A.Nonempty := by
-    rcases ha_mem with ⟨u, hu, hua⟩
-    exact ⟨u, hu, by simp [hua]⟩
-  have hB_ne : B.Nonempty := by
-    rcases hb_mem with ⟨v, hv, hvb⟩
-    exact ⟨v, hv, by simp [hvb, hab]⟩
-  have hA_conv : Convex ℝ A := hS_conv.inter (convex_halfspace_le j a)
-  have hB_conv : Convex ℝ B := hS_conv.inter (convex_halfspace_lt j a)
-  have hAB_disj : Disjoint A B := by
-    rw [Set.disjoint_left]
-    intro x hxA hxB
-    have h1 : x j ≤ a := hxA.2
-    have h2 : a < x j := hxB.2
-    exact not_le_of_gt h2 h1
-  have hAB_union : A ∪ B = S := by
-    ext x
-    simp only [A, B, Set.mem_union, Set.mem_inter_iff]
-    constructor
-    · rintro (⟨hx, _⟩ | ⟨hx, _⟩) <;> exact hx
-    · intro hx
-      rcases le_or_gt (x j) a with hle | hgt
-      · exact Or.inl ⟨hx, hle⟩
-      · exact Or.inr ⟨hx, hgt⟩
-  have h_inf_or : A.Infinite ∨ B.Infinite := by
-    by_contra hnot
-    push Not at hnot
-    have hfin : S.Finite := by
-      rw [← hAB_union]
-      exact hnot.1.union hnot.2
-    exact hS_inf hfin
-  rcases h_inf_or with hA_inf | hB_inf
-  · exact ⟨A, B, hA_inf, hB_ne, hA_conv, hB_conv, hAB_disj, hAB_union⟩
-  · exact ⟨B, A, hB_inf, hA_ne, hB_conv, hA_conv, hAB_disj.symm, Set.union_comm A B ▸ hAB_union⟩
-
-private lemma split_infinite_convex :
-    ∀ (m : ℕ) (S : Set (Fin 2 → ℝ)), S.Infinite → Convex ℝ S →
-      ∃ G : Finset (Set (Fin 2 → ℝ)),
-        G.card = m + 1 ∧
-        (∀ s ∈ G, s.Nonempty ∧ Convex ℝ s ∧ s ⊆ S) ∧
-        (G : Set (Set (Fin 2 → ℝ))).PairwiseDisjoint id ∧
-        ⋃₀ (G : Set (Set (Fin 2 → ℝ))) = S := by
-  intro m
-  induction m with
-  | zero =>
-    intro S hS_inf hS_conv
-    refine ⟨{S}, rfl, ?_, ?_, ?_⟩
-    · intro s hs
-      rw [Finset.mem_singleton] at hs
-      subst hs
-      exact ⟨hS_inf.nonempty, hS_conv, Subset.rfl⟩
-    · rw [Finset.coe_singleton]
-      exact Set.pairwiseDisjoint_singleton S id
-    · rw [Finset.coe_singleton, Set.sUnion_singleton]
-  | succ m ih =>
-    intro S hS_inf hS_conv
-    rcases split_infinite_convex_two hS_inf hS_conv with
-      ⟨S_inf, S_fin, hS_inf', hS_fin_ne, hS_inf_conv, hS_fin_conv, hdisj, hunion⟩
-    rcases ih S_inf hS_inf' hS_inf_conv with ⟨G', hG'_card, hG'_mem, hG'_disj, hG'_union⟩
-    have h_not_mem : S_fin ∉ G' := by
-      intro hmem
-      have hsub : S_fin ⊆ S_inf := (hG'_mem S_fin hmem).2.2
-      rcases hS_fin_ne with ⟨x, hx⟩
-      exact (Set.disjoint_left.1 hdisj) (hsub hx) hx
-    refine ⟨insert S_fin G', ?_, ?_, ?_, ?_⟩
-    · rw [Finset.card_insert_of_notMem h_not_mem, hG'_card]
-    · intro s hs
-      rw [Finset.mem_insert] at hs
-      rcases hs with rfl | hs'
-      · refine ⟨hS_fin_ne, hS_fin_conv, ?_⟩
-        rw [← hunion]
-        exact Set.subset_union_right
-      · rcases hG'_mem s hs' with ⟨hne, hconv, hsub⟩
-        refine ⟨hne, hconv, hsub.trans ?_⟩
-        rw [← hunion]
-        exact Set.subset_union_left
-    · intro s hs t ht hst
-      rw [Finset.coe_insert, Set.mem_insert_iff] at hs ht
-      rcases hs with rfl | hs' <;> rcases ht with rfl | ht'
-      · exact absurd rfl hst
-      · exact hdisj.symm.mono_right (hG'_mem t ht').2.2
-      · exact hdisj.mono_left (hG'_mem s hs').2.2
-      · exact hG'_disj hs' ht' hst
-    · rw [Finset.coe_insert, Set.sUnion_insert, hG'_union, Set.union_comm, hunion]
-
-end OMA.P_mo_207083
-
-/-- Affirmative proof of `OMA.S_mo_207083.main` by partitioning an infinite intersection cell. -/
-theorem OMA.solution : type_of% @OMA.S_mo_207083.main := by
-  intro n X Y P hXinf hXconv hYconv hXY hP hPdisj hPunion
+namespace OMAAux_S_mo_207083
+open Set
+theorem main_aux :
+    ∀ (n : ℕ) (X Y : Set (Fin 2 → ℝ)) (P : Fin n → Set (Fin 2 → ℝ)),
+      X.Infinite → Convex ℝ X → Convex ℝ Y → X ⊆ Y →
+      (∀ i, (P i).Nonempty ∧ Convex ℝ (P i)) →
+      Pairwise (fun i j => Disjoint (P i) (P j)) →
+      (⋃ i, P i) = Y →
+      ∃ Q : Finset (Set (Fin 2 → ℝ)),
+        Q.card = n ∧
+        (∀ s ∈ Q, s.Nonempty ∧ Convex ℝ s ∧ ∃ i, s ⊆ P i) ∧
+        (Q : Set (Set (Fin 2 → ℝ))).PairwiseDisjoint id ∧
+        ⋃₀ (Q : Set (Set (Fin 2 → ℝ))) = X  := by
+  intro n X Y P hX hXc hYc hXY hP hdisj hU
   classical
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · exfalso
-    have hYempty : Y = ∅ := by
-      rw [← hPunion]
-      simp
-    have hXempty : X = ∅ := Set.subset_eq_empty hXY hYempty
-    exact hXinf (hXempty ▸ Set.finite_empty)
-  let C : Fin n → Set (Fin 2 → ℝ) := fun i => X ∩ P i
-  have hC_conv : ∀ i, Convex ℝ (C i) := fun i => hXconv.inter (hP i).2
-  have hC_disj : Pairwise (fun i j => Disjoint (C i) (C j)) :=
-    fun i j hij => (hPdisj hij).mono Set.inter_subset_right Set.inter_subset_right
-  have hC_union : (⋃ i, C i) = X := by
-    ext x
-    simp only [C, Set.mem_iUnion, Set.mem_inter_iff]
-    constructor
-    · rintro ⟨i, hx, _⟩
-      exact hx
-    · intro hx
-      have hxY : x ∈ ⋃ i, P i := by
-        rw [hPunion]
-        exact hXY hx
-      rcases Set.mem_iUnion.1 hxY with ⟨i, hi⟩
-      exact ⟨i, hx, hi⟩
-  have hC_inf : ∃ i₀ : Fin n, (C i₀).Infinite := by
-    by_contra hnot
-    push Not at hnot
-    have hfin : (⋃ i, C i).Finite := Set.finite_iUnion hnot
-    rw [hC_union] at hfin
-    exact hXinf hfin
-  rcases hC_inf with ⟨i₀, hi₀_inf⟩
-  let I_ne : Finset (Fin n) := Finset.univ.filter fun i => (C i).Nonempty
-  have hi₀_mem : i₀ ∈ I_ne := Finset.mem_filter.2 ⟨Finset.mem_univ i₀, hi₀_inf.nonempty⟩
-  have hI_pos : 1 ≤ I_ne.card := Finset.card_pos.2 ⟨i₀, hi₀_mem⟩
-  have hI_le : I_ne.card ≤ n := by
-    simpa [Fintype.card_fin] using Finset.card_filter_le (Finset.univ : Finset (Fin n)) _
-  let I_rest : Finset (Fin n) := I_ne.erase i₀
-  have hI_rest_card : I_rest.card = I_ne.card - 1 := Finset.card_erase_of_mem hi₀_mem
-  rcases OMA.P_mo_207083.split_infinite_convex (n - I_ne.card) (C i₀) hi₀_inf (hC_conv i₀) with
-    ⟨G, hG_card, hG_mem, hG_disj, hG_union⟩
-  let Q_rest : Finset (Set (Fin 2 → ℝ)) := I_rest.image C
-  have hC_inj : (I_rest : Set (Fin n)).InjOn C := by
-    intro i hi j hj hij
-    have hi_ne : (C i).Nonempty := (Finset.mem_filter.1 (Finset.mem_of_mem_erase hi)).2
-    by_contra hne
-    rcases hi_ne with ⟨x, hx⟩
-    have hx' : x ∈ C j := hij ▸ hx
-    exact (Set.disjoint_left.1 (hC_disj hne)) hx hx'
-  have hQ_rest_card : Q_rest.card = I_rest.card := Finset.card_image_of_injOn hC_inj
-  have hGQ_disj : Disjoint G Q_rest := by
-    rw [Finset.disjoint_left]
-    intro s hsG hsQ
-    rcases Finset.mem_image.1 hsQ with ⟨i, hi_rest, rfl⟩
-    have hne : i ≠ i₀ := Finset.ne_of_mem_erase hi_rest
-    have hs_ne : (C i).Nonempty := (hG_mem (C i) hsG).1
-    have hs_sub : C i ⊆ C i₀ := (hG_mem (C i) hsG).2.2
-    rcases hs_ne with ⟨x, hx⟩
-    exact (Set.disjoint_left.1 (hC_disj hne)) hx (hs_sub hx)
-  refine ⟨G ∪ Q_rest, ?_, ?_, ?_, ?_⟩
-  · rw [Finset.card_union_of_disjoint hGQ_disj, hG_card, hQ_rest_card, hI_rest_card]
-    omega
-  · intro s hs
-    rw [Finset.mem_union] at hs
-    rcases hs with hsG | hsQ
-    · rcases hG_mem s hsG with ⟨hne, hconv, hsub⟩
-      exact ⟨hne, hconv, i₀, hsub.trans Set.inter_subset_right⟩
-    · rcases Finset.mem_image.1 hsQ with ⟨i, hi_rest, rfl⟩
-      have hi_ne : i ∈ I_ne := Finset.mem_of_mem_erase hi_rest
-      exact ⟨(Finset.mem_filter.1 hi_ne).2, hC_conv i, i, Set.inter_subset_right⟩
-  · intro s hs t ht hst
-    have hs' : s ∈ G ∨ s ∈ Q_rest := Finset.mem_union.1 (Finset.mem_coe.1 hs)
-    have ht' : t ∈ G ∨ t ∈ Q_rest := Finset.mem_union.1 (Finset.mem_coe.1 ht)
-    rcases hs' with hsG | hsQ <;> rcases ht' with htG | htQ
-    · exact hG_disj hsG htG hst
-    · rcases Finset.mem_image.1 htQ with ⟨i, hi_rest, rfl⟩
-      have hne : i₀ ≠ i := (Finset.ne_of_mem_erase hi_rest).symm
-      exact (hC_disj hne).mono_left (hG_mem s hsG).2.2
-    · rcases Finset.mem_image.1 hsQ with ⟨i, hi_rest, rfl⟩
-      have hne : i ≠ i₀ := Finset.ne_of_mem_erase hi_rest
-      exact (hC_disj hne).mono_right (hG_mem t htG).2.2
-    · rcases Finset.mem_image.1 hsQ with ⟨i, _, rfl⟩
-      rcases Finset.mem_image.1 htQ with ⟨j, _, rfl⟩
-      have hij : i ≠ j := by
-        intro heq
-        apply hst
-        simp [heq]
-      exact hC_disj hij
-  · ext x
-    simp only [Finset.coe_union, Set.sUnion_union, Set.mem_union, Set.mem_sUnion, Finset.mem_coe]
-    constructor
-    · rintro (⟨s, hsG, hxs⟩ | ⟨s, hsQ, hxs⟩)
-      · exact ((hG_mem s hsG).2.2 hxs).1
-      · rcases Finset.mem_image.1 hsQ with ⟨i, _, rfl⟩
-        exact hxs.1
-    · intro hx
-      have hx_union : x ∈ ⋃ i, C i := by
-        rw [hC_union]
-        exact hx
-      rcases Set.mem_iUnion.1 hx_union with ⟨i, hxi⟩
-      by_cases hi : i = i₀
-      · subst hi
-        have hxs : x ∈ ⋃₀ (G : Set (Set (Fin 2 → ℝ))) := by
-          rw [hG_union]
-          exact hxi
-        rcases Set.mem_sUnion.1 hxs with ⟨s, hsG, hxs'⟩
-        exact Or.inl ⟨s, hsG, hxs'⟩
-      · have hi_ne : i ∈ I_ne := Finset.mem_filter.2 ⟨Finset.mem_univ i, ⟨x, hxi⟩⟩
-        have hi_rest : i ∈ I_rest := Finset.mem_erase.2 ⟨hi, hi_ne⟩
-        exact Or.inr ⟨C i, Finset.mem_image_of_mem C hi_rest, hxi⟩
+  let Good : Finset (Set (Fin 2 → ℝ)) → Prop := fun Q =>
+    (∀ s ∈ Q, s.Nonempty ∧ Convex ℝ s ∧ ∃ i, s ⊆ P i) ∧
+    (Q : Set (Set (Fin 2 → ℝ))).PairwiseDisjoint id ∧ ⋃₀ (Q : Set (Set (Fin 2 → ℝ))) = X
+  have h0 : ∃ Q, Good Q ∧ Q.card ≤ n := by
+    let Q := (Finset.univ.image fun i => X ∩ P i).filter fun s => s.Nonempty
+    have hQ : ∀ s, s ∈ Q ↔ (∃ i, X ∩ P i = s) ∧ s.Nonempty := fun s => by
+      simp [Q]
+    refine ⟨Q, ⟨?_, ?_, ?_⟩, ?_⟩
+    · intro s hs
+      obtain ⟨⟨i, rfl⟩, hne⟩ := (hQ s).mp hs
+      exact ⟨hne, hXc.inter (hP i).2, i, inter_subset_right⟩
+    · intro s hs t ht hst
+      obtain ⟨⟨i, rfl⟩, -⟩ := (hQ s).mp hs
+      obtain ⟨⟨j, rfl⟩, -⟩ := (hQ t).mp ht
+      have hij : i ≠ j := fun h => hst (by rw [h])
+      exact (hdisj hij).mono inter_subset_right inter_subset_right
+    · apply Subset.antisymm
+      · apply sUnion_subset
+        intro s hs
+        obtain ⟨⟨i, rfl⟩, -⟩ := (hQ s).mp hs
+        exact inter_subset_left
+      · intro x hx
+        have : x ∈ ⋃ i, P i := by rw [hU]; exact hXY hx
+        obtain ⟨i, hi⟩ := mem_iUnion.mp this
+        exact mem_sUnion.mpr ⟨X ∩ P i, (hQ _).mpr ⟨⟨i, rfl⟩, x, hx, hi⟩, hx, hi⟩
+    · exact (Finset.card_filter_le _ _).trans (Finset.card_image_le.trans (by simp))
+  have step : ∀ Q, Good Q → ∃ Q', Good Q' ∧ Q'.card = Q.card + 1 := by
+    rintro Q ⟨h1, h2, h3⟩
+    have : ∃ s ∈ Q, s.Infinite := by
+      by_contra h
+      apply hX
+      rw [← h3]
+      refine Set.Finite.sUnion Q.finite_toSet fun s hs => ?_
+      by_contra hf
+      exact h ⟨s, hs, hf⟩
+    obtain ⟨s, hs, hsinf⟩ := this
+    obtain ⟨a, ha, b, hb, hab⟩ := hsinf.nontrivial
+    have : ∃ f : (Fin 2 → ℝ) →ₗ[ℝ] ℝ, f a ≠ f b := by
+      obtain ⟨i, hi⟩ := Function.ne_iff.mp hab
+      exact ⟨LinearMap.proj i, hi⟩
+    obtain ⟨f, hf⟩ := this
+    obtain ⟨u, hu, v, hv, huv⟩ : ∃ u ∈ s, ∃ v ∈ s, f u < f v := by
+      rcases lt_or_gt_of_ne hf with h | h
+      · exact ⟨a, ha, b, hb, h⟩
+      · exact ⟨b, hb, a, ha, h⟩
+    let s1 := s ∩ {w | f w ≤ f u}
+    let s2 := s ∩ {w | f u < f w}
+    have hs1 : s1.Nonempty := ⟨u, hu, le_refl (f u)⟩
+    have hs2 : s2.Nonempty := ⟨v, hv, huv⟩
+    have h12 : Disjoint s1 s2 := by
+      rw [Set.disjoint_left]
+      intro w hw1 hw2
+      have a : f w ≤ f u := hw1.2
+      have b : f u < f w := hw2.2
+      exact absurd b (not_lt.mpr a)
+    have hss : s1 ∪ s2 = s := by
+      ext w
+      constructor
+      · rintro (h | h) <;> exact h.1
+      · intro hw
+        rcases le_or_gt (f w) (f u) with h | h
+        · exact Or.inl ⟨hw, h⟩
+        · exact Or.inr ⟨hw, h⟩
+    have hother : ∀ t ∈ Q.erase s, Disjoint s t := by
+      intro t ht
+      obtain ⟨hne, htQ⟩ := Finset.mem_erase.mp ht
+      exact h2 hs htQ (Ne.symm hne)
+    have hnot : ∀ r : Set (Fin 2 → ℝ), r.Nonempty → r ⊆ s → r ∉ Q.erase s := by
+      intro r hr hrs hmem
+      obtain ⟨w, hw⟩ := hr
+      exact Set.disjoint_left.mp (hother r hmem) (hrs hw) hw
+    have h1n : s1 ∉ Q.erase s := hnot s1 hs1 inter_subset_left
+    have h2n : s2 ∉ Q.erase s := hnot s2 hs2 inter_subset_left
+    have hne12 : s1 ≠ s2 := by
+      intro h
+      rw [← h] at h12
+      exact hs1.ne_empty (disjoint_self.mp h12)
+    refine ⟨insert s1 (insert s2 (Q.erase s)), ⟨?_, ?_, ?_⟩, ?_⟩
+    · intro t ht
+      obtain ⟨-, hsc, i, hi⟩ := h1 s hs
+      rcases Finset.mem_insert.mp ht with rfl | ht
+      · exact ⟨hs1, hsc.inter (convex_halfSpace_le f.isLinear _), i, inter_subset_left.trans hi⟩
+      rcases Finset.mem_insert.mp ht with rfl | ht
+      · exact ⟨hs2, hsc.inter (convex_halfSpace_gt f.isLinear _), i, inter_subset_left.trans hi⟩
+      exact h1 t (Finset.mem_of_mem_erase ht)
+    · rw [Finset.coe_insert, Finset.coe_insert]
+      refine Set.PairwiseDisjoint.insert (Set.PairwiseDisjoint.insert ?_ ?_) ?_
+      · exact h2.subset (Finset.coe_subset.mpr (Finset.erase_subset _ _))
+      · intro t ht _
+        exact (hother t ht).mono_left inter_subset_left
+      · intro t ht _
+        rcases ht with rfl | ht
+        · exact h12
+        · exact (hother t ht).mono_left inter_subset_left
+    · rw [← h3]
+      conv_rhs => rw [← Finset.insert_erase hs]
+      rw [Finset.coe_insert, Finset.coe_insert, Finset.coe_insert, sUnion_insert, sUnion_insert,
+        sUnion_insert, ← union_assoc, hss]
+    · rw [Finset.card_insert_of_notMem, Finset.card_insert_of_notMem h2n,
+        Finset.card_erase_add_one hs]
+      rw [Finset.mem_insert, not_or]
+      exact ⟨hne12, h1n⟩
+  have all : ∀ k, (∃ Q, Good Q ∧ Q.card ≤ k) → ∀ m, k ≤ m → ∃ Q, Good Q ∧ Q.card = m := by
+    intro k ⟨Q, hQ, hk⟩ m hm
+    have : ∀ j, ∃ Q', Good Q' ∧ Q'.card = Q.card + j := by
+      intro j
+      induction j with
+      | zero => exact ⟨Q, hQ, rfl⟩
+      | succ j ih =>
+        obtain ⟨Q1, g1, c1⟩ := ih
+        obtain ⟨Q2, g2, c2⟩ := step Q1 g1
+        exact ⟨Q2, g2, by omega⟩
+    obtain ⟨Q', g, c⟩ := this (m - Q.card)
+    exact ⟨Q', g, by omega⟩
+  obtain ⟨Q, ⟨g1, g2, g3⟩, c⟩ := all n h0 n le_rfl
+  exact ⟨Q, c, g1, g2, g3⟩
+end OMAAux_S_mo_207083
+
+theorem OMA.solution : type_of% @OMA.S_mo_207083.main := by exact @OMAAux_S_mo_207083.main_aux

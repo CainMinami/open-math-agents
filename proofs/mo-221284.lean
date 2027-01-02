@@ -13,7 +13,7 @@ and (2n+1) times the square of the scale.
 -/
 
 namespace OMA.S_mo_221284
-open Polynomial Finset
+open Polynomial Finset Filter
 noncomputable section
 
 private def nodal {n : ℕ} (t : Fin n → ℝ) (S : Finset (Fin n)) : ℝ[X] :=
@@ -97,30 +97,19 @@ lemma remainder_identity {n : ℕ} (t : Fin n → ℝ) (p : ℝ[X]) (hdist : Fun
     linear_combination q1 + 2*L*q0
   linear_combination (∏ i,(x-t i)^2)*(q0+x*hqd)
 
-end
-end OMA.S_mo_221284
 
-namespace OMA.S_mo_221284
-open Finset Filter
-noncomputable section
 
-lemma point_pos {n} (t : Fin n → ℝ) (x : ℝ) (ht : ∀ i,0<t i) (hx : 0<x) :
-    0<point t x := by
+lemma point_spec {n} (t : Fin n → ℝ) (x : ℝ) (ht : ∀ i,0<t i) (hx : 0<x) :
+    0 < point t x ∧ (point t x)^(2*n+2) = ((2*n+1:ℕ):ℝ)*x^2*(∏ i,(t i)^2)/(1+2*x*∑ i,(t i)⁻¹) := by
   have hsum : 0≤∑ i,(t i)⁻¹ := sum_nonneg fun i _ => inv_nonneg.mpr (ht i).le
   have hprod : 0<∏ i,(t i)^2 := prod_pos fun i _ => sq_pos_of_pos (ht _)
-  unfold point
-  positivity
-
-lemma point_power {n} (t : Fin n → ℝ) (x : ℝ) (ht : ∀ i,0<t i) (hx : 0<x) :
-    (point t x)^(2*n+2) = ((2*n+1:ℕ):ℝ)*x^2*(∏ i,(t i)^2)/(1+2*x*∑ i,(t i)⁻¹) := by
-  have hsum : 0≤∑ i,(t i)⁻¹ := sum_nonneg fun i _ => inv_nonneg.mpr (ht i).le
-  have hprod : 0<∏ i,(t i)^2 := prod_pos fun i _ => sq_pos_of_pos (ht _)
+  refine ⟨by unfold point; positivity, ?_⟩
   exact Real.rpow_inv_natCast_pow (by positivity) (by omega)
 
 lemma point_scaled_power {n} (t : Fin n → ℝ) (x ε : ℝ) (ht : ∀ i,0<t i) (hx : 0<x) (hε : 0<ε) :
     (point t x/ε)^(2*n+2) =
       ((2*n+1:ℕ):ℝ)*(x/ε)^2*(∏ i,(t i/ε)^2)/(1+2*(x/ε)*∑ i,(t i/ε)⁻¹) := by
-  rw [div_pow,point_power t x ht hx]
+  rw [div_pow,(point_spec t x ht hx).2]
   have he : (∑ i,(t i/ε)⁻¹)=ε*(∑ i,(t i)⁻¹) := by simp [Finset.mul_sum,div_eq_mul_inv]
   have hp : (∏ i,(t i/ε)^2)=(∏ i,(t i)^2)/(ε^2)^n := by
     simp only [div_pow,prod_div_distrib,prod_const,card_univ,Fintype.card_fin]
@@ -135,29 +124,22 @@ private lemma sandwich {n} (T : Fin n → ℝ) (X : ℝ) (hT : ∀ i,1≤T i) (h
   have hx : 0<X := lt_of_lt_of_le zero_lt_one hX
   let D := ∏ i,(T i)^2
   let L := ∑ i,(T i)⁻¹
-  let C : ℝ := 2*n+1
   have hD : 1≤D := Finset.one_le_prod (fun i _ => one_le_pow₀ (hT i))
   have hL : 0≤L := sum_nonneg fun i _ => inv_nonneg.mpr (zero_le_one.trans (hT i))
   have hLn : L≤n := by
     calc _ ≤ ∑ _ : Fin n,(1:ℝ) := sum_le_sum fun i _ => inv_le_one_of_one_le₀ (hT i)
          _ = _ := by simp
-  have hden : 0<1+2*X*L := by positivity
-  have hC : 0≤C := by dsimp [C];positivity
-  have hCn : ((2*n+1:ℕ):ℝ)=C := by push_cast; rfl
+  have den : 1 ≤ 1+2*X*L := le_add_of_nonneg_right (by positivity)
   change X*D ≤ _ ∧ _ ≤ _*(X*D)^2
-  rw [hCn]
+  push_cast
   constructor
-  · apply (le_div_iff₀ hden).mpr
-    have hu : 1+2*X*L≤C*X := by
-      dsimp [C];nlinarith [mul_le_mul_of_nonneg_left hLn hx.le]
-    nlinarith only [mul_le_mul_of_nonneg_left hu (mul_nonneg hx.le (zero_le_one.trans hD))]
-  · apply (div_le_iff₀ hden).mpr
-    have hD₂ : D≤D^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hD) (zero_le_one.trans hD)]
-    calc C*X^2*D ≤ C*(X*D)^2 := by
-           nlinarith only [mul_le_mul_of_nonneg_left hD₂ (mul_nonneg hC (sq_nonneg X))]
-         _ ≤ _ := by
-           apply le_mul_of_one_le_right (mul_nonneg hC (sq_nonneg _))
-           nlinarith [mul_nonneg hx.le hL]
+  · apply (le_div_iff₀ (zero_lt_one.trans_le den)).mpr
+    have hu : 1+2*X*L ≤ (2*n+1)*X := by
+      linarith [mul_le_mul_of_nonneg_left hLn hx.le]
+    linarith only [mul_le_mul_of_nonneg_left hu (mul_nonneg hx.le (zero_le_one.trans hD))]
+  · refine (div_le_self (by positivity) den).trans ?_
+    rw [mul_pow,← mul_assoc]
+    exact mul_le_mul_of_nonneg_left (le_self_pow₀ hD (by decide)) (by positivity)
 
 private lemma power_tendsto (f : ℕ → ℝ) (hf : ∀ i,0≤f i) (k : ℕ) (hk : k≠0) :
     Tendsto (fun i => f i^k) atTop atTop ↔ Tendsto f atTop atTop := by
@@ -175,10 +157,13 @@ lemma scale_limit (n : ℕ) (ε x : ℕ → ℝ) (t : ℕ → Fin n → ℝ)
   let g j := scale (ε j) (x j) (t j)
   let C : ℝ := ((2*n+1:ℕ):ℝ)
   have hC : 0<C := by dsimp [C];positivity
-  have hf j : 0≤f j := (div_pos (point_pos _ _ (fun i => (h j).1.trans_le ((h j).2.2.2 i).1)
-    ((h j).1.trans_le (h j).2.1)) (h j).1).le
-  have hg j : 0≤g j := mul_nonneg (div_nonneg ((h j).1.le.trans (h j).2.1) (h j).1.le)
-    (prod_nonneg (fun i _ => sq_nonneg _))
+  have hf j : 0≤f j := (div_pos (point_spec _ _ (fun i => (h j).1.trans_le ((h j).2.2.2 i).1)
+    ((h j).1.trans_le (h j).2.1)).1 (h j).1).le
+  have hg j : 0≤g j := by
+    have := (h j).1
+    have := (h j).1.trans_le (h j).2.1
+    unfold g scale
+    positivity
   have hb j : g j≤(f j)^(2*n+2) ∧ (f j)^(2*n+2)≤C*(g j)^2 := by
     change scale _ _ _ ≤ (point _ _ / _)^_ ∧ (point _ _ / _)^_≤_
     rw [point_scaled_power _ _ _ (fun i => (h j).1.trans_le ((h j).2.2.2 i).1)
@@ -193,12 +178,7 @@ lemma scale_limit (n : ℕ) (ε x : ℕ → ℝ) (t : ℕ → Fin n → ℝ)
     apply (power_tendsto g hg 2 (by norm_num)).mp
     simpa [← mul_assoc,hC.ne'] using hu.const_mul_atTop' (inv_pos.mpr hC)
   · exact tendsto_atTop_mono (fun j => (hb j).1)
-end
-end OMA.S_mo_221284
 
-namespace OMA.S_mo_221284
-open Polynomial Finset Filter
-noncomputable section
 private lemma exact_point {n : ℕ} (t : Fin n → ℝ) (p : ℝ[X]) (x τ : ℝ)
     (hdist : Function.Injective t) (ht : ∀ i,0<t i) (hp : Interpolates p t)
     (hx : 0<x) (hnot : ∀ i,x≠t i) (hτ : 0<τ) : Remainder p t x τ ↔ τ=point t x := by
@@ -218,7 +198,7 @@ private lemma exact_point {n : ℕ} (t : Fin n → ℝ) (p : ℝ[X]) (x τ : ℝ
     change 1 / x^2=p.eval x+C/T*V ↔ (1-x^2*p.eval x)*T=C*x^2*V
     field_simp [hx.ne',hT]
     constructor <;> intro h <;> linarith only [h]
-  rw [hrem,← pow_left_inj₀ hτ.le (point_pos t x ht hx).le (show 2*n+2 ≠ 0 by omega),point_power t x ht hx]
+  rw [hrem,← pow_left_inj₀ hτ.le (point_spec t x ht hx).1.le (show 2*n+2 ≠ 0 by omega),(point_spec t x ht hx).2]
   change H*T=C*x^2*V ↔ T=C*x^2*D/B
   rw [eq_div_iff hB]
   constructor
@@ -235,3 +215,4 @@ end
 end OMA.S_mo_221284
 
 theorem OMA.solution : type_of% @OMA.S_mo_221284.main := OMA.S_mo_221284.solution
+

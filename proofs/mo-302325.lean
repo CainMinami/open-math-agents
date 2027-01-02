@@ -1,0 +1,28 @@
+import OMAStatements.S_mo_302325
+import Mathlib
+open Set
+open Cardinal
+
+theorem OMA.solution : type_of% @OMA.S_mo_302325.main := by
+  intro f hf code
+  by_contra h
+  push Not at h
+  have hinj : Set.InjOn f (Set.Iio (aleph 1).ord) := by
+    intro α hα β hβ hab
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with hlt | hlt
+    · obtain ⟨n, hn⟩ := (hf α β hlt hβ).exists
+      rw [hab] at hn; exact lt_irrefl _ hn
+    · obtain ⟨n, hn⟩ := (hf β α hlt hα).exists
+      rw [hab] at hn; exact lt_irrefl _ hn
+  have hsub : f '' Set.Iio (aleph 1).ord ⊆ range code := by
+    rintro _ ⟨α, hα, rfl⟩
+    obtain ⟨k, hk⟩ := h α hα
+    exact ⟨k, hk⟩
+  have hc : (f '' Set.Iio (aleph 1).ord).Countable :=
+    (countable_range code).mono hsub
+  have hc2 : (Set.Iio (aleph 1).ord).Countable :=
+    (mapsTo_image f _).countable_of_injOn hinj hc
+  rw [← le_aleph0_iff_set_countable] at hc2
+  rw [mk_Iio_ordinal, card_ord] at hc2
+  simp at hc2

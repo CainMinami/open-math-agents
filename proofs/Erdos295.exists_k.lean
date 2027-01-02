@@ -1,85 +1,73 @@
 import FormalConjectures.ErdosProblems.«295»
 
-/-! Start with the first crossing of 1 by a shifted harmonic sum, then use
-finite numerator descent for the remaining rational, including the zero case.
-Original formalization by @eitanteperman (#343); previous shortening by
-@jacklarmer. SPDX-License-Identifier: Apache-2.0. -/
+/-!
+Erdős 295, existence of a finite unit fraction expansion.
+Original formalization by @eitanteperman (#343), previously shortened by
+@jacklarmer. This version combines the harmonic and greedy steps.
+SPDX-License-Identifier: Apache-2.0
+-/
+-- Source: https://www.erdosproblems.com/295
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6ee252fc1cd5daa6afcc490941cb7c02eb80c7ba/proofs/Erdos295.exists_k.lean (via LTS Wiki)
 
-open Finset Filter
+open Finset
 
-private theorem egypt (a : ℕ) : ∀ b K : ℕ, 0 < K → a * K < b →
-    ∃ S : Finset ℕ, (∀ s ∈ S, K < s) ∧ ∑ s ∈ S, (1 / s : ℚ) = a / b := by
-  induction a using Nat.strong_induction_on with
-  | _ a ih =>
-    intro b K hK hab
-    by_cases ha : a = 0
-    · exact ⟨∅, by simp [ha]⟩
-    have hmod := Nat.div_add_mod (b + a - 1) a
-    have hrem := Nat.mod_lt (b + a - 1) (by omega : 0 < a)
-    have hab' := Nat.le_mul_of_pos_right a hK
-    set d := (b + a - 1) / a
-    have hKd : K < d := by
-      by_contra! h
-      have := Nat.mul_le_mul_left a h
-      omega
-    obtain ⟨S, hS, hs⟩ := ih (a * d - b) (by omega) (b * d) d (by omega)
-      (Nat.mul_lt_mul_of_pos_right (by omega) (by omega))
-    refine ⟨insert d S, ?_, ?_⟩
-    · simp only [mem_insert, forall_eq_or_imp]; exact ⟨hKd, fun s h => hKd.trans (hS s h)⟩
-    · rw [sum_insert fun h => lt_irrefl d (hS d h), hs, Nat.cast_sub (by omega)]
-      have hb : (b : ℚ) ≠ 0 := by exact_mod_cast (show b ≠ 0 by omega)
-      have hd : (d : ℚ) ≠ 0 := by exact_mod_cast (show d ≠ 0 by omega)
-      push_cast
-      field_simp; ring
-
-private theorem egypt_unit (N : ℕ) (hN : 2 ≤ N) :
-    ∃ S : Finset ℕ, (∀ n ∈ S, N ≤ n) ∧ ∑ n ∈ S, (1 / n : ℚ) = 1 := by
-  classical
-  let p (m : ℕ) : ℚ := ∑ i ∈ range m, 1 / ((i + N : ℕ) : ℚ)
-  have ht : Tendsto (fun m => ∑ i ∈ range m, (1 / ((i + N : ℕ) : ℝ))) atTop atTop :=
-    (not_summable_iff_tendsto_nat_atTop_of_nonneg (fun _ => by positivity)).1
-      (fun h => Real.not_summable_one_div_natCast ((summable_nat_add_iff N).1 h))
-  obtain ⟨m, hm⟩ := (tendsto_atTop.1 (ht.comp (tendsto_add_atTop_nat 1)) 1).exists
-  have h : ∃ k, 1 ≤ p (k + 1) := ⟨m, by
-    apply (Rat.cast_le (K := ℝ)).1
-    simpa [p, Function.comp_def, Rat.cast_sum] using hm⟩
-  have hs := Nat.find_spec h
-  set k := Nat.find h
-  have hk : p k < 1 := by
-    by_cases h0 : k = 0
-    · simp [p, h0]
-    have hmin := Nat.find_min h (show k - 1 < k by omega)
-    change ¬ 1 ≤ p (k - 1 + 1) at hmin
-    rwa [show k - 1 + 1 = k by omega, not_le] at hmin
-  have hstep : p (k + 1) = p k + 1 / ((k + N : ℕ) : ℚ) := sum_range_succ _ _
-  let r := 1 - p k
-  have hnum : 0 < r.num := Rat.num_pos.2 (sub_pos.2 hk)
-  obtain ⟨a, ha⟩ := Int.eq_ofNat_of_zero_le hnum.le
-  have hr : r = (a : ℚ) / r.den := by simpa [r, ha] using (Rat.num_div_den r).symm
-  have hb : (0 : ℚ) < r.den := by exact_mod_cast r.den_pos
-  have hle : a * (k + N) ≤ r.den := by
-    have hh : r ≤ 1 / ((k + N : ℕ) : ℚ) := by dsimp [r]; linarith
-    rw [hr, div_le_div_iff₀ hb (by positivity), one_mul] at hh
-    exact_mod_cast hh
-  obtain ⟨S, hS, hsum⟩ := egypt a r.den (k + N - 1) (by omega) (by
-    have := r.den_pos
-    rw [Nat.mul_sub_one]
-    omega)
-  refine ⟨Ico N (k + N) ∪ S, ?_, ?_⟩
-  · intro n hn
-    rcases mem_union.1 hn with hn | hn
-    · exact (mem_Ico.1 hn).1
-    · have := hS n hn; omega
-  · rw [sum_union (disjoint_left.2 fun n hn hn' => by
-      have := (mem_Ico.1 hn).2; have := hS n hn'; omega), hsum, ← hr, sum_Ico_eq_sum_range]
-    simp [p, r, add_comm]
+/-- Expand a/b using distinct denominators greater than k. When a/b ≥ 1/k,
+the harmonic tail must cover the remainder. Once a/b < 1/k, taking the
+ceiling of b/a gives a smaller numerator and keeps us below the new threshold. -/
+private lemma expandUnit (m a b k : ℕ) (hk : 0 < k) (hb : 0 < b)
+    (h : a * k < b ∨ (a : ℝ) / b ≤ ∑ i ∈ Ico (k + 1) m, (1 / i : ℝ)) :
+    ∃ S : Finset ℕ, (∀ i ∈ S, k < i) ∧ ∑ i ∈ S, (1 / i : ℝ) = a / b := by
+  by_cases ha : a = 0
+  · exact ⟨∅, by simp [ha]⟩
+  obtain ⟨d, hd, he, step⟩ : ∃ d : ℕ, k < d ∧ b ≤ a * d ∧
+      (a * d - b < a ∧ a * d - b < b ∨ d = k + 1 ∧ k + 1 < m ∧ ¬ a * k < b) := by
+    by_cases ht : a * k < b
+    · have := Nat.div_add_mod (b + a - 1) a
+      have := Nat.mod_lt (b + a - 1) (by omega : 0 < a)
+      set d := (b + a - 1) / a
+      have hkd : k < d := by
+        by_contra! h'
+        have := Nat.mul_le_mul_left a h'
+        omega
+      have := Nat.le_mul_of_pos_right a hk
+      exact ⟨d, hkd, by omega, .inl (by omega)⟩
+    · have hm : k + 1 < m := by
+        by_contra! h'
+        have hs := h.resolve_left ht
+        rw [Ico_eq_empty_of_le h', sum_empty] at hs
+        exact (not_lt_of_ge hs) (by positivity)
+      exact ⟨k + 1, by omega, by rw [Nat.mul_succ]; omega, .inr ⟨rfl, hm, ht⟩⟩
+  have hd0 := hk.trans hd
+  have eq : (a : ℝ) / b = 1 / d + ((a * d - b : ℕ) : ℝ) / (↑(b * d : ℕ)) := by
+    rw [Nat.cast_sub he]
+    push_cast
+    field_simp
+    ring
+  obtain ⟨S, hS, e⟩ := expandUnit m (a * d - b) (b * d) d hd0 (by positivity)
+    (by
+      rcases step with hs | ⟨rfl, hm, ht⟩
+      · exact .inl (Nat.mul_lt_mul_of_pos_right hs.2 hd0)
+      · have hs := h.resolve_left ht
+        rw [eq, sum_eq_sum_Ico_succ_bot hm] at hs
+        exact .inr (le_of_add_le_add_left hs))
+  exact ⟨insert d S, fun i hi => (mem_insert.mp hi).elim (· ▸ hd) (hd.trans <| hS i ·),
+    by rw [sum_insert (fun h => lt_irrefl d (hS d h)), e, ← eq]⟩
+termination_by (m - k, a)
+decreasing_by
+  by_cases hm : k < m
+  · exact Prod.Lex.left _ _ (by omega)
+  · rw [show m - d = m - k by omega]
+    exact Prod.Lex.right _ (by omega)
 
 theorem OMA.solution : type_of% @Erdos295.exists_k := by
   intro N
-  obtain ⟨S, hS, hsum⟩ := egypt_unit (max N 2) (le_max_right _ _)
+  obtain ⟨m, hm⟩ := (Filter.tendsto_atTop.1
+    ((not_summable_iff_tendsto_nat_atTop_of_nonneg fun _ => by positivity).1
+      fun h => Real.not_summable_one_div_natCast ((summable_nat_add_iff (N + 2)).1 h)) 1).exists
+  obtain ⟨S, hS, hs⟩ := expandUnit (N + 2 + m) 1 1 (N + 1) (by omega) (by decide)
+    (.inr (by
+      rw [sum_Ico_eq_sum_range, Nat.add_sub_cancel_left]
+      simpa [add_comm, add_left_comm, add_assoc] using hm))
   let e := S.orderIsoOfFin rfl
-  refine ⟨S.card, fun i => e i, fun i => (le_max_left _ _).trans (hS _ (e i).2), e.strictMono, ?_⟩
-  have hreal : ∑ s ∈ S, (1 / s : ℝ) = 1 := by simpa using congrArg (Rat.cast : ℚ → ℝ) hsum
-  refine Eq.trans ?_ hreal
-  rw [← sum_coe_sort S]
-  exact Fintype.sum_equiv e.toEquiv _ _ fun _ => rfl
+  refine ⟨_, fun i => e i, fun i => (Nat.le_succ N).trans (hS _ (e i).2).le, e.strictMono, ?_⟩
+  simpa using (Fintype.sum_equiv e.toEquiv _ _ fun _ => rfl).trans ((sum_coe_sort _ _).trans hs)

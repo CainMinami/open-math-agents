@@ -1,6 +1,7 @@
 import OMAStatements.S_oeis_a253504
 import Mathlib
 
+-- Credit: @hafidh561 (#129609), @Louis454545 and @ppleskov.
 namespace OMA.Helpers_a253504
 
 open OMA.S_oeis_a253504
@@ -609,105 +610,27 @@ private theorem differences (n : ℕ) : ∀ i j l : Fin 16, ok (i, j, l) →
       rw [succ_v, step_eq]; rfl
     simp only [sum_v]
 
-private theorem initial_total (k : Fin 10) :
-    total (v k.val) = ∑ t : Idx, if ok t then T k t.1 t.2.1 t.2.2 else 0 := by
-  rw [total_eq]
-  refine Finset.sum_congr rfl fun t _ => ?_
+private theorem initial (k : Fin 10) (b : ℕ)
+    (h : (∑ i : Fin 16, ∑ j : Fin 16, ∑ l : Fin 16,
+      if ok (i,j,l) then T k i j l else 0) = (b : ℤ)) : a (k.val+1) = b := by
+  apply (Nat.cast_injective (R := ℤ))
+  rw [value, total_eq, ← h]
+  simp only [Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
+    Finset.sum_congr rfl fun l _ => ?_
   split_ifs with h
-  · exact initial_eq k t.1 t.2.1 t.2.2 h
+  · exact initial_eq k i j l h
   · rfl
 
-private theorem count0 :
-    (∑ t : Idx, if ok t then T 0 t.1 t.2.1 t.2.2 else 0) = 260 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t1 : a 1 = 260 := by
-  have h : (a (0 + 1) : ℤ) = 260 := (value 0).trans ((initial_total 0).trans count0)
-  exact_mod_cast h
-
-private theorem count1 :
-    (∑ t : Idx, if ok t then T 1 t.1 t.2.1 t.2.2 else 0) = 472 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t2 : a 2 = 472 := by
-  have h : (a (1 + 1) : ℤ) = 472 := (value 1).trans ((initial_total 1).trans count1)
-  exact_mod_cast h
-
-private theorem count2 :
-    (∑ t : Idx, if ok t then T 2 t.1 t.2.1 t.2.2 else 0) = 784 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t3 : a 3 = 784 := by
-  have h : (a (2 + 1) : ℤ) = 784 := (value 2).trans ((initial_total 2).trans count2)
-  exact_mod_cast h
-
-private theorem count3 :
-    (∑ t : Idx, if ok t then T 3 t.1 t.2.1 t.2.2 else 0) = 1196 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t4 : a 4 = 1196 := by
-  have h : (a (3 + 1) : ℤ) = 1196 := (value 3).trans ((initial_total 3).trans count3)
-  exact_mod_cast h
-
-private theorem count4 :
-    (∑ t : Idx, if ok t then T 4 t.1 t.2.1 t.2.2 else 0) = 1712 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t5 : a 5 = 1712 := by
-  have h : (a (4 + 1) : ℤ) = 1712 := (value 4).trans ((initial_total 4).trans count4)
-  exact_mod_cast h
-
-private theorem count5 :
-    (∑ t : Idx, if ok t then T 5 t.1 t.2.1 t.2.2 else 0) = 2340 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t6 : a 6 = 2340 := by
-  have h : (a (5 + 1) : ℤ) = 2340 := (value 5).trans ((initial_total 5).trans count5)
-  exact_mod_cast h
-
-private theorem count6 :
-    (∑ t : Idx, if ok t then T 6 t.1 t.2.1 t.2.2 else 0) = 3088 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t7 : a 7 = 3088 := by
-  have h : (a (6 + 1) : ℤ) = 3088 := (value 6).trans ((initial_total 6).trans count6)
-  exact_mod_cast h
-
-private theorem count7 :
-    (∑ t : Idx, if ok t then T 7 t.1 t.2.1 t.2.2 else 0) = 3964 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t8 : a 8 = 3964 := by
-  have h : (a (7 + 1) : ℤ) = 3964 := (value 7).trans ((initial_total 7).trans count7)
-  exact_mod_cast h
-
-private theorem count8 :
-    (∑ t : Idx, if ok t then T 8 t.1 t.2.1 t.2.2 else 0) = 4976 := by
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  decide +kernel
-
-private theorem t9 : a 9 = 4976 := by
-  have h : (a (8 + 1) : ℤ) = 4976 := (value 8).trans ((initial_total 8).trans count8)
-  exact_mod_cast h
-
-
+private theorem t1 : a 1 = 260 := initial 0 260 (by decide +kernel)
+private theorem t2 : a 2 = 472 := initial 1 472 (by decide +kernel)
+private theorem t3 : a 3 = 784 := initial 2 784 (by decide +kernel)
+private theorem t4 : a 4 = 1196 := initial 3 1196 (by decide +kernel)
+private theorem t5 : a 5 = 1712 := initial 4 1712 (by decide +kernel)
+private theorem t6 : a 6 = 2340 := initial 5 2340 (by decide +kernel)
+private theorem t7 : a 7 = 3088 := initial 6 3088 (by decide +kernel)
+private theorem t8 : a 8 = 3964 := initial 7 3964 (by decide +kernel)
+private theorem t9 : a 9 = 4976 := initial 8 4976 (by decide +kernel)
 
 private theorem recurrence (n : ℕ) (hn : 6 < n) :
     (a n : ℚ) = 4 * a (n - 1) - 6 * a (n - 2) + 4 * a (n - 3) - a (n - 4) := by
@@ -723,17 +646,8 @@ private theorem recurrence (n : ℕ) (hn : 6 < n) :
     split_ifs with ht
     · exact differences m t.1 t.2.1 t.2.2 ht
     · ring
-  have e0 := value (m+9)
-  have e1 := value (m+8)
-  have e2 := value (m+7)
-  have e3 := value (m+6)
-  have e4 := value (m+5)
-  simp only [show m + 10 - 1 = m + 8 + 1 by omega, show m + 10 - 2 = m + 7 + 1 by omega,
-    show m + 10 - 3 = m + 6 + 1 by omega, show m + 10 - 4 = m + 5 + 1 by omega,
-    show m + 10 = m + 9 + 1 by omega]
-  have : (a (m+9+1) : ℤ) = 4 * a (m+8+1) - 6 * a (m+7+1) + 4 * a (m+6+1) - a (m+5+1) := by
-    rw [e0, e1, e2, e3, e4]; exact h
-  exact_mod_cast this
+  rw [← value, ← value, ← value, ← value, ← value] at h
+  exact_mod_cast h
 
 private theorem generating :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * ((1 - X) ^ 4) =
@@ -752,12 +666,7 @@ private theorem generating :
   simp only [map_add, map_sub, map_nsmul, coeff_mul_X_pow', coeff_X_pow, S, coeff_mk]
   by_cases h : 7 ≤ n
   · have recn := recurrence n h
-    simp only [nsmul_eq_mul, if_pos (show 1 ≤ n by omega), if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega), if_neg (show n ≠ 0 by omega),
-      if_neg (show n - 1 ≠ 0 by omega), if_neg (show n - 2 ≠ 0 by omega),
-      if_neg (show n - 3 ≠ 0 by omega), if_neg (show n - 4 ≠ 0 by omega),
-      if_neg (show n ≠ 1 by omega), if_neg (show n ≠ 2 by omega), if_neg (show n ≠ 3 by omega),
-      if_neg (show n ≠ 4 by omega), if_neg (show n ≠ 5 by omega), if_neg (show n ≠ 6 by omega)]
+    simp (disch := omega) only [nsmul_eq_mul, if_pos, if_neg]
     norm_num
     linarith
   · interval_cases n <;> simp [t1, t2, t3, t4, t5, t6] <;> norm_num
@@ -767,3 +676,4 @@ theorem result : type_of% @OMA.S_oeis_a253504.main := ⟨generating, recurrence�
 end OMA.Helpers_a253504
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a253504.main := OMA.Helpers_a253504.result
+

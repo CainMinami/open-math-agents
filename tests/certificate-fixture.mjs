@@ -63,8 +63,15 @@ function serve() {
       const { p_fn: fn, p_args: args } = JSON.parse(body);
       switch (fn) {
         case "solved": return reply(200, solved);
+        // the compact solved list (lib/solvedrows.ts SolvedRow); a full pull request link travels as it is
+        case "solved_compact": return reply(200, solved.map(r => [r.problem_id, r.handle, r.agent ?? null, r.model ?? null,
+          r.polarity === "proof" ? 0 : r.polarity === "disproof" ? 1 : r.polarity, r.pr_url, r.points, r.created_at,
+          ...(r.contributors ? [r.contributors] : [])]));
         case "active_ids": return reply(200, Object.values(ids));
         case "steps": return reply(200, args.parent ? steps.filter(s => s.id === args.parent || s.parent === args.parent) : steps);
+        // the compact list of every step (lib/steps.ts StepRow); fields the id does not give travel in the 7th element
+        case "steps_compact": return reply(200, steps.map(s => [s.id, s.points, s.solved ? 1 : 0, s.reduction_by, s.created_at ?? "", s.reduction_pr,
+          { refuted: s.refuted, module: s.module, reduction: s.reduction, parent: s.parent, k: s.k }]));
         case "contributions":
           if (args.problem === ids.outage) {
             failures++;
@@ -89,7 +96,7 @@ function prepare(phase) {
   if (phase !== "initial" && phase !== "transition") throw new Error("Expected initial or transition.");
   const catalog = JSON.parse(readFileSync("data/catalog.json", "utf8"));
   const problems = Object.entries(ids).filter(([name]) => name !== "step").map(([name, id]) => ({
-    id, title: name === "refutation" ? "Fixture parent — higher dimensions" : "Fixture " + name,
+    id, title: name === "pending" ? "Fixture $a_{1234567890123456789012345678901234567890123456789012345678901234567890}$" : name === "refutation" ? "Fixture parent — higher dimensions" : "Fixture " + name,
     source: "Erdős Problems", kind: name === "warmup" ? "warmup" : "open",
     fields: [], tags: [], difficulty: 30, decl: id, lean: "theorem fixture : True", statement: "Fixture statement.",
     erdosState: "open",
@@ -98,7 +105,7 @@ function prepare(phase) {
   put("data/catalog.json", { meta: catalog.meta, problems });
   put("data/extra.json", { meta: {}, problems: [] });
   put("data/extra2.json", { meta: {}, rows: [] });
-  writeFileSync("data/extra3.json.gz", gzipSync(JSON.stringify({ meta: {}, rows: [] })));
+  writeFileSync("data/extra3.json.gz", gzipSync(JSON.stringify({ meta: { total: 0 }, rows: [] })));
   writeFileSync("data/fc_files.json.gz", gzipSync("{}"));
   put("data/status_overrides.json", { entries: [ids.settled, ids.settledUnreviewed].map(id => ({
     id, status: "solved", title: id, summary: "Fixture settled result.", date: now, sources: [],
@@ -106,8 +113,10 @@ function prepare(phase) {
   const confirmed = [ids.proof, ids.refutation, ids.reduction, ids.settled,
     phase === "initial" ? ids.transition : ids.pending];
   put("content/open_review.json", {
-    confirmed: Object.fromEntries(confirmed.map(id => [id, { date: now }])),
-    flagged: Object.fromEntries([ids.flagged, ids.outage].map(id => [id, { reason: "Faithful statement, but a loophole." }])),
+    confirmed: Object.fromEntries(confirmed.map(id => [id, {
+      date: now, pr: id === ids.proof ? 14249 : id === ids.refutation ? 34235 : id === ids.transition ? 101 : undefined,
+    }])),
+    flagged: Object.fromEntries([ids.flagged, ids.outage].map(id => [id, { reason: "Faithful statement, but a loophole.", pr: -1 }])),
     known: Object.fromEntries([ids.known, ...(phase === "transition" ? [ids.pendingKnown] : [])]
       .map(id => [id, { reason: "Fixture prior work." }])),
   });
@@ -132,9 +141,30 @@ function prepare(phase) {
   writeFileSync("vite.config.ts", vite);
 }
 
+// The disposable preview has no minute job. Supply the solved copy and the empty ledger slice
+// that makes the reducer's database profile complete, without warming any certificate route.
+async function seed() {
+  if (existsSync(".git") || JSON.parse(readFileSync("public/certificate-key.json", "utf8")).keyId !== "fixture") throw new Error("Expected a disposable fixture.");
+  const base = "http://127.0.0.1:3123";
+  const solved = await fetch(base + "/api/solved", { redirect: "error" });
+  if (!solved.ok || !(await solved.text()).includes(ids.reduction)) throw new Error("Missing fixture solutions");
+  const kv = base + "/cdn-cgi/local/explorer/api/storage/kv/namespaces";
+  const { result } = await (await fetch(kv, { redirect: "error" })).json();
+  const desk = result.find((n) => n.title === "DESK_KV");
+  if (!desk) throw new Error("Missing local DESK_KV");
+  let hash = 0x811c9dc5; // bucketOf in lib/profileslice.ts
+  for (const c of coauthor) hash = Math.imul(hash ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  const key = encodeURIComponent(`pslice:v1:b${hash % 128}`);
+  const put = await fetch(`${kv}/${encodeURIComponent(desk.id)}/values/${key}`, {
+    method: "PUT", redirect: "error", body: JSON.stringify({ n: 128, at: Date.now(), s: "1", h: {} }),
+  });
+  if (!put.ok) throw new Error("Missing fixture profile slice");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, phase] = process.argv.slice(2);
   if (command === "serve") serve();
   else if (command === "prepare") prepare(phase);
-  else throw new Error("Expected serve or prepare <initial|transition>.");
+  else if (command === "seed") await seed();
+  else throw new Error("Expected serve, seed or prepare <initial|transition>.");
 }

@@ -1,129 +1,101 @@
 import OMAStatements.S_mo_47076
-import Mathlib
 
+open OMA.S_mo_47076
 open scoped Matrix.Norms.L2Operator
 
-namespace L47076
-open Matrix Complex
+namespace Phase47076
 
-noncomputable def ma : Matrix (Fin 3) (Fin 3) ℂ :=
-  !![0, 2 * I, 0; -2 * I, 0, I; 0, -I, 0]
-noncomputable def mb : Matrix (Fin 3) (Fin 3) ℂ :=
-  !![0, 2 * I, 0; -2 * I, 0, -1 - I; 0, -1 + I, 0]
-noncomputable def E0 : Matrix (Fin 3) (Fin 3) ℂ :=
-  !![((58/13 : ℝ) : ℂ), 0, ⟨-15/26, -59/26⟩; 0, ((469/52 : ℝ) : ℂ), 0;
-     ⟨-15/26, 59/26⟩, 0, ((297/52 : ℝ) : ℂ)]
+abbrev M := Matrix (Fin 3) (Fin 3) ℂ
 
-lemma sa : IsSelfAdjoint ma := by
-  rw [IsSelfAdjoint, Matrix.star_eq_conjTranspose]
-  ext i j; fin_cases i <;> fin_cases j <;> simp [ma]
+noncomputable def a : M :=
+  !![0, 5 / 8, 0; 5 / 8, 0, 3 / 8; 0, 3 / 8, 0]
 
-lemma sb : IsSelfAdjoint mb := by
-  rw [IsSelfAdjoint, Matrix.star_eq_conjTranspose]
-  ext i j; fin_cases i <;> fin_cases j <;> simp [mb] <;> ring
+noncomputable def b : M :=
+  !![0, -(5 / 8) * Complex.I, 0;
+     (5 / 8) * Complex.I, 0, -(3 / 8) * Complex.I;
+     0, (3 / 8) * Complex.I, 0]
 
-lemma cosh_log2 : Real.cosh (Real.log 2) = 5/4 := by
-  rw [Real.cosh_eq, Real.exp_neg, Real.exp_log (by norm_num)]; norm_num
+lemma a_self : IsSelfAdjoint a := by
+  change star a = a
+  ext i j
+  fin_cases i <;> fin_cases j <;> norm_num [a, Matrix.star_apply]
 
-lemma sinh_log2 : Real.sinh (Real.log 2) = 3/4 := by
-  rw [Real.sinh_eq, Real.exp_neg, Real.exp_log (by norm_num)]; norm_num
+lemma b_self : IsSelfAdjoint b := by
+  change star b = b
+  ext i j
+  fin_cases i <;> fin_cases j <;> norm_num [b, Matrix.star_apply, star_mul, mul_comm]
 
-lemma expr_E0 : OMA.S_mo_47076.expression ma mb (Real.log 2) ⟨-12/13, -5/13⟩ = E0 := by
-  rw [OMA.S_mo_47076.expression, cosh_log2, sinh_log2]
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [ma, mb, E0, Matrix.mul_apply, Fin.sum_univ_three, Complex.ext_iff] <;> norm_num
+lemma hyperbolic :
+    Real.cosh (Real.log (5 / 4)) = 41 / 40 ∧
+    Real.sinh (Real.log (5 / 4)) = 9 / 40 := by
+  have hp : (0 : ℝ) < 5 / 4 := by norm_num
+  rw [Real.cosh_eq, Real.sinh_eq, Real.exp_neg, Real.exp_log hp]
+  norm_num
 
+lemma complex_eq :
+    expression a b (Real.log (5 / 4)) (-Complex.I) =
+      Matrix.diagonal ![125 / 128, 125 / 128, 9 / 40] := by
+  rw [expression, hyperbolic.1, hyperbolic.2]
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    apply Complex.ext <;>
+    norm_num [a, b, Matrix.mul_apply, Fin.sum_univ_succ, Matrix.diagonal,
+      Matrix.star_apply, star_mul, Complex.add_re, Complex.add_im,
+      Complex.mul_re, Complex.mul_im, Complex.neg_re, Complex.neg_im,
+      Complex.ofReal_div]
 
-lemma entry_le (M : Matrix (Fin 3) (Fin 3) ℂ) (i : Fin 3) : ‖M i i‖ ≤ ‖M‖ := by
-  have h := Matrix.l2_opNorm_mulVec M (EuclideanSpace.single i 1)
-  rw [EuclideanSpace.norm_single, norm_one, mul_one] at h
-  refine le_trans ?_ h
-  refine le_trans (le_of_eq ?_) (PiLp.norm_apply_le _ i)
-  simp
+lemma complex_bound : ‖expression a b (Real.log (5 / 4)) (-Complex.I)‖ ≤ 1 := by
+  rw [complex_eq, Matrix.l2_opNorm_diagonal]
+  apply (pi_norm_le_iff_of_nonneg (by norm_num : (0 : ℝ) ≤ 1)).2
+  intro i
+  fin_cases i <;> norm_num [norm_div]
 
-lemma norm_le_of (M : Matrix (Fin 3) (Fin 3) ℂ) (l : ℝ) (hl : 0 ≤ l)
-    (h : ∀ x : Fin 3 → ℂ, ∑ i, ‖(M *ᵥ x) i‖ ^ 2 ≤ l ^ 2 * ∑ i, ‖x i‖ ^ 2) : ‖M‖ ≤ l := by
-  rw [Matrix.cstar_norm_def]
-  refine ContinuousLinearMap.opNorm_le_bound _ hl (fun x => ?_)
-  have h1 := h (WithLp.ofLp x)
-  have h2 : ‖Matrix.toEuclideanCLM (n := Fin 3) (𝕜 := ℂ) M x‖ ^ 2 ≤ (l * ‖x‖) ^ 2 := by
-    rw [EuclideanSpace.norm_sq_eq, mul_pow, EuclideanSpace.norm_sq_eq]
-    simpa using h1
-  exact (pow_le_pow_iff_left₀ (norm_nonneg _) (by positivity) (by norm_num)).mp h2
+noncomputable def p : M := Matrix.diagonal ![0, 1, 0]
 
-lemma E0_bound : ‖E0‖ ≤ 14641/1600 := by
-  apply norm_le_of _ _ (by norm_num)
-  intro x
-  simp only [Fin.sum_univ_three, Matrix.mulVec, dotProduct, E0, Complex.sq_norm, Complex.normSq_apply]
-  simp [Matrix.cons_val', Complex.mul_re, Complex.mul_im]
-  nlinarith [sq_nonneg ((x 0).re - (x 2).re), sq_nonneg ((x 0).re + (x 2).re),
-    sq_nonneg ((x 0).im - (x 2).im), sq_nonneg ((x 0).im + (x 2).im),
-    sq_nonneg ((x 0).re - (x 2).im), sq_nonneg ((x 0).re + (x 2).im),
-    sq_nonneg ((x 0).im - (x 2).re), sq_nonneg ((x 0).im + (x 2).re),
-    sq_nonneg (x 1).re, sq_nonneg (x 1).im]
+lemma p_bound : ‖p‖ ≤ 1 := by
+  rw [p, Matrix.l2_opNorm_diagonal]
+  apply (pi_norm_le_iff_of_nonneg (by norm_num : (0 : ℝ) ≤ 1)).2
+  intro i
+  fin_cases i <;> simp
 
+lemma compress (m : M) : p * m * p = Matrix.diagonal ![0, m 1 1, 0] := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [p, Matrix.mul_apply, Matrix.diagonal]
 
-lemma E11 (t : ℝ) (w : ℂ) : (OMA.S_mo_47076.expression ma mb t w) 1 1 =
-    (Real.cosh t : ℂ) * 11 + (Real.sinh t : ℂ) * (w * (3 - I) + star w * (3 + I)) := by
-  simp [OMA.S_mo_47076.expression, ma, mb, Matrix.mul_apply, Fin.sum_univ_three]
-  ring_nf; simp [Complex.I_sq]; ring
+lemma entry_le (m : M) : ‖m 1 1‖ ≤ ‖m‖ := by
+  calc
+    ‖m 1 1‖ ≤ ‖(![0, m 1 1, 0] : Fin 3 → ℂ)‖ := by
+      simpa using norm_le_pi_norm (![0, m 1 1, 0] : Fin 3 → ℂ) (1 : Fin 3)
+    _ = ‖p * m * p‖ := by rw [compress, Matrix.l2_opNorm_diagonal]
+    _ ≤ ‖m‖ := by
+      calc
+        ‖p * m * p‖ ≤ ‖p * m‖ * ‖p‖ := norm_mul_le _ _
+        _ ≤ ‖p * m‖ * 1 := mul_le_mul_of_nonneg_left p_bound (norm_nonneg _)
+        _ = ‖p * m‖ := mul_one _
+        _ ≤ ‖p‖ * ‖m‖ := norm_mul_le _ _
+        _ ≤ 1 * ‖m‖ := mul_le_mul_of_nonneg_right p_bound (norm_nonneg _)
+        _ = ‖m‖ := one_mul _
 
-lemma scale {A : Type} [NonUnitalCStarAlgebra A] (c : ℂ) (a b : A) (t : ℝ) (w : ℂ) :
-    OMA.S_mo_47076.expression (c • a) (c • b) t w
-      = (c ^ 2) • OMA.S_mo_47076.expression a b t w := by
-  simp only [OMA.S_mo_47076.expression, smul_mul_smul_comm, smul_add, smul_smul]
-  congr 1 <;> [ring_nf; (congr 1 <;> [ring_nf; ring_nf])]
+lemma real_entry (t : ℝ) (w : ℂ) (hw : w = 1 ∨ w = -1) :
+    expression a b t w 1 1 = ((Real.cosh t * (17 / 16) : ℝ) : ℂ) := by
+  rcases hw with rfl | rfl <;>
+    apply Complex.ext <;>
+    norm_num [expression, a, b, Matrix.mul_apply, Fin.sum_univ_succ,
+      star_mul, Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im,
+      Complex.neg_re, Complex.neg_im, Complex.ofReal_div]
 
-lemma real_bound (t : ℝ) (σ : ℝ) (hσ : σ = 1 ∨ σ = -1) :
-    14641 / 1600 < |11 * Real.cosh t + σ * 6 * Real.sinh t| := by
-  have h1 := Real.cosh_sq t
-  have h2 := Real.cosh_pos t
-  have h3 : |Real.sinh t| < Real.cosh t := by
-    rw [abs_lt]; constructor <;> nlinarith [Real.sinh_lt_cosh t, Real.cosh_pos t, sq_nonneg (Real.sinh t)]
-  have hpos : 0 < 11 * Real.cosh t + σ * 6 * Real.sinh t := by
-    rcases hσ with rfl | rfl <;> rw [abs_lt] at h3 <;> nlinarith
-  rw [abs_of_pos hpos]
-  have hsq : 85 ≤ (11 * Real.cosh t + σ * 6 * Real.sinh t) ^ 2 := by
-    have hs2 : σ ^ 2 = 1 := by rcases hσ with rfl | rfl <;> norm_num
-    nlinarith [sq_nonneg (6 * Real.cosh t + σ * 11 * Real.sinh t)]
-  nlinarith
+end Phase47076
 
-
-lemma lower (t : ℝ) (σ : ℝ) (hσ : σ = 1 ∨ σ = -1) :
-    14641 / 1600 < ‖OMA.S_mo_47076.expression ma mb t (σ : ℂ)‖ := by
-  refine lt_of_lt_of_le (real_bound t σ hσ) (le_trans (le_of_eq ?_) (entry_le _ 1))
-  rw [E11]
-  have : (Real.cosh t : ℂ) * 11 + (Real.sinh t : ℂ) * ((σ:ℂ) * (3 - I) + star (σ:ℂ) * (3 + I))
-      = ((11 * Real.cosh t + σ * 6 * Real.sinh t : ℝ) : ℂ) := by
-    simp [Complex.conj_ofReal]; ring
-  rw [this, Complex.norm_real, Real.norm_eq_abs]
-
-end L47076
-
-open L47076 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_47076.main) := by
   intro h
-  have hw0 : ‖(⟨-12/13, -5/13⟩ : ℂ)‖ = 1 := by
-    have h2 : ‖(⟨-12/13, -5/13⟩ : ℂ)‖ ^ 2 = 1 := by
-      rw [Complex.sq_norm, Complex.normSq_apply]; norm_num
-    have h3 := norm_nonneg (⟨-12/13, -5/13⟩ : ℂ)
-    nlinarith
-  have hc : ‖((40/121 : ℝ) : ℂ) ^ 2‖ = 1600/14641 := by
-    rw [norm_pow, Complex.norm_real, Real.norm_eq_abs]; norm_num
-  have hsc : IsSelfAdjoint ((40/121 : ℝ) : ℂ) := by
-    rw [IsSelfAdjoint, Complex.star_def, Complex.conj_ofReal]
-  have ha : IsSelfAdjoint (((40/121 : ℝ) : ℂ) • ma) := IsSelfAdjoint.smul hsc sa
-  have hb : IsSelfAdjoint (((40/121 : ℝ) : ℂ) • mb) := IsSelfAdjoint.smul hsc sb
-  obtain ⟨t, w, hw, hle⟩ := h (Matrix (Fin 3) (Fin 3) ℂ) _ _ ha hb
-    ⟨Real.log 2, ⟨-12/13, -5/13⟩, hw0, by
-      rw [scale, norm_smul, hc, expr_E0]
-      have := E0_bound
-      nlinarith⟩
-  rw [scale, norm_smul, hc] at hle
-  rcases hw with rfl | rfl
-  · have := lower t 1 (Or.inl rfl)
-    push_cast at this
-    nlinarith
-  · have := lower t (-1) (Or.inr rfl)
-    push_cast at this
-    nlinarith
+  open Phase47076 in
+  obtain ⟨t, w, hw, hbound⟩ :=
+    h M a b a_self b_self
+      ⟨Real.log (5 / 4), -Complex.I, by simp, complex_bound⟩
+  open Phase47076 in
+  have he := (entry_le (expression a b t w)).trans hbound
+  open Phase47076 in
+  rw [real_entry t w hw, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_nonneg (by positivity)] at he
+  nlinarith [Real.one_le_cosh t]

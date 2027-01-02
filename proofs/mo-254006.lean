@@ -67,7 +67,7 @@ private lemma pow_sum_bound {d} (s : Finset (Fin d)) (a : V d) (ha : ∀ i, 0≤
   | empty => simp [Real.zero_rpow (by linarith : t≠0)]
   | insert i s hi ih =>
     rw [sum_insert hi,sum_insert hi]
-    exact (show (a i)^t+∑ j ∈ s,(a j)^t ≤ (a i)^t+(∑ j ∈ s,a j)^t by linarith).trans
+    exact (add_le_add_right ih _).trans
       (Real.add_rpow_le_rpow_add (ha i) (sum_nonneg fun j _ => ha j) ht)
 
 private lemma lp_compare {d} {p q : ℝ} (hp : 0<p) (hpq : p≤q) (u : V d) :
@@ -125,20 +125,19 @@ private lemma spike_sub (m : ℕ) (a b c e : ℝ) :
     spike m a b - spike m c e = spike m (a-c) (b-e) := by funext i; refine Fin.cases ?_ (fun j => ?_) i <;> rfl
 
 private lemma normalized {d : ℕ} {p D : ℝ} (hp : 0<p) (hD : 0<D) (u v : V d)
-    (hu : lp p u=D) (hv : lp p v=D) (h : perp u v) (hs : lp p (u-v)=2) :
-    2/D ∈ distances d p := by
+    (hu : lp p u=D) (hv : lp p v=D) (h : perp u v) :
+    lp p (u-v)/D ∈ distances d p := by
   refine ⟨fun i => D⁻¹*u i, fun i => D⁻¹*v i, ?_, ?_, ?_, ?_⟩
   · rw [lp_scale hp,abs_of_pos (inv_pos.mpr hD),hu,inv_mul_cancel₀ hD.ne']
   · rw [lp_scale hp,abs_of_pos (inv_pos.mpr hD),hv,inv_mul_cancel₀ hD.ne']
   · change ∑ i, D⁻¹*u i*(D⁻¹*v i)=0
-    simpa only [← mul_sum,show ∑ i, u i*v i=0 from h,mul_zero] using
-      (sum_congr (s₁:=univ) rfl (fun (i : Fin d) _ =>
-        show D⁻¹*u i*(D⁻¹*v i)=(D⁻¹*D⁻¹)*(u i*v i) by ring))
+    simp only [mul_mul_mul_comm D⁻¹ _ D⁻¹, ← mul_sum, show ∑ i, u i*v i=0 from h, mul_zero]
   · rw [show (fun i => D⁻¹*u i)-(fun i => D⁻¹*v i)=(fun i => D⁻¹*((u-v) i)) by funext i;simp [mul_sub],
-      lp_scale hp,hs,abs_of_pos (inv_pos.mpr hD),div_eq_mul_inv,mul_comm]
+      lp_scale hp,abs_of_pos (inv_pos.mpr hD),div_eq_mul_inv,mul_comm]
 
-private lemma head_witness (m : ℕ) (hm : 0 < m) {p : ℝ} (hp : 0<p) :
-    2/(1+(m:ℝ)^(1-p/2))^(1/p) ∈ distances (m+1) p := by
+private lemma witnesses (m : ℕ) (hm : 0 < m) {p : ℝ} (hp : 0<p) :
+    2/(1+(m:ℝ)^(1-p/2))^(1/p) ∈ distances (m+1) p ∧
+    2/(1+(m:ℝ)^(p/2-1))^(1/p) ∈ distances (m+1) p := by
   have hm' : 0<(m:ℝ) := by exact_mod_cast hm
   let b : ℝ := (m:ℝ)^(-(1/2:ℝ))
   have hb : 0<b := Real.rpow_pos_of_pos hm' _
@@ -146,45 +145,33 @@ private lemma head_witness (m : ℕ) (hm : 0 < m) {p : ℝ} (hp : 0<p) :
     rw [show b=(m:ℝ)^(-(1/2:ℝ)) from rfl,← Real.rpow_mul hm'.le];congr 1;ring
   have bcoef (t : ℝ) : (m:ℝ)*b^t = (m:ℝ)^(1-t/2) := by
     rw [bpow,sub_eq_add_neg,← neg_div,Real.rpow_add hm',Real.rpow_one]
-  apply normalized hp (by positivity) (spike m 1 b) (spike m (-1) b)
-  · rw [spike_lp,abs_of_pos hb,bcoef];norm_num
-  · rw [spike_lp,abs_of_pos hb,bcoef];norm_num
-  · apply spike_perp
-    have h2 := bcoef 2
-    norm_num [Real.rpow_two] at h2
-    nlinarith
-  · rw [spike_sub,spike_lp];norm_num [Real.zero_rpow hp.ne',← Real.rpow_mul (by norm_num : (0:ℝ)≤2),hp.ne']
-
-private lemma tail_witness (m : ℕ) (hm : 0 < m) {p : ℝ} (hp : 0<p) :
-    2/(1+(m:ℝ)^(p/2-1))^(1/p) ∈ distances (m+1) p := by
-  have hm' : 0<(m:ℝ) := by exact_mod_cast hm
-  let a : ℝ := (m:ℝ)^(1/2-1/p)
-  let b : ℝ := (m:ℝ)^(-1/p)
-  have ha : 0<a := Real.rpow_pos_of_pos hm' _
-  have hb : 0<b := Real.rpow_pos_of_pos hm' _
-  have apow (t : ℝ) : a^t = (m:ℝ)^(t/2-t/p) := by
-    rw [show a=(m:ℝ)^(1/2-1/p) from rfl,← Real.rpow_mul hm'.le];congr 1;ring
-  have bcoef (t : ℝ) : (m:ℝ)*b^t = (m:ℝ)^(1-t/p) := by
-    rw [show b=(m:ℝ)^(-1/p) from rfl,← Real.rpow_mul hm'.le,show 1-t/p=1+(-1/p*t) by ring,Real.rpow_add hm',Real.rpow_one]
-  have bp : (m:ℝ)*b^p = 1 := by rw [bcoef,div_self hp.ne',sub_self,Real.rpow_zero]
-  have ap : a^p = (m:ℝ)^(p/2-1) := by rw [apow,div_self hp.ne']
-  apply normalized hp (by positivity) (spike m a b) (spike m a (-b))
-  · rw [spike_lp,abs_of_pos ha,abs_of_pos hb,bp,ap,add_comm]
-  · rw [spike_lp,abs_of_pos ha,abs_neg,abs_of_pos hb,bp,ap,add_comm]
-  · apply spike_perp
-    have h2 : a^2 = (m:ℝ)*b^2 := by
-      rw [← Real.rpow_two a,← Real.rpow_two b,apow,bcoef];norm_num
-    nlinarith
-  · rw [spike_sub,spike_lp,sub_self,abs_zero,Real.zero_rpow hp.ne',zero_add,sub_neg_eq_add,
-      ← two_mul,abs_mul,abs_of_pos hb,abs_of_pos (by norm_num : (0:ℝ)<2),Real.mul_rpow (by norm_num) hb.le,
-      mul_left_comm,bp,mul_one,← Real.rpow_mul (by norm_num : (0:ℝ)≤2)]
-    simp [hp.ne']
+  let D := (1+(m:ℝ)^(1-p/2))^(1/p)
+  have hD : 0 < D := by unfold D; positivity
+  have hu : lp p (spike m 1 b) = D := by rw [spike_lp,abs_of_pos hb,bcoef]; norm_num [D]
+  have h2 := bcoef 2
+  norm_num [Real.rpow_two] at h2
+  constructor
+  · have H := normalized hp hD _ (spike m (-1) b) hu
+      (by rw [spike_lp,abs_of_pos hb,bcoef]; norm_num [D]) (spike_perp _ _ _ _ _ (by nlinarith))
+    rw [spike_sub,spike_lp] at H
+    norm_num [Real.zero_rpow hp.ne',← Real.rpow_mul (by norm_num : (0:ℝ)≤2),hp.ne'] at H
+    exact H
+  · have H := normalized hp hD _ (spike m 1 (-b)) hu
+      (by simpa [spike_lp] using hu) (spike_perp _ _ _ _ _ (by nlinarith))
+    rw [spike_sub,spike_lp,sub_self,abs_zero,Real.zero_rpow hp.ne',zero_add,sub_neg_eq_add,
+      ← two_mul,abs_mul,abs_of_pos hb,abs_of_pos (by norm_num : (0:ℝ)<2),
+      Real.mul_rpow (by norm_num) hb.le,mul_left_comm,bcoef,Real.mul_rpow (by positivity) (by positivity),
+      ← Real.rpow_mul (by norm_num : (0:ℝ)≤2),mul_one_div_cancel hp.ne',Real.rpow_one] at H
+    have e : D = ((m:ℝ)^(1-p/2))^(1/p) * (1+(m:ℝ)^(p/2-1))^(1/p) := by
+      rw [← Real.mul_rpow (by positivity) (by positivity),mul_add,mul_one,
+        ← Real.rpow_add hm',show 1-p/2+(p/2-1)=0 by ring,Real.rpow_zero,add_comm]
+    rwa [e,mul_comm (2:ℝ),mul_div_mul_left _ _ (by positivity)] at H
 
 private lemma upper {m : ℕ} (hm : 0 < m) {p : ℝ} (hp : 0<p) :
     2/(1+(m:ℝ)^|1-p/2|)^(1/p) ∈ distances (m+1) p := by
   rcases le_total p 2 with hl|hl
-  · rw [abs_of_nonneg (by linarith)];exact head_witness m hm hp
-  · rw [abs_of_nonpos (by linarith),neg_sub];exact tail_witness m hm hp
+  · rw [abs_of_nonneg (by linarith)];exact (witnesses m hm hp).1
+  · rw [abs_of_nonpos (by linarith),neg_sub];exact (witnesses m hm hp).2
 open Filter Topology
 private lemma finite_bounds {m : ℕ} (hm : 0 < m) {p : ℝ} (hp : 1≤p) :
     2/(1+((m+1:ℕ):ℝ)^|1/p-1/2|) ≤ sInf (distances (m+1) p) ∧
@@ -205,11 +192,9 @@ private lemma asymptotic {p : ℝ} (hp : 1≤p) (hne : p≠2) :
   have ht : Tendsto (fun m : ℕ => ((m+1:ℕ):ℝ)^β) atTop atTop :=
     (tendsto_rpow_atTop hβ).comp (tendsto_natCast_atTop_atTop.comp (tendsto_add_atTop_nat 1))
   have hl : Tendsto (fun m : ℕ => 2/(1+(((m+1:ℕ):ℝ)^β)⁻¹)) atTop (𝓝 2) := by
-    have hi := ht.inv_tendsto_atTop
-    have h₁ : Tendsto (fun _ : ℕ => (1:ℝ)) atTop (𝓝 1) := tendsto_const_nhds
-    have h₂ : Tendsto (fun _ : ℕ => (2:ℝ)) atTop (𝓝 2) := tendsto_const_nhds
-    have H := h₂.div (h₁.add hi) (by norm_num : (1:ℝ)+0≠0)
-    rw [add_zero,div_one] at H
+    have H := (tendsto_const_nhds (x := (2:ℝ))).div
+      (ht.inv_tendsto_atTop.const_add 1) (by norm_num)
+    rw [add_zero, div_one] at H
     exact H
   have hratio : Tendsto (fun m : ℕ => ((m:ℝ)+1)/(m:ℝ)) atTop (𝓝 1) := by
     simpa using (tendsto_natCast_div_add_atTop (1:ℝ)).inv₀ one_ne_zero
@@ -238,7 +223,7 @@ private lemma asymptotic {p : ℝ} (hp : 1≤p) (hne : p≠2) :
 private lemma one_exact {m : ℕ} (hm : 0 < m) :
     IsLeast (distances (m+1) 1) (2/(1+Real.sqrt m)) := by
   constructor
-  · have e := head_witness m hm (p:=1) (by norm_num)
+  · have e := (witnesses m hm (p:=1) (by norm_num)).1
     norm_num [show (1:ℝ)-1/2=1/2 by norm_num,← Real.sqrt_eq_rpow] at e
     exact e
   · rintro s ⟨u,v,hu,hv,h,rfl⟩
@@ -247,20 +232,25 @@ private lemma one_exact {m : ℕ} (hm : 0 < m) :
 private lemma lp_two_sq {d} (u : V d) : (lp 2 u)^2 = ∑ i, (u i)^2 := by
   simp only [lp,Real.rpow_two,sq_abs,←Real.sqrt_eq_rpow]
   exact Real.sq_sqrt (sum_nonneg (fun i _ => sq_nonneg (u i)))
+private lemma pythagoras {d} (u v : V d) (h : perp u v) :
+    (lp 2 (u-v))^2 = (lp 2 u)^2+(lp 2 v)^2 := by
+  rw [lp_two_sq,lp_two_sq,lp_two_sq,←sum_add_distrib]
+  calc
+    _ = ∑ i, ((u i)^2+(v i)^2 - 2*(u i*v i)) := by
+      apply sum_congr rfl;intro i _;simp only [Pi.sub_apply];ring
+    _ = _ := by rw [sum_sub_distrib,←mul_sum,show ∑ i, u i*v i=0 from h];ring
+
 private lemma two_exact {m : ℕ} (hm : 0 < m) : distances (m+1) 2 = {Real.sqrt 2} := by
   ext s
   constructor
   · rintro ⟨u,v,hu,hv,h,rfl⟩
-    have he : ∑ i, ((u-v) i)^2 = ∑ i,(u i)^2 + ∑ i,(v i)^2 := by
-      calc
-        _ = ∑ i, ((u i)^2+(v i)^2-2*(u i*v i)) := by apply sum_congr rfl; intro i _; simp only [Pi.sub_apply];ring
-        _ = _ := by rw [sum_sub_distrib,sum_add_distrib,← mul_sum,show ∑ i, u i*v i=0 from h];ring
-    rw [←lp_two_sq,←lp_two_sq,←lp_two_sq,hu,hv] at he
+    have he := pythagoras u v h
+    rw [hu,hv] at he
     change lp 2 (u-v) = Real.sqrt 2
-    have hn : 0≤lp 2 (u-v) := Real.rpow_nonneg (sum_nonneg (fun i _ => Real.rpow_nonneg (abs_nonneg _) _)) _
+    have hn : 0≤lp 2 (u-v) := by unfold lp; positivity
     nlinarith [Real.sq_sqrt (by norm_num : (0:ℝ)≤2),Real.sqrt_nonneg 2]
   · rintro rfl
-    have e := head_witness m hm (p:=2) (by norm_num)
+    have e := (witnesses m hm (p:=2) (by norm_num)).1
     norm_num [←Real.sqrt_eq_rpow] at e
     convert e using 1
 
@@ -278,24 +268,19 @@ private lemma zero_limit {p : ℝ} (hp : 1≤p) (hne : p≠2) :
 private lemma plane_exact {p : ℝ} (hp : 1≤p) :
     IsLeast (distances 2 p) (min ((2:ℝ)^(1/p)) ((2:ℝ)^(1-1/p))) := by
   have hp0 : 0<p := by linarith
-  have hpos (u : V 2) (q : ℝ) : 0≤lp q u := Real.rpow_nonneg (sum_nonneg fun i _ => Real.rpow_nonneg (abs_nonneg _) _) _
+  have hpos (u : V 2) (q : ℝ) : 0≤lp q u := by unfold lp; positivity
   have h₁ : 2^(1/p:ℝ) ∈ distances 2 p := by
     refine ⟨spike 1 1 0,spike 1 0 1,?_,?_,spike_perp _ _ _ _ _ (by norm_num),?_⟩ <;>
       (simp [spike_sub,spike_lp,Real.zero_rpow hp0.ne'] <;> norm_num)
   have h₂ : 2^(1-1/p:ℝ) ∈ distances 2 p := by
-    have h := head_witness 1 (by decide) hp0
+    have h := (witnesses 1 (by decide) hp0).1
     convert h using 1
     norm_num [Real.rpow_sub (by norm_num : (0:ℝ)<2)]
   refine ⟨by rcases le_total ((2:ℝ)^(1/p)) ((2:ℝ)^(1-1/p)) with h|h
              · rwa [min_eq_left h]
              · rwa [min_eq_right h], ?_⟩
   rintro s ⟨u,v,hu,hv,h,rfl⟩
-  have he : (lp 2 (u-v))^2 = (lp 2 u)^2+(lp 2 v)^2 := by
-    rw [lp_two_sq,lp_two_sq,lp_two_sq,←sum_add_distrib]
-    simp only [Pi.sub_apply]
-    calc
-      _ = ∑ i, ((u i)^2+(v i)^2 - 2*(u i*v i)) := by apply sum_congr rfl;intro i _;ring
-      _ = _ := by rw [sum_sub_distrib,←mul_sum,show ∑ i, u i*v i=0 from h];ring
+  have he := pythagoras u v h
   rcases le_total p 2 with hl|hl
   · let c := (2:ℝ)^(1/p-1/2)
     have hc : 0<c := Real.rpow_pos_of_pos (by norm_num) _
@@ -338,3 +323,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_254006.main := by
   apply (div_lt_iff₀ (by positivity)).2
   have h := (Real.sqrt_lt_sqrt (by norm_num : (0:ℝ)≤1) e)
   simpa using (show (2:ℝ)<1*(1+Real.sqrt m) by rw [Real.sqrt_one] at h;linarith)
+

@@ -1,157 +1,45 @@
 import OMAStatements.S_mo_14435
 import Mathlib
+-- Credit: @pankajarm
 
-open OMA.S_mo_14435
+namespace OMA.S_mo_14435
 
-namespace OMA.P_mo_14435
+variable {L : FOSig} {M N : Struct L} {φ : M.Dom → N.Dom}
 
-theorem env_zero {A : Type} {n : Nat} (a : A) (v : Fin n → A) :
-    snocEnv a v 0 = a := rfl
+theorem p14435_elem_inj (h : IsElemEmb M N φ) : Function.Injective φ :=
+  fun x y => (h (k := 2) (.eq (.var 0) (.var 1)) ![x, y]).2
 
-theorem env_succ {A : Type} {n : Nat} (a : A) (v : Fin n → A) (i : Fin n) :
-    snocEnv a v i.succ = v i := by
-  cases i
-  rfl
+theorem p14435_elem_strong (h : IsElemEmb M N φ) : IsStrongHom M N φ :=
+  ⟨fun f v => Eq.symm (by
+    simpa [Eval, evalTerm] using h (.eq (.app f fun i => .var i.castSucc) (.var (Fin.last _)))
+      (Fin.snoc v (M.func f v))), fun r => h (.rel r .var)⟩
 
-theorem env_map {A B : Type} {n : Nat} (f : A → B) (a : A) (v : Fin n → A) :
-    (fun i => f (snocEnv a v i)) = snocEnv (f a) (fun i => f (v i)) := by
-  funext i
-  refine Fin.cases ?_ (fun j => ?_) i
-  · rw [env_zero, env_zero]
-  · rw [env_succ, env_succ]
+theorem p14435_sol : type_of% @OMA.S_mo_14435.main := by
+  have q : ¬Function.Injective (fun _ : Bool => ()) := fun h => nomatch @h false true rfl
+  refine ⟨⟨fun _ _ _ h => ⟨p14435_elem_inj h, p14435_elem_strong h⟩,
+      fun _ _ _ h => ⟨h.1, fun r v => (h.2 r v).1⟩, ?_⟩,
+    ⟨fun _ _ _ => ⟨fun h => ⟨(p14435_elem_strong h).1, h⟩, And.right⟩,
+     fun _ _ _ d => ⟨fun h => ⟨(p14435_elem_strong h).1, fun r v => (h r v).1⟩,
+       fun h _ ψ ρ => ⟨h.2 ψ ρ, fun a => (d ψ ρ).resolve_right
+         fun b => h.2 (.imp ψ .falsum) ρ b a⟩⟩⟩,
+    ⟨⟨nofun, fun {n} r => match n, r with | 1, () => fun _ _ => trivial⟩, Function.bijective_id,
+      fun h => nomatch (h.2 (n := 1) () fun _ => false).2 trivial⟩,
+    ⟨⟨nofun, fun {n} r => match n, r with | 1, () => fun _ => .rfl⟩, q,
+      fun h => q (p14435_elem_inj @h)⟩,
+    ⟨nofun, fun {n} r => match n, r with | 1, () => fun _ => ⟨False.elim, nofun⟩⟩,
+    fun _ _ _ => rfl,
+    fun h => (h (.all (.imp (.rel (n := 1) () .var) .falsum)) Fin.elim0).1 (fun _ => id) true rfl⟩
+  rintro L M N φ ⟨⟨hf, hr⟩, ψ, ⟨_, hr'⟩, h1, h2⟩ k f
+  have t : ∀ {k} (ρ : Fin k → M.Dom) s, evalTerm N (fun i => φ (ρ i)) s = φ (evalTerm M ρ s) :=
+    fun ρ s => by induction s <;> simp [evalTerm, *]
+  induction f with (intro ρ; simp only [Eval, t, (Function.LeftInverse.injective h1).eq_iff])
+  | rel r => exact ⟨hr r _, fun h => by simpa only [h1] using hr' r _ h⟩
+  | imp _ _ a b => exact imp_congr (a ρ) (b ρ)
+  | all _ ih =>
+    rw [(Function.RightInverse.surjective h2).forall]
+    exact forall_congr' fun _ =>
+      (ih _).trans (iff_of_eq (congrArg _ (funext (Fin.cases rfl fun _ => rfl))))
 
-theorem elem_strong {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom)
-    (h : IsElemEmb M N f) : Function.Injective f ∧ IsStrongHom M N f := by
-  constructor
-  · intro a b hab
-    have t := h (Formula.eq (Term.var (0 : Fin 2)) (Term.var (1 : Fin 2)))
-      (snocEnv a (fun _ : Fin 1 => b))
-    change a = b ↔ f a = f b at t
-    exact t.mpr hab
-  · constructor
-    · intro n g v
-      have t := h (Formula.eq (Term.var (0 : Fin (n+1)))
-        (Term.app g (fun i => Term.var i.succ))) (snocEnv (M.func g v) v)
-      simp only [Eval, evalTerm, env_zero, env_succ] at t
-      exact t.mp True.intro
-    · intro n r v
-      simpa only [Eval, evalTerm] using h (Formula.rel r (fun i => Term.var i)) v
+end OMA.S_mo_14435
 
-theorem strong_hom {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom)
-    (h : IsStrongHom M N f) : IsHom M N f :=
-  ⟨h.1, fun r v => (h.2 r v).mp⟩
-
-theorem term_pres {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom)
-    (h : IsHom M N f) {k : Nat} (t : Term L k) (v : Fin k → M.Dom) :
-    f (evalTerm M v t) = evalTerm N (fun i => f (v i)) t := by
-  induction t with
-  | var i => rfl
-  | app g ts ih =>
-    simp only [evalTerm, h.1, ih]
-
-theorem iso_elem {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom)
-    (h : IsModIso M N f) : IsElemEmb M N f := by
-  obtain ⟨hf, g, hg, hl, hr⟩ := h
-  have hi : Function.Injective f := by
-    intro a b hab
-    simpa only [hl] using congrArg g hab
-  have hs : IsStrongHom M N f := ⟨hf.1, fun r v => ⟨hf.2 r v, fun h => by
-    simpa only [hl] using hg.2 r (fun i => f (v i)) h⟩⟩
-  intro k p
-  induction p with
-  | eq t u =>
-    intro v
-    simp only [Eval, ← term_pres M N f hf]
-    exact ⟨congrArg f, fun hab => hi hab⟩
-  | rel r ts =>
-    intro v
-    simp only [Eval, ← term_pres M N f hf]
-    exact hs.2 r _
-  | falsum => intro v; rfl
-  | imp p q hp hq =>
-    intro v
-    simp only [Eval, hp v, hq v]
-  | all p hp =>
-    intro v
-    simp only [Eval]
-    constructor
-    · intro h b
-      have t := (hp (snocEnv (g b) v)).mp (h (g b))
-      rw [env_map, hr] at t
-      exact t
-    · intro h a
-      apply (hp (snocEnv a v)).mpr
-      rw [env_map]
-      exact h (f a)
-
-theorem mor_strong {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom) :
-    IsElemEmb M N f ↔ IsStrongHom (morleyize M) (morleyize N) f := by
-  constructor
-  · intro h
-    exact ⟨(elem_strong M N f h).2.1, fun p v => h p v⟩
-  · intro h k p v
-    exact h.2 p v
-
-theorem mor_hom {L : FOSig} (M N : Struct L) (f : M.Dom → N.Dom)
-    (hd : ∀ {k : Nat} (p : Formula L k) (v : Fin k → M.Dom), Eval M p v ∨ ¬ Eval M p v) :
-    IsElemEmb M N f ↔ IsHom (morleyize M) (morleyize N) f := by
-  constructor
-  · intro h
-    exact strong_hom (morleyize M) (morleyize N) f ((mor_strong M N f).mp h)
-  · intro h k p v
-    refine ⟨h.2 p v, fun hn => ?_⟩
-    rcases hd p v with hm | hm
-    · exact hm
-    · have t := h.2 (Formula.imp p Formula.falsum) v hm
-      exact False.elim (t hn)
-
-theorem sep1 : IsHom structBoolTrue structBoolAll id ∧
-    Function.Bijective (id : Bool → Bool) ∧ ¬ IsStrongHom structBoolTrue structBoolAll id := by
-  refine ⟨⟨?_, ?_⟩, Function.bijective_id, ?_⟩
-  · intro n f; exact Empty.elim f
-  · intro n r v h
-    rcases n with _ | _ | n
-    · exact Empty.elim r
-    · cases r; trivial
-    · exact Empty.elim r
-  · intro h
-    have t := (h.2 (n := 1) () (fun _ => false)).mpr True.intro
-    change false = true at t
-    contradiction
-
-theorem sep2 : IsStrongHom structBoolAll structUnitAll (fun _ => ()) ∧
-    ¬ Function.Injective (fun _ : Bool => ()) ∧ ¬ IsElemEmb structBoolAll structUnitAll (fun _ => ()) := by
-  have hn : ¬ Function.Injective (fun _ : Bool => ()) := by
-    intro h
-    have t := h (a₁ := false) (a₂ := true) rfl
-    contradiction
-  refine ⟨⟨?_, ?_⟩, hn, fun h => hn (elem_strong structBoolAll structUnitAll (fun _ => ()) h).1⟩
-  · intro n f; exact Empty.elim f
-  · intro n r v
-    rcases n with _ | _ | n
-    · exact Empty.elim r
-    · cases r; rfl
-    · exact Empty.elim r
-
-theorem sep3 : IsStrongHom structUnitNone structBoolTrue (fun _ => false) ∧
-    Function.Injective (fun _ : Unit => false) ∧ ¬ IsElemEmb structUnitNone structBoolTrue (fun _ => false) := by
-  refine ⟨⟨?_, ?_⟩, (by intro a b h; exact Subsingleton.elim a b), ?_⟩
-  · intro n f; exact Empty.elim f
-  · intro n r v
-    rcases n with _ | _ | n
-    · exact Empty.elim r
-    · cases r; change False ↔ false = true; simp
-    · exact Empty.elim r
-  · intro h
-    let p : Formula unarySig 1 := Formula.rel (n := 1) () (fun i => Term.var i)
-    have t := (h (Formula.all (Formula.imp p Formula.falsum)) (fun _ => ())).mp (by
-      intro a ha
-      exact ha)
-    exact t true rfl
-
-end OMA.P_mo_14435
-
-open OMA.P_mo_14435
-
-theorem OMA.solution : type_of% @OMA.S_mo_14435.main := by
-  exact ⟨⟨elem_strong, strong_hom, iso_elem⟩, ⟨mor_strong, mor_hom⟩, sep1, sep2, sep3⟩
+theorem OMA.solution : type_of% @OMA.S_mo_14435.main := OMA.S_mo_14435.p14435_sol

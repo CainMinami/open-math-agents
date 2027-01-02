@@ -1,170 +1,66 @@
 import OMAStatements.S_mo_207078
 
+-- Credit: @sashaMSU
 open OMA.S_mo_207078
 
-lemma mo207078_inf_fil {V : Type} [AddCommGroup V] [Module ℂ V] (H : ℤ → Submodule ℂ V)
-    (hI : iSupIndep H) (p : ℤ) (x : V)
-    (h1 : x ∈ ⨆ a ∈ Set.Ici p, H a) (h2 : x ∈ ⨆ a ∈ Set.Iic p, H a) : x ∈ H p := by
-  have hF : (⨆ a ∈ Set.Ici p, H a) = H p ⊔ ⨆ a ∈ Set.Ioi p, H a := by
-    apply le_antisymm
-    · refine iSup₂_le fun a ha => ?_
-      rcases eq_or_lt_of_le (Set.mem_Ici.1 ha) with h | h
-      · subst h
-        exact le_sup_left
-      · exact le_sup_of_le_right (le_iSup₂_of_le a h le_rfl)
-    · exact sup_le (le_iSup₂_of_le p (Set.mem_Ici.2 le_rfl) le_rfl)
-        (iSup₂_mono' fun a ha => ⟨a, Set.mem_Ici.2 (le_of_lt ha), le_rfl⟩)
-  have hG : (⨆ a ∈ Set.Iic p, H a) = H p ⊔ ⨆ a ∈ Set.Iio p, H a := by
-    apply le_antisymm
-    · refine iSup₂_le fun a ha => ?_
-      rcases eq_or_lt_of_le (Set.mem_Iic.1 ha) with h | h
-      · subst h
-        exact le_sup_left
-      · exact le_sup_of_le_right (le_iSup₂_of_le a h le_rfl)
-    · exact sup_le (le_iSup₂_of_le p (Set.mem_Iic.2 le_rfl) le_rfl)
-        (iSup₂_mono' fun a ha => ⟨a, Set.mem_Iic.2 (le_of_lt ha), le_rfl⟩)
-  rw [hF] at h1
-  rw [hG] at h2
-  obtain ⟨a, ha, f, hf, rfl⟩ := Submodule.mem_sup.1 h1
-  obtain ⟨b, hb, g, hg, hab⟩ := Submodule.mem_sup.1 h2
-  have hdis := hI.disjoint_biSup (x := p) (y := {j | j ≠ p}) (by simp)
-  have hFle : (⨆ a ∈ Set.Ioi p, H a) ≤ ⨆ i ∈ {j | j ≠ p}, H i :=
-    iSup₂_mono' fun a ha => ⟨a, ne_of_gt ha, le_rfl⟩
-  have hGle : (⨆ a ∈ Set.Iio p, H a) ≤ ⨆ i ∈ {j | j ≠ p}, H i :=
-    iSup₂_mono' fun a ha => ⟨a, ne_of_lt ha, le_rfl⟩
-  have hd : a - b ∈ H p ⊓ ⨆ i ∈ {j | j ≠ p}, H i := by
-    refine ⟨Submodule.sub_mem _ ha hb, ?_⟩
-    have : a - b = g - f := by
-      rw [sub_eq_sub_iff_add_eq_add, ← hab, add_comm]
-    rw [this]
-    exact Submodule.sub_mem _ (hGle hg) (hFle hf)
-  have h0 : a - b = 0 := by
-    have := (Submodule.disjoint_def.1 hdis) _ hd.1 hd.2
-    exact this
-  have hab' : a = b := sub_eq_zero.1 h0
-  subst hab'
-  have hfg : f = g := by
-    exact (add_left_cancel hab).symm
-  subst hfg
-  have hdis2 : Disjoint (⨆ a ∈ Set.Ioi p, H a) (⨆ a ∈ Set.Iio p, H a) :=
-    hI.disjoint_biSup_biSup (Set.disjoint_left.2 fun a ha hb =>
-      lt_asymm (Set.mem_Ioi.1 ha) (Set.mem_Iio.1 hb))
-  have hf0 : f = 0 := (Submodule.disjoint_def.1 hdis2) _ hf hg
-  rw [hf0, add_zero]
-  exact ha
-
-lemma mo207078_conj {V : Type} [AddCommGroup V] [Module ℂ V] (k : ℤ)
-    (c : V →ₛₗ[starRingEnd ℂ] V) (H : ℤ → Submodule ℂ V)
-    (hc : ∀ p, ∀ v ∈ H p, c v ∈ H (k - p)) (q : ℤ) (w : V)
-    (hw : w ∈ ⨆ b ∈ Set.Ici q, H b) : c w ∈ ⨆ a ∈ Set.Iic (k - q), H a := by
-  refine Submodule.iSup_induction _ (motive := fun w => c w ∈ ⨆ a ∈ Set.Iic (k - q), H a) hw
-    ?_ ?_ ?_
-  · intro b x hx
-    refine Submodule.iSup_induction _
-      (motive := fun w => c w ∈ ⨆ a ∈ Set.Iic (k - q), H a) hx ?_ ?_ ?_
-    · intro hb y hy
-      exact Submodule.mem_iSup_of_mem (k - b)
-        (Submodule.mem_iSup_of_mem (Set.mem_Iic.2 (by have := Set.mem_Ici.1 hb; omega)) (hc b y hy))
-    · simp
-    · intro x y hx hy
-      rw [map_add]
-      exact Submodule.add_mem _ hx hy
-  · simp
-  · intro x y hx hy
-    rw [map_add]
-    exact Submodule.add_mem _ hx hy
-
 theorem OMA.solution : type_of% @OMA.S_mo_207078.main := by
-  intro V _ _ _ k c hc2 Q T hTc hTQ hunip H hH hflat hmono
-  have hz : (0 : ℝ) < Complex.I.im := by simp
-  have hz1 : (0 : ℝ) < (Complex.I + 1).im := by simp
-  obtain ⟨hint, hcH, -, -, hpos⟩ := hH Complex.I hz
-  have hI : iSupIndep (H Complex.I) := hint.submodule_iSupIndep
-  have hTF : ∀ p, ∀ x ∈ Fil (H Complex.I) p, T x ∈ Fil (H Complex.I) p := by
-    intro p x hx
-    have h1 := hmono Complex.I hz p
-    rw [hflat _ _ hz1 hz p] at h1
-    rw [h1]
-    exact Submodule.mem_map_of_mem hx
-  have hstab : ∀ p, ∀ x ∈ H Complex.I p, T x ∈ H Complex.I p := by
-    intro p x hx
-    have hxF : x ∈ Fil (H Complex.I) p := Submodule.mem_iSup_of_mem p
-      (Submodule.mem_iSup_of_mem (Set.mem_Ici.2 le_rfl) hx)
-    have h1 : T x ∈ ⨆ a ∈ Set.Ici p, H Complex.I a := hTF p x hxF
-    have hcx : c x ∈ Fil (H Complex.I) (k - p) := Submodule.mem_iSup_of_mem (k - p)
-      (Submodule.mem_iSup_of_mem (Set.mem_Ici.2 le_rfl) (hcH p x hx))
-    have h2 := hTF (k - p) _ hcx
-    rw [hTc] at h2
-    have h3 := mo207078_conj k c (H Complex.I) hcH (k - p) _ h2
-    rw [hc2] at h3
-    have : k - (k - p) = p := by ring
-    rw [this] at h3
-    exact mo207078_inf_fil (H Complex.I) hI p _ h1 h3
-  set S : V →ₗ[ℂ] V := (T : V →ₗ[ℂ] V) - LinearMap.id with hS
-  have hSx : ∀ x, S x = T x - x := by
-    intro x
-    simp [hS]
-  have claim1 : ∀ p, ∀ x ∈ H Complex.I p, S (S x) = 0 → S x = 0 := by
-    intro p x hx hSS
-    have hw : S x ∈ H Complex.I p := by
-      rw [hSx]
-      exact Submodule.sub_mem _ (hstab p x hx) hx
-    have hTw : T (S x) = S x := by
-      have := hSS
-      rw [hSx (S x), sub_eq_zero] at this
-      exact this
-    by_contra hne
-    have hp := hpos p (S x) hw hne
-    have hcw : T (c (S x)) = c (S x) := by
-      rw [hTc, hTw]
-    have hQ : Q (S x) (c (S x)) = 0 := by
-      have e1 : Q (T x) (c (S x)) = Q x (c (S x)) := by
-        have := hTQ x (c (S x))
-        rw [hcw] at this
-        exact this
-      have e2 : ∀ y, Q (S x) y = Q (T x) y - Q x y := by
-        intro y
-        rw [hSx x]
-        simp only [map_sub, LinearMap.sub_apply]
-      rw [e2, e1, sub_self]
-    rw [hQ] at hp
-    simp at hp
-  have claim2 : ∀ n : ℕ, ∀ p, ∀ x ∈ H Complex.I p, (S ^ (n + 1)) x = 0 → S x = 0 := by
-    intro n
-    induction n with
-    | zero =>
-      intro p x _ h
-      simpa using h
-    | succ n ih =>
-      intro p x hx h
-      have hw : S x ∈ H Complex.I p := by
-        rw [hSx]
-        exact Submodule.sub_mem _ (hstab p x hx) hx
-      have h1 : (S ^ (n + 1)) (S x) = 0 := by
-        rw [← Module.End.mul_apply, ← pow_succ]
-        exact h
-      have h2 := ih p (S x) hw h1
-      exact claim1 p x hx h2
-  obtain ⟨N, hN⟩ := hunip
-  have hxS : ∀ p, ∀ x ∈ H Complex.I p, S x = 0 := by
-    intro p x hx
-    refine claim2 N p x hx ?_
-    rw [pow_succ, Module.End.mul_apply]
-    have : (S ^ N) (S x) = 0 := by
-      have hN' : (S ^ N) = 0 := hN
-      rw [hN']
-      rfl
-    simpa using this
+  intro V _ _ _ k c hc Q T comm iso nil H pol flat deck
+  let A := H Complex.I
+  have hi : 0 < Complex.I.im := by simp
+  obtain ⟨decomp, conj, _, _, pos⟩ := pol Complex.I hi
+  change DirectSum.IsInternal A at decomp
+  have upper (p : ℤ) (x : V) (hx : x ∈ A p) : T x ∈ Fil A p := by
+    rw [show Fil A p = (Fil A p).map (T : V →ₗ[ℂ] V) from
+      (flat _ _ hi (show 0 < (Complex.I+1).im by simp) p).trans (deck _ hi p)]
+    exact Submodule.mem_map_of_mem ((le_iSup₂
+      (f := fun a (_ : a ∈ Set.Ici p) => A a) p (Set.mem_Ici.mpr le_rfl)) hx)
+  let N : Module.End ℂ V := (T : V →ₗ[ℂ] V) - LinearMap.id
+  have diff (x) : N x = T x - x := rfl
   intro v
-  have hv : v ∈ ⨆ p, H Complex.I p := by
-    rw [hint.submodule_iSup_eq_top]
+  apply sub_eq_zero.mp
+  change v ∈ LinearMap.ker N
+  suffices (⨆ p, A p) ≤ LinearMap.ker N by
+    apply this
+    rw [decomp.submodule_iSup_eq_top]
     trivial
-  have : S v = 0 := by
-    refine Submodule.iSup_induction _ (motive := fun w => S w = 0) hv ?_ ?_ ?_
-    · intro p x hx
-      exact hxS p x hx
-    · simp
-    · intro x y hx hy
-      rw [map_add, hx, hy, add_zero]
-  rw [hSx, sub_eq_zero] at this
-  exact this
+  refine iSup_le fun p x hx => ?_
+  -- Modularity cuts the upper filtration down to a single summand.
+  let L := ⨆ a ∈ Set.Iic p, A a
+  have low : A p ≤ L := le_iSup₂ (f := fun a (_ : a ∈ Set.Iic p) => A a) p (Set.mem_Iic.mpr le_rfl)
+  have cut : Fil A p ⊓ L = A p := by
+    have d : Disjoint (⨆ a ∈ Set.Ioi p, A a) L :=
+      decomp.submodule_iSupIndep.disjoint_biSup_biSup (by
+        exact Set.disjoint_left.mpr fun _ h h' => not_lt_of_ge (Set.mem_Iic.mp h') (Set.mem_Ioi.mp h))
+    unfold Fil
+    rw [show Set.Ici p = insert p (Set.Ioi p) by ext; simp [le_iff_eq_or_lt],
+      iSup_insert, sup_inf_assoc_of_le _ low, d.eq_bot, sup_bot_eq]
+  have stable (y : V) (hy : y ∈ A p) : N y ∈ A p := by
+    have cl : Fil A (k-p) ≤ L.comap c := by
+      refine iSup₂_le fun a ha w hw => ?_
+      change k-p ≤ a at ha
+      exact (le_iSup₂ (f := fun a (_ : a ∈ Set.Iic p) => A a)
+        (k-a) (show k-a ≤ p by omega)) (conj a w hw)
+    have h : c (T (c y)) ∈ L := cl (upper _ _ (conj p y hy))
+    rw [comm, hc] at h
+    exact (A p).sub_mem (cut ▸ (show T y ∈ Fil A p ⊓ L from ⟨upper p y hy, h⟩)) hy
+  -- A fixed difference is orthogonal to its own conjugate.
+  obtain ⟨n, hn⟩ := nil
+  change N ^ n = 0 at hn
+  have kill : (N ^ n) x = 0 := by simp [hn]
+  clear hn
+  change N x = 0
+  induction n generalizing x with
+  | zero =>
+    change x = 0 at kill
+    simp [kill]
+  | succ n ih =>
+    rw [pow_succ, Module.End.mul_apply] at kill
+    have fixed : T (N x) = N x := sub_eq_zero.mp (ih _ (stable x hx) kill)
+    have eq := iso x (c (N x))
+    rw [comm, fixed] at eq
+    have zero : Q (N x) (c (N x)) = 0 := by
+      rw [diff x, map_sub, LinearMap.sub_apply, ← diff x, eq, sub_self]
+    by_contra h
+    have := pos p _ (stable x hx) h
+    simp [zero] at this
+

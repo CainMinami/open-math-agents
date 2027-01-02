@@ -1,84 +1,74 @@
 import OMAStatements.S_arxiv_2408_06530
 import Mathlib
 
-namespace OMA.P_arxiv_2408_06530
+open Pointwise
 
-open OMA.S_arxiv_2408_06530
-
-/-- The ideal spanned by the monomials of total degree n in the generators. -/
-def monoIdeal {R : Type} [CommRing R] {h : ℕ} (g : Fin h → R) (n : ℕ) : Ideal R :=
-  Ideal.span {x | ∃ α : Fin h → ℕ, ∑ j, α j = n ∧ x = ∏ j, g j ^ α j}
-
-lemma pow_le_mono {R : Type} [CommRing R] {h : ℕ} (g : Fin h → R) (n : ℕ) :
-    Ideal.span (Set.range g) ^ n ≤ monoIdeal g n := by
+lemma oma_monomial {R : Type} [CommRing R] {h : ℕ} (g : Fin h → R) :
+    ∀ (n : ℕ) (x : R), x ∈ (Set.range g) ^ n →
+      ∃ a : Fin h → ℕ, ∑ k, a k = n ∧ x = ∏ k, g k ^ a k := by
+  intro n
   induction n with
   | zero =>
-    rw [pow_zero, Ideal.one_eq_top, top_le_iff, Ideal.eq_top_iff_one]
-    apply Ideal.subset_span
-    exact ⟨0, by simp, by simp⟩
+    intro x hx
+    rw [pow_zero, Set.mem_one] at hx
+    exact ⟨fun _ => 0, by simp, by simp [hx]⟩
   | succ n ih =>
-    rw [pow_succ]
-    refine le_trans (Ideal.mul_mono_left ih) ?_
-    unfold monoIdeal
-    rw [Ideal.span_mul_span']
-    apply Ideal.span_le.mpr
-    rintro _ ⟨x, ⟨α, hα, rfl⟩, y, ⟨j, rfl⟩, rfl⟩
-    apply Ideal.subset_span
-    refine ⟨α + Pi.single j 1, ?_, ?_⟩
-    · simp [Finset.sum_add_distrib, hα]
-    · simp only [Pi.add_apply, pow_add, Finset.prod_mul_distrib]
-      congr 1
-      rw [Finset.prod_eq_single j]
-      · simp
-      · intro b _ hb
-        simp [hb]
-      · simp
+    intro x hx
+    rw [pow_succ, Set.mem_mul] at hx
+    obtain ⟨y, hy, z, ⟨j, rfl⟩, rfl⟩ := hx
+    obtain ⟨a, ha, rfl⟩ := ih y hy
+    refine ⟨fun k => a k + (if k = j then 1 else 0), ?_, ?_⟩
+    · rw [Finset.sum_add_distrib, ha]
+      simp
+    · have h1 : ∏ k, g k ^ (if k = j then 1 else 0) = g j := by
+        rw [Finset.prod_eq_single j]
+        · simp
+        · intro b _ hb
+          simp [hb]
+        · simp
+      simp only [pow_add, Finset.prod_mul_distrib, h1]
 
-lemma lower {R : Type} [CommRing R] {h : ℕ} (g : Fin h → R) (q ℓ : ℕ) (hq : 0 < q) :
-    Ideal.span (Set.range g) ^ (ℓ * q + h * (q - 1) + 1) ≤
-      frobeniusPower (Ideal.span (Set.range g) ^ (ℓ + 1)) q := by
-  refine le_trans (pow_le_mono g _) ?_
-  unfold monoIdeal
-  rw [Ideal.span_le]
-  rintro _ ⟨α, hα, rfl⟩
-  have hsplit : ∏ j, g j ^ α j = (∏ j, g j ^ (α j / q)) ^ q * ∏ j, g j ^ (α j % q) := by
-    rw [← Finset.prod_pow, ← Finset.prod_mul_distrib]
-    refine Finset.prod_congr rfl (fun j _ => ?_)
-    rw [← pow_mul, ← pow_add, mul_comm (α j / q) q, Nat.div_add_mod]
-  have hsum : ∑ j, α j = q * ∑ j, α j / q + ∑ j, α j % q := by
-    rw [Finset.mul_sum, ← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl (fun j _ => (Nat.div_add_mod _ _).symm)
-  have hr : ∑ j, α j % q ≤ h * (q - 1) := by
-    have := Finset.sum_le_card_nsmul (Finset.univ : Finset (Fin h)) (fun j => α j % q) (q - 1)
-      (fun j _ => Nat.le_sub_one_of_lt (Nat.mod_lt _ hq))
-    simpa using this
-  have hb : ℓ + 1 ≤ ∑ j, α j / q := by
-    by_contra hc
-    have : q * ∑ j, α j / q ≤ q * ℓ := Nat.mul_le_mul_left _ (by omega)
-    nlinarith
-  have hmem : ∏ j, g j ^ (α j / q) ∈ Ideal.span (Set.range g) ^ (ℓ + 1) := by
-    apply Ideal.pow_le_pow_right hb
-    rw [← Finset.prod_pow_eq_pow_sum]
-    apply Ideal.prod_mem_prod
-    intro j _
-    exact Ideal.pow_mem_pow (Ideal.subset_span (Set.mem_range_self j)) _
-  rw [hsplit]
-  apply Ideal.mul_mem_right
-  exact Ideal.subset_span ⟨_, hmem, rfl⟩
-
-lemma upper {R : Type} [CommRing R] (I : Ideal R) (q ℓ : ℕ) :
-    frobeniusPower (I ^ (ℓ + 1)) q ≤ I ^ ((ℓ + 1) * q) := by
-  unfold frobeniusPower
-  rw [Ideal.span_le]
-  rintro _ ⟨x, hx, rfl⟩
-  rw [pow_mul]
-  exact Ideal.pow_mem_pow hx q
-
-theorem solution_main : type_of% @OMA.S_arxiv_2408_06530.main := by
-  intro R _ p hp _ h g e ℓ
-  exact ⟨lower g (p ^ e) ℓ (pow_pos hp.pos e), upper _ (p ^ e) ℓ⟩
-
-end OMA.P_arxiv_2408_06530
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2408_06530.main :=
-  OMA.P_arxiv_2408_06530.solution_main
+theorem OMA.solution : type_of% @OMA.S_arxiv_2408_06530.main := by
+  intro R _ p hp _ h g e ℓ I q
+  have hq : 0 < q := pow_pos hp.pos e
+  constructor
+  · have hI : I ^ (ℓ * q + h * (q - 1) + 1)
+        = Ideal.span ((Set.range g) ^ (ℓ * q + h * (q - 1) + 1)) := by
+      exact Submodule.span_pow _ _
+    rw [hI, Ideal.span_le]
+    intro x hx
+    obtain ⟨a, ha, rfl⟩ := oma_monomial g _ x hx
+    have hsplit : ∑ k, a k = q * (∑ k, a k / q) + ∑ k, a k % q := by
+      rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl (fun k _ => (Nat.div_add_mod (a k) q).symm)
+    have hr : ∑ k, a k % q ≤ h * (q - 1) := by
+      have h2 : ∑ k, a k % q ≤ ∑ _k : Fin h, (q - 1) := by
+        apply Finset.sum_le_sum
+        intro k _
+        have := Nat.mod_lt (a k) hq
+        omega
+      simpa using h2
+    have hb : ℓ + 1 ≤ ∑ k, a k / q := by
+      by_contra hc
+      have h3 : ∑ k, a k / q ≤ ℓ := by omega
+      have h4 : q * (∑ k, a k / q) ≤ q * ℓ := Nat.mul_le_mul_left q h3
+      have h5 : q * ℓ = ℓ * q := Nat.mul_comm _ _
+      omega
+    have hx' : ∏ k, g k ^ a k
+        = (∏ k, g k ^ (a k / q)) ^ q * ∏ k, g k ^ (a k % q) := by
+      rw [← Finset.prod_pow, ← Finset.prod_mul_distrib]
+      refine Finset.prod_congr rfl (fun k _ => ?_)
+      rw [← pow_mul, ← pow_add, Nat.mul_comm (a k / q) q, Nat.div_add_mod]
+    have hmem : ∏ k, g k ^ (a k / q) ∈ I ^ (ℓ + 1) := by
+      apply Ideal.pow_le_pow_right hb
+      rw [← Finset.prod_pow_eq_pow_sum]
+      exact Ideal.prod_mem_prod (fun k _ =>
+        Ideal.pow_mem_pow (Ideal.subset_span (Set.mem_range_self k)) _)
+    rw [SetLike.mem_coe, hx']
+    apply Ideal.mul_mem_right
+    exact Ideal.subset_span ⟨_, hmem, rfl⟩
+  · unfold OMA.S_arxiv_2408_06530.frobeniusPower
+    rw [Ideal.span_le]
+    rintro _ ⟨x, hx, rfl⟩
+    rw [SetLike.mem_coe, pow_mul]
+    exact Ideal.pow_mem_pow hx q

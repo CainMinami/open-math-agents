@@ -206,51 +206,22 @@ lemma lip_mul {f h : ℝ → ℝ} {Lf Lh : NNReal} (hf : LipschitzWith Lf f) (hh
         · exact hh1 b
     _ = ((Lf + Lh : NNReal) : ℝ) * dist a b := by push_cast; ring
 
-lemma sqrt_lip : LipschitzWith 1 (fun t : ℝ => Real.sqrt (t ^ 2 + 1)) := by
-  have hd : ∀ t : ℝ, HasDerivAt (fun t : ℝ => Real.sqrt (t ^ 2 + 1)) (t / Real.sqrt (t ^ 2 + 1)) t := by
-    intro t
-    have h1 : HasDerivAt (fun t : ℝ => t ^ 2 + 1) (2 * t) t := by
-      simpa using ((hasDerivAt_id t).pow 2).add_const 1
-    have := h1.sqrt (by positivity)
-    convert this using 1
-    field_simp
-  refine lipschitzWith_of_nnnorm_deriv_le (fun t => (hd t).differentiableAt) fun t => ?_
-  rw [(hd t).deriv, ← NNReal.coe_le_coe, coe_nnnorm, Real.norm_eq_abs, NNReal.coe_one, abs_div,
-    abs_of_pos (Real.sqrt_pos.2 (by positivity : (0:ℝ) < t ^ 2 + 1))]
-  rw [div_le_one (Real.sqrt_pos.2 (by positivity))]
-  calc |t| = Real.sqrt (t ^ 2) := (Real.sqrt_sq_eq_abs t).symm
-    _ ≤ _ := Real.sqrt_le_sqrt (by linarith)
-
-lemma g_lip : LipschitzWith 2 g := by
-  refine LipschitzWith.of_dist_le_mul fun a b => ?_
-  have h1 := sqrt_lip.dist_le_mul a b
-  rw [Real.dist_eq] at h1 ⊢
-  simp only [NNReal.coe_one, one_mul] at h1
-  have h2 : |(|a| - |b|)| ≤ |a - b| := abs_abs_sub_abs_le_abs_sub a b
-  unfold g
-  have e : Real.sqrt (a ^ 2 + 1) - |a| - (Real.sqrt (b ^ 2 + 1) - |b|) =
-      (Real.sqrt (a ^ 2 + 1) - Real.sqrt (b ^ 2 + 1)) - (|a| - |b|) := by ring
-  rw [e]
-  calc _ ≤ |Real.sqrt (a ^ 2 + 1) - Real.sqrt (b ^ 2 + 1)| + |(|a| - |b|)| := abs_sub _ _
-    _ ≤ dist a b + |a - b| := add_le_add h1 h2
-    _ = ((2 : NNReal) : ℝ) * |a - b| := by rw [Real.dist_eq]; push_cast; ring
+lemma g_norm (t : ℝ) : g t = ‖(t : ℂ) + Complex.I‖ - ‖(t : ℂ)‖ := by
+  rw [Complex.norm_real,Real.norm_eq_abs,Complex.norm_def]
+  simp [g,Complex.normSq_apply,sq]
 
 lemma gshift_lip : LipschitzWith 2 (fun y => g (y - 1 / 2)) := by
   refine LipschitzWith.of_dist_le_mul fun a b => ?_
-  have := g_lip.dist_le_mul (a - 1 / 2) (b - 1 / 2)
-  have e : dist (a - 1 / 2) (b - 1 / 2) = dist a b := by
-    rw [Real.dist_eq, Real.dist_eq]; ring_nf
-  rwa [e] at this
+  have h (x y : ℝ) : |g x - g y| ≤ 2 * |x-y| := by
+    rw [g_norm,g_norm,sub_sub_sub_comm]
+    refine (abs_sub _ _).trans ((add_le_add (abs_norm_sub_norm_le _ _)
+      (abs_norm_sub_norm_le _ _)).trans ?_)
+    rw [add_sub_add_right_eq_sub, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs, two_mul]
+  simpa [Real.dist_eq] using h (a-1/2) (b-1/2)
 
 lemma g_bounds (t : ℝ) : |g t| ≤ 1 := by
-  unfold g
-  have h1 : |t| ≤ Real.sqrt (t ^ 2 + 1) := by
-    calc |t| = Real.sqrt (t ^ 2) := (Real.sqrt_sq_eq_abs t).symm
-      _ ≤ _ := Real.sqrt_le_sqrt (by linarith)
-  have h2 : Real.sqrt (t ^ 2 + 1) ≤ |t| + 1 := by
-    rw [Real.sqrt_le_left (by positivity)]
-    nlinarith [abs_nonneg t, sq_abs t]
-  rw [abs_le]; constructor <;> linarith
+  rw [g_norm]
+  exact (abs_norm_sub_norm_le _ _).trans (by simp)
 
 lemma bump_lip : ∃ L, LipschitzWith L (fun y : ℝ => bump y) :=
   ContDiff.lipschitzWith_of_hasCompactSupport (n := 1) bump.hasCompactSupport bump.contDiff
@@ -375,3 +346,4 @@ end
 end OMA.M473425
 
 theorem OMA.solution : type_of% @OMA.S_mo_473425.main := OMA.M473425.solution
+

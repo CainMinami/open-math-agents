@@ -22,7 +22,6 @@ private abbrev Word := Fin 4 × Tail
 
 private def move (j : Fin 4) : ℤ × ℤ := moves.get (show Fin moves.length from j)
 
-private theorem move_mem (j : Fin 4) : move j ∈ moves := List.get_mem _ _
 
 private theorem move_injective : Function.Injective move := by decide
 
@@ -156,49 +155,9 @@ private theorem toZ_injective {n : ℕ} : Function.Injective (@toZ n) := by
     have hy : (q.2.val : ℤ) = r.2.val := congrArg Prod.snd h
     omega
 
-private theorem next_cases (i j : Fin 6) :
-    j.val = i.val + 1 →
-      (i = 0 ∧ j = 1) ∨
-      (i = 1 ∧ j = 2) ∨
-      (i = 2 ∧ j = 3) ∨
-      (i = 3 ∧ j = 4) ∨
-      (i = 4 ∧ j = 5) := by
-  fin_cases i <;> fin_cases j <;> decide
-
-private theorem draw_step1 {n : ℕ} (s : Placements n) :
-    toZ (draw s 1) - toZ (draw s 0) = move s.1.val.1 := by
-  rw [draw_coord, draw_coord]
-  change (shift s + (move s.1.val.1)) -
-    (shift s + (0)) = move s.1.val.1
-  abel
-
-private theorem draw_step2 {n : ℕ} (s : Placements n) :
-    toZ (draw s 2) - toZ (draw s 1) = move s.1.val.2.1 := by
-  rw [draw_coord, draw_coord]
-  change (shift s + (move s.1.val.1 + move s.1.val.2.1)) -
-    (shift s + (move s.1.val.1)) = move s.1.val.2.1
-  abel
-
-private theorem draw_step3 {n : ℕ} (s : Placements n) :
-    toZ (draw s 3) - toZ (draw s 2) = move s.1.val.2.2.1 := by
-  rw [draw_coord, draw_coord]
-  change (shift s + (move s.1.val.1 + move s.1.val.2.1 + move s.1.val.2.2.1)) -
-    (shift s + (move s.1.val.1 + move s.1.val.2.1)) = move s.1.val.2.2.1
-  abel
-
-private theorem draw_step4 {n : ℕ} (s : Placements n) :
-    toZ (draw s 4) - toZ (draw s 3) = move s.1.val.2.2.2.1 := by
-  rw [draw_coord, draw_coord]
-  change (shift s + (move s.1.val.1 + move s.1.val.2.1 + move s.1.val.2.2.1 + move s.1.val.2.2.2.1)) -
-    (shift s + (move s.1.val.1 + move s.1.val.2.1 + move s.1.val.2.2.1)) = move s.1.val.2.2.2.1
-  abel
-
-private theorem draw_step5 {n : ℕ} (s : Placements n) :
-    toZ (draw s 5) - toZ (draw s 4) = move s.1.val.2.2.2.2 := by
-  rw [draw_coord, draw_coord]
-  change (shift s + (move s.1.val.1 + move s.1.val.2.1 + move s.1.val.2.2.1 + move s.1.val.2.2.2.1 + move s.1.val.2.2.2.2)) -
-    (shift s + (move s.1.val.1 + move s.1.val.2.1 + move s.1.val.2.2.1 + move s.1.val.2.2.2.1)) = move s.1.val.2.2.2.2
-  abel
+set_option maxHeartbeats 1500000 in
+private theorem steps : ∀ (w : Word) (i j : Fin 6), j.val = i.val + 1 →
+    offset w j - offset w i ∈ moves := by decide +kernel
 
 private def tourOf {n : ℕ} (s : Placements n) : Tours n := ⟨draw s, by
   constructor
@@ -207,40 +166,40 @@ private def tourOf {n : ℕ} (s : Placements n) : Tours n := ⟨draw s, by
     rw [draw_coord, draw_coord] at hz
     exact s.1.property (add_left_cancel hz)
   · intro i j h
-    rcases next_cases i j h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [draw_step1]; exact move_mem _
-    · rw [draw_step2]; exact move_mem _
-    · rw [draw_step3]; exact move_mem _
-    · rw [draw_step4]; exact move_mem _
-    · rw [draw_step5]; exact move_mem _⟩
+    rw [draw_coord, draw_coord, add_sub_add_left_eq_sub]
+    exact steps _ i j h⟩
 
 private theorem tourOf_injective {n : ℕ} : Function.Injective (@tourOf n) := by
   intro s t h
   have he (i : Fin 6) : toZ (draw s i) = toZ (draw t i) :=
     congrArg (fun p : Tours n => toZ (p.val i)) h
-  have h1 : s.1.val.1 = t.1.val.1 := move_injective (by
-    rw [← draw_step1 s, ← draw_step1 t, he 0, he 1])
-  have h2 : s.1.val.2.1 = t.1.val.2.1 := move_injective (by
-    rw [← draw_step2 s, ← draw_step2 t, he 1, he 2])
-  have h3 : s.1.val.2.2.1 = t.1.val.2.2.1 := move_injective (by
-    rw [← draw_step3 s, ← draw_step3 t, he 2, he 3])
-  have h4 : s.1.val.2.2.2.1 = t.1.val.2.2.2.1 := move_injective (by
-    rw [← draw_step4 s, ← draw_step4 t, he 3, he 4])
-  have h5 : s.1.val.2.2.2.2 = t.1.val.2.2.2.2 := move_injective (by
-    rw [← draw_step5 s, ← draw_step5 t, he 4, he 5])
-  have hw : s.1 = t.1 :=
-    Subtype.ext (Prod.ext h1 (Prod.ext h2 (Prod.ext h3 (Prod.ext h4 h5))))
+  simp only [draw_coord] at he
   have hb := he 0
-  rw [draw_coord, draw_coord] at hb
-  have hs (u : Placements n) : offset u.1.val 0 = 0 := rfl
-  simp only [hs, add_zero] at hb
-  clear h he h1 h2 h3 h4 h5
+  change shift s + 0 = shift t + 0 at hb
+  have hst := add_right_cancel hb
+  simp only [hst, add_right_inj] at he
+  have hw : s.1 = t.1 := by
+    have e₁ := he 1
+    have e₂ := he 2
+    have e₃ := he 3
+    have e₄ := he 4
+    have e₅ := he 5
+    simp [offset] at e₁ e₂ e₃ e₄ e₅
+    rw [e₄] at e₅
+    rw [e₃] at e₄
+    rw [e₂] at e₃
+    rw [e₁] at e₂
+    exact Subtype.ext (Prod.ext (move_injective e₁)
+      (Prod.ext (move_injective (add_left_cancel e₂))
+        (Prod.ext (move_injective (add_left_cancel e₃))
+          (Prod.ext (move_injective (add_left_cancel e₄)) (move_injective (add_left_cancel e₅))))))
+  clear h he hb
   obtain ⟨w, u⟩ := s
   obtain ⟨v, z⟩ := t
   change w = v at hw
   subst v
-  have hx := congrArg Prod.fst hb
-  have hy := congrArg Prod.snd hb
+  have hx := congrArg Prod.fst hst
+  have hy := congrArg Prod.snd hst
   change (u.1.val : ℤ) - lower (xCoords w.val) =
     (z.1.val : ℤ) - lower (xCoords w.val) at hx
   change (u.2.val : ℤ) - lower (yCoords w.val) =
@@ -258,46 +217,7 @@ private noncomputable def wordOf {n : ℕ} (p : Tours n) : Word :=
 
 private theorem wordOf_coord {n : ℕ} (p : Tours n) (i : Fin 6) :
     toZ (p.val i) = toZ (p.val 0) + offset (wordOf p) i := by
-  have h1 : toZ (p.val 1) = toZ (p.val 0) + move (wordOf p).1 := by
-    change _ = _ + move (moveIndex _ (p.property.2 0 1 rfl))
-    rw [moveIndex_spec]
-    abel
-  have h2 : toZ (p.val 2) = toZ (p.val 1) + move (wordOf p).2.1 := by
-    change _ = _ + move (moveIndex _ (p.property.2 1 2 rfl))
-    rw [moveIndex_spec]
-    abel
-  have h3 : toZ (p.val 3) = toZ (p.val 2) + move (wordOf p).2.2.1 := by
-    change _ = _ + move (moveIndex _ (p.property.2 2 3 rfl))
-    rw [moveIndex_spec]
-    abel
-  have h4 : toZ (p.val 4) = toZ (p.val 3) + move (wordOf p).2.2.2.1 := by
-    change _ = _ + move (moveIndex _ (p.property.2 3 4 rfl))
-    rw [moveIndex_spec]
-    abel
-  have h5 : toZ (p.val 5) = toZ (p.val 4) + move (wordOf p).2.2.2.2 := by
-    change _ = _ + move (moveIndex _ (p.property.2 4 5 rfl))
-    rw [moveIndex_spec]
-    abel
-  fin_cases i
-  · change toZ (p.val 0) = toZ (p.val 0) + 0
-    exact (add_zero _).symm
-  · exact h1
-  · change toZ (p.val 2) = toZ (p.val 0) +
-      (move (wordOf p).1 + move (wordOf p).2.1)
-    rw [h2, h1]
-    abel
-  · change toZ (p.val 3) = toZ (p.val 0) +
-      (move (wordOf p).1 + move (wordOf p).2.1 + move (wordOf p).2.2.1)
-    rw [h3, h2, h1]
-    abel
-  · change toZ (p.val 4) = toZ (p.val 0) +
-      (move (wordOf p).1 + move (wordOf p).2.1 + move (wordOf p).2.2.1 + move (wordOf p).2.2.2.1)
-    rw [h4, h3, h2, h1]
-    abel
-  · change toZ (p.val 5) = toZ (p.val 0) +
-      (move (wordOf p).1 + move (wordOf p).2.1 + move (wordOf p).2.2.1 + move (wordOf p).2.2.2.1 + move (wordOf p).2.2.2.2)
-    rw [h5, h4, h3, h2, h1]
-    abel
+  fin_cases i <;> simp [offset, wordOf, moveIndex_spec]
 
 private theorem wordOf_good {n : ℕ} (p : Tours n) : good (wordOf p) := by
   intro i j h
@@ -543,3 +463,4 @@ end A187589Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a187589.main :=
   ⟨A187589Proof.quadratic, A187589Proof.generatingFunction, A187589Proof.recurrence⟩
+

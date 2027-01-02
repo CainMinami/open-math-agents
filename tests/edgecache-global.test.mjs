@@ -163,3 +163,63 @@ test("a network copy within ttl is also stored in the data centre's cache for it
     delete globalThis.caches;
   }
 });
+
+test("the public queue counter keeps the original 30s expiry across isolates, even with a 60s KV minimum", async () => {
+  const count = async i => i.cachedJSON("submit-counts-v1", 30, async () => ({ queued: i.tag }), { global: true });
+  const a = await isolate();
+  assert.equal((await count(a)).queued, a.tag);
+  await settle();
+  now += 29999;
+  assert.equal((await count(await isolate())).queued, a.tag);
+  now++;
+  const b = await isolate();
+  assert.equal((await count(b)).queued, b.tag);
+  await settle();
+});
+
+test("a concurrent solved-list read observes its own age limit in either order", async () => {
+  for (const limits of [[2100, 300], [300, 2100], [2100, 2100]]) {
+    const a = await isolate(), key = "solved-limits";
+    kvData.set(a.kvJsonKey(key), JSON.stringify({ at: now - 600_000, value: ["old"] }));
+    const before = kvLog.gets;
+    const copies = await Promise.all(limits.map(ttl => a.sharedCopy(key, ttl)));
+    assert.deepEqual(copies.map(c => c?.at ?? null), limits.map(ttl => ttl === 300 ? null : now - 600_000));
+    if (limits[0] === limits[1]) assert.equal(kvLog.gets, before + 1);
+  }
+});
+
+test("strict global reads skip decoding expired large copies, including during a background refresh", async () => {
+  const value = "x".repeat(300_000);
+  const old = JSON.stringify({ at: now - 300_000, value });
+  const fresh = JSON.stringify({ at: now - 299_999, value });
+  const parse = JSON.parse;
+  let decoded = 0;
+  JSON.parse = (text, ...args) => {
+    if (text === old) decoded++;
+    return parse(text, ...args);
+  };
+  globalThis.caches = { default: {
+    async match() { return new Response(old); },
+    async put() {},
+  } };
+  try {
+    const a = await isolate();
+    kvData.set("json1:g:expired", old);
+    assert.equal((await a.get("g:expired")).value.by, a.tag);
+    assert.equal(a.runs("g:expired"), 1);
+    assert.equal(decoded, 0);
+    kvData.set("json1:g:fresh", fresh);
+    assert.equal((await a.get("g:fresh")).value, value);
+    assert.equal(a.runs("g:fresh"), 0);
+    assert.equal(decoded, 0);
+    // A stale-while-revalidate reader still gets the old copy. The refresh itself needs a fresh one.
+    kvData.set("json1:g:refresh", old);
+    assert.equal((await a.get("g:refresh", 300, { global: true, staleFor: 60 })).value, value);
+    await settle();
+    assert.equal(decoded, 2);
+    assert.equal(a.runs("g:refresh"), 1);
+  } finally {
+    JSON.parse = parse;
+    delete globalThis.caches;
+  }
+});

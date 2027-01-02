@@ -232,20 +232,31 @@ theorem A_eq (N : ℕ) (hN : 1 ≤ N) : ((a N : ℤ) : ℚ) = ∑ k ∈ range (N
   rw [if_pos (by omega), show N - (k + 1) - 1 = N - k - 2 by omega,
     show N - 2 * (k + 1) = N - k - 2 - k by omega, Nat.choose_symm (show k ≤ N - k - 2 by omega)]
 
-theorem tele (m : ℕ) :
-    (20 * ((m : ℚ) + 9) ^ 4 - 22 * ((m : ℚ) + 9) ^ 3 - 26 * ((m : ℚ) + 9) ^ 2 + 16 * ((m : ℚ) + 9)) * ∑ k ∈ range ((m + 9) / 2), f (m + 9) k +
-      (-115 * ((m : ℚ) + 9) ^ 4 + 344 * ((m : ℚ) + 9) ^ 3 - 299 * ((m : ℚ) + 9) ^ 2 + 82 * ((m : ℚ) + 9)) * ∑ k ∈ range ((m + 8) / 2), f (m + 8) k +
-      (-40 * ((m : ℚ) + 9) ^ 4 - 196 * ((m : ℚ) + 9) ^ 3 + 700 * ((m : ℚ) + 9) ^ 2 - 536 * ((m : ℚ) + 9) + 120) * ∑ k ∈ range ((m + 7) / 2), f (m + 7) k +
-      (720 * ((m : ℚ) + 9) ^ 4 - 3312 * ((m : ℚ) + 9) ^ 3 + 5148 * ((m : ℚ) + 9) ^ 2 - 3132 * ((m : ℚ) + 9) + 648) * ∑ k ∈ range ((m + 6) / 2), f (m + 6) k = 0 := by
+set_option maxRecDepth 20000 in
+theorem rec (n : ℕ) (hn : 3 ≤ n) :
+    (20 * (n : ℤ) ^ 4 - 22 * (n : ℤ) ^ 3 - 26 * (n : ℤ) ^ 2 + 16 * (n : ℤ)) * a n
+      + (-115 * (n : ℤ) ^ 4 + 344 * (n : ℤ) ^ 3 - 299 * (n : ℤ) ^ 2 + 82 * (n : ℤ)) * a (n - 1)
+      + (-40 * (n : ℤ) ^ 4 - 196 * (n : ℤ) ^ 3 + 700 * (n : ℤ) ^ 2 - 536 * (n : ℤ) + 120) * a (n - 2)
+      + (720 * (n : ℤ) ^ 4 - 3312 * (n : ℤ) ^ 3 + 5148 * (n : ℤ) ^ 2 - 3132 * (n : ℤ) + 648) * a (n - 3) = 0 := by
+  by_cases h : n < 9
+  · interval_cases n <;> decide +kernel
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
+  rw [show m + 9 - 1 = m + 8 by omega, show m + 9 - 2 = m + 7 by omega,
+    show m + 9 - 3 = m + 6 by omega]
+  apply (Int.cast_injective (α := ℚ))
+  push_cast
+  rw [A_eq (m + 9) (by omega), A_eq (m + 8) (by omega), A_eq (m + 7) (by omega),
+    A_eq (m + 6) (by omega)]
   set x : ℚ := (m : ℚ) + 9 with hx
   rw [← sum_ext (m + 8) ((m + 9) / 2) (by omega), ← sum_ext (m + 7) ((m + 9) / 2) (by omega),
     ← sum_ext (m + 6) ((m + 9) / 2) (by omega),
     Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum,
     ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-  have hstep : ∀ k ∈ range ((m + 9) / 2),
-      (20 * x ^ 4 - 22 * x ^ 3 - 26 * x ^ 2 + 16 * x) * f (m + 9) k + (-115 * x ^ 4 + 344 * x ^ 3 - 299 * x ^ 2 + 82 * x) * f (m + 8) k + (-40 * x ^ 4 - 196 * x ^ 3 + 700 * x ^ 2 - 536 * x + 120) * f (m + 7) k + (720 * x ^ 4 - 3312 * x ^ 3 + 5148 * x ^ 2 - 3132 * x + 648) * f (m + 6) k =
-      Rc x ((k + 1 : ℕ) : ℚ) * f (m + 9) (k + 1) - Rc x (k : ℚ) * f (m + 9) k := by
+  let g := fun k : ℕ => Rc x k * f (m+9) k
+  trans ∑ k ∈ range ((m+9)/2), (g (k+1) - g k)
+  · apply Finset.sum_congr rfl
     intro k hk
+    dsimp [g]
     rw [Finset.mem_range] at hk
     have e2 : f (m + 8) k = f (m + 9) k * rh x k := by
       rw [f_pred (m + 8) k]
@@ -279,43 +290,10 @@ theorem tele (m : ℕ) :
     rw [e0, e1, e2, es]
     push_cast
     linear_combination (f (m + 9) k) * hkey
-  rw [Finset.sum_congr rfl hstep, Finset.sum_range_sub (fun k => Rc x (k : ℚ) * f (m + 9) k)]
-  simp only [f_out (m + 9) ((m + 9) / 2) (by omega), mul_zero, Nat.cast_zero]
-  simp [Rc]
-
-theorem a_small : a 0 = 1 ∧ a 1 = 0 ∧ a 2 = 5 ∧ a 3 = 7 ∧ a 4 = 45 ∧ a 5 = 121 ∧ a 6 = 533 ∧
-    a 7 = 1800 ∧ a 8 = 7157 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-  simp only [a, Finset.sum_range_succ, Finset.sum_range_zero] <;>
-  norm_num [Nat.choose_eq_factorial_div_factorial, Nat.factorial]
-
-set_option maxRecDepth 100000 in
-theorem rec (n : ℕ) (hn : 3 ≤ n) :
-    (20 * (n : ℤ) ^ 4 - 22 * (n : ℤ) ^ 3 - 26 * (n : ℤ) ^ 2 + 16 * (n : ℤ)) * a n
-      + (-115 * (n : ℤ) ^ 4 + 344 * (n : ℤ) ^ 3 - 299 * (n : ℤ) ^ 2 + 82 * (n : ℤ)) * a (n - 1)
-      + (-40 * (n : ℤ) ^ 4 - 196 * (n : ℤ) ^ 3 + 700 * (n : ℤ) ^ 2 - 536 * (n : ℤ) + 120) * a (n - 2)
-      + (720 * (n : ℤ) ^ 4 - 3312 * (n : ℤ) ^ 3 + 5148 * (n : ℤ) ^ 2 - 3132 * (n : ℤ) + 648) * a (n - 3) = 0 := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8⟩ := a_small
-  rcases (show n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 ∨ 9 ≤ n by omega)
-    with rfl | rfl | rfl | rfl | rfl | rfl | h9
-  · norm_num [h0, h1, h2, h3]
-  · norm_num [h1, h2, h3, h4]
-  · norm_num [h2, h3, h4, h5]
-  · norm_num [h3, h4, h5, h6]
-  · norm_num [h4, h5, h6, h7]
-  · norm_num [h5, h6, h7, h8]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
-    rw [show m + 9 - 1 = m + 8 by omega, show m + 9 - 2 = m + 7 by omega,
-      show m + 9 - 3 = m + 6 by omega]
-    have h := tele m
-    have hq : (((20 * ((m + 9 : ℕ) : ℤ) ^ 4 - 22 * ((m + 9 : ℕ) : ℤ) ^ 3 - 26 * ((m + 9 : ℕ) : ℤ) ^ 2 + 16 * ((m + 9 : ℕ) : ℤ)) * a (m + 9) + (-115 * ((m + 9 : ℕ) : ℤ) ^ 4 + 344 * ((m + 9 : ℕ) : ℤ) ^ 3 - 299 * ((m + 9 : ℕ) : ℤ) ^ 2 + 82 * ((m + 9 : ℕ) : ℤ)) * a (m + 8) + (-40 * ((m + 9 : ℕ) : ℤ) ^ 4 - 196 * ((m + 9 : ℕ) : ℤ) ^ 3 + 700 * ((m + 9 : ℕ) : ℤ) ^ 2 - 536 * ((m + 9 : ℕ) : ℤ) + 120) * a (m + 7) + (720 * ((m + 9 : ℕ) : ℤ) ^ 4 - 3312 * ((m + 9 : ℕ) : ℤ) ^ 3 + 5148 * ((m + 9 : ℕ) : ℤ) ^ 2 - 3132 * ((m + 9 : ℕ) : ℤ) + 648) * a (m + 6) : ℤ) : ℚ)
-        = 0 := by
-      push_cast
-      rw [A_eq (m + 9) (by omega), A_eq (m + 8) (by omega), A_eq (m + 7) (by omega),
-        A_eq (m + 6) (by omega)]
-      linear_combination h
-    exact_mod_cast hq
+  · rw [sum_range_sub g]
+    simp [g, f_out (m + 9) ((m + 9) / 2) (by omega), Rc]
 
 end OMA.Helpers
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a278618.main := OMA.Helpers.rec
+

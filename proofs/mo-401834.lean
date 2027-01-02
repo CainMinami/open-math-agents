@@ -1,104 +1,90 @@
+-- Credit: @zhibuzhibu
 import OMAStatements.S_mo_401834
-import Mathlib
 
-open OMA.S_mo_401834
+namespace OMA.Work
 
-namespace OMA.P_mo_401834
+def coeff : Fin 10 → Fin 5 → ℤ :=
+  ![![3, 4, 0, 0, 0], ![4, -3, 0, 0, 0],
+    ![0, 3, 4, 0, 0], ![0, 4, -3, 0, 0],
+    ![0, 0, 3, 4, 0], ![0, 0, 4, -3, 0],
+    ![0, 0, 0, 3, 4], ![0, 0, 0, 4, -3],
+    ![4, 0, 0, 0, 3], ![-3, 0, 0, 0, 4]]
 
-/-- Ten integer vectors in `ℤ^5`, in five classes of two: the class planes are
-`span(e1,e2)`, `span(e1+e2,e3)`, `span(e3,e4)`, `span(e4,e5)`, `span(e1-e2,e5)`, and each plane
-is orthogonal to the planes two steps away (cyclically). -/
-def U : Fin 10 → Fin 5 → ℤ :=
-  ![![1, 2, 0, 0, 0], ![2, -1, 0, 0, 0], ![1, 1, 1, 0, 0], ![1, 1, -2, 0, 0],
-    ![0, 0, 1, 1, 0], ![0, 0, 1, -1, 0], ![0, 0, 0, 1, 1], ![0, 0, 0, 1, -1],
-    ![1, -1, 0, 0, 1], ![1, -1, 0, 0, -2]]
+noncomputable def vec (i : Fin 10) : EuclideanSpace ℝ (Fin 5) :=
+  WithLp.toLp 2 (fun j => (coeff i j : ℝ) / 5)
 
-/-- Integer dot products. -/
-def D (i j : Fin 10) : ℤ := ∑ k, U i k * U j k
+def dot (i j : Fin 10) : ℤ := ∑ k : Fin 5, coeff i k * coeff j k
 
-noncomputable def u (i : Fin 10) : EuclideanSpace ℝ (Fin 5) :=
-  WithLp.toLp 2 (fun k => (U i k : ℝ))
+lemma coeff_injective : Function.Injective coeff := by decide
 
-noncomputable def v (i : Fin 10) : EuclideanSpace ℝ (Fin 5) := ‖u i‖⁻¹ • u i
+lemma dot_self : ∀ i : Fin 10, dot i i = 25 := by decide
 
-theorem inner_u (i j : Fin 10) : inner ℝ (u i) (u j) = (D i j : ℝ) := by
-  rw [u, u, EuclideanSpace.inner_toLp_toLp]
-  simp [dotProduct, D, mul_comm]
+lemma dot_triples : ∀ i j k : Fin 10, i ≠ j → j ≠ k → i ≠ k →
+    dot i j = 0 ∨ dot j k = 0 ∨ dot i k = 0 := by decide
 
-theorem D_self_ne (i : Fin 10) : D i i ≠ 0 := by
-  revert i
-  decide +kernel
-
-theorem u_ne (i : Fin 10) : u i ≠ 0 := by
-  intro h
-  have := inner_u i i
-  rw [h, inner_zero_left] at this
-  exact D_self_ne i (by exact_mod_cast this.symm)
-
-theorem inner_v (i j : Fin 10) :
-    inner ℝ (v i) (v j) = ‖u i‖⁻¹ * ‖u j‖⁻¹ * (D i j : ℝ) := by
-  rw [v, v, real_inner_smul_left, real_inner_smul_right, inner_u]
+lemma inner_dot (i j : Fin 10) :
+    inner ℝ (vec i) (vec j) = (dot i j : ℝ) / 25 := by
+  simp [vec, dot, PiLp.inner_apply, Fin.sum_univ_succ]
   ring
 
-theorem inner_v_eq_zero (i j : Fin 10) : inner ℝ (v i) (v j) = 0 ↔ D i j = 0 := by
-  rw [inner_v]
-  have hi : ‖u i‖⁻¹ ≠ 0 := inv_ne_zero (norm_ne_zero_iff.2 (u_ne i))
-  have hj : ‖u j‖⁻¹ ≠ 0 := inv_ne_zero (norm_ne_zero_iff.2 (u_ne j))
-  simp [hi, hj]
+lemma vec_injective : Function.Injective vec := by
+  intro i j h
+  apply coeff_injective
+  funext k
+  have hk := congrArg (fun x : EuclideanSpace ℝ (Fin 5) => x k) h
+  change (coeff i k : ℝ) / 5 = (coeff j k : ℝ) / 5 at hk
+  have hc : (coeff i k : ℝ) = (coeff j k : ℝ) := by linarith
+  exact_mod_cast hc
 
-theorem norm_v (i : Fin 10) : ‖v i‖ = 1 := norm_smul_inv_norm (u_ne i)
+lemma vec_unit (i : Fin 10) : ‖vec i‖ = 1 := by
+  have h : inner ℝ (vec i) (vec i) = 1 := by
+    rw [inner_dot, dot_self]
+    norm_num
+  have hs := real_inner_self_eq_norm_sq (vec i)
+  have hn := norm_nonneg (vec i)
+  nlinarith
 
-theorem triples : ∀ i j k : Fin 10, i ≠ j → j ≠ k → i ≠ k →
-    D i j = 0 ∨ D j k = 0 ∨ D i k = 0 := by
-  decide +kernel
-
-theorem separating : ∀ i j : Fin 10, i ≠ j →
-    D i j = 0 ∨ ∃ k, (D i k = 0 ∧ D j k ≠ 0) ∨ (D i k ≠ 0 ∧ D j k = 0) := by
-  decide +kernel
-
-theorem cycle : D 0 2 ≠ 0 ∧ D 2 4 ≠ 0 ∧ D 4 6 ≠ 0 ∧ D 6 8 ≠ 0 ∧ D 8 0 ≠ 0 := by
-  decide +kernel
-
-theorem v_injective : Function.Injective v := by
-  intro i j hij
-  by_contra hne
-  rcases separating i j hne with h | ⟨k, hk⟩
-  · have h1 := (inner_v_eq_zero i j).2 h
-    rw [hij, real_inner_self_eq_norm_sq, norm_v] at h1
-    norm_num at h1
-  · have e : inner ℝ (v i) (v k) = inner ℝ (v j) (v k) := by rw [hij]
-    rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · exact h2 ((inner_v_eq_zero j k).1 (e ▸ (inner_v_eq_zero i k).2 h1))
-    · exact h1 ((inner_v_eq_zero i k).1 (e.symm ▸ (inner_v_eq_zero j k).2 h2))
-
-theorem v_triples : OrthogonalPairInTriples v := by
+lemma vec_triples : OMA.S_mo_401834.OrthogonalPairInTriples vec := by
   intro i j k hij hjk hik
-  rcases triples i j k hij hjk hik with h | h | h
-  · exact Or.inl ((inner_v_eq_zero i j).2 h)
-  · exact Or.inr (Or.inl ((inner_v_eq_zero j k).2 h))
-  · exact Or.inr (Or.inr ((inner_v_eq_zero i k).2 h))
+  rcases dot_triples i j k hij hjk hik with h | h | h
+  · left
+    rw [inner_dot, h]
+    norm_num
+  · right; left
+    rw [inner_dot, h]
+    norm_num
+  · right; right
+    rw [inner_dot, h]
+    norm_num
 
-theorem not_two_bases : ¬ TwoOrthonormalBases v := by
-  rintro ⟨S, _, hS, hSc⟩
-  have alt : ∀ x y : Fin 10, x ≠ y → D x y ≠ 0 → (x ∈ S ↔ y ∉ S) := by
-    intro x y hxy hD
+lemma inner_nonzero (i j : Fin 10) (h : dot i j ≠ 0) :
+    inner ℝ (vec i) (vec j) ≠ 0 := by
+  rw [inner_dot]
+  exact div_ne_zero (by exact_mod_cast h) (by norm_num)
+
+lemma no_bases : ¬ OMA.S_mo_401834.TwoOrthonormalBases vec := by
+  classical
+  rintro ⟨S, _, hs, hc⟩
+  have alternate : ∀ i j : Fin 10, i ≠ j → dot i j ≠ 0 →
+      (i ∈ S ↔ j ∉ S) := by
+    intro i j hij hd
+    have hn := inner_nonzero i j hd
     constructor
-    · intro hx hy
-      exact hD ((inner_v_eq_zero x y).1 (hS x hx y hy hxy))
-    · intro hy
-      by_contra hx
-      exact hD ((inner_v_eq_zero x y).1 (hSc x hx y hy hxy))
-  obtain ⟨c1, c2, c3, c4, c5⟩ := cycle
-  have a1 := alt 0 2 (by decide) c1
-  have a2 := alt 2 4 (by decide) c2
-  have a3 := alt 4 6 (by decide) c3
-  have a4 := alt 6 8 (by decide) c4
-  have a5 := alt 8 0 (by decide) c5
+    · intro hi hj
+      exact hn (hs i hi j hj hij)
+    · intro hj
+      by_contra hi
+      exact hn (hc i hi j hj hij)
+  have h02 := alternate 0 2 (by decide) (by decide)
+  have h24 := alternate 2 4 (by decide) (by decide)
+  have h46 := alternate 4 6 (by decide) (by decide)
+  have h68 := alternate 6 8 (by decide) (by decide)
+  have h80 := alternate 8 0 (by decide) (by decide)
   tauto
 
-end OMA.P_mo_401834
+end OMA.Work
 
-open OMA.P_mo_401834 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_401834.main) := by
   intro h
-  exact not_two_bases (h 5 v v_injective norm_v v_triples)
+  exact OMA.Work.no_bases
+    (h 5 OMA.Work.vec OMA.Work.vec_injective OMA.Work.vec_unit OMA.Work.vec_triples)

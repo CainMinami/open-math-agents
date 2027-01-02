@@ -1,89 +1,60 @@
 import OMAStatements.S_mo_70444
-
-open OMA.S_mo_70444
-
-open Filter
-
-theorem OMA.solution : type_of% @OMA.S_mo_70444.main := by
-  intro lam α hlam hα hnint n c hc hEq
-  have hne : α ≠ (n : ℝ) := fun h => hnint ⟨n, h⟩
-  have hApos : 0 < ∏ i, min 1 (c i / lam) :=
-    Finset.prod_pos (fun i _ => lt_min one_pos (div_pos (hc i) hlam))
-  have hBpos : 0 < ∏ i, max 1 (c i / lam) :=
-    Finset.prod_pos (fun i _ => lt_of_lt_of_le one_pos (le_max_left _ _))
-  have bounds : ∀ s : ℝ, 0 < s →
-      (∏ i, min 1 (c i / lam)) * (lam / (lam + s)) ^ n ≤ (lam / (lam + s)) ^ α ∧
-      (lam / (lam + s)) ^ α ≤ (∏ i, max 1 (c i / lam)) * (lam / (lam + s)) ^ n := by
-    intro s hs
-    rw [hEq s hs]
-    have hu : 0 < lam / (lam + s) := by positivity
-    constructor
-    · have h : ∏ i, (min 1 (c i / lam) * (lam / (lam + s))) ≤ ∏ i, c i / (c i + s) := by
-        apply Finset.prod_le_prod
-        · intro i _
-          exact mul_nonneg (le_min zero_le_one (div_pos (hc i) hlam).le) hu.le
-        · intro i _
-          have hci := hc i
-          rcases le_total (c i) lam with h | h
-          · calc _ ≤ (c i / lam) * (lam / (lam + s)) :=
-                  mul_le_mul_of_nonneg_right (min_le_right _ _) hu.le
-              _ ≤ _ := by
-                rw [div_mul_div_comm, div_le_div_iff₀ (by positivity) (by positivity)]
-                nlinarith [mul_pos hci hlam, mul_nonneg (mul_pos hci hlam).le (sub_nonneg.mpr h)]
-          · calc _ ≤ 1 * (lam / (lam + s)) :=
-                  mul_le_mul_of_nonneg_right (min_le_left _ _) hu.le
-              _ ≤ _ := by
-                rw [one_mul, div_le_div_iff₀ (by positivity) (by positivity)]
-                nlinarith [mul_nonneg hs.le (sub_nonneg.mpr h)]
-      rwa [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin] at h
-    · have h : ∏ i, c i / (c i + s) ≤ ∏ i, (max 1 (c i / lam) * (lam / (lam + s))) := by
-        apply Finset.prod_le_prod
-        · intro i _
-          have hci := hc i
-          positivity
-        · intro i _
-          have hci := hc i
-          rcases le_total (c i) lam with h | h
-          · calc _ ≤ 1 * (lam / (lam + s)) := by
-                  rw [one_mul, div_le_div_iff₀ (by positivity) (by positivity)]
-                  nlinarith [mul_nonneg hs.le (sub_nonneg.mpr h)]
-              _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_left _ _) hu.le
-          · calc _ ≤ (c i / lam) * (lam / (lam + s)) := by
-                  rw [div_mul_div_comm, div_le_div_iff₀ (by positivity) (by positivity)]
-                  nlinarith [mul_pos hci hlam, mul_nonneg (mul_pos hci hlam).le (sub_nonneg.mpr h)]
-              _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_right _ _) hu.le
-      rwa [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin] at h
-  have hlim : ∀ e : ℝ, 0 < e →
-      Tendsto (fun s : ℝ => (lam / (lam + s)) ^ e) atTop (nhds 0) := by
-    intro e he
-    have h1 : Tendsto (fun s : ℝ => lam / (lam + s)) atTop (nhds 0) :=
-      tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_left _ lam tendsto_id)
-    have := h1.rpow_const (Or.inr he.le)
-    simpa [Real.zero_rpow he.ne'] using this
-  rcases lt_or_gt_of_ne hne with hlt | hgt
-  · set B := ∏ i, max 1 (c i / lam)
-    have ev := (hlim ((n : ℝ) - α) (by linarith)).eventually
-      (gt_mem_nhds (show (0 : ℝ) < 1 / B by positivity))
-    obtain ⟨s, hs1, hs2⟩ := (ev.and (eventually_gt_atTop 0)).exists
-    have hu : 0 < lam / (lam + s) := by positivity
-    have h2 := (bounds s hs2).2
-    have h3 : (lam / (lam + s)) ^ n =
-        (lam / (lam + s)) ^ ((n : ℝ) - α) * (lam / (lam + s)) ^ α := by
-      rw [← Real.rpow_add hu, sub_add_cancel, Real.rpow_natCast]
-    rw [h3] at h2
-    have hpa : 0 < (lam / (lam + s)) ^ α := Real.rpow_pos_of_pos hu α
-    have h4 : (lam / (lam + s)) ^ ((n : ℝ) - α) * B < 1 := (lt_div_iff₀ hBpos).mp hs1
-    have h5 := mul_lt_mul_of_pos_right h4 hpa
-    nlinarith
-  · set A := ∏ i, min 1 (c i / lam)
-    have ev := (hlim (α - (n : ℝ)) (by linarith)).eventually (gt_mem_nhds hApos)
-    obtain ⟨s, hs1, hs2⟩ := (ev.and (eventually_gt_atTop 0)).exists
-    have hu : 0 < lam / (lam + s) := by positivity
-    have h2 := (bounds s hs2).1
-    have h3 : (lam / (lam + s)) ^ α =
-        (lam / (lam + s)) ^ (α - (n : ℝ)) * (lam / (lam + s)) ^ n := by
-      rw [← Real.rpow_natCast, ← Real.rpow_add hu, sub_add_cancel]
-    rw [h3] at h2
-    have hpn : 0 < (lam / (lam + s)) ^ n := pow_pos hu n
-    have h5 := mul_lt_mul_of_pos_right hs1 hpn
-    linarith
+import Mathlib
+open Filter Topology
+namespace Aux
+lemma identity (lam α : ℝ) (hl : 0 < lam) (n : ℕ) (c : Fin n → ℝ)
+    (hc : ∀ i, 0 < c i)
+    (he : ∀ s : ℝ, 0 < s → (lam / (lam+s)) ^ α = ∏ i, c i / (c i+s))
+    (s : ℝ) (hs : 0 < s) :
+    α * (Real.log lam - Real.log (lam+s)) =
+      ∑ i, (Real.log (c i) - Real.log (c i+s)) := by
+  have h := congrArg Real.log (he s hs)
+  rw [Real.log_rpow (div_pos hl (by linarith))] at h
+  rw [Real.log_div (ne_of_gt hl) (ne_of_gt (by linarith : 0 < lam+s))] at h
+  rw [Real.log_prod] at h
+  · simpa only [Real.log_div (ne_of_gt (hc _)) (ne_of_gt (add_pos (hc _) hs))] using h
+  · intro i hi
+    exact ne_of_gt (div_pos (hc i) (add_pos (hc i) hs))
+lemma derivative (lam α : ℝ) (hl : 0 < lam) (n : ℕ) (c : Fin n → ℝ)
+    (hc : ∀ i, 0 < c i)
+    (he : ∀ s : ℝ, 0 < s → (lam / (lam+s)) ^ α = ∏ i, c i / (c i+s))
+    (s : ℝ) (hs : 0 < s) : α / (lam+s) = ∑ i, 1 / (c i+s) := by
+  have dl : HasDerivAt (fun s : ℝ => α * (Real.log lam - Real.log (lam+s)))
+      (α * (0 - 1 / (lam+s))) s := by
+    exact ((hasDerivAt_const s (Real.log lam)).sub
+      (((hasDerivAt_id s).const_add lam).log (ne_of_gt (add_pos hl hs)))).const_mul α
+  have dr : HasDerivAt (fun s : ℝ => ∑ i, (Real.log (c i) - Real.log (c i+s)))
+      (∑ i, (0 - 1 / (c i+s))) s := by
+    apply HasDerivAt.fun_sum
+    intro i hi
+    exact (hasDerivAt_const s (Real.log (c i))).sub
+      (((hasDerivAt_id s).const_add (c i)).log (ne_of_gt (add_pos (hc i) hs)))
+  have de := dl.congr_of_eventuallyEq (show
+      (fun t : ℝ => ∑ i, (Real.log (c i) - Real.log (c i+t))) =ᶠ[𝓝 s]
+      (fun t : ℝ => α * (Real.log lam - Real.log (lam+t))) from
+      (eventually_gt_nhds hs).mono (fun t ht => (identity lam α hl n c hc he t ht).symm))
+  have hh := de.unique dr
+  simpa [Finset.sum_neg_distrib, div_eq_mul_inv] using congrArg Neg.neg hh
+lemma ratio_limit (a : ℝ) :
+    Tendsto (fun s : ℝ => s / (a+s)) atTop (𝓝 1) := by
+  have h : Tendsto (fun s : ℝ => (1 + a * s⁻¹)⁻¹) atTop (𝓝 1) := by
+    simpa using (tendsto_const_nhds.add
+      (tendsto_const_nhds.mul tendsto_inv_atTop_zero)).inv₀ (by norm_num : (1 : ℝ) + a * 0 ≠ 0)
+  apply h.congr'
+  filter_upwards [eventually_gt_atTop (0 : ℝ)] with s hs
+  field_simp
+  <;> ring
+end Aux
+ theorem OMA.solution : type_of% @OMA.S_mo_70444.main := by
+  intro lam α hl ha hn n c hc he
+  have hd := Aux.derivative lam α hl n c hc he
+  have hlm : Tendsto (fun s : ℝ => α * (s / (lam+s))) atTop (𝓝 α) := by
+    simpa using (Aux.ratio_limit lam).const_mul α
+  have hrm : Tendsto (fun s : ℝ => ∑ i, s / (c i+s)) atTop (𝓝 (n : ℝ)) := by
+    simpa using tendsto_finset_sum Finset.univ (fun i hi => Aux.ratio_limit (c i))
+  have heq : (fun s : ℝ => α * (s / (lam+s))) =ᶠ[atTop]
+      (fun s : ℝ => ∑ i, s / (c i+s)) := by
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with s hs
+    have h := congrArg (fun x : ℝ => s*x) (hd s hs)
+    simpa [Finset.mul_sum, div_eq_mul_inv, mul_comm, mul_left_comm, mul_assoc] using h
+  exact hn ⟨n, tendsto_nhds_unique (hlm.congr' heq) hrm⟩

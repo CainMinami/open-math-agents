@@ -1,939 +1,431 @@
 import OMAReductions.R_oeis_a247034_R1
 
-/-! # Exact abundancy-rank witnesses from zero through one hundred -/
+-- Step oeis-a247034.R1.H1: hypothesis H1 of reduction oeis-a247034.R1
+-- Credit: @shanyao114
 
--- Credit: @Ho2ru (agent: codex, model: gpt-6.2-sol)
+namespace A247034H1
 
-namespace A247034
-
-/-- Compute the divisor sum from the prime factors and their multiplicities. -/
-def sigmaFast (n : ℕ) : ℕ :=
-  if n = 0 then 0
-  else
-    let factors := n.primeFactorsList
-    factors.toFinset.prod fun p =>
-      (Finset.range (factors.count p + 1)).sum fun e => p ^ e
-
-theorem sigmaFast_eq (n : ℕ) : sigmaFast n = ArithmeticFunction.sigma 1 n := by
-  by_cases hn : n = 0
-  · subst n
-    simp [sigmaFast]
-  · rw [sigmaFast, if_neg hn, ArithmeticFunction.sigma_one_apply, Nat.sum_divisors hn]
-    simp only [Nat.primeFactorsList_count_eq, Nat.primeFactors]
-
-end A247034
-namespace A247034
-
-open Finset
 open OMA.S_oeis_a247034
 
-/-- Compare abundancies by cross multiplication, with no rational divisions
-    in the reflected computation. -/
-def rankFast (x : ℕ) : ℕ :=
-  let sx := sigmaFast x
-  ((Ico 1 x).filter fun y => sx * y < sigmaFast y * x).card
+lemma blt_iff (a b : ℕ) : Nat.blt a b = true ↔ a < b := by
+  simp [Nat.blt]
 
-theorem rankFast_eq (x : ℕ) (hx : 1 ≤ x) : rankFast x = count x := by
-  unfold rankFast count
-  dsimp only
-  apply congrArg Finset.card
-  apply Finset.filter_congr
-  intro y hy
-  have hx0 : (0 : ℚ) < x := by exact_mod_cast (show 0 < x by omega)
-  have hy0 : (0 : ℚ) < y := by
-    exact_mod_cast (show 0 < y from (Finset.mem_Ico.mp hy).1)
-  simp only [sigmaFast_eq, abundancy]
-  rw [div_lt_div_iff₀ hx0 hy0]
+lemma beq_iff (a b : ℕ) : Nat.beq a b = true ↔ a = b := by
+  simp
+
+lemma abundancy_lt_iff {x y : ℕ} (hx : 0 < x) (hy : 0 < y) :
+    abundancy x < abundancy y ↔
+      ArithmeticFunction.sigma 1 x * y < ArithmeticFunction.sigma 1 y * x := by
+  unfold abundancy
+  have hx' : (0 : ℚ) < x := Nat.cast_pos.mpr hx
+  have hy' : (0 : ℚ) < y := Nat.cast_pos.mpr hy
+  rw [div_lt_div_iff₀ hx' hy']
   norm_cast
 
+def primes101 : List ℕ :=
+  [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101]
+
+def covers (lo hi : ℕ) : List ℕ → Prop
+  | [] => ∀ q < hi, lo ≤ q → ¬ q.Prime
+  | p :: ps => p.Prime ∧ lo ≤ p ∧ (∀ q < p, lo ≤ q → ¬ q.Prime) ∧ covers (p + 1) hi ps
+
+lemma not_beq_iff (a b : ℕ) : (!Nat.beq a b) = true ↔ a ≠ b := by
+  cases h : Nat.beq a b
+  · simp only [Bool.not_false, true_iff]
+    intro hab
+    have ht := (beq_iff a b).mpr hab
+    rw [h] at ht
+    cases ht
+  · simp only [Bool.not_true, Bool.false_eq_true, false_iff]
+    intro hne
+    exact hne ((beq_iff a b).mp h)
+
+def noDiv (q : ℕ) : ℕ → Bool
+  | 0 => true
+  | 1 => true
+  | d + 2 => !Nat.beq (Nat.mod q (d + 2)) 0 && noDiv q (d + 1)
+
+lemma noDiv_iff (q : ℕ) : ∀ m, noDiv q m = true ↔ ∀ d, 2 ≤ d → d ≤ m → ¬ d ∣ q
+  | 0 => by simp only [noDiv, true_iff]; intro d _ _; omega
+  | 1 => by simp only [noDiv, true_iff]; intro d _ _; omega
+  | d + 2 => by
+    simp only [noDiv, Bool.and_eq_true, not_beq_iff]
+    rw [noDiv_iff q (d + 1)]
+    constructor
+    · rintro ⟨h1, h2⟩ x hx1 hx2
+      rcases Nat.lt_or_eq_of_le hx2 with hlt | rfl
+      · exact h2 x hx1 (by omega)
+      · exact fun hd => h1 (Nat.mod_eq_zero_of_dvd hd)
+    · intro h
+      refine ⟨fun hm => h (d + 2) (by omega) le_rfl (Nat.dvd_of_mod_eq_zero hm),
+        fun x hx1 hx2 => h x hx1 (by omega)⟩
+
+def isPrimeB (q : ℕ) : Bool :=
+  Nat.blt 1 q && noDiv q (q - 1)
+
+lemma isPrimeB_iff (q : ℕ) : isPrimeB q = true ↔ q.Prime := by
+  simp only [isPrimeB, Bool.and_eq_true, blt_iff, noDiv_iff]
+  constructor
+  · rintro ⟨h1, hnd⟩
+    have hmp : q.minFac.Prime := Nat.minFac_prime (by omega)
+    have hdvd : q.minFac ∣ q := Nat.minFac_dvd q
+    have hle : q.minFac ≤ q := Nat.le_of_dvd (by omega) hdvd
+    have h2 : 2 ≤ q.minFac := hmp.two_le
+    have heq : q.minFac = q := by
+      by_contra hne
+      exact hnd q.minFac h2 (by omega) hdvd
+    rwa [← heq]
+  · intro hp
+    refine ⟨hp.one_lt, fun d hd2 hdl hd => ?_⟩
+    rcases hp.eq_one_or_self_of_dvd d hd with rfl | rfl <;> omega
+
+def noPrimeIn (lo : ℕ) : ℕ → Bool
+  | 0 => true
+  | k + 1 =>
+    if Nat.ble lo k then !isPrimeB k && noPrimeIn lo k else true
+
+lemma noPrimeIn_sound (lo : ℕ) : ∀ hi, noPrimeIn lo hi = true → ∀ q < hi, lo ≤ q → ¬ q.Prime
+  | 0, _, q, hq, _ => by omega
+  | k + 1, h, q, hq, hlo => by
+    unfold noPrimeIn at h
+    have hble : Nat.ble lo k = true := by
+      have : lo ≤ k := by omega
+      simpa using this
+    simp only [hble, ↓reduceIte, Bool.and_eq_true] at h
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hq with hlt | rfl
+    · exact noPrimeIn_sound lo k h.2 q hlt hlo
+    · intro hp
+      have h2 := (isPrimeB_iff q).mpr hp
+      have h1 := h.1
+      rw [h2] at h1
+      cases h1
+
+def coversB (lo hi : ℕ) : List ℕ → Bool
+  | [] => noPrimeIn lo hi
+  | p :: ps => isPrimeB p && (Nat.ble lo p && (noPrimeIn lo p && coversB (p + 1) hi ps))
+
+lemma coversB_sound : ∀ (lo hi : ℕ) (ps : List ℕ), coversB lo hi ps = true → covers lo hi ps
+  | lo, hi, [], h => noPrimeIn_sound lo hi h
+  | lo, hi, p :: ps, h => by
+    simp only [coversB, Bool.and_eq_true] at h
+    rcases h with ⟨hpr, hle, hno, hrest⟩
+    exact ⟨(isPrimeB_iff p).mp hpr, by simpa using hle,
+      noPrimeIn_sound lo p hno, coversB_sound (p + 1) hi ps hrest⟩
+
+lemma covers_primes101 : covers 2 103 primes101 :=
+  coversB_sound 2 103 primes101 (by decide +kernel)
+
+def peel (p : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+  | 0, r, _, s => (r, s)
+  | fuel + 1, r, pw, s =>
+    if Nat.beq (Nat.mod r p) 0 then
+      let pw' := Nat.mul pw p
+      peel p fuel (Nat.div r p) pw' (Nat.add s pw')
+    else (r, s)
+
+lemma peel_spec {p : ℕ} (hp : p.Prime) :
+    ∀ (fuel r k : ℕ), 0 < r → r < 2 ^ fuel →
+      0 < (peel p fuel r (p ^ k) (∑ i ∈ Finset.range (k + 1), p ^ i)).1 ∧
+      (peel p fuel r (p ^ k) (∑ i ∈ Finset.range (k + 1), p ^ i)).1 ≤ r ∧
+      ¬ p ∣ (peel p fuel r (p ^ k) (∑ i ∈ Finset.range (k + 1), p ^ i)).1 ∧
+      ∃ a, r = p ^ a * (peel p fuel r (p ^ k) (∑ i ∈ Finset.range (k + 1), p ^ i)).1 ∧
+        (peel p fuel r (p ^ k) (∑ i ∈ Finset.range (k + 1), p ^ i)).2 =
+          ∑ i ∈ Finset.range (k + a + 1), p ^ i
+  | 0, r, k, hr, hlt => by simp at hlt; omega
+  | fuel + 1, r, k, hr, hlt => by
+    unfold peel
+    by_cases h : Nat.beq (Nat.mod r p) 0 = true
+    · simp only [h, ↓reduceIte]
+      have hmod : r % p = 0 := (beq_iff _ _).mp h
+      have hdvd : p ∣ r := Nat.dvd_of_mod_eq_zero hmod
+      have hp2 : 2 ≤ p := hp.two_le
+      have hdiv_pos : 0 < r / p := Nat.div_pos (Nat.le_of_dvd hr hdvd) (by omega)
+      have hdiv_lt : r / p < 2 ^ fuel := by
+        have h1 : 2 * (r / p) ≤ p * (r / p) := Nat.mul_le_mul_right _ hp2
+        have h2 : p * (r / p) = r := Nat.mul_div_cancel' hdvd
+        have h3 : 2 ^ (fuel + 1) = 2 * 2 ^ fuel := by ring
+        omega
+      have hdiv : Nat.div r p = r / p := rfl
+      have hpow : Nat.mul (p ^ k) p = p ^ (k + 1) := by change p ^ k * p = p ^ (k + 1); ring
+      have hsum : Nat.add (∑ i ∈ Finset.range (k + 1), p ^ i) (p ^ (k + 1)) =
+          ∑ i ∈ Finset.range (k + 1 + 1), p ^ i :=
+        (Finset.sum_range_succ (fun i => p ^ i) (k + 1)).symm
+      rw [hdiv, hpow, hsum]
+      obtain ⟨hpos, hle, hnd, a, ha, hs⟩ := peel_spec hp fuel (r / p) (k + 1) hdiv_pos hdiv_lt
+      refine ⟨hpos, le_trans hle (Nat.div_le_self r p), hnd, a + 1, ?_, ?_⟩
+      · calc r = p * (r / p) := (Nat.mul_div_cancel' hdvd).symm
+          _ = p * (p ^ a * _) := by rw [ha]
+          _ = p ^ (a + 1) * _ := by ring
+      · rw [hs]; congr 2; omega
+    · simp only [h, Bool.false_eq_true, ↓reduceIte]
+      have hmod : r % p ≠ 0 := fun hm => h ((beq_iff _ _).mpr hm)
+      refine ⟨hr, le_rfl, fun hd => hmod (Nat.mod_eq_zero_of_dvd hd), 0, by simp, by simp⟩
+
+lemma peel_sigma {p r : ℕ} (hp : p.Prime) (hr : 0 < r) (hlt : r < 2 ^ 14) :
+    0 < (peel p 14 r 1 1).1 ∧ (peel p 14 r 1 1).1 ≤ r ∧ (peel p 14 r 1 1).1 ∣ r ∧
+      ¬ p ∣ (peel p 14 r 1 1).1 ∧
+      ArithmeticFunction.sigma 1 r = (peel p 14 r 1 1).2 * ArithmeticFunction.sigma 1 (peel p 14 r 1 1).1 := by
+  have hspec := peel_spec hp 14 r 0 hr hlt
+  simp only [pow_zero, zero_add, Finset.range_one, Finset.sum_singleton] at hspec
+  obtain ⟨hpos, hle, hnd, a, ha, hs⟩ := hspec
+  refine ⟨hpos, hle, ⟨p ^ a, ha.trans (mul_comm _ _)⟩, hnd, ?_⟩
+  have hcop : Nat.Coprime (p ^ a) (peel p 14 r 1 1).1 :=
+    (hp.coprime_iff_not_dvd.mpr hnd).pow_left a
+  calc ArithmeticFunction.sigma 1 r
+      = ArithmeticFunction.sigma 1 (p ^ a * (peel p 14 r 1 1).1) :=
+        congrArg (ArithmeticFunction.sigma 1) ha
+    _ = ArithmeticFunction.sigma 1 (p ^ a) * ArithmeticFunction.sigma 1 (peel p 14 r 1 1).1 :=
+        ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime hcop
+    _ = (peel p 14 r 1 1).2 * ArithmeticFunction.sigma 1 (peel p 14 r 1 1).1 := by
+        rw [ArithmeticFunction.sigma_apply_prime_pow hp, hs]
+        simp
+
+lemma prime_of_no_small_prime {r B : ℕ} (hr1 : 1 < r) (hrB : r < B * B)
+    (hnd : ∀ q, q.Prime → q < B → ¬ q ∣ r) : r.Prime := by
+  by_contra hnp
+  have hmp : r.minFac.Prime := Nat.minFac_prime (by omega)
+  have hsq : r.minFac * r.minFac ≤ r := by
+    have := Nat.minFac_sq_le_self (by omega) hnp
+    simpa [sq] using this
+  have hlt : r.minFac < B := by nlinarith
+  exact hnd r.minFac hmp hlt (Nat.minFac_dvd r)
+
+lemma sigma_end {r B acc : ℕ} (hr : 0 < r) (hrB : r < B * B)
+    (hnd : ∀ q, q.Prime → q < B → ¬ q ∣ r) :
+    (if Nat.blt 1 r then Nat.mul acc (Nat.add r 1) else acc) =
+      acc * ArithmeticFunction.sigma 1 r := by
+  by_cases h1 : 1 < r
+  · have hb : Nat.blt 1 r = true := (blt_iff 1 r).mpr h1
+    simp only [hb, ↓reduceIte]
+    have hp : r.Prime := prime_of_no_small_prime h1 hrB hnd
+    have hsig : ArithmeticFunction.sigma 1 r = r + 1 := by
+      have := ArithmeticFunction.sigma_apply_prime_pow (k := 1) (i := 1) hp
+      simp [Finset.sum_range_succ] at this
+      omega
+    change acc * (r + 1) = acc * ArithmeticFunction.sigma 1 r
+    rw [hsig]
+  · have hr1 : r = 1 := by omega
+    subst hr1
+    simp [Nat.blt, ArithmeticFunction.sigma_apply]
+
+def sigmaLoop : List ℕ → ℕ → ℕ → ℕ
+  | [], r, acc => if Nat.blt 1 r then Nat.mul acc (Nat.add r 1) else acc
+  | p :: ps, r, acc =>
+    if Nat.blt r (Nat.mul p p) then
+      if Nat.blt 1 r then Nat.mul acc (Nat.add r 1) else acc
+    else if Nat.beq (Nat.mod r p) 0 then
+      match peel p 14 r 1 1 with
+      | (r', s') => sigmaLoop ps r' (Nat.mul acc s')
+    else
+      sigmaLoop ps r acc
+
+lemma sigmaLoop_eq : ∀ (ps : List ℕ) (lo hi r acc : ℕ),
+    covers lo hi ps → 0 < r → r < hi * hi → r < 2 ^ 14 →
+    (∀ q, q.Prime → q < lo → ¬ q ∣ r) →
+    sigmaLoop ps r acc = acc * ArithmeticFunction.sigma 1 r
+  | [], lo, hi, r, acc, hc, hr, hrhi, _, hnd => by
+    unfold sigmaLoop
+    refine sigma_end hr hrhi (fun q hqp hqhi => ?_)
+    by_cases hql : q < lo
+    · exact hnd q hqp hql
+    · exact False.elim (hc q hqhi (by omega) hqp)
+  | p :: ps, lo, hi, r, acc, hc, hr, hrhi, hr2, hnd => by
+    obtain ⟨hp, hlo, hgap, hc'⟩ := hc
+    have hnd_p : ∀ q, q.Prime → q < p → ¬ q ∣ r := by
+      intro q hqp hqp_lt
+      by_cases hql : q < lo
+      · exact hnd q hqp hql
+      · exact False.elim (hgap q hqp_lt (by omega) hqp)
+    unfold sigmaLoop
+    by_cases hlt : Nat.blt r (Nat.mul p p) = true
+    · simp only [hlt, ↓reduceIte]
+      have hrp : r < p * p := (blt_iff _ _).mp hlt
+      exact sigma_end hr hrp hnd_p
+    · simp only [hlt, Bool.false_eq_true, ↓reduceIte]
+      by_cases hd : Nat.beq (Nat.mod r p) 0 = true
+      · simp only [hd, ↓reduceIte]
+        have hpeel := peel_sigma hp hr hr2
+        rcases hres : peel p 14 r 1 1 with ⟨r', s'⟩
+        simp only [hres] at hpeel
+        obtain ⟨hpos, hle, hdvd, hndp, hsig⟩ := hpeel
+        have hnd' : ∀ q, q.Prime → q < p + 1 → ¬ q ∣ r' := by
+          intro q hqp hqlt hq
+          by_cases hqp' : q < p
+          · exact hnd_p q hqp hqp' (dvd_trans hq hdvd)
+          · have : q = p := by omega
+            subst this; exact hndp hq
+        have hih := sigmaLoop_eq ps (p + 1) hi r' (Nat.mul acc s') hc' hpos
+          (by omega) (by omega) hnd'
+        rw [hih, hsig]
+        change acc * s' * _ = _
+        ring
+      · simp only [hd, Bool.false_eq_true, ↓reduceIte]
+        have hndp : ¬ p ∣ r := fun h => hd ((beq_iff _ _).mpr (Nat.mod_eq_zero_of_dvd h))
+        have hnd' : ∀ q, q.Prime → q < p + 1 → ¬ q ∣ r := by
+          intro q hqp hqlt
+          by_cases hqp' : q < p
+          · exact hnd_p q hqp hqp'
+          · have : q = p := by omega
+            subst this; exact hndp
+        exact sigmaLoop_eq ps (p + 1) hi r acc hc' hr hrhi hr2 hnd'
+
+def sigmaFast (m : ℕ) : ℕ := sigmaLoop primes101 m 1
+
+lemma sigmaFast_eq {m : ℕ} (hm : 0 < m) (hM : m ≤ 10440) :
+    sigmaFast m = ArithmeticFunction.sigma 1 m := by
+  have h := sigmaLoop_eq primes101 2 103 m 1 covers_primes101 hm (by omega) (by omega)
+    (fun q hqp hq2 => by have := hqp.two_le; omega)
+  simpa [sigmaFast] using h
+
+def buildSig : ℕ → List (ℕ × ℕ)
+  | 0 => []
+  | k + 1 =>
+    match sigmaFast (k + 1) with
+    | 0 => (k + 1, 0) :: buildSig k
+    | s + 1 => (k + 1, s + 1) :: buildSig k
+
+def sigList : ℕ → List (ℕ × ℕ)
+  | 0 => []
+  | k + 1 => (k + 1, ArithmeticFunction.sigma 1 (k + 1)) :: sigList k
+
+lemma buildSig_eq : ∀ k ≤ 10440, buildSig k = sigList k
+  | 0, _ => rfl
+  | k + 1, hk => by
+    have hsf : sigmaFast (k + 1) = ArithmeticFunction.sigma 1 (k + 1) :=
+      sigmaFast_eq (Nat.succ_pos k) hk
+    have hih : buildSig k = sigList k := buildSig_eq k (by omega)
+    unfold buildSig sigList
+    rw [hih]
+    cases hs : sigmaFast (k + 1) <;> simp [← hs, hsf]
+
+def countGt (x sx : ℕ) : List (ℕ × ℕ) → ℕ → ℕ
+  | [], acc => acc
+  | (y, sy) :: rest, acc =>
+    if Nat.blt (Nat.mul sx y) (Nat.mul sy x) then
+      countGt x sx rest (Nat.add acc 1)
+    else
+      countGt x sx rest acc
+
+lemma countGt_sigList (x : ℕ) (hx : 0 < x) :
+    ∀ (m acc : ℕ),
+      countGt x (ArithmeticFunction.sigma 1 x) (sigList m) acc =
+        acc + ((Finset.Ico 1 (m + 1)).filter (fun y => abundancy x < abundancy y)).card
+  | 0, acc => by simp [sigList, countGt]
+  | m + 1, acc => by
+    simp only [sigList, countGt]
+    have hIco : Finset.Ico 1 (m + 2) = insert (m + 1) (Finset.Ico 1 (m + 1)) := by
+      ext y; simp only [Finset.mem_Ico, Finset.mem_insert]; omega
+    have hnotmem : m + 1 ∉ Finset.Ico 1 (m + 1) := by simp
+    have hiff : Nat.blt (Nat.mul (ArithmeticFunction.sigma 1 x) (m + 1))
+        (Nat.mul (ArithmeticFunction.sigma 1 (m + 1)) x) = true ↔
+        abundancy x < abundancy (m + 1) := by
+      rw [blt_iff, abundancy_lt_iff hx (Nat.succ_pos m)]
+      rfl
+    rw [hIco]
+    by_cases h : abundancy x < abundancy (m + 1)
+    · have hb : Nat.blt (Nat.mul (ArithmeticFunction.sigma 1 x) (m + 1))
+          (Nat.mul (ArithmeticFunction.sigma 1 (m + 1)) x) = true := hiff.mpr h
+      simp only [hb, ↓reduceIte, Finset.filter_insert, h]
+      rw [Finset.card_insert_of_notMem (fun hm => hnotmem (Finset.mem_filter.mp hm).1)]
+      rw [countGt_sigList x hx m (Nat.add acc 1)]
+      change acc + 1 + _ = _
+      omega
+    · have hb : Nat.blt (Nat.mul (ArithmeticFunction.sigma 1 x) (m + 1))
+          (Nat.mul (ArithmeticFunction.sigma 1 (m + 1)) x) = false :=
+        Bool.eq_false_iff.mpr (fun ht => h (hiff.mp ht))
+      simp only [hb, Bool.false_eq_true, ↓reduceIte, Finset.filter_insert, h]
+      rw [countGt_sigList x hx m acc]
+
+def checkDesc : List (ℕ × ℕ) → List (ℕ × ℕ) → Bool
+  | [], _ => true
+  | _, [] => false
+  | (x, n) :: ws, (y, sy) :: rest =>
+    if Nat.beq x y then
+      if Nat.beq (countGt x sy rest 0) n then
+        checkDesc ws rest
+      else false
+    else
+      checkDesc ((x, n) :: ws) rest
+
+lemma checkDesc_sound : ∀ (m : ℕ) (ws : List (ℕ × ℕ)),
+    checkDesc ws (sigList m) = true →
+    ∀ p ∈ ws, 1 ≤ p.1 ∧ count p.1 = p.2
+  | 0, [], _, _, hp => by cases hp
+  | 0, _ :: _, h, _, _ => by simp [sigList, checkDesc] at h
+  | m + 1, [], _, _, hp => by cases hp
+  | m + 1, (x, n) :: ws, h, p, hp => by
+    simp only [sigList, checkDesc] at h
+    by_cases hxy : Nat.beq x (m + 1) = true
+    · simp only [hxy, ↓reduceIte] at h
+      have hx : x = m + 1 := (beq_iff x (m + 1)).mp hxy
+      split at h
+      · rename_i hcnt
+        have hc : countGt x (ArithmeticFunction.sigma 1 (m + 1)) (sigList m) 0 = n :=
+          (beq_iff _ _).mp hcnt
+        rcases List.mem_cons.mp hp with rfl | hmem
+        · subst hx
+          refine ⟨Nat.succ_pos m, ?_⟩
+          have hgt := countGt_sigList (m + 1) (Nat.succ_pos m) m 0
+          rw [hc, zero_add] at hgt
+          exact hgt.symm
+        · exact checkDesc_sound m ws h p hmem
+      · contradiction
+    · simp only [hxy, Bool.false_eq_true, ↓reduceIte] at h
+      exact checkDesc_sound m ((x, n) :: ws) h p hp
+
+def wsDesc : List (ℕ × ℕ) :=
+  [(10440, 46), (4896, 90), (1944, 68), (1392, 72), (1170, 40), (1040, 84), (980, 91),
+   (804, 98), (800, 75), (744, 52), (728, 96), (616, 74), (558, 83), (520, 50), (368, 86),
+   (352, 61), (350, 62), (310, 97), (296, 82), (260, 34), (250, 76), (244, 92), (234, 26),
+   (224, 30), (222, 48), (220, 28), (212, 79), (198, 20), (196, 42), (190, 55), (188, 70),
+   (182, 58), (178, 100), (171, 94), (165, 63), (154, 47), (148, 53), (146, 80), (142, 78),
+   (136, 33), (132, 8), (129, 85), (125, 89), (121, 93), (119, 88), (118, 64), (111, 73),
+   (101, 99), (97, 95), (95, 67), (94, 49), (93, 60), (91, 66), (89, 87), (87, 56),
+   (83, 81), (82, 43), (79, 77), (77, 54), (76, 25), (74, 38), (73, 71), (71, 69),
+   (70, 13), (69, 44), (67, 65), (62, 31), (61, 59), (59, 57), (57, 36), (55, 37),
+   (53, 51), (52, 14), (51, 32), (47, 45), (46, 23), (44, 12), (43, 41), (41, 39),
+   (39, 24), (38, 18), (37, 35), (35, 22), (33, 19), (32, 7), (31, 29), (29, 27),
+   (25, 16), (23, 21), (21, 10), (19, 17), (17, 15), (15, 6), (13, 11), (11, 9),
+   (10, 2), (9, 4), (7, 5), (5, 3), (3, 1), (1, 0)]
+
+def hasN (n : ℕ) : List (ℕ × ℕ) → Bool
+  | [] => false
+  | p :: ps => Nat.beq p.2 n || hasN n ps
+
+def coversN : ℕ → Bool
+  | 0 => true
+  | k + 1 => hasN k wsDesc && coversN k
+
+lemma hasN_sound (n : ℕ) : ∀ ws, hasN n ws = true → ∃ p ∈ ws, p.2 = n
+  | [], h => by simp [hasN] at h
+  | p :: ps, h => by
+    simp only [hasN, Bool.or_eq_true] at h
+    rcases h with h1 | h2
+    · exact ⟨p, List.mem_cons.mpr (Or.inl rfl), (beq_iff _ _).mp h1⟩
+    · obtain ⟨q, hq, hqn⟩ := hasN_sound n ps h2
+      exact ⟨q, List.mem_cons.mpr (Or.inr hq), hqn⟩
+
+lemma coversN_sound : ∀ k, coversN k = true → ∀ n < k, ∃ p ∈ wsDesc, p.2 = n
+  | 0, _, n, hn => by omega
+  | k + 1, h, n, hn => by
+    simp only [coversN, Bool.and_eq_true] at h
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hn with hlt | rfl
+    · exact coversN_sound k h.2 n hlt
+    · exact hasN_sound n wsDesc h.1
+
+lemma wsDesc_ok : checkDesc wsDesc (buildSig 10440) = true := by
+  decide +kernel
+
+lemma wsDesc_covers : ∀ n < 101, ∃ p ∈ wsDesc, p.2 = n :=
+  coversN_sound 101 (by decide +kernel)
+
+end A247034H1
 
-end A247034
-
-namespace A247034
-
-/-- Count an interval using a fixed, independently checked divisor sum for `x`. -/
-def rankBlock (sx x lo hi : ℕ) : ℕ :=
-  ((Finset.Ico lo hi).filter (fun y => sx * y < sigmaFast y * x)).card
-
-theorem rankBlock_add (sx x : ℕ) {lo mid hi : ℕ} (hlo : lo ≤ mid) (hhi : mid ≤ hi) :
-    rankBlock sx x lo hi = rankBlock sx x lo mid + rankBlock sx x mid hi := by
-  unfold rankBlock
-  rw [← Finset.Ico_union_Ico_eq_Ico hlo hhi, Finset.filter_union]
-  exact Finset.card_union_of_disjoint
-    (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive lo mid hi))
-
-theorem rankFast_eq_block (x : ℕ) {sx : ℕ} (hsx : sigmaFast x = sx) :
-    rankFast x = rankBlock sx x 1 x := by
-  simp only [rankFast, rankBlock, hsx]
-
-end A247034
-namespace A247034
-
-/-- The blocks cover [lo,x) consecutively, and each reported count is exact. -/
-private def CertifiedBlocks (sx x : ℕ) : ℕ → List (ℕ × ℕ) → Prop
-  | lo, [] => lo = x
-  | lo, (hi, k) :: rest =>
-      lo ≤ hi ∧ hi ≤ x ∧ rankBlock sx x lo hi = k ∧ CertifiedBlocks sx x hi rest
-
-private theorem certified_sum {sx x lo : ℕ} {blocks : List (ℕ × ℕ)}
-    (h : CertifiedBlocks sx x lo blocks) :
-    rankBlock sx x lo x = (blocks.map Prod.snd).sum := by
-  induction blocks generalizing lo with
-  | nil =>
-    have hEq : lo = x := h
-    subst lo
-    simp [rankBlock]
-  | cons row rest ih =>
-    obtain ⟨hi, k⟩ := row
-    have hBlock : lo ≤ hi ∧ hi ≤ x ∧ rankBlock sx x lo hi = k ∧
-        CertifiedBlocks sx x hi rest := h
-    obtain ⟨hlo, hhi, hRank, hRest⟩ := hBlock
-    simp only [rankBlock_add sx x hlo hhi, hRank, ih hRest, List.map_cons, List.sum_cons]
-
-private theorem count_of_blocks {x sx n : ℕ} {blocks : List (ℕ × ℕ)}
-    (hx : 1 ≤ x) (hs : sigmaFast x = sx) (h : CertifiedBlocks sx x 1 blocks)
-    (hTotal : (blocks.map Prod.snd).sum = n) :
-    OMA.S_oeis_a247034.count x = n := by
-  rw [← rankFast_eq x hx, rankFast_eq_block x hs, certified_sum h, hTotal]
-
-end A247034
-namespace A247034
-
--- Each row gives a verified witness x; a block records its upper endpoint and count.
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness000 : OMA.S_oeis_a247034.count 1 = 0 := by
-  refine count_of_blocks (sx := 1) (blocks := [])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness001 : OMA.S_oeis_a247034.count 3 = 1 := by
-  refine count_of_blocks (sx := 4) (blocks := [(3, 1)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness002 : OMA.S_oeis_a247034.count 10 = 2 := by
-  refine count_of_blocks (sx := 18) (blocks := [(10, 2)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness003 : OMA.S_oeis_a247034.count 5 = 3 := by
-  refine count_of_blocks (sx := 6) (blocks := [(5, 3)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness004 : OMA.S_oeis_a247034.count 9 = 4 := by
-  refine count_of_blocks (sx := 13) (blocks := [(9, 4)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness005 : OMA.S_oeis_a247034.count 7 = 5 := by
-  refine count_of_blocks (sx := 8) (blocks := [(7, 5)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness006 : OMA.S_oeis_a247034.count 15 = 6 := by
-  refine count_of_blocks (sx := 24) (blocks := [(15, 6)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness007 : OMA.S_oeis_a247034.count 32 = 7 := by
-  refine count_of_blocks (sx := 63) (blocks := [(32, 7)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness008 : OMA.S_oeis_a247034.count 132 = 8 := by
-  refine count_of_blocks (sx := 336) (blocks := [(129, 8), (132, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness009 : OMA.S_oeis_a247034.count 11 = 9 := by
-  refine count_of_blocks (sx := 12) (blocks := [(11, 9)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness010 : OMA.S_oeis_a247034.count 21 = 10 := by
-  refine count_of_blocks (sx := 32) (blocks := [(21, 10)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness011 : OMA.S_oeis_a247034.count 13 = 11 := by
-  refine count_of_blocks (sx := 14) (blocks := [(13, 11)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness012 : OMA.S_oeis_a247034.count 44 = 12 := by
-  refine count_of_blocks (sx := 84) (blocks := [(44, 12)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness013 : OMA.S_oeis_a247034.count 70 = 13 := by
-  refine count_of_blocks (sx := 144) (blocks := [(70, 13)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness014 : OMA.S_oeis_a247034.count 52 = 14 := by
-  refine count_of_blocks (sx := 98) (blocks := [(52, 14)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness015 : OMA.S_oeis_a247034.count 17 = 15 := by
-  refine count_of_blocks (sx := 18) (blocks := [(17, 15)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness016 : OMA.S_oeis_a247034.count 25 = 16 := by
-  refine count_of_blocks (sx := 31) (blocks := [(25, 16)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness017 : OMA.S_oeis_a247034.count 19 = 17 := by
-  refine count_of_blocks (sx := 20) (blocks := [(19, 17)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness018 : OMA.S_oeis_a247034.count 38 = 18 := by
-  refine count_of_blocks (sx := 60) (blocks := [(38, 18)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness019 : OMA.S_oeis_a247034.count 33 = 19 := by
-  refine count_of_blocks (sx := 48) (blocks := [(33, 19)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness020 : OMA.S_oeis_a247034.count 198 = 20 := by
-  refine count_of_blocks (sx := 468) (blocks := [(129, 12), (198, 8)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness021 : OMA.S_oeis_a247034.count 23 = 21 := by
-  refine count_of_blocks (sx := 24) (blocks := [(23, 21)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness022 : OMA.S_oeis_a247034.count 35 = 22 := by
-  refine count_of_blocks (sx := 48) (blocks := [(35, 22)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness023 : OMA.S_oeis_a247034.count 46 = 23 := by
-  refine count_of_blocks (sx := 72) (blocks := [(46, 23)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness024 : OMA.S_oeis_a247034.count 39 = 24 := by
-  refine count_of_blocks (sx := 56) (blocks := [(39, 24)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness025 : OMA.S_oeis_a247034.count 76 = 25 := by
-  refine count_of_blocks (sx := 140) (blocks := [(76, 25)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness026 : OMA.S_oeis_a247034.count 234 = 26 := by
-  refine count_of_blocks (sx := 546) (blocks := [(129, 12), (234, 14)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness027 : OMA.S_oeis_a247034.count 29 = 27 := by
-  refine count_of_blocks (sx := 30) (blocks := [(29, 27)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness028 : OMA.S_oeis_a247034.count 220 = 28 := by
-  refine count_of_blocks (sx := 504) (blocks := [(129, 14), (220, 14)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness029 : OMA.S_oeis_a247034.count 31 = 29 := by
-  refine count_of_blocks (sx := 32) (blocks := [(31, 29)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness030 : OMA.S_oeis_a247034.count 224 = 30 := by
-  refine count_of_blocks (sx := 504) (blocks := [(129, 15), (224, 15)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness031 : OMA.S_oeis_a247034.count 62 = 31 := by
-  refine count_of_blocks (sx := 96) (blocks := [(62, 31)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness032 : OMA.S_oeis_a247034.count 51 = 32 := by
-  refine count_of_blocks (sx := 72) (blocks := [(51, 32)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness033 : OMA.S_oeis_a247034.count 136 = 33 := by
-  refine count_of_blocks (sx := 270) (blocks := [(129, 32), (136, 1)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness034 : OMA.S_oeis_a247034.count 260 = 34 := by
-  refine count_of_blocks (sx := 588) (blocks := [(129, 15), (257, 19), (260, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness035 : OMA.S_oeis_a247034.count 37 = 35 := by
-  refine count_of_blocks (sx := 38) (blocks := [(37, 35)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness036 : OMA.S_oeis_a247034.count 57 = 36 := by
-  refine count_of_blocks (sx := 80) (blocks := [(57, 36)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness037 : OMA.S_oeis_a247034.count 55 = 37 := by
-  refine count_of_blocks (sx := 72) (blocks := [(55, 37)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness038 : OMA.S_oeis_a247034.count 74 = 38 := by
-  refine count_of_blocks (sx := 114) (blocks := [(74, 38)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness039 : OMA.S_oeis_a247034.count 41 = 39 := by
-  refine count_of_blocks (sx := 42) (blocks := [(41, 39)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness040 : OMA.S_oeis_a247034.count 1170 = 40 := by
-  refine count_of_blocks (sx := 3276) (blocks := [(129, 1), (257, 4), (385, 4), (513, 4), (641, 5), (769, 5), (897, 4),
-      (1025, 7), (1153, 6), (1170, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness041 : OMA.S_oeis_a247034.count 43 = 41 := by
-  refine count_of_blocks (sx := 44) (blocks := [(43, 41)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness042 : OMA.S_oeis_a247034.count 196 = 42 := by
-  refine count_of_blocks (sx := 399) (blocks := [(129, 28), (196, 14)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness043 : OMA.S_oeis_a247034.count 82 = 43 := by
-  refine count_of_blocks (sx := 126) (blocks := [(82, 43)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness044 : OMA.S_oeis_a247034.count 69 = 44 := by
-  refine count_of_blocks (sx := 96) (blocks := [(69, 44)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness045 : OMA.S_oeis_a247034.count 47 = 45 := by
-  refine count_of_blocks (sx := 48) (blocks := [(47, 45)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness046 : OMA.S_oeis_a247034.count 10440 = 46 := by
-  refine count_of_blocks (sx := 35100) (blocks := [(129, 0), (257, 0), (385, 0), (513, 0), (641, 0), (769, 0), (897, 1),
-      (1025, 0), (1153, 0), (1281, 1), (1409, 0), (1537, 1), (1665, 0), (1793, 1),
-      (1921, 0), (2049, 0), (2177, 1), (2305, 0), (2433, 0), (2561, 1), (2689, 1),
-      (2817, 0), (2945, 1), (3073, 0), (3201, 0), (3329, 0), (3457, 1), (3585, 0),
-      (3713, 1), (3841, 1), (3969, 1), (4097, 0), (4225, 1), (4353, 1), (4481, 0),
-      (4609, 0), (4737, 2), (4865, 0), (4993, 0), (5121, 1), (5249, 0), (5377, 1),
-      (5505, 2), (5633, 1), (5761, 1), (5889, 1), (6017, 1), (6145, 1), (6273, 1),
-      (6401, 1), (6529, 1), (6657, 1), (6785, 1), (6913, 1), (7041, 0), (7169, 1),
-      (7297, 1), (7425, 0), (7553, 0), (7681, 1), (7809, 0), (7937, 1), (8065, 1),
-      (8193, 0), (8321, 1), (8449, 1), (8577, 0), (8705, 1), (8833, 1), (8961, 0),
-      (9089, 1), (9217, 0), (9345, 1), (9473, 1), (9601, 0), (9729, 1), (9857, 0),
-      (9985, 1), (10113, 1), (10241, 0), (10369, 0), (10440, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness047 : OMA.S_oeis_a247034.count 154 = 47 := by
-  refine count_of_blocks (sx := 288) (blocks := [(129, 39), (154, 8)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness048 : OMA.S_oeis_a247034.count 222 = 48 := by
-  refine count_of_blocks (sx := 456) (blocks := [(129, 27), (222, 21)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness049 : OMA.S_oeis_a247034.count 94 = 49 := by
-  refine count_of_blocks (sx := 144) (blocks := [(94, 49)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness050 : OMA.S_oeis_a247034.count 520 = 50 := by
-  refine count_of_blocks (sx := 1260) (blocks := [(129, 11), (257, 13), (385, 13), (513, 13), (520, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness051 : OMA.S_oeis_a247034.count 53 = 51 := by
-  refine count_of_blocks (sx := 54) (blocks := [(53, 51)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness052 : OMA.S_oeis_a247034.count 744 = 52 := by
-  refine count_of_blocks (sx := 1920) (blocks := [(129, 8), (257, 8), (385, 10), (513, 10), (641, 10), (744, 6)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness053 : OMA.S_oeis_a247034.count 148 = 53 := by
-  refine count_of_blocks (sx := 266) (blocks := [(129, 47), (148, 6)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness054 : OMA.S_oeis_a247034.count 77 = 54 := by
-  refine count_of_blocks (sx := 96) (blocks := [(77, 54)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness055 : OMA.S_oeis_a247034.count 190 = 55 := by
-  refine count_of_blocks (sx := 360) (blocks := [(129, 37), (190, 18)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness056 : OMA.S_oeis_a247034.count 87 = 56 := by
-  refine count_of_blocks (sx := 120) (blocks := [(87, 56)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness057 : OMA.S_oeis_a247034.count 59 = 57 := by
-  refine count_of_blocks (sx := 60) (blocks := [(59, 57)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness058 : OMA.S_oeis_a247034.count 182 = 58 := by
-  refine count_of_blocks (sx := 336) (blocks := [(129, 41), (182, 17)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness059 : OMA.S_oeis_a247034.count 61 = 59 := by
-  refine count_of_blocks (sx := 62) (blocks := [(61, 59)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness060 : OMA.S_oeis_a247034.count 93 = 60 := by
-  refine count_of_blocks (sx := 128) (blocks := [(93, 60)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness061 : OMA.S_oeis_a247034.count 352 = 61 := by
-  refine count_of_blocks (sx := 756) (blocks := [(129, 22), (257, 21), (352, 18)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness062 : OMA.S_oeis_a247034.count 350 = 62 := by
-  refine count_of_blocks (sx := 744) (blocks := [(129, 23), (257, 21), (350, 18)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness063 : OMA.S_oeis_a247034.count 165 = 63 := by
-  refine count_of_blocks (sx := 288) (blocks := [(129, 48), (165, 15)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness064 : OMA.S_oeis_a247034.count 118 = 64 := by
-  refine count_of_blocks (sx := 180) (blocks := [(118, 64)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness065 : OMA.S_oeis_a247034.count 67 = 65 := by
-  refine count_of_blocks (sx := 68) (blocks := [(67, 65)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness066 : OMA.S_oeis_a247034.count 91 = 66 := by
-  refine count_of_blocks (sx := 112) (blocks := [(91, 66)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness067 : OMA.S_oeis_a247034.count 95 = 67 := by
-  refine count_of_blocks (sx := 120) (blocks := [(95, 67)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness068 : OMA.S_oeis_a247034.count 1944 = 68 := by
-  refine count_of_blocks (sx := 5460) (blocks := [(129, 1), (257, 4), (385, 4), (513, 4), (641, 5), (769, 4), (897, 4),
-      (1025, 7), (1153, 6), (1281, 6), (1409, 5), (1537, 4), (1665, 4), (1793, 4),
-      (1921, 6), (1944, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness069 : OMA.S_oeis_a247034.count 71 = 69 := by
-  refine count_of_blocks (sx := 72) (blocks := [(71, 69)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness070 : OMA.S_oeis_a247034.count 188 = 70 := by
-  refine count_of_blocks (sx := 336) (blocks := [(129, 47), (188, 23)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness071 : OMA.S_oeis_a247034.count 73 = 71 := by
-  refine count_of_blocks (sx := 74) (blocks := [(73, 71)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness072 : OMA.S_oeis_a247034.count 1392 = 72 := by
-  refine count_of_blocks (sx := 3720) (blocks := [(129, 3), (257, 7), (385, 6), (513, 7), (641, 8), (769, 5), (897, 6),
-      (1025, 8), (1153, 8), (1281, 7), (1392, 7)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness073 : OMA.S_oeis_a247034.count 111 = 73 := by
-  refine count_of_blocks (sx := 152) (blocks := [(111, 73)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness074 : OMA.S_oeis_a247034.count 616 = 74 := by
-  refine count_of_blocks (sx := 1440) (blocks := [(129, 12), (257, 16), (385, 16), (513, 16), (616, 14)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness075 : OMA.S_oeis_a247034.count 800 = 75 := by
-  refine count_of_blocks (sx := 1953) (blocks := [(129, 11), (257, 13), (385, 12), (513, 13), (641, 12), (769, 12), (800, 2)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness076 : OMA.S_oeis_a247034.count 250 = 76 := by
-  refine count_of_blocks (sx := 468) (blocks := [(129, 39), (250, 37)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness077 : OMA.S_oeis_a247034.count 79 = 77 := by
-  refine count_of_blocks (sx := 80) (blocks := [(79, 77)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness078 : OMA.S_oeis_a247034.count 142 = 78 := by
-  refine count_of_blocks (sx := 216) (blocks := [(129, 71), (142, 7)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness079 : OMA.S_oeis_a247034.count 212 = 79 := by
-  refine count_of_blocks (sx := 378) (blocks := [(129, 47), (212, 32)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness080 : OMA.S_oeis_a247034.count 146 = 80 := by
-  refine count_of_blocks (sx := 222) (blocks := [(129, 71), (146, 9)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness081 : OMA.S_oeis_a247034.count 83 = 81 := by
-  refine count_of_blocks (sx := 84) (blocks := [(83, 81)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness082 : OMA.S_oeis_a247034.count 296 = 82 := by
-  refine count_of_blocks (sx := 570) (blocks := [(129, 36), (257, 36), (296, 10)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness083 : OMA.S_oeis_a247034.count 558 = 83 := by
-  refine count_of_blocks (sx := 1248) (blocks := [(129, 16), (257, 21), (385, 20), (513, 19), (558, 7)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness084 : OMA.S_oeis_a247034.count 1040 = 84 := by
-  refine count_of_blocks (sx := 2604) (blocks := [(129, 9), (257, 10), (385, 12), (513, 11), (641, 11), (769, 10), (897, 10),
-      (1025, 10), (1040, 1)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness085 : OMA.S_oeis_a247034.count 129 = 85 := by
-  refine count_of_blocks (sx := 176) (blocks := [(129, 85)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness086 : OMA.S_oeis_a247034.count 368 = 86 := by
-  refine count_of_blocks (sx := 744) (blocks := [(129, 28), (257, 29), (368, 29)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness087 : OMA.S_oeis_a247034.count 89 = 87 := by
-  refine count_of_blocks (sx := 90) (blocks := [(89, 87)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness088 : OMA.S_oeis_a247034.count 119 = 88 := by
-  refine count_of_blocks (sx := 144) (blocks := [(119, 88)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness089 : OMA.S_oeis_a247034.count 125 = 89 := by
-  refine count_of_blocks (sx := 156) (blocks := [(125, 89)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness090 : OMA.S_oeis_a247034.count 4896 = 90 := by
-  refine count_of_blocks (sx := 14742) (blocks := [(129, 0), (257, 2), (385, 1), (513, 3), (641, 2), (769, 2), (897, 2),
-      (1025, 3), (1153, 1), (1281, 2), (1409, 2), (1537, 2), (1665, 3), (1793, 1),
-      (1921, 5), (2049, 3), (2177, 2), (2305, 2), (2433, 3), (2561, 1), (2689, 2),
-      (2817, 3), (2945, 3), (3073, 3), (3201, 3), (3329, 3), (3457, 2), (3585, 2),
-      (3713, 2), (3841, 4), (3969, 2), (4097, 2), (4225, 2), (4353, 2), (4481, 3),
-      (4609, 3), (4737, 3), (4865, 4), (4896, 0)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness091 : OMA.S_oeis_a247034.count 980 = 91 := by
-  refine count_of_blocks (sx := 2394) (blocks := [(129, 11), (257, 13), (385, 12), (513, 13), (641, 12), (769, 12), (897, 11),
-      (980, 7)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness092 : OMA.S_oeis_a247034.count 244 = 92 := by
-  refine count_of_blocks (sx := 434) (blocks := [(129, 47), (244, 45)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness093 : OMA.S_oeis_a247034.count 121 = 93 := by
-  refine count_of_blocks (sx := 133) (blocks := [(121, 93)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness094 : OMA.S_oeis_a247034.count 171 = 94 := by
-  refine count_of_blocks (sx := 260) (blocks := [(129, 71), (171, 23)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness095 : OMA.S_oeis_a247034.count 97 = 95 := by
-  refine count_of_blocks (sx := 98) (blocks := [(97, 95)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness096 : OMA.S_oeis_a247034.count 728 = 96 := by
-  refine count_of_blocks (sx := 1680) (blocks := [(129, 14), (257, 18), (385, 17), (513, 16), (641, 19), (728, 12)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness097 : OMA.S_oeis_a247034.count 310 = 97 := by
-  refine count_of_blocks (sx := 576) (blocks := [(129, 40), (257, 41), (310, 16)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness098 : OMA.S_oeis_a247034.count 804 = 98 := by
-  refine count_of_blocks (sx := 1904) (blocks := [(129, 12), (257, 14), (385, 16), (513, 16), (641, 18), (769, 18), (804, 4)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness099 : OMA.S_oeis_a247034.count 101 = 99 := by
-  refine count_of_blocks (sx := 102) (blocks := [(101, 99)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-set_option maxRecDepth 12000 in
-set_option maxHeartbeats 2000000 in
-private theorem witness100 : OMA.S_oeis_a247034.count 178 = 100 := by
-  refine count_of_blocks (sx := 270) (blocks := [(129, 71), (178, 29)])
-    (by decide) (by decide +kernel) ?_ (by decide)
-  simp only [CertifiedBlocks] <;> (repeat' apply And.intro) <;> decide +kernel
-
-end A247034
-
-set_option maxRecDepth 10000 in
 theorem OMA.solution : OMA.R_oeis_a247034_R1.H1 := by
   intro n hn
-  interval_cases n
-  · exact ⟨1, by decide, A247034.witness000⟩
-  · exact ⟨3, by decide, A247034.witness001⟩
-  · exact ⟨10, by decide, A247034.witness002⟩
-  · exact ⟨5, by decide, A247034.witness003⟩
-  · exact ⟨9, by decide, A247034.witness004⟩
-  · exact ⟨7, by decide, A247034.witness005⟩
-  · exact ⟨15, by decide, A247034.witness006⟩
-  · exact ⟨32, by decide, A247034.witness007⟩
-  · exact ⟨132, by decide, A247034.witness008⟩
-  · exact ⟨11, by decide, A247034.witness009⟩
-  · exact ⟨21, by decide, A247034.witness010⟩
-  · exact ⟨13, by decide, A247034.witness011⟩
-  · exact ⟨44, by decide, A247034.witness012⟩
-  · exact ⟨70, by decide, A247034.witness013⟩
-  · exact ⟨52, by decide, A247034.witness014⟩
-  · exact ⟨17, by decide, A247034.witness015⟩
-  · exact ⟨25, by decide, A247034.witness016⟩
-  · exact ⟨19, by decide, A247034.witness017⟩
-  · exact ⟨38, by decide, A247034.witness018⟩
-  · exact ⟨33, by decide, A247034.witness019⟩
-  · exact ⟨198, by decide, A247034.witness020⟩
-  · exact ⟨23, by decide, A247034.witness021⟩
-  · exact ⟨35, by decide, A247034.witness022⟩
-  · exact ⟨46, by decide, A247034.witness023⟩
-  · exact ⟨39, by decide, A247034.witness024⟩
-  · exact ⟨76, by decide, A247034.witness025⟩
-  · exact ⟨234, by decide, A247034.witness026⟩
-  · exact ⟨29, by decide, A247034.witness027⟩
-  · exact ⟨220, by decide, A247034.witness028⟩
-  · exact ⟨31, by decide, A247034.witness029⟩
-  · exact ⟨224, by decide, A247034.witness030⟩
-  · exact ⟨62, by decide, A247034.witness031⟩
-  · exact ⟨51, by decide, A247034.witness032⟩
-  · exact ⟨136, by decide, A247034.witness033⟩
-  · exact ⟨260, by decide, A247034.witness034⟩
-  · exact ⟨37, by decide, A247034.witness035⟩
-  · exact ⟨57, by decide, A247034.witness036⟩
-  · exact ⟨55, by decide, A247034.witness037⟩
-  · exact ⟨74, by decide, A247034.witness038⟩
-  · exact ⟨41, by decide, A247034.witness039⟩
-  · exact ⟨1170, by decide, A247034.witness040⟩
-  · exact ⟨43, by decide, A247034.witness041⟩
-  · exact ⟨196, by decide, A247034.witness042⟩
-  · exact ⟨82, by decide, A247034.witness043⟩
-  · exact ⟨69, by decide, A247034.witness044⟩
-  · exact ⟨47, by decide, A247034.witness045⟩
-  · exact ⟨10440, by decide, A247034.witness046⟩
-  · exact ⟨154, by decide, A247034.witness047⟩
-  · exact ⟨222, by decide, A247034.witness048⟩
-  · exact ⟨94, by decide, A247034.witness049⟩
-  · exact ⟨520, by decide, A247034.witness050⟩
-  · exact ⟨53, by decide, A247034.witness051⟩
-  · exact ⟨744, by decide, A247034.witness052⟩
-  · exact ⟨148, by decide, A247034.witness053⟩
-  · exact ⟨77, by decide, A247034.witness054⟩
-  · exact ⟨190, by decide, A247034.witness055⟩
-  · exact ⟨87, by decide, A247034.witness056⟩
-  · exact ⟨59, by decide, A247034.witness057⟩
-  · exact ⟨182, by decide, A247034.witness058⟩
-  · exact ⟨61, by decide, A247034.witness059⟩
-  · exact ⟨93, by decide, A247034.witness060⟩
-  · exact ⟨352, by decide, A247034.witness061⟩
-  · exact ⟨350, by decide, A247034.witness062⟩
-  · exact ⟨165, by decide, A247034.witness063⟩
-  · exact ⟨118, by decide, A247034.witness064⟩
-  · exact ⟨67, by decide, A247034.witness065⟩
-  · exact ⟨91, by decide, A247034.witness066⟩
-  · exact ⟨95, by decide, A247034.witness067⟩
-  · exact ⟨1944, by decide, A247034.witness068⟩
-  · exact ⟨71, by decide, A247034.witness069⟩
-  · exact ⟨188, by decide, A247034.witness070⟩
-  · exact ⟨73, by decide, A247034.witness071⟩
-  · exact ⟨1392, by decide, A247034.witness072⟩
-  · exact ⟨111, by decide, A247034.witness073⟩
-  · exact ⟨616, by decide, A247034.witness074⟩
-  · exact ⟨800, by decide, A247034.witness075⟩
-  · exact ⟨250, by decide, A247034.witness076⟩
-  · exact ⟨79, by decide, A247034.witness077⟩
-  · exact ⟨142, by decide, A247034.witness078⟩
-  · exact ⟨212, by decide, A247034.witness079⟩
-  · exact ⟨146, by decide, A247034.witness080⟩
-  · exact ⟨83, by decide, A247034.witness081⟩
-  · exact ⟨296, by decide, A247034.witness082⟩
-  · exact ⟨558, by decide, A247034.witness083⟩
-  · exact ⟨1040, by decide, A247034.witness084⟩
-  · exact ⟨129, by decide, A247034.witness085⟩
-  · exact ⟨368, by decide, A247034.witness086⟩
-  · exact ⟨89, by decide, A247034.witness087⟩
-  · exact ⟨119, by decide, A247034.witness088⟩
-  · exact ⟨125, by decide, A247034.witness089⟩
-  · exact ⟨4896, by decide, A247034.witness090⟩
-  · exact ⟨980, by decide, A247034.witness091⟩
-  · exact ⟨244, by decide, A247034.witness092⟩
-  · exact ⟨121, by decide, A247034.witness093⟩
-  · exact ⟨171, by decide, A247034.witness094⟩
-  · exact ⟨97, by decide, A247034.witness095⟩
-  · exact ⟨728, by decide, A247034.witness096⟩
-  · exact ⟨310, by decide, A247034.witness097⟩
-  · exact ⟨804, by decide, A247034.witness098⟩
-  · exact ⟨101, by decide, A247034.witness099⟩
-  · exact ⟨178, by decide, A247034.witness100⟩
+  obtain ⟨p, hp, hpeq⟩ := A247034H1.wsDesc_covers n (Nat.lt_succ_of_le hn)
+  have hchk : A247034H1.checkDesc A247034H1.wsDesc (A247034H1.sigList 10440) = true := by
+    rw [← A247034H1.buildSig_eq 10440 le_rfl]
+    exact A247034H1.wsDesc_ok
+  have ⟨h1, h2⟩ := A247034H1.checkDesc_sound 10440 A247034H1.wsDesc hchk p hp
+  exact ⟨p.1, h1, h2.trans hpeq⟩

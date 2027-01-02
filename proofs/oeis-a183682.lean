@@ -26,25 +26,10 @@ theorem valid_cons {n : ℕ} (g : Grid (n + 1)) :
   rw [Fin.forall_fin_succ]
   apply and_congr
   · rfl
-  · apply forall_congr'
-    intro i
-    simp only [Fin.tail]
-    rw [← Fin.succ_castSucc]
+  · rfl
 
 /-- Valid arrays of n+1 rows with first row r. -/
 def h (n : ℕ) (r : Row) : ℕ := (univ.filter (fun g : Grid n => IsValid g ∧ g 0 = r)).card
-
-theorem h_zero (r : Row) : h 0 r = 1 := by
-  rw [h, card_eq_one]
-  refine ⟨fun _ => r, ?_⟩
-  ext g
-  simp only [mem_filter, mem_univ, true_and, mem_singleton]
-  constructor
-  · rintro ⟨_, h0⟩
-    funext i
-    rw [Fin.fin_one_eq_zero i, h0]
-  · rintro rfl
-    exact ⟨fun i => i.elim0, rfl⟩
 
 theorem h_succ (n : ℕ) (r : Row) : h (n + 1) r = ∑ s : Row, c r s * h n s := by
   have e1 : h (n + 1) r =
@@ -81,14 +66,8 @@ theorem h_succ (n : ℕ) (r : Row) : h (n + 1) r = ∑ s : Row, c r s * h n s :=
     constructor
     · rintro ⟨⟨_, hv⟩, h0⟩
       exact ⟨hv, h0⟩
-    · rintro ⟨hv, h0⟩
-      exact ⟨⟨h0 ▸ hc, hv⟩, h0⟩
-  · rw [zero_mul, card_eq_zero]
-    ext t
-    simp only [mem_filter, mem_univ, true_and, notMem_empty, iff_false,
-      not_and]
-    intro hct h0
-    exact hc (h0 ▸ hct.1)
+    · grind
+  · aesop
 
 theorem a_succ (n : ℕ) : a (n + 1) = ((∑ r : Row, h (n + 1) r : ℕ) : ℤ) := by
   show ((univ.filter (fun g : Grid (n + 1) => IsValid g)).card : ℤ) = _
@@ -106,10 +85,6 @@ def d (t : Row) : ℕ := ∑ r : Row, c r t
 def e (t : Row) : ℕ := ∑ r : Row, ∑ s : Row, c r s * c s t
 
 theorem weights : ∀ t : Row, (∃ s, Ok t s) → e t = d t + 4 := by decide
-
-theorem a1v : ∑ r : Row, ∑ s : Row, c r s = 12 := by decide
-
-theorem a2v : ∑ r : Row, ∑ s : Row, c r s * ∑ t : Row, c s t = 32 := by decide
 
 theorem sum_one (H : Row → ℕ) : ∑ r : Row, ∑ s : Row, c r s * H s = ∑ s : Row, d s * H s := by
   rw [sum_comm]
@@ -155,17 +130,9 @@ theorem rec (k : ℕ) : a (k + 3) = a (k + 2) + 4 * a (k + 1) := by
   push_cast
   ring
 
-theorem a1 : a 1 = 12 := by
-  rw [a_succ]
-  simp_rw [h_succ 0, h_zero, mul_one]
-  rw [a1v]
-  rfl
+theorem a1 : a 1 = 12 := by rfl
 
-theorem a2 : a 2 = 32 := by
-  rw [a_succ]
-  simp_rw [h_succ 1, h_succ 0, h_zero, mul_one]
-  rw [a2v]
-  rfl
+theorem a2 : a 2 = 32 := by rfl
 
 end OMA.A183682Proof
 
@@ -183,20 +150,16 @@ theorem sq17 : sqrt 17 ^ 2 = 17 := sq_sqrt (by norm_num)
 theorem s17_ne : sqrt 17 ≠ 0 := by positivity
 
 theorem psi_rec (n : ℕ) : psi (n + 2) = psi (n + 1) + 4 * psi n := by
-  have hb : ((1 - sqrt 17) / 2) ^ 2 = (1 - sqrt 17) / 2 + 4 := by
-    linear_combination (1 / 4 : ℝ) * sq17
-  have ha : ((1 + sqrt 17) / 2) ^ 2 = (1 + sqrt 17) / 2 + 4 := by
-    linear_combination (1 / 4 : ℝ) * sq17
+  have hb : ((1 - sqrt 17) / 2) ^ 2 = (1 - sqrt 17) / 2 + 4 := by grind
+  have ha : ((1 + sqrt 17) / 2) ^ 2 = (1 + sqrt 17) / 2 + 4 := by grind
   simp only [psi, pow_succ]
-  linear_combination
-    ((1 - sqrt 17) / 2) ^ n * ((-19 + 5 * sqrt 17) / (2 * sqrt 17)) * hb +
-    ((1 + sqrt 17) / 2) ^ n * ((19 + 5 * sqrt 17) / (2 * sqrt 17)) * ha
+  grind
 
 theorem psi1 : psi 1 = 12 := by
   have h := s17_ne
   simp only [psi, pow_one]
   field_simp
-  linear_combination (-24 : ℝ) * sq17 + 24 * sq17 + 0 * sq17
+  grind
 
 theorem psi2 : psi 2 = 32 := by
   have h := s17_ne
@@ -237,30 +200,12 @@ open OMA.S_oeis_a183682 OMA.A183682Proof PowerSeries
 theorem OMA.solution : type_of% @OMA.S_oeis_a183682.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro n hn
-    obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
-    rw [show k + 3 - 1 = k + 2 by omega, show k + 3 - 2 = k + 1 by omega]
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
     exact rec k
-  · ext k
-    have e1 : ∀ A : PowerSeries ℤ, A * (1 - X - 4 * X ^ 2) =
-        A - C (1 : ℤ) * (A * X ^ 1) - C (4 : ℤ) * (A * X ^ 2) := by
-      intro A
-      rw [map_one, show (C (4 : ℤ) : PowerSeries ℤ) = 4 from map_ofNat C 4]
-      ring
-    have e2 : (4 * X * (3 + 5 * X) : PowerSeries ℤ) =
-        C (12 : ℤ) * X ^ 1 + C (20 : ℤ) * X ^ 2 := by
-      rw [show (C (12 : ℤ) : PowerSeries ℤ) = 12 from map_ofNat C 12,
-        show (C (20 : ℤ) : PowerSeries ℤ) = 20 from map_ofNat C 20]
-      ring
-    rw [e1, e2]
-    simp only [map_add, map_sub, coeff_mul_X_pow', coeff_C_mul, coeff_C, coeff_mk]
-    rcases (show k ≤ 2 ∨ 3 ≤ k by omega) with hk | hk
-    · have v0 : a 0 = 0 := rfl
-      interval_cases k <;> simp [v0, a1, a2]
-    · obtain ⟨j, rfl⟩ : ∃ j, k = j + 3 := ⟨k - 3, by omega⟩
-      simp only [show j + 3 - 1 = j + 2 by omega, show j + 3 - 2 = j + 1 by omega,
-        if_pos (show 1 ≤ j + 3 by omega), if_pos (show 2 ≤ j + 3 by omega),
-        if_neg (show j + 2 ≠ 0 by omega), if_neg (show j + 1 ≠ 0 by omega), rec j]
-      ring
+  · have v0 : a 0 = 0 := rfl
+    ext (_ | _ | _ | k) <;>
+      simp [mul_sub, mul_add, add_mul, ← mul_assoc, pow_succ, coeff_succ_mul_X, coeff_X,
+        coeff_mul_C, ← map_ofNat C, -eq_intCast, v0, a1, a2, rec] <;> ring
   · intro n hn
     obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
     rw [(closed_psi k).1, psi_eq]

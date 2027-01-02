@@ -1,643 +1,237 @@
 import OMAStatements.S_mo_388691
+import Mathlib
+-- Credit: @pankajarm
 
+namespace OMA.P388691
 open OMA.S_mo_388691
 
-namespace OMA.P_mo_388691
-
-/-! ### Part 1: Basic Lemmas & Morita Equivalence from a Morita Idempotent -/
-
-private theorem poActHom_ext {S : Pomonoid} {X Y : PoAct S} {f g : PoActHom X Y}
+theorem hom_ext {S : Pomonoid} {X Y : PoAct S} {f g : PoActHom X Y}
     (h : ∀ x, f.toFun x = g.toFun x) : f = g := by
-  cases f; cases g; congr; funext x; exact h x
+  cases f; cases g; congr; exact funext h
 
-private def poActIsoTrans {S : Pomonoid} {X Y Z : PoAct S}
-    (e1 : PoActIso X Y) (e2 : PoActIso Y Z) : PoActIso X Z where
-  hom := poActComp e2.hom e1.hom
-  inv := poActComp e1.inv e2.inv
-  inv_hom := poActHom_ext fun x => by
-    change e1.inv.toFun (e2.inv.toFun (e2.hom.toFun (e1.hom.toFun x))) = x
-    have h2 := congrArg (fun φ : PoActHom Y Y => φ.toFun (e1.hom.toFun x)) e2.inv_hom
-    have h1 := congrArg (fun φ : PoActHom X X => φ.toFun x) e1.inv_hom
-    exact (congrArg e1.inv.toFun h2).trans h1
-  hom_inv := poActHom_ext fun z => by
-    change e2.hom.toFun (e1.hom.toFun (e1.inv.toFun (e2.inv.toFun z))) = z
-    have h1 := congrArg (fun φ : PoActHom Y Y => φ.toFun (e2.inv.toFun z)) e1.hom_inv
-    have h2 := congrArg (fun φ : PoActHom Z Z => φ.toFun z) e2.hom_inv
-    exact (congrArg e2.hom.toFun h1).trans h2
+theorem appEq {S : Pomonoid} {X Y : PoAct S} {f g : PoActHom X Y} (h : f = g) (x) :
+    f.toFun x = g.toFun x := h ▸ rfl
 
-private def poActFunctorMapIso {S T : Pomonoid} (F : PoActFunctor S T)
-    {X Y : PoAct S} (e : PoActIso X Y) : PoActIso (F.obj X) (F.obj Y) where
-  hom := F.map e.hom
-  inv := F.map e.inv
-  inv_hom := by rw [← F.map_comp, e.inv_hom, F.map_id]
-  hom_inv := by rw [← F.map_comp, e.hom_inv, F.map_id]
+theorem inj {S : Pomonoid} {X Y : PoAct S} (i : PoActIso X Y) : Function.Injective i.hom.toFun :=
+  Function.LeftInverse.injective (g := i.inv.toFun) (appEq i.inv_hom)
 
-private def cornerElem (S : Pomonoid) (m : MoritaIdempotent S) (s : S.Carrier) :
-    (cornerPomonoid S m.e m.idem).Carrier :=
-  ⟨S.mul (S.mul m.e s) m.e,
-    by rw [← S.mul_assoc, ← S.mul_assoc, m.idem],
-    by rw [S.mul_assoc, m.idem]⟩
+structure MData (S T : Pomonoid) extends MoritaIdempotent S where
+  φ : T.Carrier → S.Carrier
+  ψ : S.Carrier → T.Carrier
+  φ_one : φ T.one = e
+  φ_mul : ∀ a b, φ (T.mul a b) = S.mul (φ a) (φ b)
+  φ_le : ∀ {a b}, T.le a b → S.le (φ a) (φ b)
+  ψ_le : ∀ {a b}, S.le a b → T.le (ψ a) (ψ b)
+  φψ : ∀ s, φ (ψ s) = S.mul (S.mul e s) e
+  ψφ : ∀ t, ψ (φ t) = t
 
-private def conjElem (S : Pomonoid) (m : MoritaIdempotent S) (s : S.Carrier) :
-    (cornerPomonoid S m.e m.idem).Carrier :=
-  cornerElem S m (S.mul (S.mul m.v s) m.u)
+variable {S T : Pomonoid} (D : MData S T)
 
-private theorem conjElem_mul (S : Pomonoid) (m : MoritaIdempotent S) (s1 s2 : S.Carrier) :
-    (cornerPomonoid S m.e m.idem).mul (conjElem S m s1) (conjElem S m s2) =
-    conjElem S m (S.mul s1 s2) := by
-  apply Subtype.ext
-  change S.mul (S.mul (S.mul m.e (S.mul (S.mul m.v s1) m.u)) m.e)
-               (S.mul (S.mul m.e (S.mul (S.mul m.v s2) m.u)) m.e) =
-         S.mul (S.mul m.e (S.mul (S.mul m.v (S.mul s1 s2)) m.u)) m.e
-  simp only [S.mul_assoc]
-  rw [← S.mul_assoc m.e m.e, m.idem]
-  have hmid : S.mul m.u (S.mul m.e (S.mul m.v (S.mul s2 (S.mul m.u m.e)))) =
-              S.mul s2 (S.mul m.u m.e) := by
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-  rw [hmid]
+theorem idem' (x) : S.mul D.e (S.mul D.e x) = S.mul D.e x := by
+  rw [← S.mul_assoc, D.idem]
 
-private def moritaFObj (S : Pomonoid) (m : MoritaIdempotent S) (X : PoAct S) :
-    PoAct (cornerPomonoid S m.e m.idem) where
-  Carrier := { x : X.Carrier // X.act x m.e = x }
-  le := fun a b => X.le a.1 b.1
-  act := fun a t => ⟨X.act a.1 t.1, by rw [X.act_mul, t.2.2]⟩
-  le_refl := fun a => X.le_refl a.1
-  le_trans := fun h1 h2 => X.le_trans h1 h2
-  le_antisymm := fun h1 h2 => Subtype.ext (X.le_antisymm h1 h2)
-  act_one := fun a => Subtype.ext a.2
-  act_mul := fun a t1 t2 => Subtype.ext (X.act_mul a.1 t1.1 t2.1)
-  act_le := fun h1 h2 => X.act_le h1 h2
+theorem full' (x) : S.mul D.u (S.mul D.e (S.mul D.v x)) = x := by
+  rw [← S.mul_assoc, ← S.mul_assoc, D.full, S.one_mul]
 
-private def moritaF (S : Pomonoid) (m : MoritaIdempotent S) :
-    PoActFunctor S (cornerPomonoid S m.e m.idem) where
-  obj := moritaFObj S m
-  map := fun f =>
-    { toFun := fun a => ⟨f.toFun a.1, by rw [← f.map_act, a.2]⟩
-      map_le := fun h => f.map_le h
-      map_act := fun a t => Subtype.ext (f.map_act a.1 t.1) }
-  map_id := fun _ => poActHom_ext fun _ => Subtype.ext rfl
-  map_comp := fun _ _ => poActHom_ext fun _ => Subtype.ext rfl
+theorem full'' : S.mul D.u (S.mul D.e D.v) = S.one := (S.mul_assoc _ _ _).symm.trans D.full
 
-private def moritaGObj (S : Pomonoid) (m : MoritaIdempotent S)
-    (Y : PoAct (cornerPomonoid S m.e m.idem)) : PoAct S where
-  Carrier := { y : Y.Carrier // Y.act y (conjElem S m S.one) = y }
-  le := fun a b => Y.le a.1 b.1
-  act := fun a s =>
-    ⟨Y.act a.1 (conjElem S m s), by
-      rw [Y.act_mul, conjElem_mul, S.mul_one]⟩
-  le_refl := fun a => Y.le_refl a.1
-  le_trans := fun h1 h2 => Y.le_trans h1 h2
-  le_antisymm := fun h1 h2 => Subtype.ext (Y.le_antisymm h1 h2)
-  act_one := fun a => Subtype.ext a.2
-  act_mul := fun a s1 s2 => Subtype.ext (by
-    change Y.act (Y.act a.1 (conjElem S m s1)) (conjElem S m s2) =
-           Y.act a.1 (conjElem S m (S.mul s1 s2))
-    rw [Y.act_mul, conjElem_mul])
-  act_le := fun h1 h2 =>
-    Y.act_le h1 (S.mul_le_mul (S.mul_le_mul (S.le_refl m.e)
-      (S.mul_le_mul (S.mul_le_mul (S.le_refl m.v) h2) (S.le_refl m.u))) (S.le_refl m.e))
+theorem φeq (t) : D.φ t = S.mul (S.mul D.e (D.φ t)) D.e := by
+  rw [← D.φψ, D.ψφ]
 
-private def moritaG (S : Pomonoid) (m : MoritaIdempotent S) :
-    PoActFunctor (cornerPomonoid S m.e m.idem) S where
-  obj := moritaGObj S m
-  map := fun g =>
-    { toFun := fun a => ⟨g.toFun a.1, by rw [← g.map_act, a.2]⟩
-      map_le := fun h => g.map_le h
-      map_act := fun a s => Subtype.ext (g.map_act a.1 (conjElem S m s)) }
-  map_id := fun _ => poActHom_ext fun _ => Subtype.ext rfl
-  map_comp := fun _ _ => poActHom_ext fun _ => Subtype.ext rfl
+theorem φe (t) : S.mul (D.φ t) D.e = D.φ t := by
+  rw [φeq D t, S.mul_assoc _ D.e, D.idem]
 
-private theorem moritaEquivOfIdem (S : Pomonoid) (m : MoritaIdempotent S) :
-    Nonempty (PoActEquiv S (cornerPomonoid S m.e m.idem)) := by
-  let T := cornerPomonoid S m.e m.idem
-  let eu : T.Carrier := cornerElem S m m.u
-  let ev : T.Carrier := cornerElem S m m.v
-  have heu_f : T.mul eu (conjElem S m S.one) = eu := by
-    apply Subtype.ext
-    change S.mul (S.mul (S.mul m.e m.u) m.e) (S.mul (S.mul m.e (S.mul (S.mul m.v S.one) m.u)) m.e) =
-           S.mul (S.mul m.e m.u) m.e
-    rw [S.mul_one]
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-  have heu_e : T.mul eu (conjElem S m m.e) = eu := by
-    apply Subtype.ext
-    change S.mul (S.mul (S.mul m.e m.u) m.e) (S.mul (S.mul m.e (S.mul (S.mul m.v m.e) m.u)) m.e) =
-           S.mul (S.mul m.e m.u) m.e
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-  have heu_ev : T.mul eu ev = T.one := by
-    apply Subtype.ext
-    change S.mul (S.mul (S.mul m.e m.u) m.e) (S.mul (S.mul m.e m.v) m.e) = m.e
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-    exact m.idem
-  have hev_eu : T.mul ev eu = conjElem S m m.e := by
-    apply Subtype.ext
-    change S.mul (S.mul (S.mul m.e m.v) m.e) (S.mul (S.mul m.e m.u) m.e) =
-           S.mul (S.mul m.e (S.mul (S.mul m.v m.e) m.u)) m.e
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-  have hev_conj : ∀ t : T.Carrier, T.mul (conjElem S m t.1) ev = T.mul ev t := by
-    intro t
-    apply Subtype.ext
-    change S.mul (S.mul (S.mul m.e (S.mul (S.mul m.v t.1) m.u)) m.e) (S.mul (S.mul m.e m.v) m.e) =
-           S.mul (S.mul (S.mul m.e m.v) m.e) t.1
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-    rw [t.2.1, t.2.2]
-  have hue_conj : ∀ s : S.Carrier,
-      S.mul (S.mul m.u m.e) (conjElem S m s).1 = S.mul s (S.mul m.u m.e) := by
-    intro s
-    change S.mul (S.mul m.u m.e) (S.mul (S.mul m.e (S.mul (S.mul m.v s) m.u)) m.e) =
-           S.mul s (S.mul m.u m.e)
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.e m.e, m.idem]
-    rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-  have hconj_v : ∀ s : S.Carrier,
-      S.mul (conjElem S m s).1 m.v = S.mul (S.mul m.e m.v) s := by
-    intro s
-    change S.mul (S.mul (S.mul m.e (S.mul (S.mul m.v s) m.u)) m.e) m.v =
-           S.mul (S.mul m.e m.v) s
-    simp only [S.mul_assoc]
-    rw [← S.mul_assoc m.u m.e, m.full, S.mul_one]
-  refine Nonempty.intro
-    { toFun := moritaF S m
-      invFun := moritaG S m
-      unit := fun X =>
-        { hom :=
-            { toFun := fun x =>
-                ⟨⟨X.act x (S.mul m.u m.e), by rw [X.act_mul, S.mul_assoc, m.idem]⟩,
-                 Subtype.ext (by
-                   change X.act (X.act x (S.mul m.u m.e)) (conjElem S m S.one).1 =
-                          X.act x (S.mul m.u m.e)
-                   rw [X.act_mul, hue_conj S.one, S.one_mul])⟩
-              map_le := fun h => X.act_le h (S.le_refl _)
-              map_act := fun x s => Subtype.ext (Subtype.ext (by
-                change X.act (X.act x s) (S.mul m.u m.e) =
-                       X.act (X.act x (S.mul m.u m.e)) (conjElem S m s).1
-                rw [X.act_mul, X.act_mul, hue_conj s])) }
-          inv :=
-            { toFun := fun z => X.act z.1.1 m.v
-              map_le := fun h => X.act_le h (S.le_refl _)
-              map_act := fun z s => by
-                change X.act (X.act z.1.1 (conjElem S m s).1) m.v = X.act (X.act z.1.1 m.v) s
-                rw [X.act_mul, hconj_v s, ← X.act_mul, ← X.act_mul, z.1.2] }
-          inv_hom := poActHom_ext fun x => by
-            change X.act (X.act x (S.mul m.u m.e)) m.v = x
-            rw [X.act_mul, m.full, X.act_one]
-          hom_inv := poActHom_ext fun z => Subtype.ext (Subtype.ext (by
-            change X.act (X.act z.1.1 m.v) (S.mul m.u m.e) = z.1.1
-            have hz := congrArg Subtype.val z.2
-            change X.act z.1.1 (conjElem S m S.one).1 = z.1.1 at hz
-            rw [← hz, X.act_mul, X.act_mul]
-            congr 1
-            change S.mul (S.mul (S.mul m.e (S.mul (S.mul m.v S.one) m.u)) m.e)
-                         (S.mul m.v (S.mul m.u m.e)) =
-                   S.mul (S.mul m.e (S.mul (S.mul m.v S.one) m.u)) m.e
-            rw [S.mul_one]
-            simp only [S.mul_assoc]
-            rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul])) }
-      unit_nat := fun {X Y} f => poActHom_ext fun x => Subtype.ext (Subtype.ext (by
-        exact (f.map_act x (S.mul m.u m.e)).symm))
-      counit := fun Y =>
-        { hom :=
-            { toFun := fun z => Y.act z.1.1 ev
-              map_le := fun h => Y.act_le h (T.le_refl _)
-              map_act := fun z t => by
-                change Y.act (Y.act z.1.1 (conjElem S m t.1)) ev = Y.act (Y.act z.1.1 ev) t
-                rw [Y.act_mul, Y.act_mul, hev_conj t] }
-          inv :=
-            { toFun := fun y =>
-                ⟨⟨Y.act y eu, by rw [Y.act_mul, heu_f]⟩,
-                 Subtype.ext (by
-                   change Y.act (Y.act y eu) (conjElem S m m.e) = Y.act y eu
-                   rw [Y.act_mul, heu_e])⟩
-              map_le := fun h => Y.act_le h (T.le_refl _)
-              map_act := fun y t => Subtype.ext (Subtype.ext (by
-                change Y.act (Y.act y t) eu = Y.act (Y.act y eu) (conjElem S m t.1)
-                rw [Y.act_mul, Y.act_mul]
-                congr 1
-                apply Subtype.ext
-                change S.mul t.1 (S.mul (S.mul m.e m.u) m.e) =
-                       S.mul (S.mul (S.mul m.e m.u) m.e)
-                             (S.mul (S.mul m.e (S.mul (S.mul m.v t.1) m.u)) m.e)
-                simp only [S.mul_assoc]
-                rw [← S.mul_assoc m.e m.e, m.idem]
-                rw [← S.mul_assoc m.u m.e, ← S.mul_assoc (S.mul m.u m.e) m.v, m.full, S.one_mul]
-                rw [← S.mul_assoc m.e t.1, t.2.1, ← S.mul_assoc t.1 m.e, t.2.2])) }
-          inv_hom := poActHom_ext fun z => Subtype.ext (Subtype.ext (by
-            change Y.act (Y.act z.1.1 ev) eu = z.1.1
-            rw [Y.act_mul, hev_eu]
-            exact congrArg Subtype.val z.2))
-          hom_inv := poActHom_ext fun y => by
-            change Y.act (Y.act y eu) ev = y
-            rw [Y.act_mul, heu_ev, Y.act_one] }
-      counit_nat := fun {Y Z} g => poActHom_ext fun z => by
-        exact (g.map_act z.1.1 ev).symm }
+theorem eφ (t) : S.mul D.e (D.φ t) = D.φ t := by
+  rw [φeq D t, S.mul_assoc, idem']
 
-/-! ### Part 2: Transport along Pomonoid Isomorphisms & Surjective Morita Contexts -/
+theorem φe' (t x) : S.mul (D.φ t) (S.mul D.e x) = S.mul (D.φ t) x := by
+  rw [← S.mul_assoc, φe]
 
-private def poActRestrict {S T : Pomonoid} (φ : PomonoidHom S T) : PoActFunctor T S where
-  obj := fun Y =>
-    { Carrier := Y.Carrier
-      le := Y.le
-      act := fun y s => Y.act y (φ.toFun s)
-      le_refl := Y.le_refl
-      le_trans := Y.le_trans
-      le_antisymm := Y.le_antisymm
-      act_one := fun y => by rw [φ.map_one, Y.act_one]
-      act_mul := fun y s1 s2 => by rw [φ.map_mul, Y.act_mul]
-      act_le := fun h1 h2 => Y.act_le h1 (φ.map_le h2) }
-  map := fun g =>
-    { toFun := g.toFun
-      map_le := g.map_le
-      map_act := fun y s => g.map_act y (φ.toFun s) }
-  map_id := fun _ => poActHom_ext fun _ => rfl
-  map_comp := fun _ _ => poActHom_ext fun _ => rfl
+theorem eφ' (t x) : S.mul D.e (S.mul (D.φ t) x) = S.mul (D.φ t) x := by
+  rw [← S.mul_assoc, eφ]
 
-private def poActEquivOfIso {S T : Pomonoid} (φ : PomonoidIso S T) : PoActEquiv S T where
-  toFun := poActRestrict φ.invHom
-  invFun := poActRestrict φ.toHom
-  unit := fun X =>
-    { hom :=
-        { toFun := fun x => x
-          map_le := fun h => h
-          map_act := fun x s => by
-            change X.act x s = X.act x (φ.invHom.toFun (φ.toHom.toFun s))
-            rw [φ.left_inv] }
-      inv :=
-        { toFun := fun x => x
-          map_le := fun h => h
-          map_act := fun x s => by
-            change X.act x (φ.invHom.toFun (φ.toHom.toFun s)) = X.act x s
-            rw [φ.left_inv] }
-      inv_hom := poActHom_ext fun _ => rfl
-      hom_inv := poActHom_ext fun _ => rfl }
-  unit_nat := fun _ => poActHom_ext fun _ => rfl
-  counit := fun Y =>
-    { hom :=
-        { toFun := fun y => y
-          map_le := fun h => h
-          map_act := fun y t => by
-            change Y.act y (φ.toHom.toFun (φ.invHom.toFun t)) = Y.act y t
-            rw [φ.right_inv] }
-      inv :=
-        { toFun := fun y => y
-          map_le := fun h => h
-          map_act := fun y t => by
-            change Y.act y t = Y.act y (φ.toHom.toFun (φ.invHom.toFun t))
-            rw [φ.right_inv] }
-      inv_hom := poActHom_ext fun _ => rfl
-      hom_inv := poActHom_ext fun _ => rfl }
-  counit_nat := fun _ => poActHom_ext fun _ => rfl
+theorem ψeq {a t} (h : S.mul (S.mul D.e a) D.e = D.φ t) : D.ψ a = t :=
+  Function.LeftInverse.injective D.ψφ ((D.φψ a).trans h)
 
-private def poActEquivTrans {S T U : Pomonoid}
-    (E1 : PoActEquiv S T) (E2 : PoActEquiv T U) : PoActEquiv S U where
-  toFun :=
-    { obj := fun X => E2.toFun.obj (E1.toFun.obj X)
-      map := fun f => E2.toFun.map (E1.toFun.map f)
-      map_id := fun X => by rw [E1.toFun.map_id, E2.toFun.map_id]
-      map_comp := fun g f => by rw [E1.toFun.map_comp, E2.toFun.map_comp] }
-  invFun :=
-    { obj := fun Z => E1.invFun.obj (E2.invFun.obj Z)
-      map := fun h => E1.invFun.map (E2.invFun.map h)
-      map_id := fun Z => by rw [E2.invFun.map_id, E1.invFun.map_id]
-      map_comp := fun g f => by rw [E2.invFun.map_comp, E1.invFun.map_comp] }
-  unit := fun X =>
-    poActIsoTrans (E1.unit X) (poActFunctorMapIso E1.invFun (E2.unit (E1.toFun.obj X)))
-  unit_nat := fun {X Y} f => by
-    change poActComp (poActComp (E1.invFun.map (E2.unit (E1.toFun.obj Y)).hom) (E1.unit Y).hom) f =
-           poActComp (E1.invFun.map (E2.invFun.map (E2.toFun.map (E1.toFun.map f))))
-             (poActComp (E1.invFun.map (E2.unit (E1.toFun.obj X)).hom) (E1.unit X).hom)
-    have hassoc : ∀ {A B C D : PoAct S} (h3 : PoActHom C D) (h2 : PoActHom B C) (h1 : PoActHom A B),
-        poActComp (poActComp h3 h2) h1 = poActComp h3 (poActComp h2 h1) :=
-      fun _ _ _ => poActHom_ext fun _ => rfl
-    rw [hassoc, E1.unit_nat f, ← hassoc, ← E1.invFun.map_comp, E2.unit_nat (E1.toFun.map f),
-        E1.invFun.map_comp, hassoc]
-  counit := fun Z =>
-    poActIsoTrans (poActFunctorMapIso E2.toFun (E1.counit (E2.invFun.obj Z))) (E2.counit Z)
-  counit_nat := fun {Z1 Z2} g => by
-    change poActComp (poActComp (E2.counit Z2).hom (E2.toFun.map (E1.counit (E2.invFun.obj Z2)).hom))
-             (E2.toFun.map (E1.toFun.map (E1.invFun.map (E2.invFun.map g)))) =
-           poActComp g (poActComp (E2.counit Z1).hom (E2.toFun.map (E1.counit (E2.invFun.obj Z1)).hom))
-    have hassoc : ∀ {A B C D : PoAct U} (h3 : PoActHom C D) (h2 : PoActHom B C) (h1 : PoActHom A B),
-        poActComp (poActComp h3 h2) h1 = poActComp h3 (poActComp h2 h1) :=
-      fun _ _ _ => poActHom_ext fun _ => rfl
-    rw [hassoc, ← E2.toFun.map_comp, E1.counit_nat (E2.invFun.map g),
-        E2.toFun.map_comp, ← hassoc, E2.counit_nat g, hassoc]
+theorem ψ_e : D.ψ D.e = T.one := ψeq D (by simp only [D.φ_one, D.idem])
 
-private theorem moritaOfContext (S T : Pomonoid) (hC : Nonempty (SurjectiveMoritaContext S T)) :
-    ∃ m : MoritaIdempotent S,
-      Nonempty (PomonoidIso T (cornerPomonoid S m.e m.idem)) ∧
-      Nonempty (PoActEquiv S T) := by
-  refine hC.elim fun C => ?_
-  let e : S.Carrier := C.mu C.q0 C.p0
-  have hidem : S.mul e e = e := by
-    change S.mul (C.mu C.q0 C.p0) (C.mu C.q0 C.p0) = C.mu C.q0 C.p0
-    rw [← C.mu_lAct, C.assoc_Q, C.tau_surj, C.rActQ_one]
-  let m : MoritaIdempotent S :=
-    { e := e
-      u := C.mu C.q1 C.p0
-      v := C.mu C.q0 C.p1
-      idem := hidem
-      full := by
-        change S.mul (S.mul (C.mu C.q1 C.p0) (C.mu C.q0 C.p0)) (C.mu C.q0 C.p1) = S.one
-        have h1 : S.mul (C.mu C.q1 C.p0) (C.mu C.q0 C.p0) = C.mu C.q1 C.p0 := by
-          rw [← C.mu_lAct, C.assoc_Q, C.tau_surj, C.rActQ_one]
-        rw [h1, ← C.mu_lAct, C.assoc_Q, C.tau_surj, C.rActQ_one, C.mu_surj] }
-  let φ : PomonoidIso T (cornerPomonoid S m.e m.idem) :=
-    { toHom :=
-        { toFun := fun t =>
-            ⟨C.mu (C.rActQ C.q0 t) C.p0,
-              by
-                change S.mul (C.mu C.q0 C.p0) (C.mu (C.rActQ C.q0 t) C.p0) = C.mu (C.rActQ C.q0 t) C.p0
-                rw [← C.mu_lAct, C.assoc_Q, C.tau_rAct, C.tau_surj, T.one_mul],
-              by
-                change S.mul (C.mu (C.rActQ C.q0 t) C.p0) (C.mu C.q0 C.p0) = C.mu (C.rActQ C.q0 t) C.p0
-                rw [← C.mu_lAct, C.assoc_Q, C.tau_surj, C.rActQ_one]⟩
-          map_one := Subtype.ext (by
-            change C.mu (C.rActQ C.q0 T.one) C.p0 = C.mu C.q0 C.p0
-            rw [C.rActQ_one])
-          map_mul := fun t1 t2 => Subtype.ext (by
-            change C.mu (C.rActQ C.q0 (T.mul t1 t2)) C.p0 =
-                   S.mul (C.mu (C.rActQ C.q0 t1) C.p0) (C.mu (C.rActQ C.q0 t2) C.p0)
-            rw [← C.mu_lAct, C.assoc_Q, C.tau_rAct, C.tau_surj, T.one_mul, C.rActQ_mul])
-          map_le := fun h => C.mu_le (C.rActQ_le (C.leQ_refl C.q0) h) (C.leP_refl C.p0) }
-      invHom :=
-        { toFun := fun s => C.tau (C.rActP C.p0 s.1) C.q0
-          map_one := by
-            change C.tau (C.rActP C.p0 (C.mu C.q0 C.p0)) C.q0 = T.one
-            rw [← C.assoc_P, C.tau_surj, C.lActP_one, C.tau_surj]
-          map_mul := fun s1 s2 => by
-            change C.tau (C.rActP C.p0 (S.mul s1.1 s2.1)) C.q0 =
-                   T.mul (C.tau (C.rActP C.p0 s1.1) C.q0) (C.tau (C.rActP C.p0 s2.1) C.q0)
-            rw [← C.tau_lAct, C.assoc_P, C.rActP_mul, C.mu_rAct, ← S.mul_assoc, s1.2.2]
-          map_le := fun h => C.tau_le (C.rActP_le (C.leP_refl C.p0) h) (C.leQ_refl C.q0) }
-      left_inv := fun t => by
-        change C.tau (C.rActP C.p0 (C.mu (C.rActQ C.q0 t) C.p0)) C.q0 = t
-        rw [← C.assoc_P, C.tau_lAct, C.tau_rAct, C.tau_surj, T.one_mul, T.mul_one]
-      right_inv := fun s => Subtype.ext (by
-        change C.mu (C.rActQ C.q0 (C.tau (C.rActP C.p0 s.1) C.q0)) C.p0 = s.1
-        rw [← C.assoc_Q, C.mu_lAct, C.mu_rAct, s.2.1, s.2.2]) }
-  let φSymm : PomonoidIso (cornerPomonoid S m.e m.idem) T :=
-    { toHom := φ.invHom, invHom := φ.toHom, left_inv := φ.right_inv, right_inv := φ.left_inv }
-  refine ⟨m, ⟨φ⟩, ?_⟩
-  exact (moritaEquivOfIdem S m).elim fun E =>
-    ⟨poActEquivTrans E (poActEquivOfIso φSymm)⟩
+theorem key_unit2 (a) : S.mul a D.e =
+    S.mul (S.mul D.u D.e) (D.φ (D.ψ (S.mul D.v a))) := by
+  simp only [D.φψ, S.mul_assoc, idem', full']
 
-/-! ### Part 3: Non-Trivial Non-Discrete Pomonoid Witness `End_Ord(ℕ)` -/
+def Fobj (X : PoAct S) : PoAct T :=
+  ⟨{x : X.Carrier // X.act x D.e = x}, fun a b => X.le a.1 b.1,
+    fun a t => ⟨X.act a.1 (D.φ t), by rw [X.act_mul, φe]⟩,
+    fun _ => X.le_refl _, X.le_trans, fun h1 h2 => Subtype.ext (X.le_antisymm h1 h2),
+    fun a => Subtype.ext ((congrArg _ D.φ_one).trans a.2),
+    fun _ _ _ => Subtype.ext (by simp only [X.act_mul, D.φ_mul]),
+    fun h1 h2 => X.act_le h1 (D.φ_le h2)⟩
 
-private def endOrdNat : Pomonoid where
-  Carrier := { f : Nat → Nat // ∀ a b, a ≤ b → f a ≤ f b }
-  one := ⟨fun n => n, fun _ _ h => h⟩
-  mul := fun g f => ⟨fun n => g.1 (f.1 n), fun _ _ h => g.2 _ _ (f.2 _ _ h)⟩
-  le := fun f g => ∀ n, f.1 n ≤ g.1 n
-  one_mul := fun _ => Subtype.ext rfl
-  mul_one := fun _ => Subtype.ext rfl
-  mul_assoc := fun _ _ _ => Subtype.ext rfl
-  le_refl := fun _ _ => Nat.le_refl _
-  le_trans := fun h1 h2 n => Nat.le_trans (h1 n) (h2 n)
-  le_antisymm := fun h1 h2 => Subtype.ext (funext fun n => Nat.le_antisymm (h1 n) (h2 n))
-  mul_le_mul := fun {_ g2 f1 _} hg hf n => Nat.le_trans (hg (f1.1 n)) (g2.2 _ _ (hf n))
+def Fmap {X Y : PoAct S} (g : PoActHom X Y) : PoActHom (Fobj D X) (Fobj D Y) :=
+  ⟨fun x => ⟨g.toFun x.1, by rw [← g.map_act, x.2]⟩, g.map_le, fun x _ => Subtype.ext (g.map_act x.1 _)⟩
 
-private theorem div2_mono {a b : Nat} (h : a ≤ b) : a / 2 ≤ b / 2 :=
-  Nat.div_le_div_right h
+structure GElt (Y : PoAct T) where
+  f : S.Carrier → Y.Carrier
+  mono : ∀ {a b}, S.le a b → Y.le (f a) (f b)
+  equiv : ∀ a t, f (S.mul a (D.φ t)) = Y.act (f a) t
 
-private def endOrdNatMorita : MoritaIdempotent endOrdNat where
-  e := ⟨fun n => 2 * (n / 2), fun _ _ h => Nat.mul_le_mul_left 2 (div2_mono h)⟩
-  u := ⟨fun n => n / 2, fun _ _ h => div2_mono h⟩
-  v := ⟨fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h⟩
-  idem := Subtype.ext (funext fun n => by
-    change 2 * (2 * (n / 2) / 2) = 2 * (n / 2)
-    rw [Nat.mul_div_cancel_left (n / 2) (by decide : 0 < 2)])
-  full := Subtype.ext (funext fun n => by
-    change 2 * (2 * n / 2) / 2 = n
-    rw [Nat.mul_div_cancel_left n (by decide : 0 < 2),
-        Nat.mul_div_cancel_left n (by decide : 0 < 2)])
+theorem GElt.inv {D : MData S T} {Y : PoAct T} (x : GElt D Y) (a) : x.f (S.mul a D.e) = x.f a := by
+  rw [← D.φ_one, x.equiv, Y.act_one]
 
-private theorem endOrdNat_witness :
-    ∃ (S : Pomonoid) (m : MoritaIdempotent S),
-      m.e ≠ S.one ∧
-      (∃ a b : S.Carrier, S.le a b ∧ a ≠ b) ∧
-      Nonempty (PoActEquiv S (cornerPomonoid S m.e m.idem)) := by
-  refine ⟨endOrdNat, endOrdNatMorita, ?_, ?_, moritaEquivOfIdem endOrdNat endOrdNatMorita⟩
-  · intro h
-    have h1 := congrArg (fun f : endOrdNat.Carrier => f.1 1) h
-    exact (by decide : 2 * (1 / 2) ≠ 1) h1
-  · let a : endOrdNat.Carrier := ⟨fun _ => 0, fun _ _ _ => Nat.le_refl 0⟩
-    let b : endOrdNat.Carrier := ⟨fun _ => 1, fun _ _ _ => Nat.le_refl 1⟩
-    refine ⟨a, b, fun _ => Nat.zero_le 1, ?_⟩
-    intro hab
-    have h0 := congrArg (fun f : endOrdNat.Carrier => f.1 0) hab
-    exact Nat.zero_ne_one h0
+theorem GElt.ext' {Y : PoAct T} {x y : GElt D Y} (h : ∀ a, x.f a = y.f a) : x = y := by
+  cases x; cases y; congr; exact funext h
 
-/-! ### Part 4: Failure Contrast for Non-Full Idempotent `(Bool, &&, true)` -/
+def Gobj (Y : PoAct T) : PoAct S :=
+  ⟨GElt D Y, fun x y => ∀ a, Y.le (x.f a) (y.f a),
+    fun x s => ⟨fun a => x.f (S.mul s a), fun h => x.mono (S.mul_le_mul (S.le_refl s) h),
+      fun a t => by rw [← S.mul_assoc, x.equiv]⟩,
+    fun _ _ => Y.le_refl _, fun h1 h2 a => Y.le_trans (h1 a) (h2 a),
+    fun h1 h2 => GElt.ext' D fun a => Y.le_antisymm (h1 a) (h2 a),
+    fun x => GElt.ext' D fun a => congrArg x.f (S.one_mul a),
+    fun x _ _ => GElt.ext' D fun _ => congrArg x.f (S.mul_assoc _ _ _).symm,
+    fun h1 h2 a => Y.le_trans (h1 _) (GElt.mono _ (S.mul_le_mul h2 (S.le_refl a)))⟩
 
-private def boolAndPomonoid : Pomonoid where
-  Carrier := Bool
-  one := true
-  mul := Bool.and
-  le := Eq
-  one_mul := fun b => by cases b <;> rfl
-  mul_one := fun b => by cases b <;> rfl
-  mul_assoc := fun a b c => by cases a <;> cases b <;> cases c <;> rfl
-  le_refl := fun _ => rfl
-  le_trans := fun h1 h2 => h1.trans h2
-  le_antisymm := fun h1 _ => h1
-  mul_le_mul := fun h1 h2 => by subst h1; subst h2; rfl
+def Gmap {X Y : PoAct T} (g : PoActHom X Y) : PoActHom (Gobj D X) (Gobj D Y) :=
+  ⟨fun x => ⟨fun a => g.toFun (x.f a), fun h => g.map_le (x.mono h),
+      fun a t => by rw [x.equiv, g.map_act]⟩, fun h a => g.map_le (h a), fun _ _ => rfl⟩
 
-private def IsTerminal {S : Pomonoid} (T : PoAct S) : Prop :=
-  ∀ X : PoAct S, ∃ f : PoActHom X T, ∀ g : PoActHom X T, g = f
+def unitHom (X : PoAct S) : PoActHom X (Gobj D (Fobj D X)) :=
+  ⟨fun x => ⟨fun a => ⟨X.act x (S.mul a D.e), by rw [X.act_mul, S.mul_assoc, D.idem]⟩,
+      fun h => X.act_le (X.le_refl x) (S.mul_le_mul h (S.le_refl D.e)),
+      fun a t => Subtype.ext <|
+        (congrArg (X.act x) (by simp only [S.mul_assoc, φe, eφ])).trans (X.act_mul _ _ _).symm⟩,
+    fun h _ => X.act_le h (S.le_refl _),
+    fun _ _ => GElt.ext' D fun _ => Subtype.ext <|
+      (X.act_mul _ _ _).trans (congrArg _ (S.mul_assoc _ _ _).symm)⟩
 
-private def TerminalIsGenerator (S : Pomonoid) : Prop :=
-  ∀ (T : PoAct S), IsTerminal T →
-    ∀ {X Y : PoAct S} (f g : PoActHom X Y),
-      (∀ k : PoActHom T X, poActComp f k = poActComp g k) → f = g
+theorem key {X : PoAct S} (g : GElt D (Fobj D X)) (a) :
+    (g.f a).1 = X.act (X.act (g.f (S.mul D.u D.e)).1 D.v) (S.mul a D.e) := by
+  conv_lhs => rw [← g.inv, key_unit2 D, g.equiv]
+  show X.act _ (D.φ _) = _
+  rw [D.φψ, X.act_mul, S.mul_assoc, S.mul_assoc, ← X.act_mul, (g.f _).2]
 
-private theorem poActIso_hom_inv_apply {S : Pomonoid} {X Y : PoAct S}
-    (e : PoActIso X Y) (y : Y.Carrier) : e.hom.toFun (e.inv.toFun y) = y :=
-  congrArg (fun φ : PoActHom Y Y => φ.toFun y) e.hom_inv
+def unitInv (X : PoAct S) : PoActHom (Gobj D (Fobj D X)) X :=
+  ⟨fun g => X.act (g.f (S.mul D.u D.e)).1 D.v, fun h => X.act_le (h _) (S.le_refl _),
+    fun g _ => (congrArg (X.act · D.v) (key D g _)).trans
+      (by simp only [X.act_mul, S.mul_assoc, idem', full'', S.mul_one])⟩
 
-private theorem poActIso_inv_hom_apply {S : Pomonoid} {X Y : PoAct S}
-    (e : PoActIso X Y) (x : X.Carrier) : e.inv.toFun (e.hom.toFun x) = x :=
-  congrArg (fun φ : PoActHom X X => φ.toFun x) e.inv_hom
+def unitIso (X : PoAct S) : PoActIso X (Gobj D (Fobj D X)) :=
+  ⟨unitHom D X, unitInv D X,
+    hom_ext fun x => (X.act_mul _ _ _).trans
+      ((congrArg (X.act x) (by rw [S.mul_assoc D.u, D.idem, D.full])).trans (X.act_one x)),
+    hom_ext fun g => GElt.ext' D fun a => Subtype.ext (key D g a).symm⟩
 
-private theorem poActEquiv_preserves_terminalIsGenerator {S T : Pomonoid}
-    (E : PoActEquiv S T) (hT : TerminalIsGenerator T) : TerminalIsGenerator S := by
-  intro TermS hTermS X Y f g hfg
-  have hTermT : IsTerminal (E.toFun.obj TermS) := by
-    intro W
-    rcases hTermS (E.invFun.obj W) with ⟨h0, huniq⟩
-    let h0' : PoActHom (E.invFun.obj W) (E.invFun.obj (E.toFun.obj TermS)) :=
-      poActComp (E.unit TermS).hom h0
-    refine ⟨poActComp (E.counit (E.toFun.obj TermS)).hom
-              (poActComp (E.toFun.map h0') (E.counit W).inv), fun k => ?_⟩
-    have h1 : poActComp (E.unit TermS).inv (E.invFun.map k) = h0 :=
-      huniq (poActComp (E.unit TermS).inv (E.invFun.map k))
-    have h1' : E.invFun.map k = h0' := by
-      apply poActHom_ext
-      intro z
-      have hz := congrArg (fun φ : PoActHom _ _ => φ.toFun z) h1
-      have h2 := congrArg (E.unit TermS).hom.toFun hz
-      have h3 := poActIso_hom_inv_apply (E.unit TermS) ((E.invFun.map k).toFun z)
-      exact h3.symm.trans h2
-    have hnat := E.counit_nat k
-    rw [← h1']
-    apply poActHom_ext
-    intro w
-    have hw := congrArg (fun φ : PoActHom _ _ => φ.toFun ((E.counit W).inv.toFun w)) hnat
-    have hcW := poActIso_hom_inv_apply (E.counit W) w
-    exact (congrArg k.toFun hcW).symm.trans hw.symm
-  have hFfg : E.toFun.map f = E.toFun.map g := by
-    apply hT (E.toFun.obj TermS) hTermT
-    intro k
-    have hk : poActComp f (poActComp (E.unit X).inv (poActComp (E.invFun.map k) (E.unit TermS).hom)) =
-              poActComp g (poActComp (E.unit X).inv (poActComp (E.invFun.map k) (E.unit TermS).hom)) :=
-      hfg _
-    have hGF : poActComp (E.invFun.map (E.toFun.map f)) (E.invFun.map k) =
-               poActComp (E.invFun.map (E.toFun.map g)) (E.invFun.map k) := by
-      apply poActHom_ext
-      intro z
-      have hz := congrArg (fun φ : PoActHom _ _ => φ.toFun ((E.unit TermS).inv.toFun z)) hk
-      have hTinv := poActIso_hom_inv_apply (E.unit TermS) z
-      have hz' : f.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun z)) =
-                 g.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun z)) := by
-        change f.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun
-                 ((E.unit TermS).hom.toFun ((E.unit TermS).inv.toFun z)))) =
-               g.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun
-                 ((E.unit TermS).hom.toFun ((E.unit TermS).inv.toFun z)))) at hz
-        rw [hTinv] at hz
-        exact hz
-      have hcX := poActIso_hom_inv_apply (E.unit X) ((E.invFun.map k).toFun z)
-      have hL := congrArg (fun φ : PoActHom _ _ =>
-        φ.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun z))) (E.unit_nat f)
-      have hR := congrArg (fun φ : PoActHom _ _ =>
-        φ.toFun ((E.unit X).inv.toFun ((E.invFun.map k).toFun z))) (E.unit_nat g)
-      change (E.invFun.map (E.toFun.map f)).toFun ((E.invFun.map k).toFun z) =
-             (E.invFun.map (E.toFun.map g)).toFun ((E.invFun.map k).toFun z)
-      rw [← hcX]
-      exact hL.symm.trans ((congrArg (E.unit Y).hom.toFun hz').trans hR)
-    have hFGF : poActComp (E.toFun.map (E.invFun.map (poActComp (E.toFun.map f) k))) (E.counit (E.toFun.obj TermS)).inv =
-                poActComp (E.toFun.map (E.invFun.map (poActComp (E.toFun.map g) k))) (E.counit (E.toFun.obj TermS)).inv := by
-      rw [E.invFun.map_comp, E.invFun.map_comp, hGF]
-    apply poActHom_ext
-    intro t
-    have hnf := congrArg (fun φ : PoActHom _ _ =>
-      φ.toFun ((E.counit (E.toFun.obj TermS)).inv.toFun t)) (E.counit_nat (poActComp (E.toFun.map f) k))
-    have hng := congrArg (fun φ : PoActHom _ _ =>
-      φ.toFun ((E.counit (E.toFun.obj TermS)).inv.toFun t)) (E.counit_nat (poActComp (E.toFun.map g) k))
-    have hcT := poActIso_hom_inv_apply (E.counit (E.toFun.obj TermS)) t
-    have hm := congrArg (fun φ : PoActHom _ _ => φ.toFun t) hFGF
-    have h1 := congrArg (E.counit (E.toFun.obj Y)).hom.toFun hm
-    have h2 : (poActComp (E.toFun.map f) k).toFun ((E.counit (E.toFun.obj TermS)).hom.toFun
-                ((E.counit (E.toFun.obj TermS)).inv.toFun t)) =
-              (poActComp (E.toFun.map g) k).toFun ((E.counit (E.toFun.obj TermS)).hom.toFun
-                ((E.counit (E.toFun.obj TermS)).inv.toFun t)) :=
-      hnf.symm.trans (h1.trans hng)
-    rw [hcT] at h2
-    exact h2
-  have hGFfg : E.invFun.map (E.toFun.map f) = E.invFun.map (E.toFun.map g) :=
-    congrArg E.invFun.map hFfg
-  apply poActHom_ext
-  intro x
-  have hnf := congrArg (fun φ : PoActHom _ _ => φ.toFun x) (E.unit_nat f)
-  have hng := congrArg (fun φ : PoActHom _ _ => φ.toFun x) (E.unit_nat g)
-  have heq : (E.unit Y).hom.toFun (f.toFun x) = (E.unit Y).hom.toFun (g.toFun x) :=
-    hnf.trans ((congrArg (fun φ : PoActHom _ _ => φ.toFun ((E.unit X).hom.toFun x)) hGFfg).trans hng.symm)
-  have hinv := congrArg (E.unit Y).inv.toFun heq
-  have hL := poActIso_inv_hom_apply (E.unit Y) (f.toFun x)
-  have hR := poActIso_inv_hom_apply (E.unit Y) (g.toFun x)
-  exact hL.symm.trans (hinv.trans hR)
+def counitHom (Y : PoAct T) : PoActHom (Fobj D (Gobj D Y)) Y :=
+  ⟨fun g => g.1.f D.e, fun h => h D.e,
+    fun g _ => (congrArg g.1.f ((φe D _).trans (eφ D _).symm)).trans (g.1.equiv _ _)⟩
 
-private theorem boolAnd_contrast :
-    ∃ (S : Pomonoid) (e : S.Carrier) (hidem : S.mul e e = e),
-      e ≠ S.one ∧
-      (∀ u v : S.Carrier, S.mul (S.mul u e) v ≠ S.one) ∧
-      ¬ Nonempty (PoActEquiv S (cornerPomonoid S e hidem)) := by
-  refine ⟨boolAndPomonoid, false, rfl, Bool.false_ne_true, ?_, ?_⟩
-  · intro u v
-    cases u <;> cases v <;> exact Bool.false_ne_true
-  · rintro ⟨E⟩
-    let T := cornerPomonoid boolAndPomonoid false rfl
-    have hTgen : TerminalIsGenerator T := by
-      intro TermT hTermT X Y f g hfg
-      apply poActHom_ext
-      intro x
-      let unitAct : PoAct T :=
-        { Carrier := PUnit
-          le := fun _ _ => True
-          act := fun _ _ => PUnit.unit
-          le_refl := fun _ => trivial
-          le_trans := fun _ _ => trivial
-          le_antisymm := fun _ _ => rfl
-          act_one := fun _ => rfl
-          act_mul := fun _ _ _ => rfl
-          act_le := fun _ _ => trivial }
-      rcases hTermT unitAct with ⟨uToTerm, _⟩
-      let pt : PoActHom TermT X :=
-        { toFun := fun _ => x
-          map_le := fun _ => X.le_refl x
-          map_act := fun _ t => by
-            have ht : t = T.one := Subtype.ext (by
-              have h1 := t.2.1
-              change Bool.and false t.1 = t.1 at h1
-              exact h1.symm)
-            rw [ht, X.act_one] }
-      exact congrArg (fun φ : PoActHom TermT Y => φ.toFun (uToTerm.toFun PUnit.unit)) (hfg pt)
-    have hSgen : TerminalIsGenerator boolAndPomonoid :=
-      poActEquiv_preserves_terminalIsGenerator E hTgen
-    let termS : PoAct boolAndPomonoid :=
-      { Carrier := PUnit
-        le := fun _ _ => True
-        act := fun _ _ => PUnit.unit
-        le_refl := fun _ => trivial
-        le_trans := fun _ _ => trivial
-        le_antisymm := fun _ _ => rfl
-        act_one := fun _ => rfl
-        act_mul := fun _ _ _ => rfl
-        act_le := fun _ _ => trivial }
-    have hTermS : IsTerminal termS := fun W =>
-      ⟨{ toFun := fun _ => PUnit.unit, map_le := fun _ => trivial, map_act := fun _ _ => rfl },
-       fun _ => poActHom_ext fun _ => rfl⟩
-    let regS : PoAct boolAndPomonoid :=
-      { Carrier := Bool
-        le := Eq
-        act := Bool.and
-        le_refl := fun _ => rfl
-        le_trans := fun h1 h2 => h1.trans h2
-        le_antisymm := fun h1 _ => h1
-        act_one := fun b => by cases b <;> rfl
-        act_mul := fun a b c => by cases a <;> cases b <;> cases c <;> rfl
-        act_le := fun h1 h2 => by subst h1; subst h2; rfl }
-    let fId : PoActHom regS regS := poActId regS
-    let fFalse : PoActHom regS regS :=
-      { toFun := fun _ => false
-        map_le := fun _ => rfl
-        map_act := fun _ b => by cases b <;> rfl }
-    have hagree : ∀ k : PoActHom termS regS, poActComp fId k = poActComp fFalse k := by
-      intro k
-      apply poActHom_ext
-      intro u
-      have hfix := k.map_act u false
-      change k.toFun PUnit.unit = Bool.and (k.toFun u) false at hfix
-      cases u
-      cases hk : k.toFun PUnit.unit
-      · exact hk
-      · rw [hk] at hfix
-        exact Bool.noConfusion hfix
-    have heq : fId = fFalse := hSgen termS hTermS fId fFalse hagree
-    have htrue := congrArg (fun φ : PoActHom regS regS => φ.toFun true) heq
-    exact Bool.noConfusion htrue
+def counitInv (Y : PoAct T) : PoActHom Y (Fobj D (Gobj D Y)) :=
+  ⟨fun y => ⟨⟨fun a => Y.act y (D.ψ a), fun h => Y.act_le (Y.le_refl y) (D.ψ_le h),
+      fun a t => (congrArg _ (ψeq D (by simp only [D.φ_mul, D.φψ, S.mul_assoc, φe, eφ]))).trans
+        (Y.act_mul _ _ _).symm⟩,
+      GElt.ext' D fun a => congrArg _ (ψeq D (by simp only [D.φψ, S.mul_assoc, idem']))⟩,
+    fun h _ => Y.act_le h (T.le_refl _),
+    fun _ _ => Subtype.ext <| GElt.ext' D fun _ => (Y.act_mul _ _ _).trans
+      (congrArg _ (ψeq D (by simp only [D.φ_mul, D.φψ, S.mul_assoc, φe', eφ'])).symm)⟩
 
-end OMA.P_mo_388691
+def counitIso (Y : PoAct T) : PoActIso (Fobj D (Gobj D Y)) Y :=
+  ⟨counitHom D Y, counitInv D Y,
+    hom_ext fun g => Subtype.ext <| GElt.ext' D fun a => (g.1.equiv _ _).symm.trans <|
+      (congrArg g.1.f ((eφ D _).trans (D.φψ a))).trans <|
+      (g.1.inv _).trans (congrArg (GElt.f · a) g.2),
+    hom_ext fun y => (congrArg _ (ψ_e D)).trans (Y.act_one y)⟩
 
+def theEquiv : PoActEquiv S T :=
+  ⟨⟨Fobj D, Fmap D, fun _ => rfl, fun _ _ => rfl⟩, ⟨Gobj D, Gmap D, fun _ => rfl, fun _ _ => rfl⟩,
+    unitIso D, fun f => hom_ext fun x => GElt.ext' D fun _ => Subtype.ext (f.map_act x _).symm,
+    counitIso D, fun _ => rfl⟩
+
+def cornerData (S : Pomonoid) (m : MoritaIdempotent S) :
+    MData S (cornerPomonoid S m.e m.idem) :=
+  ⟨m, Subtype.val, fun s => ⟨S.mul (S.mul m.e s) m.e,
+      by rw [← S.mul_assoc, ← S.mul_assoc, m.idem], by rw [S.mul_assoc _ m.e m.e, m.idem]⟩,
+    rfl, fun _ _ => rfl, id, fun h => S.mul_le_mul (S.mul_le_mul (S.le_refl _) h) (S.le_refl _),
+    fun _ => rfl, fun c => Subtype.ext ((congrArg (S.mul · m.e) c.2.1).trans c.2.2)⟩
+
+def EndN : Pomonoid :=
+  ⟨ℕ →o ℕ, .id, .comp, (· ≤ ·), fun _ => rfl, fun _ => rfl, fun _ _ _ => rfl, le_refl, le_trans,
+    le_antisymm, fun h1 h2 => OrderHom.comp_mono h1 h2⟩
+
+def endM : MoritaIdempotent EndN :=
+  let u : ℕ →o ℕ := ⟨(· / 2), fun _ _ => Nat.div_le_div_right⟩
+  let v : ℕ →o ℕ := ⟨(2 * ·), fun _ _ => Nat.mul_le_mul_left 2⟩
+  have h : u.comp v = .id := by ext n; exact Nat.mul_div_right n two_pos
+  ⟨v.comp u, u, v, congrArg (fun k : ℕ →o ℕ => v.comp (k.comp u)) h, congrArg (fun k : ℕ →o ℕ => k.comp k) h⟩
+
+abbrev BP : Pomonoid :=
+  ⟨Bool, true, (· && ·), (· = ·), Bool.true_and, Bool.and_true, Bool.and_assoc, fun _ => rfl,
+    Eq.trans, fun h _ => h, congrArg₂ _⟩
+
+abbrev CP : Pomonoid := cornerPomonoid BP false rfl
+
+def oneC : PoAct CP :=
+  ⟨Unit, fun _ _ => True, fun _ _ => (), fun _ => trivial, fun _ _ => trivial, fun _ _ => rfl,
+    fun _ => rfl, fun _ _ _ => rfl, fun _ _ => trivial⟩
+
+def ptC (Y : PoAct CP) (y : Y.Carrier) : PoActHom oneC Y :=
+  ⟨fun _ => y, fun _ => Y.le_refl y, fun _ s => by
+    rw [show s = CP.one from Subtype.ext s.2.1.symm, Y.act_one]⟩
+
+def AB : PoAct BP :=
+  ⟨Bool, BP.le, BP.mul, BP.le_refl, BP.le_trans, BP.le_antisymm, BP.mul_one, BP.mul_assoc,
+    BP.mul_le_mul⟩
+
+def constF : PoActHom AB AB := ⟨fun _ => false, fun _ => rfl, fun _ _ => rfl⟩
+
+theorem F_faithful {S T : Pomonoid} (E : PoActEquiv S T) {X Y : PoAct S}
+    (f g : PoActHom X Y) (h : E.toFun.map f = E.toFun.map g) : f = g := by
+  have : poActComp (E.unit Y).hom f = poActComp (E.unit Y).hom g := by
+    rw [E.unit_nat, h, ← E.unit_nat]
+  exact hom_ext fun x => inj (E.unit Y) (appEq this x)
+
+end OMA.P388691
+
+open OMA.P388691 OMA.S_mo_388691 in
 theorem OMA.solution : type_of% @OMA.S_mo_388691.main :=
-  ⟨OMA.P_mo_388691.moritaEquivOfIdem,
-   OMA.P_mo_388691.moritaOfContext,
-   OMA.P_mo_388691.endOrdNat_witness,
-   OMA.P_mo_388691.boolAnd_contrast⟩
+by
+  have h1 : ∀ f : ℕ →o ℕ, f 1 = 0 → f ≠ .id := fun _ h0 h => by simp [h] at h0
+  refine ⟨fun _ _ => ⟨theEquiv (cornerData _ _)⟩, fun S T ⟨C⟩ => ?_, ⟨EndN, endM, h1 _ rfl,
+    ⟨OrderHom.const ℕ 0, EndN.one, fun _ => Nat.zero_le _, h1 _ rfl⟩, ⟨theEquiv (cornerData _ _)⟩⟩,
+    BP, false, rfl, Bool.false_ne_true, fun u _ => by cases u <;> exact Bool.false_ne_true, fun ⟨E⟩ => ?_⟩
+  · let D : MData S T :=
+      ⟨⟨C.mu C.q0 C.p0, C.mu C.q1 C.p0, C.mu C.q0 C.p1,
+          by simp only [← C.mu_rAct, ← C.assoc_P, C.tau_surj, C.lActP_one],
+          by simp only [← C.mu_rAct, ← C.assoc_P, C.tau_surj, C.lActP_one, C.mu_surj]⟩,
+        fun t => C.mu (C.rActQ C.q0 t) C.p0, fun s => C.tau (C.rActP C.p0 s) C.q0,
+        by rw [C.rActQ_one],
+        fun a b => by simp only [← C.mu_rAct, ← C.assoc_P, C.tau_rAct, C.tau_surj, T.one_mul, ← C.mu_bal,
+          C.rActQ_mul],
+        fun h => C.mu_le (C.rActQ_le (C.leQ_refl _) h) (C.leP_refl _),
+        fun h => C.tau_le (C.rActP_le (C.leP_refl _) h) (C.leQ_refl _),
+        fun s => by rw [C.mu_bal, C.assoc_P, C.rActP_mul, C.mu_rAct, S.mul_assoc],
+        fun t => by rw [← C.assoc_P, C.tau_rAct, C.tau_surj, T.one_mul, C.tau_lAct, C.tau_surj, T.mul_one]⟩
+    refine ⟨D.toMoritaIdempotent, ⟨⟨fun t => ⟨D.φ t, eφ D t, φe D t⟩, Subtype.ext D.φ_one,
+      fun a b => Subtype.ext (D.φ_mul a b), D.φ_le⟩, ⟨fun c => D.ψ c.1, ψ_e D, fun a b => ?_, D.ψ_le⟩,
+      D.ψφ, fun c => Subtype.ext ((D.φψ _).trans (by rw [c.2.1, c.2.2]))⟩, ⟨theEquiv D⟩⟩
+    rw [← D.ψφ (T.mul _ _), D.φ_mul, D.φψ, D.φψ, a.2.1, a.2.2, b.2.1, b.2.2]
+    rfl
+  · let Z := E.invFun.obj oneC
+    have fix (z) : (E.invFun.obj oneC).act z false = z :=
+      (appEq (F_faithful E (X := AB) (Y := Z) ⟨Z.act z, Z.act_le (Z.le_refl z), fun _ _ => (Z.act_mul z _ _).symm⟩
+        ⟨fun _ => Z.act z false, fun _ => Z.le_refl _, fun _ _ => (Z.act_mul z false _).symm⟩
+        (hom_ext fun _ => inj (E.counit oneC) rfl)) true).symm.trans (Z.act_one z)
+    have h : E.toFun.map (poActId AB) = E.toFun.map constF := hom_ext fun y => by
+      let q (f : PoActHom AB AB) := poActComp (E.toFun.map f) (ptC _ y)
+      have hG : E.invFun.map (q (poActId AB)) = E.invFun.map (q constF) := by
+        simp only [q, E.invFun.map_comp]
+        refine hom_ext fun z => ?_
+        have hr : (E.unit AB).inv.toFun ((E.invFun.map (ptC _ y)).toFun z) = false := by
+          rw [← fix z, PoActHom.map_act, PoActHom.map_act]; exact Bool.and_false _
+        have hw : (E.unit AB).hom.toFun false = (E.invFun.map (ptC _ y)).toFun z :=
+          (congrArg _ hr).symm.trans (appEq (E.unit AB).hom_inv _)
+        simp only [poActComp, ← hw]
+        exact (appEq (E.unit_nat (poActId AB)) false).symm.trans (appEq (E.unit_nat constF) false)
+      have n := appEq (E.counit_nat (q (poActId AB))) ((E.counit oneC).inv.toFun ())
+      rw [hG] at n
+      exact n.symm.trans (appEq (E.counit_nat _) _)
+    exact Bool.noConfusion (appEq (F_faithful E _ _ h) true)

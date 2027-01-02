@@ -22,21 +22,6 @@ private lemma dvd_both_of_cube_sum {p a b k M : ℕ}
     (ha : 1 ≤ a) (hb : 1 ≤ b) (hk : 3 ≤ k)
     (hsum : a ^ 3 + b ^ 3 = p ^ k * M) :
     p ∣ a ∧ p ∣ b := by
-  have hdvd_iff : p ∣ a ↔ p ∣ b := by
-    have hpk : p ∣ p ^ k * M :=
-      dvd_mul_of_dvd_left (dvd_pow_self p (by omega)) _
-    constructor
-    · intro hpa
-      have hpa3 : p ∣ a ^ 3 := dvd_pow hpa (by omega)
-      have hpb3 : p ∣ b ^ 3 := (Nat.dvd_add_right hpa3).mp (by rw [hsum]; exact hpk)
-      exact hp.dvd_of_dvd_pow hpb3
-    · intro hpb
-      have hpb3 : p ∣ b ^ 3 := dvd_pow hpb (by omega)
-      have hpa3 : p ∣ a ^ 3 := (Nat.dvd_add_left hpb3).mp (by rw [hsum]; exact hpk)
-      exact hp.dvd_of_dvd_pow hpa3
-  by_contra hnot
-  have hna : ¬ (p ∣ a) := fun h => hnot ⟨h, hdvd_iff.mp h⟩
-  have hnb : ¬ (p ∣ b) := fun h => hnot ⟨hdvd_iff.mpr h, h⟩
   have : Fact p.Prime := ⟨hp⟩
   let e : ℕ := (2 * p - 1) / 3
   have he : 3 * e = 2 * p - 1 := by omega
@@ -47,46 +32,33 @@ private lemma dvd_both_of_cube_sum {p a b k M : ℕ}
       rw [zero_pow (by omega)]
     · have hsplit : 2 * p - 1 = p + (p - 1) := by omega
       rw [hsplit, pow_add, ZMod.pow_card, ZMod.pow_card_sub_one_eq_one hu, mul_one]
-  have hsum_mod : (a : ZMod p) ^ 3 + (b : ZMod p) ^ 3 = 0 := by
-    have hcast : ((a ^ 3 + b ^ 3 : ℕ) : ZMod p) = ((p ^ k * M : ℕ) : ZMod p) :=
-      congrArg Nat.cast hsum
-    push_cast at hcast
-    rw [ZMod.natCast_self, zero_pow (by omega), zero_mul] at hcast
-    exact hcast
   have hcube_eq : (a : ZMod p) ^ 3 = (- (b : ZMod p)) ^ 3 := by
-    have h1 : (a : ZMod p) ^ 3 = - ((b : ZMod p) ^ 3) := eq_neg_of_add_eq_zero_left hsum_mod
-    rw [h1]
-    ring
+    have e := congrArg (Nat.cast : ℕ → ZMod p) hsum
+    push_cast at e
+    rw [ZMod.natCast_self, zero_pow (by omega), zero_mul] at e
+    linear_combination e
   have hab_mod : (a : ZMod p) = - (b : ZMod p) := by
     have h1 : ((a : ZMod p) ^ 3) ^ e = ((- (b : ZMod p)) ^ 3) ^ e := congrArg (· ^ e) hcube_eq
     rw [← pow_mul, ← pow_mul, he, hpow, hpow] at h1
     exact h1
-  have hquad_ne : (a : ZMod p) ^ 2 - (a : ZMod p) * (b : ZMod p) + (b : ZMod p) ^ 2 ≠ 0 := by
-    rw [hab_mod]
-    have hring : (- (b : ZMod p)) ^ 2 - (- (b : ZMod p)) * (b : ZMod p) + (b : ZMod p) ^ 2 =
-        (3 : ZMod p) * (b : ZMod p) ^ 2 := by ring
-    rw [hring]
-    have hb0 : (b : ZMod p) ≠ 0 := by
-      intro h0
-      exact hnb ((ZMod.natCast_eq_zero_iff b p).mp h0)
-    have h30 : (3 : ZMod p) ≠ 0 := by
-      intro h0
-      have hd : p ∣ 3 := (ZMod.natCast_eq_zero_iff 3 p).mp h0
-      have : p ≤ 3 := Nat.le_of_dvd (by omega) hd
-      omega
-    exact mul_ne_zero h30 (pow_ne_zero 2 hb0)
-  have hle_ab : a * b ≤ a ^ 2 + b ^ 2 := by nlinarith
   let Q : ℕ := a ^ 2 + b ^ 2 - a * b
-  have hQ_cast : (Q : ZMod p) = (a : ZMod p) ^ 2 - (a : ZMod p) * (b : ZMod p) + (b : ZMod p) ^ 2 := by
-    dsimp [Q]
-    rw [Nat.cast_sub hle_ab]
-    push_cast
-    ring
-  have hp_ndvd_Q : ¬ (p ∣ Q) := by
+  by_contra hnot
+  have hp_ndvd_Q : ¬ p ∣ Q := by
     intro hd
-    have h0 : (Q : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff Q p).mpr hd
-    rw [hQ_cast] at h0
-    exact hquad_ne h0
+    have h := (ZMod.natCast_eq_zero_iff Q p).mpr hd
+    unfold Q at h
+    rw [Nat.cast_sub (by nlinarith : a*b ≤ a^2+b^2)] at h
+    push_cast at h
+    rw [hab_mod] at h
+    have h3 : (3 : ZMod p) ≠ 0 := by
+      intro he
+      have := Nat.le_of_dvd (by decide : 0 < 3) ((ZMod.natCast_eq_zero_iff 3 p).mp he)
+      omega
+    have e : (3 : ZMod p) * (b : ZMod p)^2 = 0 := by linear_combination h
+    have hz := eq_zero_of_pow_eq_zero ((mul_eq_zero.mp e).resolve_left h3)
+    apply hnot
+    rw [← ZMod.natCast_eq_zero_iff, ← ZMod.natCast_eq_zero_iff, hab_mod, hz, neg_zero]
+    exact ⟨rfl,rfl⟩
   have hprod : (a + b) * Q = a ^ 3 + b ^ 3 := (cubes a b).1
   have hpk_dvd_prod : p ^ k ∣ (a + b) * Q := by
     rw [hprod, hsum]
@@ -229,3 +201,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a145553.main := by
     have u := Nat.pow_le_pow_left (by decide : 2 ≤ 59) b
     have v := Nat.pow_le_pow_right (by decide : 0 < 59) (show b ≤ 3 * b by omega)
     omega
+

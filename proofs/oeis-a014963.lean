@@ -167,25 +167,15 @@ lemma partial_sum {n : ℕ} (hn : 1 < n) (K : ℕ) :
 
 lemma ratio_tendsto {d : ℕ} (hd : 0 < d) :
     Tendsto (fun K : ℕ => ((K / d : ℕ) : ℝ) / K) atTop (𝓝 (1 / d)) := by
-  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
-  have hlow : Tendsto (fun K : ℕ => (1 : ℝ) / d - 1 / K) atTop (𝓝 (1 / d)) := by
-    have := (tendsto_one_div_atTop_nhds_zero_nat).const_sub ((1 : ℝ) / d)
-    simpa using this
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds ?_ ?_
-  · filter_upwards [eventually_gt_atTop 0] with K hK
-    have hK' : (0 : ℝ) < K := by exact_mod_cast hK
-    have hdm := Nat.div_add_mod K d
-    have hmod := Nat.mod_lt K hd
-    have hc : (K : ℝ) = d * ((K / d : ℕ) : ℝ) + ((K % d : ℕ) : ℝ) := by exact_mod_cast hdm.symm
-    have hm : ((K % d : ℕ) : ℝ) < d := by exact_mod_cast hmod
-    rw [div_sub_div _ _ hd'.ne' hK'.ne', div_le_div_iff₀ (by positivity) hK']
-    nlinarith
-  · filter_upwards [eventually_gt_atTop 0] with K hK
-    have hK' : (0 : ℝ) < K := by exact_mod_cast hK
-    rw [div_le_div_iff₀ hK' hd']
-    have := (Nat.cast_div_le (α := ℝ) (m := K) (n := d))
-    rw [le_div_iff₀ hd'] at this
-    linarith
+  have h := ((tendsto_mod_div_atTop_nhds_zero_nat hd).div_const (d : ℝ)).const_sub
+    (1 / (d : ℝ))
+  simp only [zero_div, sub_zero] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with K hK
+  have hc : (K : ℝ) = d * ((K / d : ℕ) : ℝ) + ((K % d : ℕ) : ℝ) := by
+    exact_mod_cast (Nat.div_add_mod K d).symm
+  field_simp [hK.ne', hd.ne']
+  nlinarith [hc]
 
 lemma log_part {d : ℕ} (hd : 0 < d) :
     Tendsto (fun K : ℕ => Real.log ((K / d : ℕ) : ℝ) - Real.log K) atTop (𝓝 (-Real.log d)) := by

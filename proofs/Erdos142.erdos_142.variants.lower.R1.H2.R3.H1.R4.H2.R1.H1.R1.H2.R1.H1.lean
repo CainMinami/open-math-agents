@@ -1,155 +1,127 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R4_H2_R1_H1_R1_H2_R1
-import Mathlib
-
-namespace CyclicEmbed
 
 open Finset
 
-lemma wraparound_free_embed {k N p : ℕ} (hk : 2 ≤ k) (hp : p.Prime)
-    (hpN : 2 * N < p) {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ N)
-    (hfree : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ S) :
-    (S.image (fun x : ℕ => (x : ZMod p))).card = S.card ∧
-      ¬ ∃ a d : ZMod p, d ≠ 0 ∧ ∀ i : ℕ, i < k →
-        a + (i : ZMod p) * d ∈ S.image (fun x : ℕ => (x : ZMod p)) := by
-  have : NeZero p := ⟨hp.ne_zero⟩
-  have hinj : Set.InjOn (fun x : ℕ => (x : ZMod p)) (S : Set ℕ) := by
-    intro x hx y hy hxy
-    have hxN : x ≤ N := hS x hx
-    have hyN : y ≤ N := hS y hy
-    have hval := congrArg ZMod.val hxy
-    rwa [ZMod.val_natCast_of_lt (by omega), ZMod.val_natCast_of_lt (by omega)] at hval
-  refine ⟨Finset.card_image_of_injOn hinj, ?_⟩
-  rintro ⟨a, d, hd, hmem⟩
-  have hmem_nat : ∀ i < k, ∃ x ∈ S, (x : ZMod p) = a + (i : ZMod p) * d := fun i hi =>
-    Finset.mem_image.mp (hmem i hi)
-  choose xs hxsS hxseq using hmem_nat
-  have hxs_le : ∀ i (hi : i < k), xs i hi ≤ N := fun i hi => hS _ (hxsS i hi)
-  have hstep : ∀ i (hi : i + 1 < k),
-      xs (i + 1) hi + xs 0 (by omega) = xs i (by omega) + xs 1 (by omega) := by
-    intro i hi
-    have hEqZ : ((xs (i + 1) hi + xs 0 (by omega) : ℕ) : ZMod p) =
-        ((xs i (by omega) + xs 1 (by omega) : ℕ) : ZMod p) := by
-      push_cast
-      rw [hxseq (i + 1) hi, hxseq 0 (by omega), hxseq i (by omega), hxseq 1 (by omega)]
-      push_cast
-      ring
-    have hval := congrArg ZMod.val hEqZ
-    have hlt1 : xs (i + 1) hi + xs 0 (by omega) < p := by
-      have := hxs_le (i + 1) hi; have := hxs_le 0 (by omega); omega
-    have hlt2 : xs i (by omega) + xs 1 (by omega) < p := by
-      have := hxs_le i (by omega); have := hxs_le 1 (by omega); omega
-    rwa [ZMod.val_natCast_of_lt hlt1, ZMod.val_natCast_of_lt hlt2] at hval
-  have hne01 : xs 0 (by omega) ≠ xs 1 (by omega) := by
-    intro heq
-    have h0 := hxseq 0 (by omega)
-    have h1 := hxseq 1 (by omega)
-    rw [heq] at h0
-    have hd0 : d = 0 := by
-      have : a + (0 : ℕ) * d = a + (1 : ℕ) * d := h0.symm.trans h1
-      simp only [Nat.cast_zero, zero_mul, add_zero, Nat.cast_one, one_mul] at this
-      exact (add_left_cancel (this.symm.trans (add_zero a).symm))
-    exact hd hd0
-  rcases lt_or_gt_of_ne hne01 with hlt | hgt
-  · let δ : ℕ := xs 1 (by omega) - xs 0 (by omega)
-    have hδ : 0 < δ := by omega
-    have hind : ∀ i (hi : i < k), xs i hi = xs 0 (by omega) + i * δ := by
-      intro i
-      induction i with
-      | zero => intro _; simp
-      | succ i ih =>
-        intro hi
-        have hp' := ih (by omega)
-        have hs := hstep i hi
-        have : xs (i + 1) hi = xs i (by omega) + δ := by omega
-        rw [this, hp']; ring
-    refine hfree ⟨xs 0 (by omega), δ, hδ, fun i hi => ?_⟩
-    rw [← hind i hi]
-    exact hxsS i hi
-  · let δ : ℕ := xs 0 (by omega) - xs 1 (by omega)
-    have hδ : 0 < δ := by omega
-    have hstep_dec : ∀ i (hi : i + 1 < k), xs i (by omega) = xs (i + 1) hi + δ := by
-      intro i hi
-      have hs := hstep i hi
-      omega
-    have hrev : ∀ j (hj : j < k), xs (k - 1 - j) (by omega) = xs (k - 1) (by omega) + j * δ := by
-      intro j
-      induction j with
-      | zero => intro _; simp
-      | succ j ih =>
-        intro hj
-        have hp' := ih (by omega)
-        have hidx : k - 1 - (j + 1) + 1 = k - 1 - j := by omega
-        have hs := hstep_dec (k - 1 - (j + 1)) (by omega)
-        have hcongr : xs (k - 1 - (j + 1) + 1) (by omega) = xs (k - 1 - j) (by omega) := by
-          congr 1
-        rw [hcongr] at hs
-        rw [hs, hp']; ring
-    refine hfree ⟨xs (k - 1) (by omega), δ, hδ, fun j hj => ?_⟩
-    rw [← hrev j hj]
-    exact hxsS (k - 1 - j) (by omega)
-
-lemma bertrand_embed {k N : ℕ} (hk : 2 ≤ k) (hN : 1 ≤ N) {S : Finset ℕ}
-    (hS : ∀ x ∈ S, x ≤ N)
-    (hfree : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ S) :
-    ∃ (p : ℕ), p.Prime ∧ 2 * N < p ∧ p ≤ 4 * N ∧
-      (S.image (fun x : ℕ => (x : ZMod p))).card = S.card ∧
-      ¬ ∃ a d : ZMod p, d ≠ 0 ∧ ∀ i : ℕ, i < k →
-        a + (i : ZMod p) * d ∈ S.image (fun x : ℕ => (x : ZMod p)) := by
-  obtain ⟨p, hp, hgt, hle⟩ := Nat.exists_prime_lt_and_le_two_mul (2 * N) (by omega)
-  have h4 : p ≤ 4 * N := by omega
-  obtain ⟨hcard, hfp⟩ := wraparound_free_embed hk hp hgt hS hfree
-  exact ⟨p, hp, hgt, h4, hcard, hfp⟩
-
-lemma apFree_iff_nat {A : Set ℕ} {k : ℕ} (hk : 1 < k) :
-    A.IsAPOfLengthFree k ↔ ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ A := by
+private lemma no_pos_ap_of_isAPOfLengthFree {S : Finset ℕ} {k : ℕ} (hk : 1 < k)
+    (hfree : (S : Set ℕ).IsAPOfLengthFree k) :
+    ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ S := by
   have hk' : (1 : ℕ∞) < (k : ℕ∞) := by exact_mod_cast hk
-  constructor
-  · rintro hA ⟨a, d, hd, hterms⟩
-    let f (i : ℕ) := a + i * d
-    let T := (Finset.range k).image f
-    have hf : Function.Injective f := fun i j hij =>
-      Nat.eq_of_mul_eq_mul_right hd (Nat.add_left_cancel hij)
-    have hT : ((T : Finset ℕ) : Set ℕ) = {a + n • d | (n : ℕ) (_ : n < (k : ℕ∞))} := by
-      ext x; simp [T, f]
-    have hcard : T.card = k := by simp [T, Finset.card_image_of_injective _ hf]
-    have hsub : (T : Set ℕ) ⊆ A := by
-      intro x hx
-      obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hx
-      exact hterms i (Finset.mem_range.mp hi)
-    exact hk'.not_ge (hA _ hsub ⟨a, d, by simp [hcard], hT⟩)
-  · intro hno T hsub hT
-    obtain ⟨a, d, hcard, hterms⟩ := hT
-    have hmem (i : ℕ) (hi : i < k) : a + i * d ∈ T := by
-      rw [hterms]; exact ⟨i, by exact_mod_cast hi, by simp⟩
-    have hd : 0 < d := by
-      by_contra! h
-      have he : d = 0 := Nat.eq_zero_of_le_zero h
-      have hs : T = {a} := by
-        apply Set.Subset.antisymm
-        · rw [hterms, he]; rintro _ ⟨i, -, rfl⟩; simp
-        · apply Set.singleton_subset_iff.mpr; simpa using hmem 0 (by omega)
-      rw [hs] at hcard; exact hk'.ne (by simpa using hcard)
-    exact (hno ⟨a, d, hd, fun i hi => hsub (hmem i hi)⟩).elim
+  rintro ⟨a, d, hd, hterms⟩
+  let f : ℕ → ℕ := fun i => a + i * d
+  let T := (Finset.range k).image f
+  have hf : Function.Injective f := fun i j hij =>
+    Nat.eq_of_mul_eq_mul_right hd (Nat.add_left_cancel hij)
+  have hT : ((T : Finset ℕ) : Set ℕ) = {a + n • d | (n : ℕ) (_ : n < (k : ℕ∞))} := by
+    ext x
+    simp [T, f]
+  have hcard : T.card = k := by simp [T, Finset.card_image_of_injective _ hf]
+  have hsub : (T : Set ℕ) ⊆ (S : Set ℕ) := by
+    intro x hx
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hx
+    exact hterms i (Finset.mem_range.mp hi)
+  exact hk'.not_ge (hfree _ hsub ⟨a, d, by simp [hcard], hT⟩)
 
-lemma exists_maximizer_r {k : ℕ} (hk : 2 ≤ k) (N : ℕ) :
-    ∃ S : Finset ℕ, S ⊆ Finset.Icc 1 N ∧
-      (¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ S) ∧
-      Erdos142.r k N = S.card := by
-  have hk1 : 1 < k := by omega
-  let C : Set ℕ := {m | ∃ S : Finset ℕ, ∃ _ : S ⊆ Finset.Icc 1 N,
-    ∃ _ : (S : Set ℕ).IsAPOfLengthFree k, S.card = m}
-  have hz : 0 ∈ C := by
-    refine ⟨∅, Finset.empty_subset _, (apFree_iff_nat hk1).mpr ?_, rfl⟩
-    rintro ⟨a, d, -, h⟩; simpa using h 0 (by omega)
-  have hb : BddAbove C := by
-    refine ⟨N, ?_⟩; rintro _ ⟨S, hS, -, rfl⟩; simpa using Finset.card_le_card hS
-  obtain ⟨S, hS, hf, he⟩ := Nat.sSup_mem ⟨0, hz⟩ hb
-  exact ⟨S, hS, (apFree_iff_nat hk1).mp hf, he.symm⟩
-
-end CyclicEmbed
-
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R4_H2_R1_H1_R1_H2_R1.H1 := by
-  intro N hN S hS hfree
-  exact CyclicEmbed.bertrand_embed (k := 5) (by omega) (by omega)
-    (fun x hx => (Finset.mem_Icc.mp (hS hx)).2)
-    ((CyclicEmbed.apFree_iff_nat (by omega : 1 < 5)).mp hfree)
+theorem OMA.solution :
+    OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R4_H2_R1_H1_R1_H2_R1.H1 := by
+  classical
+  intro N hN S hS hfree_set
+  have hfree : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < 5, a + i * d ∈ S :=
+    no_pos_ap_of_isAPOfLengthFree (by decide) hfree_set
+  obtain ⟨p, hp, hlt, hle⟩ := Nat.exists_prime_lt_and_le_two_mul (2 * N) (by omega)
+  refine ⟨p, hp, hlt, by omega, ?_, ?_⟩
+  · apply Finset.card_image_of_injOn
+    intro x hx y hy hxy
+    have hxN : x ≤ N := (Finset.mem_Icc.mp (hS hx)).2
+    have hyN : y ≤ N := (Finset.mem_Icc.mp (hS hy)).2
+    have hxv : (x : ZMod p).val = (y : ZMod p).val := congrArg ZMod.val hxy
+    rw [ZMod.val_natCast, ZMod.val_natCast, Nat.mod_eq_of_lt (by omega),
+      Nat.mod_eq_of_lt (by omega)] at hxv
+    exact hxv
+  · rintro ⟨a, d, hd, hall⟩
+    have hex : ∀ i : ℕ, i < 5 → ∃ x ∈ S, (x : ZMod p) = a + (i : ZMod p) * d := by
+      intro i hi
+      obtain ⟨x, hxS, hxe⟩ := Finset.mem_image.mp (hall i hi)
+      exact ⟨x, hxS, hxe⟩
+    choose x hxS hxe using hex
+    let y : ℕ → ℕ := fun i => if hi : i < 5 then x i hi else 0
+    have hyS : ∀ i < 5, y i ∈ S := fun i hi => by simp only [y, dif_pos hi]; exact hxS i hi
+    have hye : ∀ i < 5, (y i : ZMod p) = a + (i : ZMod p) * d := fun i hi => by
+      simp only [y, dif_pos hi]; exact hxe i hi
+    have hy_le : ∀ i < 5, y i ≤ N := fun i hi => (Finset.mem_Icc.mp (hS (hyS i hi))).2
+    have hne01 : y 0 ≠ y 1 := by
+      intro heq
+      have h0 := hye 0 (by omega)
+      have h1 := hye 1 (by omega)
+      rw [heq] at h0
+      have hdiff : d = 0 := by
+        have h0' : a + (0 : ℕ) * d = (y 1 : ZMod p) := h0.symm
+        have h1' : a + (1 : ℕ) * d = (y 1 : ZMod p) := h1.symm
+        have : a + (0 : ℕ) * d = a + (1 : ℕ) * d := h0'.trans h1'.symm
+        simpa using this
+      exact hd hdiff
+    have hmid : ∀ i : ℕ, i + 2 < 5 → y i + y (i + 2) = 2 * y (i + 1) := by
+      intro i hi
+      have h0 := hye i (by omega)
+      have h1 := hye (i + 1) (by omega)
+      have h2 := hye (i + 2) (by omega)
+      have hz : ((y i + y (i + 2) : ℕ) : ZMod p) = ((2 * y (i + 1) : ℕ) : ZMod p) := by
+        push_cast
+        rw [h0, h1, h2]
+        push_cast
+        ring
+      have hval := congrArg ZMod.val hz
+      have hl_lt : y i + y (i + 2) < p := by
+        have := hy_le i (by omega)
+        have := hy_le (i + 2) (by omega)
+        omega
+      have hr_lt : 2 * y (i + 1) < p := by
+        have := hy_le (i + 1) (by omega)
+        omega
+      rw [ZMod.val_natCast, ZMod.val_natCast, Nat.mod_eq_of_lt hl_lt,
+        Nat.mod_eq_of_lt hr_lt] at hval
+      exact hval
+    rcases lt_or_gt_of_ne hne01 with hinc | hdec
+    · let t := y 1 - y 0
+      have ht : 0 < t := by omega
+      have hlin : ∀ i < 5, y i = y 0 + i * t := by
+        intro i
+        induction i using Nat.strong_induction_on with
+        | h i ih =>
+          intro hi
+          rcases i with _ | _ | i
+          · simp
+          · simp [t]; omega
+          · have h1 := ih i (by omega) (by omega)
+            have h2 := ih (i + 1) (by omega) (by omega)
+            have hm := hmid i hi
+            have hmul : (i + 1 + 1) * t = (i + 1) * t + t := by ring
+            have hmul1 : (i + 1) * t = i * t + t := by ring
+            have h_rhs : y (i + 1 + 1) = y (i + 2) := rfl
+            omega
+      exact hfree ⟨y 0, t, ht, fun i hi => (hlin i hi) ▸ hyS i hi⟩
+    · let t := y 0 - y 1
+      have ht : 0 < t := by omega
+      have hlin : ∀ i < 5, y i + i * t = y 0 := by
+        intro i
+        induction i using Nat.strong_induction_on with
+        | h i ih =>
+          intro hi
+          rcases i with _ | _ | i
+          · simp
+          · simp [t]; omega
+          · have h1 := ih i (by omega) (by omega)
+            have h2 := ih (i + 1) (by omega) (by omega)
+            have hm := hmid i hi
+            have hmul : (i + 1 + 1) * t = (i + 1) * t + t := by ring
+            have hmul1 : (i + 1) * t = i * t + t := by ring
+            have h_rhs : y (i + 1 + 1) = y (i + 2) := rfl
+            omega
+      apply hfree
+      refine ⟨y 4, t, ht, fun j hj => ?_⟩
+      have hA := hlin 4 (by omega)
+      have hB' := hlin (4 - j) (by omega)
+      have hmul : (4 - j) * t + j * t = 4 * t := by
+        rw [← add_mul, Nat.sub_add_cancel (by omega)]
+      have heq : y 4 + j * t = y (4 - j) := by omega
+      rw [heq]
+      exact hyS (4 - j) (by omega)
