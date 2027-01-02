@@ -17,7 +17,7 @@ mkdir -p "$T/bin"
 
 # --- GitHub's API, for the few requests made: on the origin itself. $T/fault: what goes wrong, one word a line.
 cat > "$T/server.py" <<'P'
-import base64, datetime, http.server, json, os, re, subprocess, sys
+import base64, datetime, http.server, json, os, re, subprocess, sys, threading
 T, O = os.environ["T"], os.environ["T"] + "/origin.git"
 def git(*a, data=None, env=None, ok=True):
     r = subprocess.run([os.environ["real_git"], "--git-dir", O, *a], input=data, capture_output=True, env={**os.environ, **(env or {})})
@@ -32,14 +32,23 @@ def fault(word):
 def stays(word):   # (a line that is not used up)
     try: return word in open(T + "/fault").read().split("\n")
     except OSError: return False
+def answer(kind):
+    """What a line "<kind> <status> [header=value,... [words]]" of $T/fault says, once."""
+    try: lines = open(T + "/fault").read().split("\n")
+    except OSError: return None
+    for line in lines:
+        if line.startswith(kind + " "):
+            fault(line); _, code, top, *words = (line + " -").split(" ", 3)
+            return int(code), {"message": " ".join(words).removesuffix(" -") or "no"}, dict(x.split("=") for x in top.split(",") if "=" in x)
+    return None
 def stamp(p):
     t = datetime.datetime.fromisoformat(p["date"].replace("Z", "+00:00"))
     return f"{p['name']} <{p['email']}> {int(t.timestamp())} +0000"
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def say(self, code, body):
+    def say(self, code, body, top={}):
         data = json.dumps(body).encode()
-        self.send_response(code); self.send_header("Content-Length", str(len(data))); self.send_header("X-RateLimit-Remaining", "14000")
+        self.send_response(code); self.send_header("Content-Length", str(len(data))); [self.send_header(k, v) for k, v in {"x-ratelimit-remaining": "14000", **top}.items()]
         self.end_headers(); self.wfile.write(data)
     def do(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "null")
@@ -83,6 +92,7 @@ class H(http.server.BaseHTTPRequestHandler):
             n = path[6:-6]
             head = git("rev-parse", f"refs/pull/{n}/head")
             if token != "job": return self.say(500, {})
+            if (said := answer("put")): return self.say(*said)
             if fault("limit"): return self.say(403, {"message": "You have exceeded a secondary rate limit."})
             if fault("denied" + n): return self.say(403, {"message": "Resource not accessible by integration"})
             if stays("conflict" + n) or fault("notyet" + n): return self.say(405, {"message": "Pull Request is not mergeable"})
@@ -111,13 +121,23 @@ class H(http.server.BaseHTTPRequestHandler):
             if fault("gitlimit"): return self.say(403, {"message": "You have exceeded a secondary rate limit."})
         if self.command == "POST" and path == "git/trees":
             if fault("treelost"): return self.say(502, {})
-            if not here(body["base_tree"], *(e["sha"] for e in body["tree"])): return self.say(422, {"message": "tree.sha is not a valid blob"})
-            env = {"GIT_INDEX_FILE": f"{T}/tree.index"}
-            git("read-tree", body["base_tree"], env=env)
-            for e in body["tree"]: git("update-index", "--add", "--cacheinfo", f"{e['mode']},{e['sha']},{e['path']}", env=env)
-            return self.say(201, {"sha": git("write-tree", env=env)})
+            if not here(*([body["base_tree"]] if "base_tree" in body else []), *(e["sha"] for e in body["tree"])): return self.say(422, {"message": "tree.sha is not a valid blob"})
+            several = "base_tree" not in body   # (GitHub's "nested entries": a tree, and the paths that change in it)
+            open(T + "/trees", "a").write(f"{'several' if several else 'one'}\n")
+            if several and not fault("late") and (said := answer("pack")): return self.say(*said)
+            if not several and (said := answer("single")): return self.say(*said)
+            env = {"GIT_INDEX_FILE": f"{T}/tree.index.{threading.get_ident()}"}
+            git(*(["read-tree", "--empty"] if several else ["read-tree", body["base_tree"]]), env=env)
+            if several and fault("packflat"): body["tree"] = [e for e in body["tree"] if e["type"] == "blob"]   # (the directory is made anew)
+            for e in body["tree"]:
+                if e["type"] == "tree": git("update-index", "--index-info", data="".join(r.replace("\t", f"\t{e['path']}/", 1) + "\n" for r in git("ls-tree", "-r", e["sha"]).split("\n")).encode(), env=env); continue
+                git("update-index", "--add", "--cacheinfo", f"{e['mode']},{e['sha']},{e['path']}", env=env)
+            made = git("write-tree", env=env)
+            if not several: own.add(made)
+            return self.say(201, {"sha": made})
         if self.command == "POST" and path == "git/commits":
             if fault("commitlost"): return self.say(502, {})
+            if stays("owntree") and body["tree"] not in own: return self.say(422, {"message": "Tree SHA does not exist"})
             if not here(body["tree"], *body["parents"]): return self.say(422, {"message": "Parent does not exist"})
             if any(stays("oldhead" + n) and git("rev-parse", f"refs/pull/{n}/head") in body["parents"] for n in ("11", "12", "13", "14")):
                 return self.say(403, {"message": "Resource not accessible by integration"})
@@ -126,6 +146,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.say(201, {"sha": git("hash-object", "-t", "commit", "-w", "--stdin", data=text.encode())})
         if self.command == "PATCH" and path == "git/refs/heads/main":
             assert body["force"] is False
+            if not fault("refhold") and (said := answer("ref")): return self.say(*said)
             if fault("refdenied"): return self.say(403, {"message": "Resource not accessible by integration"})
             if fault("reflost"): return self.say(502, {})
             if fault("reflock"): move(); return self.say(422, {"message": "Reference cannot be updated"})
@@ -139,10 +160,10 @@ class H(http.server.BaseHTTPRequestHandler):
             if fault("refdark"): open(T + "/dark", "w").close(); return self.say(502, {})
             if fault("refhalf"): return self.say(502, {})
             return self.say(200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": body["sha"]}})
-        if path == "/reset": merged.clear(); return self.say(200, {})
+        if path == "/reset": merged.clear(); own.clear(); return self.say(200, {})
         self.say(404, {})
     do_GET = do_POST = do_PUT = do_PATCH = do
-merged = {}
+merged, own = {}, set()
 def changed(a, b):
     rows = [r.split("\t") for r in git("diff-tree", "-r", "--raw", "--no-abbrev", a, b).split("\n") if r]
     return [{"filename": r[1], "status": {"A": "added", "M": "modified", "D": "removed"}[r[0].split()[4]], "sha": r[0].split()[3]} for r in rows]
@@ -238,7 +259,8 @@ setup() {  # $1 the push's answer, $2 the switch's line, then faults
   git clone -q "$O" "$T/ws/base"
   [[ -z $2 ]] || printf '%s\n' "$2" > "$T/ws/base/.github/merger-rest-push"
   [[ -z ${LAND:-} ]] || printf '%s\n' "$LAND" > "$T/ws/base/.github/merger-api-land"
-  : > "$T/ws/merger_out.txt"; : > "$T/calls"; : > "$T/pushes"; echo "$1" > "$T/push"; printf '%s\n' "${@:3}" > "$T/fault"
+  [[ -z ${TREES:-} ]] || printf '%s\n' "$TREES" > "$T/ws/base/.github/merger-api-trees"
+  : > "$T/trees"; : > "$T/ws/merger_out.txt"; : > "$T/calls"; : > "$T/pushes"; echo "$1" > "$T/push"; printf '%s\n' "${@:3}" > "$T/fault"
   echo $(( $(date +%s) - 1000 )) > "$T/clock"
 }
 far=4102444800
@@ -306,7 +328,7 @@ echo "ok 3 off without a valid switch, and after a refusal by a rule: today's an
 what="secondary limit"; setup 429 "on $far 8" limit; run 11 12 13; nothing; quiet
 [[ $(puts) == 1 && $(cat ws/rest-merge-stopped) == "on $far 8" ]] || fail "$what: asked again"
 again; run 11 12; nothing; [[ $(puts) == 0 ]] || fail "$what: asked again by the next group"
-echo "on $far 1" > ws/base/.github/merger-rest-push; again; run 11; landed 11
+echo "on $far 1" > ws/base/.github/merger-rest-push; rm ws/api-land-until; again; run 11; landed 11   # (and GitHub's minute is over)
 echo "ok 4 the first limit stops it until the switch is written anew"
 
 what="lost answer, merged"; setup 429 "on $far 8" lostafter; run 11 12 13; landed 11 12 13; [[ $(puts) == 3 ]] || fail "$what: sent again"
@@ -490,6 +512,132 @@ for n in 11 12; do
   [[ $(cat credit_retry) == "$n $(git -C seed rev-parse "pr$n") $c" ]] || fail "$what: #$n is not credited by its next review"
 done
 echo "ok 22 an update without an answer: main says whether it landed, and each merge is credited once"
+
+# --- the trees of several merges in one call (switch .github/merger-api-trees)
+trees() { sort trees | uniq -c | awk '{printf "%s%s ", $2, $1}'; }   # ("one2 several1 ")
+what="the commits without the switch"; setup 429 "on $far 8"; run 11 12 13 15; credited 11 12 13 15; [[ $(trees) == "one4 " && $(calls_made) == 9 ]] || fail "$what: $(trees)"
+TREES="on $far 2"
+what="two trees a call"; setup 429 "on $far 8"; run 11 12 13 15; credited 11 12 13 15
+[[ $(whole) == "landed " && $(pulls) == 11121315 && $(trees) == "several2 " && $(sent POST) == 6 && $(sent PATCH) == 1 && $(puts) == 0 && $(calls_made) == 7 && ! -e ws/api-trees-stopped ]] ||
+  fail "$what: $(whole) $(trees) $(calls_made)"
+for n in 11 12 13 15; do c=$(tail -n1 "out.$n"); [[ $(git --git-dir="$O" diff-tree -r --name-only "$c^1" "$c") == "proofs/p$n.lean" ]] || fail "$what: #$n's commit changes another file"; done
+[[ $(git --git-dir="$O" log -1 --format='%an %cn' main) == "github-actions[bot] github-actions[bot]" && $(git --git-dir="$O" ls-tree --name-only main | grep -c '^m[0-9]') == 0 ]] || fail "$what: not the commits of a push"
+what="the next group"; again; : > trees; run 14; credited 14; [[ $(whole) == "landed landed " && $(trees) == "several1 " && ! -s pushes ]] || fail "$what"
+what="all in one"; TREES="on $far 12" setup 429 "on $far 8"; run 11 12 13 15; credited 11 12 13 15; [[ $(trees) == "several1 " && $(calls_made) == 6 ]] || fail "$what: $(trees)"
+echo "ok 23 with merger-api-trees one call makes the trees of several merges: the same commits on main, with fewer calls"
+
+for line in on "on $far" "on $far 1" "on $far 13" "on 1600000000 6" "off $far 6" "on $far 6 x" "$(printf 'on %s 6\nx' "$far")"; do
+  what="switch '$line'"; TREES=$line setup 429 "on $far 8"; run 11 12; credited 11 12; [[ $(trees) == "one2 " && $(whole) == "landed " ]] || fail "$what: $(trees)"
+done
+for word in "pack 422" "pack 404" packflat; do
+  what="$word"; setup 429 "on $far 8" "$word"; run 11 12 13 15; credited 11 12 13 15
+  [[ $(whole) == "landed " && $(trees) == "one4 several1 " && $(calls_made) == 10 && $(cat ws/api-trees-stopped) == "$TREES" && ! -e ws/api-land-stopped && ! -e ws/rest-merge-refused ]] || fail "$what: $(whole) $(trees)"
+  again; : > trees; run 14; credited 14; [[ $(trees) == "one1 " ]] || fail "$what: asked again: $(trees)"
+done
+what="a tree known inside another one only"; setup 429 "on $far 8" owntree; run 11 12 13 15; credited 11 12 13 15
+[[ $(whole) == "landed " && $(trees) == "one4 several2 " && $(cat ws/api-trees-stopped) == "$TREES" && ! -e ws/rest-merge-refused ]] || fail "$what: $(whole) $(trees)"
+what="a head that GitHub refuses"; setup 429 "on $far 8" oldhead12; run 11 12 15; credited 11 15
+[[ $(whole) == "refused landed " && $(cat rc.12) == 3 && ! -e ws/api-trees-stopped && ! -e ws/api-land-stopped && $(puts) == 0 ]] || fail "$what: $(whole)"
+echo "ok 24 off without a valid switch; what GitHub does not take so is made one by one, in the same landing, and blames no pull request"
+
+what="the hour's calls"; setup 429 "on $far 8"; made 433; run 11 12 13 15; credited 11 12 13 15; [[ $(whole) == "landed " && $(calls_made) == 440 ]] || fail "$what: $(whole) $(calls_made)"
+what="one too many"; setup 429 "on $far 8"; made 435; run 11 12 13; landed 11 12 13; [[ $(whole) == "limit " && $(sent POST) == 0 && $(puts) == 3 ]] || fail "$what: $(whole)"
+what="one by one no more fits"; setup 429 "on $far 8" "pack 422"; made 433; run 11 12 13 14; landed 11 12 13 14
+[[ $(whole) == "limit " && $(sent PATCH) == 0 && $(trees) == "several1 " && $(calls_made) == 438 && ! -e ws/api-land-stopped ]] || fail "$what: $(whole) $(calls_made)"
+what="a limit"; setup 429 "on $far 8" gitlimit; LIMIT=20 run 11 12; nothing; [[ $(whole) == "limit " && $(sent POST) == 1 && -e ws/api-land-stopped ]] || fail "$what: $(whole)"
+for word in refrace reflost refhalf; do what="$word"; setup 429 "on $far 8" "$word"; run 11 12; credited 11 12; [[ $(pulls) == 1112 && $(puts) == 0 ]] || fail "$what: $(whole)"; done
+echo "ok 25 no call above the hour's; a limit, a main that moved and a lost answer end as with a call for each tree"
+
+# --- strict: what may follow a tree of trees that GitHub did not make
+ends() {  # $1 the route's word, $2 the note, $3 the merges one by one that may follow at once: one call, main untouched by this route
+  [[ $(whole) == "$1 " && $(trees) == "several1 " && $(sent POST) == 1 && $(sent PATCH) == 0 && $(cat ws/api-trees-stopped) == "$2" && $(puts) == "$3" && ! -e ws/rest-merge-refused ]] ||
+    fail "$what: $(whole) $(trees) POST=$(sent POST) PUT=$(puts) note=$(cat ws/api-trees-stopped)"; }
+for code in 401 403; do
+  what="no access ($code)"; setup 429 "on $far 8" "pack $code"; LIMIT=20 run 11 12 13 15; nothing; ends stop "$TREES" 0
+  [[ $(cat ws/api-land-stopped) == "$LAND" && -e ws/rest-merge-wait ]] || fail "$what: the route is not stopped"
+done
+for said in "429" "403 retry-after=900" "503 retry-after=900" "403 - You have exceeded a secondary rate limit" "422 - the endpoint has been spammed" "404 x-ratelimit-remaining=0"; do
+  what="a limit ($said)"; setup 429 "on $far 8" "pack $said"; LIMIT=20 run 11 12 13 15; nothing; ends limit "$TREES" 0
+  [[ $(cat ws/api-land-stopped) == "$LAND" && -s ws/api-land-until ]] || fail "$what: the route is not stopped"
+done
+for code in 502 500 408 409 201; do   # (201 without an id)
+  what="no clear answer ($code)"; setup 429 "on $far 8" "pack $code"; run 11 12 13; landed 11 12 13; ends unsent wait 3
+  [[ ! -e ws/api-land-stopped && -e ws/api-land-wait ]] || fail "$what: stopped for good"
+done
+what="within half an hour"; again; rm ws/api-land-wait; : > trees; run 14; credited 14; [[ $(trees) == "one1 " ]] || fail "$what: $(trees)"
+what="after it"; setup 429 "on $far 8"; echo -n wait > ws/api-trees-stopped; touch -d '-31 minutes' ws/api-trees-stopped; run 11 12; credited 11 12; [[ $(trees) == "several1 " ]] || fail "$what: $(trees)"
+what="another 4xx"; setup 429 "on $far 8" "pack 413"; run 11 12 13; landed 11 12 13; ends unsent "$TREES" 3
+what="a later call is refused"; setup 429 "on $far 8"; printf 'late\npack 403\n' > fault; LIMIT=20 run 11 12 13 15; nothing
+[[ $(whole) == "stop " && $(trees) == "several2 " && $(sent POST) == 2 && $(puts) == 0 && $(cat ws/api-trees-stopped) == "$TREES" ]] || fail "$what: $(whole) $(trees)"
+what="a tree alone is refused after a plain no"; setup 429 "on $far 8" "pack 422" "single 403" "single 403" "single 403" "single 403"; LIMIT=20 run 11 12 13 15; nothing
+[[ $(whole) == "stop " && $(puts) == 0 && $(sent PATCH) == 0 && ! -e ws/rest-merge-refused && $(grep -c 'POST git/commits' calls) == 0 ]] || fail "$what: $(whole)"
+echo "ok 26 only a plain no to the form is followed by trees one by one; a limit, no access or no clear answer ends the landing after that one call"
+
+what="GitHub's time to wait"; setup 429 "on $far 8" "pack 429 retry-after=900"; LIMIT=20 run 11 12; nothing
+left=$(( $(cat ws/api-land-until) - $(date +%s) )); (( left > 860 && left <= 901 )) || fail "$what: $left s"
+again; rm -f ws/rest-merge-wait ws/api-land-wait ws/api-land-stopped ws/api-trees-stopped; LIMIT=20 run 11 12; nothing   # (a person renewed both lines too early)
+[[ $(sent POST) == 0 && $(puts) == 0 ]] || fail "$what: asked before it"
+again; echo "$(( $(date +%s) - 1 ))" > ws/api-land-until; run 11 12; credited 11 12; [[ $(whole) == "limit landed " && $(puts) == 0 ]] || fail "$what: not taken up after it: $(whole)"
+what="the reset time"; at=$(( $(date +%s) + 600 )); setup 429 "on $far 8" "pack 403 x-ratelimit-remaining=0,x-ratelimit-reset=$at"; LIMIT=20 run 11 12; nothing; [[ $(cat ws/api-land-until) == "$(( at + 1 ))" ]] || fail "$what"
+for said in "" x 9999999999; do
+  what="no time in the file ('$said')"; setup 429 "on $far 8"; printf %s "$said" > ws/api-land-until; LIMIT=20 run 11 12; nothing; again; LIMIT=20 run 11 12; nothing
+  [[ $(sent POST) == 0 && $(puts) == 0 && $(grep -c 'api-land-until holds no time: no REST' ws/merger_out.txt) == 1 ]] || fail "$what: asked, or not said once"
+  again; touch -d '-61 minutes' ws/api-land-until; run 11 12; credited 11 12
+  [[ $(whole) == "landed " && ! -e ws/api-land-until && -e ws/api-land-until.bad && $(grep -c 'holds no time: ignored' ws/merger_out.txt) == 1 ]] || fail "$what: not ignored after an hour, or not said once: $(whole)"
+done
+what="a merge one by one gets the time"; LAND="" setup 429 "on $far 8" "put 403 retry-after=900"; LIMIT=20 run 11 12; nothing
+[[ $(puts) == 1 && -e ws/rest-merge-stopped ]] && left=$(( $(cat ws/api-land-until) - $(date +%s) )) && (( left > 860 && left <= 901 )) || fail "$what"
+echo "$LAND" > ws/base/.github/merger-api-land; again; LIMIT=20 run 13 14; nothing; [[ $(sent POST) == 0 && $(puts) == 0 ]] || fail "$what: the other route asked before it"
+for trees in "" "$TREES"; do for code in 401 403; do
+  what="main may not be updated ($code, trees '$trees')"; TREES=$trees setup 429 "on $far 8" "ref $code"; LIMIT=20 run 11 12
+  [[ $(whole) == "stop " && $(sent PATCH) == 1 && $(cat ws/api-land-stopped) == "$LAND" ]] || fail "$what: $(whole)"
+  if [[ -n $trees ]]; then nothing; [[ $(puts) == 0 && -e ws/rest-merge-wait ]]; else landed 11 12; [[ $(puts) == 2 ]]; fi || fail "$what: $(puts) merges one by one"
+done; done
+for said in 403 "429 retry-after=900"; do
+  what="no answer to the update, then $said"; setup 429 "on $far 8"; printf 'refhold\nreflost\nref %s\n' "$said" > fault; LIMIT=20 run 11 12; nothing
+  [[ $(whole) == "lost " && $(sent PATCH) == 2 && $(puts) == 0 && $(cat ws/api-land-stopped) == "$LAND" && -e ws/rest-merge-wait ]] || fail "$what: $(whole) $(puts)"
+done
+what="a limit while another tree waits to be asked again"
+cat > race.py <<'P'
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import api_land as A
+again = []
+def ask(path, seconds, method, body, own):
+    if body["tree"] == "0" and not again: again.append(1); return 502, b"", {}
+    if body["tree"] == "2": time.sleep(0.1); return 429, b"HTTP/2 429\nretry-after: 900", {}
+    return 201, b"", {"sha": "1" * 40}
+A.ask, A.PAUSE = ask, 0.5
+try: A.make_trees(A.Land("o/r", 60), "3" * 40, [(f"{n:040}", "1" * 40, {}, {}) for n in range(4)], list("0123"), 1, ""); print("made")
+except A.End as end: print(*end.args)
+P
+[[ $(python3 -I race.py "$here/tools") == limit ]] || fail "$what: it does not stop the route"
+echo "ok 27 nothing is sent before the time that GitHub gives, even with the lines renewed"
+
+what="the trees one by one just fit"; setup 429 "on $far 8" "pack 422"; made 430; run 11 12 13 15; credited 11 12 13 15; [[ $(whole) == "landed " && $(calls_made) == 440 ]] || fail "$what: $(whole) $(calls_made)"
+what="one short for them"; setup 429 "" "pack 422"; made 431; LIMIT=20 run 11 12 13 15; nothing; [[ $(whole) == "limit "* && $(sent POST) == 1 && $(calls_made) == 432 ]] || fail "$what: $(whole) $(calls_made)"
+what="one short for a call asked again"; setup 429 "" commitlost; made 433; LIMIT=20 run 11 12 13 15; nothing; [[ $(whole) == "limit "* && $(sent PATCH) == 0 && $(calls_made) == 440 ]] || fail "$what: $(whole) $(calls_made)"
+what="four threads and one call too few"; made 433   # (36 merges, 2 a call: 18 calls, 7 left)
+cat > threads.py <<'P'
+import os, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+import api_land as A
+sent, lock, most, now = [], threading.Lock(), [0], [0]
+def ask(*a, **k):
+    with lock: sent.append(open(os.environ["OMA_CONTENT_CALLS"]).read().count("\n")); now[0] += 1; most[0] = max(most[0], now[0])
+    time.sleep(0.05)
+    with lock: now[0] -= 1
+    return 201, b"", {"sha": "1" * 40}
+A.ask, A.pack = ask, lambda base, trees, files: ({}, "1" * 40)
+work = A.Land("o/r", 60); work.strict = True
+todo = [(f"{n:040}", "2" * 40, {}, {}) for n in range(36)]
+try: A.make_trees(work, "3" * 40, todo, [[]] * 36, 2, "on 1 2"); print("made")
+except A.End as end: print(*end.args, len(sent), most[0] > 1)
+P
+[[ $(OMA_CONTENT_CALLS="$T/ws/content-calls" OMA_API_TREES_NOTE="$T/ws/none" OMA_REST_MERGE_PAUSE=0 python3 -I threads.py "$here/tools") == "limit hour 7 True" && $(calls_made) == 440 && ! -e ws/none ]] || fail "$what: $(calls_made)"
+echo "ok 28 every call is counted before it is sent, and none goes over this route's hour, four at once neither"
+TREES=""
+
 # --- .github/merger-rest-window: how long the route comes first after a refused push (absent: 15 minutes, as before)
 LAND=""
 window() { printf '%s\n' "$1" > ws/base/.github/merger-rest-window; }
@@ -509,7 +657,7 @@ what="window of 3 minutes"; setup 429 "on $far 8"; window "on $far 3"; run 11; l
 [[ $(row) == 1 ]] && grep -q 'rest merge: push refused or unanswered, 1 in a row: this route first for 3 min' ws/merger_out.txt || fail "$what: not counted"
 what="inside the 3 minutes"; again; ago 100; echo real > push; run 12; landed 11 12; [[ ! -s pushes && $(puts) == 1 ]] || fail "$what: Git was asked"
 what="after the 3 minutes"; again; ago 200; run 13 14; by_git 13 14; [[ $(row) == none ]] || fail "$what: the count is still there"
-echo "ok 23 merger-rest-window: after its minutes the next group is pushed with Git, once, and a push that lands ends the count"
+echo "ok 29 merger-rest-window: after its minutes the next group is pushed with Git, once, and a push that lands ends the count"
 
 for line in "" "on 1600000000 3" "on $far 6 3" "on $far 0" "on $far 16" "on $far 3 x" "use $far 3" "on $far 3"$'\n'"off"; do
   what="window '$line'"; setup 429 "on $far 8"; [[ -z $line ]] || window "$line"; run 11; landed 11
@@ -517,7 +665,7 @@ for line in "" "on 1600000000 3" "on $far 6 3" "on $far 0" "on $far 16" "on $far
   again; ago 800; echo real > push; run 12; landed 11 12; [[ ! -s pushes ]] || fail "$what: Git was asked before the 15 minutes"
 done
 what="no switch, after 15 minutes"; again; ago 905; run 13; by_git 13
-echo "ok 24 without a valid line: 15 minutes, as before"
+echo "ok 30 without a valid line: 15 minutes, as before"
 
 what="two refused pushes in a row"; setup 429 "on $far 8"; window "on $far 3 6 15"; run 11; landed 11
 again; ago 200; run 12; landed 11 12; [[ $(cat pushes) == 429 && $(row) == 2 ]] || fail "$what: the second push was not asked, or not counted ($(row))"
@@ -533,10 +681,10 @@ what="after the 6 minutes"; again; ago 400; run 14; by_git 14; [[ $(row) == none
   echo 2 > git-push-refused-n; touch -d "200 seconds ago" git-push-refused-at; git_push_refused_now; [[ $(cat git-push-refused-n) == 3 ]] || fail "third in a row: $(cat git-push-refused-n)"
   touch -d "3700 seconds ago" git-push-refused-at; git_push_refused_now; [[ $(cat git-push-refused-n) == 1 ]] || fail "an hour later: $(cat git-push-refused-n)"
   [[ -n $(find git-push-refused-at -mmin -1) ]] || fail "the time of the refused push is not written" ) || exit 1
-echo "ok 25 each refused push in a row lengthens it (3, 6, 15), a push that lands or an hour without one starts again at the first"
+echo "ok 31 each refused push in a row lengthens it (3, 6, 15), a push that lands or an hour without one starts again at the first"
 
 what="window with the whole-group route"; LAND="on $far" setup 429 "on $far 8"; window "on $far 3"; run 11 12; credited 11 12
 [[ $(whole) == "landed " && $(row) == 1 ]] || fail "$what: $(whole) $(row)"
 again; ago 200; echo real > push; run 13 14; by_git 13 14; [[ $(sent POST) == 0 && $(sent PATCH) == 0 && $(row) == none ]] || fail "$what: the route was asked first"
-echo "ok 26 the same before the whole-group route; a landing of that route does not end the count"
+echo "ok 32 the same before the whole-group route; a landing of that route does not end the count"
 echo "test_rest_merge: ok"

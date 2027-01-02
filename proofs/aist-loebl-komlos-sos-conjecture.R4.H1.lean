@@ -1,85 +1,63 @@
 import OMAReductions.R_aist_loebl_komlos_sos_conjecture_R4
-import Mathlib
 
-/-!
-# Step aist-loebl-komlos-sos-conjecture.R4.H1: the Loebl–Komlós–Sós conjecture for stars
+-- Step aist-loebl-komlos-sos-conjecture.R4.H1
+-- Loebl-Komlos-Sos conjecture for star trees: pick any vertex u of degree >= k in G,
+-- send the star centre c to u, and map the remaining k vertices injectively into N_G(u).
 
-If at least half of the `n ≥ 1` vertices of `G` have degree at least `k`, some vertex `v` has
-degree at least `k`. A tree `T` on `k + 1` vertices all of whose edges contain a centre `c` is a
-star: send `c` to `v` and the other `k` vertices injectively to neighbours of `v`
-(`Fin.insertNth c v`, with an embedding `Fin k ↪ G.neighborFinset v`). Every edge of `T` contains
-`c`, so it goes to an edge at `v`; the map is injective because `v` is not its own neighbour.
+namespace LKS_Star
 
-Written by @poyih (Claude Code, claude-opus-5-5).
--/
+open SimpleGraph Finset
 
-theorem OMA.solution : OMA.R_aist_loebl_komlos_sos_conjecture_R4.H1 := by
-  intro n k hn G _ hS T _hT hcen
-  obtain ⟨c, hc⟩ := hcen
-  -- a vertex of degree at least `k`
-  have hpos : 0 < (Finset.univ.filter fun v : Fin n => k ≤ G.degree v).card := by omega
-  obtain ⟨v, hv⟩ := Finset.card_pos.mp hpos
-  have hdeg : k ≤ G.degree v := (Finset.mem_filter.mp hv).2
-  -- `k` distinct neighbours of `v`
-  obtain ⟨e⟩ : Nonempty (Fin k ↪ G.neighborFinset v) := by
-    apply Function.Embedding.nonempty_of_card_le
-    rw [Fintype.card_fin, Fintype.card_coe, SimpleGraph.card_neighborFinset_eq_degree]
-    exact hdeg
-  have hp : ∀ j : Fin k, G.Adj v (e j : Fin n) := fun j => by
-    first
-    | exact (SimpleGraph.mem_neighborFinset G v _).mp (e j).2
-    | simpa using (e j).2
-  -- the vertex map: `c ↦ v`, the rest onto the chosen neighbours
-  -- the value at `c`: every implicit argument of the lemma is given explicitly
-  have hins : @Fin.insertNth k (fun _ => Fin n) c v (fun j : Fin k => (e j : Fin n)) c = v := by
-    first
-    | exact @Fin.insertNth_apply_same k (fun _ => Fin n) c v (fun j : Fin k => (e j : Fin n))
-    | exact Fin.insertNth_apply_same (α := fun _ => Fin n) c v (fun j : Fin k => (e j : Fin n))
-    | simp
-  obtain ⟨g, hgc, hgs⟩ : ∃ g : Fin (k + 1) → Fin n,
-      g c = v ∧ ∀ j : Fin k, g (c.succAbove j) = (e j : Fin n) :=
-    ⟨Fin.insertNth c v (fun j : Fin k => (e j : Fin n)),
-      hins, fun j => by
-        first
-        | exact @Fin.insertNth_apply_succAbove k (fun _ => Fin n) c v
-            (fun j : Fin k => (e j : Fin n)) j
-        | exact Fin.insertNth_apply_succAbove (α := fun _ => Fin n) c v
-            (fun j : Fin k => (e j : Fin n)) j
-        | simp⟩
-  have hcases : ∀ x : Fin (k + 1), x = c ∨ ∃ j : Fin k, c.succAbove j = x := by
-    intro x
-    by_cases hx : x = c
-    · exact Or.inl hx
-    · exact Or.inr (Fin.exists_succAbove_eq hx)
-  -- edges of `T` go to edges of `G`
-  have hmap : ∀ a b : Fin (k + 1), T.Adj a b → G.Adj (g a) (g b) := by
-    intro a b hab
-    have hmem : c ∈ s(a, b) := by
-      first
-      | exact hc _ ((SimpleGraph.mem_edgeSet T).mpr hab)
-      | exact hc _ hab
-    rcases Sym2.mem_iff.mp hmem with hca | hcb
-    · rcases hcases b with hb | ⟨j, hj⟩
-      · exact absurd (hca.symm.trans hb.symm) hab.ne
-      · rw [← hca, hgc, ← hj, hgs]
-        exact hp j
-    · rcases hcases a with ha | ⟨j, hj⟩
-      · exact absurd (ha.trans hcb) hab.ne
-      · rw [← hcb, hgc, ← hj, hgs]
-        exact (hp j).symm
-  -- the vertex map is injective
-  have hinj : Function.Injective g := by
-    intro a b hab
-    rcases hcases a with ha | ⟨i, hi⟩ <;> rcases hcases b with hb | ⟨j, hj⟩
-    · rw [ha, hb]
-    · rw [ha, hgc, ← hj, hgs] at hab
-      have h1 := hp j
-      rw [← hab] at h1
-      exact absurd rfl h1.ne
-    · rw [hb, hgc, ← hi, hgs] at hab
-      have h1 := hp i
-      rw [hab] at h1
-      exact absurd rfl h1.ne
-    · rw [← hi, ← hj, hgs, hgs] at hab
-      rw [← hi, ← hj, e.injective (Subtype.ext hab)]
-  exact ⟨SimpleGraph.Hom.toCopy ⟨g, fun {a b} h => hmap a b h⟩ hinj⟩
+private theorem lks_star : OMA.R_aist_loebl_komlos_sos_conjecture_R4.H1 := by
+  classical
+  intro n k hn G _ hS T _ ⟨c, hc⟩
+  have hL_pos : 0 < (Finset.univ.filter fun v : Fin n => k ≤ G.degree v).card := by omega
+  obtain ⟨u, hu⟩ := Finset.card_pos.mp hL_pos
+  have hdeg : k ≤ (G.neighborFinset u).card := by
+    rw [SimpleGraph.card_neighborFinset_eq_degree]
+    exact (Finset.mem_filter.mp hu).2
+  obtain ⟨N, hNsub, hNcard⟩ := Finset.exists_subset_card_eq hdeg
+  have hcard_eq : Fintype.card {x : Fin (k + 1) // x ≠ c} = Fintype.card {y : Fin n // y ∈ N} := by
+    have h1 : Fintype.card {x : Fin (k + 1) // x ≠ c} =
+        ((Finset.univ : Finset (Fin (k + 1))).erase c).card := by
+      rw [← Fintype.card_coe]
+      refine Fintype.card_congr
+        { toFun := fun x => ⟨x.1, Finset.mem_erase.mpr ⟨x.2, Finset.mem_univ _⟩⟩
+          invFun := fun x => ⟨x.1, (Finset.mem_erase.mp x.2).1⟩
+          left_inv := fun _ => rfl
+          right_inv := fun _ => rfl }
+    rw [h1, Finset.card_erase_of_mem (Finset.mem_univ c), Finset.card_univ, Fintype.card_fin,
+      Fintype.card_coe, hNcard]
+    omega
+  let e : {x : Fin (k + 1) // x ≠ c} ≃ {y : Fin n // y ∈ N} := Fintype.equivOfCardEq hcard_eq
+  let f : Fin (k + 1) → Fin n := fun x => if hx : x = c then u else (e ⟨x, hx⟩).1
+  have hf_adj_u : ∀ (x : Fin (k + 1)) (hx : x ≠ c), G.Adj u (e ⟨x, hx⟩).1 := fun x hx =>
+    (SimpleGraph.mem_neighborFinset G u _).1 (hNsub (e ⟨x, hx⟩).2)
+  have hf_inj : Function.Injective f := by
+    intro x y hxy
+    by_cases hx : x = c <;> by_cases hy : y = c
+    · rw [hx, hy]
+    · simp only [f, dif_pos hx, dif_neg hy] at hxy
+      exact absurd (hxy ▸ hf_adj_u y hy) (G.loopless.irrefl u)
+    · simp only [f, dif_neg hx, dif_pos hy] at hxy
+      exact absurd (hxy.symm ▸ hf_adj_u x hx) (G.loopless.irrefl u)
+    · simp only [f, dif_neg hx, dif_neg hy] at hxy
+      have := e.injective (Subtype.ext hxy)
+      exact congrArg Subtype.val this
+  refine ⟨⟨⟨f, ?_⟩, hf_inj⟩⟩
+  intro x y hxy
+  have hmem : c ∈ s(x, y) := hc s(x, y) hxy
+  rcases Sym2.mem_iff.mp hmem with hcx | hcy
+  · subst hcx
+    have hyc : y ≠ c := hxy.ne.symm
+    simp only [f, dif_pos rfl, dif_neg hyc]
+    exact hf_adj_u y hyc
+  · subst hcy
+    have hxc : x ≠ c := hxy.ne
+    simp only [f, dif_neg hxc, dif_pos rfl]
+    exact (hf_adj_u x hxc).symm
+
+end LKS_Star
+
+theorem OMA.solution : OMA.R_aist_loebl_komlos_sos_conjecture_R4.H1 :=
+  LKS_Star.lks_star
