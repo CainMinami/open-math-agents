@@ -3738,7 +3738,7 @@ alone_mem() { local m=${CHECK_MEM_ALONE:-13G}
 # .github/lane_main_rest.py, whose header says what is read and how it is proved). Switch: .github/lanes-main-rest on main,
 # "on <expiry, epoch seconds> <names>", with the name "batch" among them: "site-4 batch", "all batch" ("all" is the lanes', not this loop). Absent,
 # expired, without that name, or not readable here (never a fetch): off, as before.
-# Git is asked first. Once it refuses main (HTTP 429), or does not bring it within GMR_FETCH_SECONDS (300), a group already planned on a main that Git gave goes on with main as
+# Git is asked first. Once it refuses main (HTTP 429), or does not bring it within GMR_GIT_FIRST (75) seconds, a group already planned on a main that Git gave goes on with main as
 # REST gives it, in place of a pause of 60 to 180 s: its chain is made again on it, or it is planned again once Git reads
 # main. Never planned on it: the plan compares folders and reads files that only Git brings.
 # What is read, and what is made on it, is in a store of this landing's own (GMR_DIR), which Git sees only while GMR_TIP is
@@ -3793,15 +3793,26 @@ gmr_wait() {  # that time slept, but not past the landing's own end (LAND_DEADLI
   (( by == 0 || by - $(date +%s) > w )) || w=$(( by - $(date +%s) ))
   GMR_HOLD=0; (( w <= 0 )) || sleep "$w"
 }
-gmr_fetch() {  # main read by Git into refs/batch/main, cut after GMR_FETCH_SECONDS while REST may stand in for it. 0 read (or REST did); 1: refused, or failed
-  local cut=() rc=0 s=${GMR_FETCH_SECONDS:-300}
+# (2 Jan, two loop runs, 25 shards: of 240 looks at main after a plan, 155 came within a minute, 55 took 100 to 270 s, 30 were cut at 300, while
+# REST gives main in seconds. So Git has GMR_GIT_FIRST (75) s first. And a landing's first read, before its plan, where REST may not stand in, had no
+# limit: 19 waits of 26 to 41 min. Now, while the switch is on, it is asked again too. Each cut in a row that REST did not stand in for doubles the
+# time, up to GMR_FETCH_SECONDS; a first read has no limit after three, as before: a slow Git is never cut for ever.)
+GMR_CUTS=0
+gmr_fetch() {  # main read by Git into refs/batch/main, cut (above) while REST may stand in for it ($1: the plan's base). 0 read (or REST did); 1: refused, cut, or failed
+  local cut=() rc=0 s=${GMR_FETCH_SECONDS:-300} f=${GMR_GIT_FIRST:-75}
   [[ $s =~ ^[1-9][0-9]{0,3}$ ]] || s=300
-  # (bring: after the landing; the read is cut too, and no REST stands in for it)
-  if [[ ${1:-} == bring ]] || { [[ -n ${1:-} ]] && gmr_on; }; then cut=(timeout -k 2 "$s"); fi
+  [[ $f =~ ^[1-9][0-9]{0,3}$ ]] || f=75
+  f=$(( f << (GMR_CUTS < 3 ? GMR_CUTS : 3) )); (( f < s )) || f=$s
+  # (bring: after the landing; the read is cut too, at GMR_FETCH_SECONDS, and no REST stands in for it)
+  if [[ ${1:-} == bring ]]; then cut=(timeout -k 2 "$s")
+  elif { [[ -n ${1:-} ]] || (( GMR_CUTS < 3 )); } && gmr_on; then cut=(timeout -k 2 "$f"); fi
   main_tips; merger_t0=$(date +%s)
   git_told "$BC.main.err" "${cut[@]}" git -C "$WS" fetch -q --no-tags "${MAIN_TIPS[@]}" origin "+refs/heads/main:refs/batch/main" || rc=$?
-  (( rc )) || return 0
-  [[ ${1:-} != bring ]] && (( ${#cut[@]} )) && { (( rc == 124 || rc == 137 )) || _map_throttled "$BC.main.err"; } && gmr_read && gmr_hold
+  (( rc )) || { GMR_CUTS=0; return 0; }
+  if (( ${#cut[@]} && (rc == 124 || rc == 137) )); then
+    GMR_CUTS=$(( GMR_CUTS + 1 )); echo "$(date -u +%H:%M:%S) main not read by Git in ${cut[3]}s: cut" >&2
+  fi
+  [[ -n ${1:-} && $1 != bring ]] && (( ${#cut[@]} )) && { (( rc == 124 || rc == 137 )) || _map_throttled "$BC.main.err"; } && gmr_read && { GMR_CUTS=0; gmr_hold; }
 }
 gmr_bring() {  # $1 a commit just landed on a main read through REST: main read by Git until the clone has it (the credit reads its files and its
   # history). 1: not within the refusals' time of this landing, which begins again here
