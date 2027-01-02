@@ -56676,6 +56676,169 @@
     "guiwi"
    ],
    "issue": 268129
+  },
+  "mo-383887": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/383887",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-383887.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-383887.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270750"
+   ],
+   "reason": "Community review (issue 270750): MathOverflow 383887 asks for a description of what the open mapping cylinder M_f (Artin gluing along f_*) of an arbitrary morphism of topoi f : X → Y classifies, and the same for the closed mapping cylinder. Comments sketch the expected answer, and Jonathan Sterling notes that per Joyal-Moerdijk 'the point of Y has to be valued in the closed complement of W_U rather than W', stated via the fringe functor. The Lean `main` is about `BDL` (bounded distributive lattices with `bot, top, inf, sup`): `Nonempty (Equiv (BDLHom (gluedFrame f) T) (GluedPointData f T))` plus finite witnesses on `boolBDL` and `sierpBDL`. No topos, frame, geometric morphism or closed cylinder appears. Source: https://mathoverflow.net/questions/383887 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-383887.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-383887.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270750
+  },
+  "mo-38411": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/38411",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-38411.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-38411.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270752"
+   ],
+   "reason": "Community review (issue 270752): MathOverflow 38411 (Gowers) asks 'whether there is some sort of known \"uncertainty principle\" that tells us, in a quantitative form, that there is a trade-off: if λ is mainly positive and is reasonably densely supported, then we have to pay the price with a lot of oscillation for f', measured by Σ_{m≤n}|f(m)−f(m−1)|, with the special case 'how far we can push k before we lose the smoothness of f'. The Lean `main` states only `∑ d ∈ n.divisors, lam k d = (n.primeFactors.card).choose k`, the post's illustrative example, and the docstring says 'The post's wider question (an uncertainty principle for such lambda) is not what is stated.' Source: https://mathoverflow.net/questions/38411 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-38411.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-38411.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270752
+  },
+  "mo-453235": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/453235",
+    "https://eudml.org/doc/123427",
+    "https://mathoverflow.net/questions/453235/-/463156#463156",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-453235.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-453235.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268149"
+   ],
+   "reason": "Community review (issue 268149): The formal statement completely omits spaces, infinity-categories, and homotopy colimits, formalizing instead only the already-known 1-categorical Set proposition that the MathOverflow question quoted verbatim as background inspiration. The actual question asks for a criterion ensuring colim_D (X^I) - (colim_D X)^I is an equivalence for diagrams valued in the infinity-category of spaces, where higher homotopy groups and higher-dimensional hammocks create the core obstruction. - Original question asking about diagrams X : D - Spc in the infinity-category of spaces: https://mathoverflow.net/questions/453235 - Published 1-categorical Set background theorem quoted in the question (Adamek, Koubek, and Velebil, Comment. Math. Univ. Carol. 41(3), 2000, Prop. 4.5): https://eudml.org/doc/123427 - Author's self-answer explaining the higher-dimensional hammock obstruction in Spc: https://mathoverflow.net/questions/453235/-/463156#463156 - statements/mo-453235.lean defines only SmallCat and SetDiagram (valued in Type) and proves only the quoted Adamek-Koubek-Velebil Set equivalence, I-filteredness sufficiency, and two elementary witnesses on (Nat, =), never addressing spaces or homotopy colimi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268149
+  },
+  "mo-455752": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/455752",
+    "https://mathoverflow.net/a/456510",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-455752.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-455752.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268181"
+   ],
+   "reason": "Community review (issue 268181): The question https://mathoverflow.net/questions/455752 asks whether, constructively, the sequential colimit of iterated Cauchy completions of Q is Cauchy complete and initial. The Lean statement proves only the universal property of sequential colimits, Adamek's theorem that iterating a colimit-preserving functor gives an initial algebra, and that one comparison map on a chain of discrete dyadic sets is not surjective. It never states whether the colimit is Cauchy complete; the self-answer https://mathoverflow.net/a/456510 explains the same heuristics without settling the question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-455752.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-455752.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268181
+  },
+  "mo-285750": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/285750",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-285750.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-285750.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268458"
+   ],
+   "reason": "Community review (issue 268458): MathOverflow 285750 recalls Gauss's lemma and Zolotarev's lemma as background, defines indicator partitions for sets of permutations, and asks whether this idea has been explored and, for example, which subgroups G of S_{p-1} admit an indicator partition. The Lean statement only asserts the two classical lemmas for an odd prime and never defines indicator partitions or quantifies over subgroups of S_{p-1}. The question actually asked is not formalized. https://mathoverflow.net/questions/285750 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-285750.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-285750.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268458
+  },
+  "mo-322286": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/322286",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322286.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322286.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268482"
+   ],
+   "reason": "Community review (issue 268482): MathOverflow 322286 asks whether, for p = 1 mod 3, the square of E: y^2 = x^3 + 1 is isomorphic to a product E_1 x E_2 of ordinary elliptic curves with at least one j-invariant nonzero. The Lean statement only formalizes the background fact the asker recalls in the first paragraph, that E is ordinary exactly when p = 1 mod 3, and its own docstring lists the actual question as not stated. https://mathoverflow.net/questions/322286 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-322286.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-322286.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268482
+  },
+  "mo-362436": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/362436",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362436.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362436.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268512"
+   ],
+   "reason": "Community review (issue 268512): MathOverflow 362436 asks whether the 2-category Pres of locally presentable categories can be enlarged to a *-autonomous category with a listed set of properties, or for negative results showing such a wish list is too strong. The Lean statement never defines Pres or any such enlargement; it proves only that Sup is *-autonomous (stated in the post as known background), that Set is not equivalent to its opposite, and a small lattice example. The question asked is not formalized. https://mathoverflow.net/questions/362436 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362436.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362436.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268512
+  },
+  "mo-343381": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/343381",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-343381.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-343381.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268523"
+   ],
+   "reason": "Community review (issue 268523): The MathOverflow post defines the fundamental loopoid of a homotopy type `X`, introduces `X = BG` for a finite group `G` (Morita equivalent to the semisimple Drinfeld double algebra `D(G)`, e.g. with 8 simple representations for `S_3`) purely as an already-known motivating example, and asks: \"Has this category been computed for any other examples? I am particularly interested in cases when `X` has non trivial `π_1` and `π_2`.\" In `statements/mo-343381.lean`, the formalization ignores all other homotopy types (and never defines the fundamental loopoid or any space with nontrivial `π_2`), proving only the classical Wedderburn decomposition and simple-module count for the prompt's own known finite-group `X = BG` Drinfeld double algebra `D(G)`. Source: https://mathoverflow.net/questions/343381 Verbatim quote from the MathOverflow post: \"For example, if X = BG for a finite group, then the fundamental loopoid is Morita equivalent to the Drinfeld double algebra with basis (h,g) in G^2 and multiplication given by (h_1,g_1)(h_2,g_2) = delta_{g_1 h_2 g_1^{-1}}^{h_1} (h_1, g_1 g_2). This algebra is always semi-simple when X=BG. ... Question: Has this category been computed for any other examp…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268523
+  },
+  "mo-366685": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/366685",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366685.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366685.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268531"
+   ],
+   "reason": "Community review (issue 268531): MathOverflow 366685 asks whether there is a better (faster) method for canonical labeling of matroids than running Nauty on the Mayhew-Royle hyperplane-element bipartite graph. The Lean statement makes no claim about algorithms or speed; it bundles textbook facts (hyperplanes are complements of cocircuits, and matroid isomorphism matches isomorphism of several incidence graphs) with a single size comparison on U(2,5) and its dual. These claims were chosen by the formalizer and do not answer the question asked. https://mathoverflow.net/questions/366685 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-366685.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-366685.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268531
+  },
+  "mo-424864": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/424864",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-424864.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-424864.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268565"
+   ],
+   "reason": "Community review (issue 268565): MathOverflow 424864 asks whether maximality of the monomial unitary groups M(m,n_1) and M(m,n_2) implies maximality of M(m,n_1 n_2). The Lean statement only formalizes the background fact from the setup that M(m,n) is a subgroup of U(n) of order n! m^n, and its docstring says the actual maximality question is not what is stated. https://mathoverflow.net/questions/424864 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-424864.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-424864.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "guiwi"
+   ],
+   "issue": 268565
   }
  },
  "known": {
@@ -118833,6 +118996,117 @@
     "eltociear"
    ],
    "issue": 270670
+  },
+  "mo-387507": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/387507",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-387507.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-387507.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270758"
+   ],
+   "reason": "Community review (issue 270758): MathOverflow 387507 asks whether there are a convex curve C and n such that no inscribed n-gon of maximum area also has maximum perimeter. Noam D. Elkies comments 'In general there's no reason to expect that the maxima (1) and (2) coincide', and the asker replies 'The paper by Keikha et al give an easily checkable example (the 9-gon shown in fig 3, page 5) - and it has quite different max area and max perimeter inscribed triangles'; the post body adds 'As has been answered in comments below with example, there is no reason to expect the maxima(1) and (2) coincide'. The Lean `main` asserts exactly such a compact convex K with an area-maximizing triangle and `¬ ∃ p q r, Maximizes K twiceArea p q r ∧ Maximizes K perimeter p q r`. Source: https://mathoverflow.net/questions/387507 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-387507.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-387507.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270758
+  },
+  "mo-392723": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/392723",
+    "https://mathoverflow.net/questions/392723/-/516207#516207",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270837"
+   ],
+   "reason": "Community review (issue 270837): The identity formalized in `statements/mo-392723.lean` is not an open problem: the MathOverflow post explicitly states that it was already proved in Hermann Weyl's 1938 paper *Mean Motion* (*Amer. J. Math.* 60, 889–896) and asks for a direct proof, a disjoint-events interpretation, or a higher-dimensional generalization. In addition, Answer #1 on the MathOverflow thread (posted 2026-10-20 by jvvk) already provides a complete direct proof via winding numbers and regularized Fubini/bounded convergence, including the exact degenerate exception $n = 1, a_0 = a_1$. **Source**: https://mathoverflow.net/questions/392723 **Settling answer**: https://mathoverflow.net/questions/392723/-/516207#516207",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270837
+  },
+  "mo-391839": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/391839",
+    "https://arxiv.org/abs/2106.15763",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-391839.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-391839.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270840"
+   ],
+   "reason": "Community review (issue 270840): MathOverflow 391839 (https://mathoverflow.net/questions/391839) states: 'Suppose that f : R^n ⊃ Ω → X, Ω open, is a Lipschitz continuous map onto a metric space X, f(Ω) = X. Then dim X = n if and only if H^n(X) 0', and asks 'Is it a known result?'. The comments cover only the easy inequality (Pontrjagin-Schnirelmann, Nöbeling). The theorem is proved in Esmayli-Hajłasz, https://arxiv.org/abs/2106.15763 , whose abstract states exactly this equivalence. The Lean `main` states `IsOpen Ω → LipschitzWith K f → Function.Surjective f → (smallInductiveDimension X = n ↔ 0 μH[n] univ)`. Source: https://mathoverflow.net/questions/391839 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-391839.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-391839.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270840
+  },
+  "mo-393961": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/393961",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-393961.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-393961.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270849"
+   ],
+   "reason": "Community review (issue 270849): The formal statement asserts that the unitary group of every properly infinite von Neumann algebra is contractible in the strong operator topology. The question quotes this exact claim from Popa and Takesaki, 'The topological structure of the unitary and automorphism groups of a factor', Commun. Math. Phys. 155 (1993) 93-101: 'the same proof shows that U(M) is contractible for any properly infinite von Neumann algebra M'. The asker only wanted to see how Dixmier's argument adapts. Narutaka Ozawa's comment on the question gives the standard reduction: 'Any properly infinite von Neumann algebra M satisfies M = M (tensor) B(l2)'. Dixmier's homotopy H_t(u) = 1 - S_t S_t^* + S_t u S_t^* applied in the B(l2) tensor factor then contracts U(M) strongly. So this is a known published result with the missing step supplied on the page, not a new theorem. Source: https://mathoverflow.net/questions/393961 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-393961.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-393961.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270849
+  },
+  "mo-393301": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/393301",
+    "https://mathoverflow.net/questions/392276",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270875"
+   ],
+   "reason": "Community review (issue 270875): The MathOverflow problem (`(1 - r^2)^2 Δw + w = 0` for $w \\in C_c^\\infty(D)$ implies $w \\equiv 0$) is completely settled in the MathOverflow comments and is also an immediate special case of classical elliptic unique continuation (Carleman 1939; Aronszajn, *J. Math. Pures Appl.* 36 (1957), 235–249). Because $\\operatorname{supp}(w)$ is a compact subset of the open unit disc $D$, $w$ vanishes near $r = 1$, so (a) its angular Fourier modes $w_n(r)$ satisfy nonsingular smooth-coefficient linear ODEs on $(0, 1)$ and vanish near $r = 1$, forcing $w_n \\equiv 0$ by Picard–Lindelöf uniqueness (Christian Remling's comment), and (b) $(1 - r^2)^{-2}$ is bounded on $\\operatorname{supp}(w)$, giving $|\\Delta w| \\le M |w|$ on $\\mathbb{R}^2$ (linked in Leo Moos's comment to MO 392276). **Source**: https://mathoverflow.net/questions/393301 **Linked MathOverflow answer**: https://mathoverflow.net/questions/392276",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270875
+  },
+  "mo-397653": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/397653",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-397653.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-397653.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270932"
+   ],
+   "reason": "Community review (issue 270932): The question asks whether theta: A_inf to O_Cp has a section, perhaps after inverting p, and whether the residue map B_dR to Cp splits. Peter Scholze's comment answers both: 'B_dR^+ to Cp splits as abstract rings, but not as topological rings ... and both maps split as topological abelian groups, but the first map doesn't split as abstract rings (not even modulo p, or after inverting p), for example because A_inf admits the quotient W(F_p-bar).' The formal statement proves only that there is no ring homomorphism O_Cp to A_inf and none Cp to A_inf[1/p], which is the first half of that comment. A ring map into A_inf composed with the quotient onto the unramified DVR W(F_p-bar) cannot send a p-th root of p anywhere. The B_dR half of the question is not formalized. Source: https://mathoverflow.net/questions/397653 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-397653.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-397653.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270932
+  },
+  "mo-398287": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/398287",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-398287.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-398287.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/270935"
+   ],
+   "reason": "Community review (issue 270935): The question asks for literature: 'Is there a modern treatment of Delange's result anywhere in the literature? For example whether the proof or some of his long list of technical assumptions have been simplified with hindsight. Or maybe it has been generalised?' The comments discuss references (Kable, Kato, Korevaar's Tauberian Theory) and do not pose a new claim. The formal statement's docstring says it 'formalizes Delange's Theorem I verbatim', which is the theorem of H. Delange, 'Generalisation du theoreme de Ikehara', Ann. Sci. Ecole Norm. Sup. (3) 71 (1954) 213-242, cited in the question itself. The formalized result is therefore a published 1954 theorem, not a new one. Source: https://mathoverflow.net/questions/398287 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-398287.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-398287.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 270935
   }
  },
  "checked": {
