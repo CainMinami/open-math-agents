@@ -935,19 +935,21 @@ export async function acceptSummary(db: D1Like, now: Date, windowMs = ACCEPT_SUM
  *    delta, or (contract 11) a seed, whose base_gen is not done_gen [base_gen]. A later part: no generation open, or not the next part of the same
  *    gen, seed, parts and base_gen [out_of_order]. Each is checked again INSIDE the write (the head's conditional
  *    upsert): a request that lost a race is answered from the state it lost to, never applied.
- *  - the rows are STAGED (pr_ledger_c9_stage, per gen; a new gen's part 0 drops what an older one left there) and reach
- *    pr_ledger_c9_rows only with the FINAL chunk: its request first marks the generation as publishing (next_part =
+ *  - the rows are STAGED (pr_ledger_c9_stage, per gen; a new gen's part 0 drops what an older one left there), since
+ *    2 Jan 2027 ONE stage row a chunk (ledgerChunkPath, the chunk's rows as JSON in blob: a seed is the whole ledger,
+ *    137,000 paths, 38 times a day, and every row written is billed), and reach pr_ledger_c9_rows only with the FINAL chunk: its request first marks the generation as publishing (next_part =
  *    parts, a part no chunk can have: any later part is out_of_order, a delta's part 0 gen_in_flight, the reader
- *    unknown), then copies the staged rows PR_LEDGER_MAX_ROWS at a time, one D1 batch each (r3 review P2: a 6,000-row
- *    generation was copied by one statement in one request), and the batch that copies the last of them sets done_gen
- *    = gen, next_part NULL and, for a seed, seeded and through_at = ITS through_at (a store reset is published as it
- *    is), for a delta through_at = max(old, its). A SEED REPLACES THE LEDGER (contract 10, section 3.5): that same last
- *    batch and the ones after it (PR_LEDGER_MAX_ROWS a batch, by the index pr_ledger_c9_rows_gen; completion waits for
- *    the last), before seeded is set, delete every pr_ledger_c9_rows row the seed's generation did not stage (the rows it
- *    copied carry gen = the seed's gen; a row of any other gen is a path the seed did not carry), under the head's own
- *    completion guard (this request's op, the seed's gen and epoch, its generation publishing, nothing of it still
- *    staged); a delta only upserts its rows. A final request cut short leaves the generation publishing (unknown);
- *    the same final chunk sent again resumes it (re-staged, the copy goes on), anything else waits for a new seed. Rows
+ *    unknown), then copies one chunk at a time, one D1 batch each, writing ONLY the rows that are new or differ (a row that
+ *    is already as the chunk says keeps its gen and updated_at, which no reader reads). A SEED REPLACES THE LEDGER
+ *    (contract 10, section 3.5): after the last copy, and before seeded is set, every pr_ledger_c9_rows row whose path is in
+ *    none of the seed's chunks is deleted, PR_LEDGER_MAX_ROWS a batch, until a batch finds fewer; a delta only upserts its
+ *    rows. The last batch sets done_gen = gen, next_part NULL and, for a seed, seeded and through_at = ITS through_at (a
+ *    store reset is published as it is), for a delta through_at = max(old, its), and drops the chunks. Every one of these
+ *    statements holds only while this request's op is the head's (each put, invalidate and main reset sets its own, a
+ *    random one): the head still ours at the last batch means it was ours at every batch before, so every copy and delete
+ *    was done, and nobody else wrote a row since. A final request cut short leaves the generation publishing (unknown);
+ *    the same final chunk sent again resumes it (re-staged, the copy starts over: what is copied already is not written again),
+ *    anything else waits for a new seed. Rows
  *    copied before such a cut stay (each a per-path fact of that later generation; the ledger reads unknown until a
  *    generation completes). (r2 review P1-c; Julian, 19 Dec 2026: compatible with contract 9, whose reader reads
  *    unknown while gen != done_gen, so a row is never read before its generation completes either way.)
@@ -996,6 +998,15 @@ export const PR_LEDGER_MAX_LAG_MS = 60 * 60_000;
 /** Contract 9 section 7: the site's main is usable while confirmed within 30 min (MAIN_USABLE, tools/pr_ledger.py). */
 export const PR_LEDGER_MAIN_USABLE_MS = 30 * 60_000;
 export const PR_LEDGER_MAX_ROWS = 2000;
+/** The stage row's path of a chunk (one row a chunk, its rows as JSON in `blob`): never a ledger path (PATH_RE), sorts by part. */
+export const ledgerChunkPath = (part: number) => `#${String(part).padStart(9, "0")}`;
+/**
+ * gen_seed while a generation staged in chunks is in flight: 2 (a delta) or 3 (a seed); its final batch sets 0 or 1 back.
+ * A Worker from before the chunks wrote 0 or 1 and staged one row a path; each refuses the other's later parts
+ * (out_of_order: the sender invalidates and seeds again), so no generation is ever completed from half of its rows
+ * while two versions serve, or after a rollback.
+ */
+const CHUNKED = 2;
 let ledgerSchemaDone: WeakSet<object> = new WeakSet();
 export async function ensurePrLedgerSchema(db: D1Like) {
   if (ledgerSchemaDone.has(db as object)) return;
@@ -1322,7 +1333,7 @@ function ledgerConflict(c: PrLedgerChunk, h: LedgerHead | null): string | null {
   }
   // (the next part; or the final chunk sent again while its generation is publishing, next_part = parts: it resumes)
   const resume = c.final && h?.next_part != null && Number(h.next_part) === Number(h.gen_parts);
-  if (!h || h.next_part === null || c.gen !== gen || (c.part !== Number(h.next_part) && !resume) || (c.seed ? 1 : 0) !== Number(h.gen_seed)
+  if (!h || h.next_part === null || c.gen !== gen || (c.part !== Number(h.next_part) && !resume) || CHUNKED + (c.seed ? 1 : 0) !== Number(h.gen_seed)
     || c.parts !== Number(h.gen_parts) || c.base !== (h.gen_base === null ? null : Number(h.gen_base))) return "out_of_order";
   return null;
 }
@@ -1382,76 +1393,76 @@ export async function prLedgerPut(db: D1Like, put: PrLedgerPutBody, now: Date, m
          AND pr_ledger_c9_head.gen = pr_ledger_c9_head.done_gen))`
     : `pr_ledger_c9_head.next_part IS NOT NULL AND pr_ledger_c9_head.gen = ?2
        AND (pr_ledger_c9_head.next_part = ?3 OR (?6 = 1 AND pr_ledger_c9_head.next_part = ?4))
-       AND pr_ledger_c9_head.gen_seed = ?5 AND pr_ledger_c9_head.gen_parts = ?4 AND pr_ledger_c9_head.gen_base IS ?9`);
+       AND pr_ledger_c9_head.gen_seed = ${CHUNKED} + ?5 AND pr_ledger_c9_head.gen_parts = ?4 AND pr_ledger_c9_head.gen_base IS ?9`);
   const mine = "EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1 AND op = ?1)";
-  // (a ledger row of another generation than ?2, the seed's: two ranges of pr_ledger_c9_rows_gen, never a scan)
-  const OLD_GEN = "(gen < ?2 OR gen > ?2)";
+  // (every chunk of the generation staged: one stage row each)
+  const whole = `(SELECT COUNT(*) FROM pr_ledger_c9_stage WHERE gen = ?2) = ?3`;
   // the head moves; a final chunk only marks its generation publishing (next_part = parts): done_gen, seeded and
   // through_at move with the last copy below (a single-part seed's part 0 is its final chunk too)
   const stmts: D1Stmt[] = [db.prepare(
     `INSERT INTO pr_ledger_c9_head (k, gen, next_part, gen_parts, gen_seed, gen_base, done_gen, seeded, through_at, op, updated_at)
-       SELECT 1, ?2, CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, ?4, ?5, ?9, 0, 0, NULL, ?1, ?8
+       SELECT 1, ?2, CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, ?4, ${CHUNKED} + ?5, ?9, 0, 0, NULL, ?1, ?8
        WHERE (?3 = 0 AND ?5 = 1 AND ?10 = 0 AND ?9 = 0) OR EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1)   -- (the first row ever: a seed's part 0, epoch 0, base_gen 0: the empty head's done_gen)
-     ON CONFLICT (k) DO UPDATE SET gen = ?2, next_part = CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, gen_parts = ?4, gen_seed = ?5,
+     ON CONFLICT (k) DO UPDATE SET gen = ?2, next_part = CASE WHEN ?6 = 1 THEN ?4 ELSE ?3 + 1 END, gen_parts = ?4, gen_seed = ${CHUNKED} + ?5,
        gen_base = ?9, op = ?1, updated_at = ?8
      WHERE ${cond}`,
   ).bind(op, c.gen, c.part, c.parts, c.seed ? 1 : 0, c.final ? 1 : 0, put.throughAt, nowIso, c.base, c.epoch)];
-  // a new generation: what an older one left staged (cut short) is dropped
-  if (c.part === 0) stmts.push(db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE gen != ?2 AND ${mine}`).bind(op, c.gen));
-  // the rows, staged in ONE statement, only when this batch moved the head (op: a replay or a race stages nothing)
+  // a new generation: whatever is staged (an older one, cut short) is dropped
+  if (c.part === 0) stmts.push(db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE ${mine}`).bind(op));
+  // the chunk, staged as ONE row, only when this batch moved the head (op: a replay or a race stages nothing)
   const stageAt = stmts.length;
-  stmts.push(db.prepare(`INSERT INTO pr_ledger_c9_stage (gen, path, filing_at, pr, merged, blob)
-      SELECT ?2, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'),
-        json_extract(j.value, '$[4]') FROM json_each(?3) j WHERE ${mine}
-    ON CONFLICT (gen, path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob`,
-  ).bind(op, c.gen, JSON.stringify(put.rows.map((r) => [r.path, r.filingAt, r.pr, r.merged ? 1 : 0, r.blob]))));
-  // the final chunk: the generation's rows reach the ledger PR_LEDGER_MAX_ROWS at a time, the first piece in this batch,
-  // and the batch that copies the last of them completes the generation (?4 parts ?5 seed ?7 through_at)
-  const publish = (): D1Stmt[] => {
-    const piece = `path IN (SELECT path FROM pr_ledger_c9_stage WHERE gen = ?2 ORDER BY path LIMIT ${PR_LEDGER_MAX_ROWS})`;
-    return [
-      db.prepare(`INSERT INTO pr_ledger_c9_rows (path, filing_at, pr, merged, blob, gen, updated_at)
-          SELECT path, filing_at, pr, merged, blob, gen, ?3 FROM pr_ledger_c9_stage WHERE gen = ?2 AND ${piece} AND ${mine}
-        ON CONFLICT (path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob,
-          gen = excluded.gen, updated_at = excluded.updated_at`,
-      ).bind(op, c.gen, nowIso),
-      db.prepare(`DELETE FROM pr_ledger_c9_stage WHERE gen = ?2 AND ${piece} AND ${mine}`).bind(op, c.gen),
-      // (contract 10: a seed replaces the ledger. Once every staged row is copied, before seeded is set and under the
-      // head's completion guard: every row this seed's generation did not copy (another gen) goes, PR_LEDGER_MAX_ROWS a
-      // batch, found by pr_ledger_c9_rows_gen (review P2: one unbounded DELETE, a scan of the whole ledger), and the
-      // completion below waits until none is left; a delta deletes nothing)
-      db.prepare(`DELETE FROM pr_ledger_c9_rows WHERE ?5 = 1
-          AND path IN (SELECT path FROM pr_ledger_c9_rows WHERE ?5 = 1 AND ${OLD_GEN} LIMIT ${PR_LEDGER_MAX_ROWS})
-          AND EXISTS (SELECT 1 FROM pr_ledger_c9_head
-          WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?4 AND gen_seed = 1 AND epoch = ?6)
-          AND NOT EXISTS (SELECT 1 FROM pr_ledger_c9_stage WHERE gen = ?2)`,
-      ).bind(op, c.gen, null, c.parts, c.seed ? 1 : 0, c.epoch),
-      db.prepare(`UPDATE pr_ledger_c9_head SET done_gen = ?2, next_part = NULL,
-          seeded = CASE WHEN ?5 = 1 THEN 1 ELSE seeded END,
-          -- (contract 11: a seed's final sets the coverage start, ITS from_at; a delta never changes it)
-          from_at = CASE WHEN ?5 = 1 THEN ?3 ELSE from_at END,
-          -- (contract 12, round 3: the generation is bound to its writer: a seed's final sets c12_gen; a delta's moves it on
-          -- only from a generation contract-12 code completed (c12_gen = the old done_gen), so a delta never adopts older
-          -- coverage; older code never sets it)
-          c12_gen = CASE WHEN ?5 = 1 OR c12_gen = done_gen THEN ?2 ELSE c12_gen END,
-          -- (a seed's final: its own claim, even when older; a delta's final: the later of the two)
-          through_at = CASE WHEN ?5 = 1 THEN ?7 WHEN through_at IS NULL OR julianday(?7) > julianday(through_at) THEN ?7 ELSE through_at END,
-          updated_at = ?8
-        WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?4 AND NOT EXISTS (SELECT 1 FROM pr_ledger_c9_stage WHERE gen = ?2)
-          AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM pr_ledger_c9_rows WHERE ${OLD_GEN}))`,
-      ).bind(op, c.gen, put.fromAt ?? null, c.parts, c.seed ? 1 : 0, null, put.throughAt, nowIso),
-    ];
-  };
-  if (c.final) stmts.push(...publish());
+  stmts.push(db.prepare(`INSERT INTO pr_ledger_c9_stage (gen, path, filing_at, pr, merged, blob) SELECT ?2, ?3, NULL, NULL, 0, ?4 WHERE ${mine}
+    ON CONFLICT (gen, path) DO UPDATE SET blob = excluded.blob`,
+  ).bind(op, c.gen, ledgerChunkPath(c.part), JSON.stringify(put.rows.map((r) => [r.path, r.filingAt, r.pr, r.merged ? 1 : 0, r.blob]))));
+  // the final chunk: the generation's chunks reach the ledger one a batch, and only the rows that are new or differ are
+  // written (IS NOT: null-safe) (a path in two chunks: the later one's row, as before)
+  const copy = (part: number): D1Stmt => db.prepare(`INSERT INTO pr_ledger_c9_rows (path, filing_at, pr, merged, blob, gen, updated_at)
+      SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'),
+        json_extract(j.value, '$[4]'), ?2, ?3 FROM pr_ledger_c9_stage s, json_each(s.blob) j WHERE s.gen = ?2 AND s.path = ?4 AND ${mine}
+    ON CONFLICT (path) DO UPDATE SET filing_at = excluded.filing_at, pr = excluded.pr, merged = excluded.merged, blob = excluded.blob,
+      gen = excluded.gen, updated_at = excluded.updated_at
+    WHERE pr_ledger_c9_rows.filing_at IS NOT excluded.filing_at OR pr_ledger_c9_rows.pr IS NOT excluded.pr
+      OR pr_ledger_c9_rows.merged IS NOT excluded.merged OR pr_ledger_c9_rows.blob IS NOT excluded.blob`,
+  ).bind(op, c.gen, nowIso, ledgerChunkPath(part));
+  // (contract 10: a seed replaces the ledger: every row whose path no chunk of it carries goes, PR_LEDGER_MAX_ROWS a batch;
+  // only with every chunk staged and the generation publishing, never from a part of a seed)
+  const sweep = () => db.prepare(`DELETE FROM pr_ledger_c9_rows WHERE EXISTS (SELECT 1 FROM pr_ledger_c9_head
+        WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?3 AND gen_seed = ${CHUNKED + 1} AND epoch = ?4) AND ${whole}
+      AND path IN (SELECT path FROM pr_ledger_c9_rows WHERE path NOT IN (SELECT json_extract(j.value, '$[0]')
+        FROM pr_ledger_c9_stage s, json_each(s.blob) j WHERE s.gen = ?2) LIMIT ${PR_LEDGER_MAX_ROWS})`,
+  ).bind(op, c.gen, c.parts, c.epoch);
+  // the last batch: the generation is complete (?3 parts ?4 from_at ?5 seed ?6 through_at ?7 now), its chunks go
+  const complete = (): D1Stmt[] => [
+    db.prepare(`UPDATE pr_ledger_c9_head SET done_gen = ?2, next_part = NULL, gen_seed = ?5,
+        seeded = CASE WHEN ?5 = 1 THEN 1 ELSE seeded END,
+        -- (contract 11: a seed's final sets the coverage start, ITS from_at; a delta never changes it)
+        from_at = CASE WHEN ?5 = 1 THEN ?4 ELSE from_at END,
+        -- (contract 12, round 3: the generation is bound to its writer: a seed's final sets c12_gen; a delta's moves it on
+        -- only from a generation contract-12 code completed (c12_gen = the old done_gen), so a delta never adopts older
+        -- coverage; older code never sets it)
+        c12_gen = CASE WHEN ?5 = 1 OR c12_gen = done_gen THEN ?2 ELSE c12_gen END,
+        -- (a seed's final: its own claim, even when older; a delta's final: the later of the two)
+        through_at = CASE WHEN ?5 = 1 THEN ?6 WHEN through_at IS NULL OR julianday(?6) > julianday(through_at) THEN ?6 ELSE through_at END,
+        updated_at = ?7
+      WHERE k = 1 AND op = ?1 AND gen = ?2 AND next_part = ?3 AND ${whole}`,
+    ).bind(op, c.gen, c.parts, put.fromAt ?? null, c.seed ? 1 : 0, put.throughAt, nowIso),
+    db.prepare("DELETE FROM pr_ledger_c9_stage WHERE EXISTS (SELECT 1 FROM pr_ledger_c9_head WHERE k = 1 AND op = ?1 AND done_gen = ?2)").bind(op, c.gen),
+  ];
+  // (a delta of one chunk, nearly every put: everything in this one batch)
+  const small = c.final && !c.seed && c.parts === 1;
+  if (c.final) stmts.push(copy(0));
+  if (small) stmts.push(...complete());
   const res = (await db.batch(stmts)) as { meta?: { changes?: number }; changes?: number | bigint }[];
   const changed = (o: { meta?: { changes?: number }; changes?: number | bigint } | undefined) => Number(o?.meta?.changes ?? o?.changes ?? 0);
   // (the state moved between the read and the batch: nothing was written; answered from the state it lost to)
   if (changed(res[0]) === 0) return { error: ledgerConflict(c, await db.prepare(HEAD_SQL).first<LedgerHead>()) ?? "out_of_order" };
-  if (c.final) {
-    // (the rest of the copy, then of a seed's replace, one batch a piece, while this request still owns the head and a
-    // piece moved or deleted rows) (publish(): [copy, unstage, the seed's replace, complete])
-    let last = res.slice(-4);
-    while (changed(last[3]) === 0 && (changed(last[1]) > 0 || changed(last[2]) > 0)) last = (await db.batch(publish())) as typeof res;
+  if (c.final && !small) {
+    // (the rest of the copy, a seed's replace, then the completion, one batch a piece; a piece that fails ends the request
+    // with the generation still publishing)
+    for (let part = 1; part < c.parts; part++) await db.batch([copy(part)]);
+    if (c.seed) while (changed((await db.batch([sweep()]))[0] as (typeof res)[number]) >= PR_LEDGER_MAX_ROWS);
+    await db.batch(complete());
   }
-  return answer(changed(res[stageAt]));
+  // (applied: the chunk's rows, all of them staged by its one stage row)
+  return answer(changed(res[stageAt]) > 0 ? put.rows.length : 0);
 }
