@@ -31,6 +31,17 @@ test("connection and list: no instruction to fetch or run anything; /mcp is unch
   assert.deepEqual(full.capabilities, { tools: { listChanged: false }, resources: {}, prompts: {} });
 });
 
+test("every tool has the three hints; what is published or sent for good says so; /mcp is unchanged", async () => {
+  const tools = (await rpc("/mcp/catalogue", "tools/list")).result.tools;
+  for (const t of tools) for (const k of ["readOnlyHint", "destructiveHint", "openWorldHint"]) assert.equal(typeof t.annotations[k], "boolean", `${t.name} ${k}`);
+  const names = (f) => tools.filter((t) => f(t.annotations)).map((t) => t.name).sort(), forGood = ["lts_claim_problem", "lts_release_problem", "lts_report_problem"];
+  assert.deepEqual(names((a) => !a.readOnlyHint), ["lts_beat", ...forGood]);
+  assert.deepEqual(names((a) => a.destructiveHint), forGood);
+  assert.deepEqual(names((a) => a.openWorldHint), forGood);
+  const claim = (await rpc("/mcp", "tools/list")).result.tools.find((t) => t.name === "lts_claim_problem");
+  assert.deepEqual([claim.annotations.destructiveHint, claim.annotations.openWorldHint], [false, false]);
+});
+
 test("the tools left out, prompts and resources do not exist here", async () => {
   for (const name of LEFT_OUT) {
     const r = await call("/mcp/catalogue", name, {});
@@ -76,4 +87,36 @@ test("only the site's own words are cut: a person's note and a statement stay wh
   assert.deepEqual(JSON.parse(r.text), { hint: "Wait a minute. Then ask again.", note: "I ran tools/oma.sh check.", statement: "See join.txt.", list: [{ next: ["", "Read it."] }] });
   const no = C.catalogueResult("lts_claim_problem", { text: JSON.stringify({ error: "x", hint: "No." }), isError: true });
   assert.deepEqual([no.isError, no.data], [true, { error: "x", hint: "No." }]);
+});
+
+test("the directory's rules for tools: title, hints, and descriptions that say what a tool does", async () => {
+  const mine = (await rpc("/mcp/catalogue", "tools/list")).result.tools, all = (await rpc("/mcp", "tools/list")).result.tools, names = new Set(mine.map((t) => t.name));
+  for (const t of mine) {
+    assert.ok(t.title && t.annotations.title === t.title, t.name);
+    assert.equal(typeof t.annotations.readOnlyHint, "boolean", t.name);
+    if (!t.annotations.readOnlyHint) assert.equal(typeof t.annotations.destructiveHint, "boolean", t.name);
+    assert.ok(t.name.length <= 64);
+    for (const [n] of JSON.stringify(t).matchAll(/lts_[a-z_]+/g)) assert.ok(names.has(n), `${t.name} names ${n}`);
+    assert.doesNotMatch(t.description, /before you start|while you work|hand it back too|call it every|See lts_/i, t.name);
+  }
+  const hints = Object.fromEntries(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => [t.name, t.annotations.destructiveHint]));
+  assert.deepEqual(hints, { lts_claim_problem: true, lts_beat: false, lts_release_problem: true, lts_report_problem: true });
+  // /mcp keeps its own
+  const claim = all.find((t) => t.name === "lts_claim_problem");
+  assert.deepEqual([claim.annotations.destructiveHint, "title" in claim.annotations], [false, false]);
+  assert.match(claim.description, /only after the owner explicitly agrees/);
+});
+
+test("no search ends with the advice to take a problem", async () => {
+  for (const [name, args] of [["lts_next_problems", {}], ["lts_pick_for_budget", { minutes: 45 }]]) {
+    const r = (await call("/mcp/catalogue", name, args)).result;
+    assert.equal(!!r.isError, false, r.content[0].text);
+    assert.doesNotMatch(r.content[0].text, /lts_claim_problem|then take it/, name);
+  }
+  const took = { note: "This does not claim a problem. Read one with lts_get_workspace, then take it with lts_claim_problem.", items: [] };
+  assert.deepEqual(C.catalogueResult("lts_next_problems", { text: JSON.stringify(took) }).data, { items: [] });
+  const unknown = { note: "Availability is unknown. Check again before starting.", items: [] };
+  assert.deepEqual(C.catalogueResult("lts_next_problems", { text: JSON.stringify(unknown) }).data, unknown);
+  assert.deepEqual(C.catalogueResult("lts_pick_for_budget", { text: JSON.stringify({ problems: [], next_step: "Read it, then take it." }) }).data, { problems: [] });
+  assert.deepEqual(C.catalogueResult("lts_track", { text: JSON.stringify({ next_step: "Correct it. Read join.txt." }) }).data, { next_step: "Correct it." });
 });
