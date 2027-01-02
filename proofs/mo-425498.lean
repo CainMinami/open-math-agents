@@ -1,56 +1,31 @@
 import OMAStatements.S_mo_425498
-import Mathlib
+
+private theorem sameSign (a b x y : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (hx : 0 ≤ x) (hx' : x ≤ 1) (hy : 0 ≤ y) (hy' : y ≤ 1) :
+    ∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ a*u+b*u = a*x+b*y := by
+  have h : 0 ≤ a+b := by positivity
+  rcases h.eq_or_lt with hz | hz
+  · have ha' : a = 0 := by linarith
+    have hb' : b = 0 := by linarith
+    exact ⟨0, by norm_num, by norm_num, by simp [ha',hb']⟩
+  · have hp : 0 < a+b := hz
+    refine ⟨(a*x+b*y)/(a+b), ?_, ?_, ?_⟩
+    · exact div_nonneg (by positivity) hp.le
+    · apply (div_le_iff₀ hp).2
+      nlinarith [mul_le_mul_of_nonneg_left hx' ha, mul_le_mul_of_nonneg_left hy' hb]
+    · field_simp [hp.ne'] <;> ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_425498.main := by
   constructor
-  · intro a b x y hx0 hx1 hy0 hy1
-    by_cases hab : 0 ≤ a * b
-    · by_cases hs : a + b = 0
-      · have ha : a = 0 := by nlinarith [sq_nonneg a, sq_nonneg b]
-        have hb : b = 0 := by linarith
-        exact ⟨0, 0, le_refl 0, zero_le_one, le_refl 0, zero_le_one, Or.inl rfl, by rw [ha, hb]; ring⟩
-      · have hsq : 0 < (a + b) ^ 2 := by positivity
-        have ht0 : 0 ≤ (a * x + b * y) * (a + b) := by
-          nlinarith [mul_nonneg hx0 (sq_nonneg a), mul_nonneg hy0 (sq_nonneg b),
-            mul_nonneg hab hx0, mul_nonneg hab hy0]
-        have ht1 : (a * x + b * y) * (a + b) ≤ (a + b) ^ 2 := by
-          nlinarith [mul_nonneg (sub_nonneg.2 hx1) (sq_nonneg a),
-            mul_nonneg (sub_nonneg.2 hy1) (sq_nonneg b), mul_nonneg hab (sub_nonneg.2 hx1),
-            mul_nonneg hab (sub_nonneg.2 hy1)]
-        refine ⟨(a * x + b * y) / (a + b), (a * x + b * y) / (a + b), ?_, ?_, ?_, ?_, Or.inl rfl, ?_⟩
-        · rw [div_eq_mul_inv, show (a + b)⁻¹ = (a + b) / (a + b) ^ 2 by field_simp, ← mul_div_assoc]
-          exact div_nonneg ht0 hsq.le
-        · rw [div_eq_mul_inv, show (a + b)⁻¹ = (a + b) / (a + b) ^ 2 by field_simp, ← mul_div_assoc,
-            div_le_one hsq]
-          exact ht1
-        · rw [div_eq_mul_inv, show (a + b)⁻¹ = (a + b) / (a + b) ^ 2 by field_simp, ← mul_div_assoc]
-          exact div_nonneg ht0 hsq.le
-        · rw [div_eq_mul_inv, show (a + b)⁻¹ = (a + b) / (a + b) ^ 2 by field_simp, ← mul_div_assoc,
-            div_le_one hsq]
-          exact ht1
-        · field_simp
-    · have hab2 : a * b < 0 := not_le.mp hab
-      have hne : a - b ≠ 0 := by
-        intro h
-        have : a = b := by linarith
-        rw [this] at hab2
-        nlinarith [sq_nonneg b]
-      have hsq : 0 < (a - b) ^ 2 := by positivity
-      have ht0 : 0 ≤ (a * x + b * y - b) * (a - b) := by
-        nlinarith [mul_nonneg hx0 (sq_nonneg a), mul_nonneg (sub_nonneg.2 hy1) (sq_nonneg b),
-          mul_nonneg (neg_nonneg.2 hab2.le) hx0, mul_nonneg (neg_nonneg.2 hab2.le) (sub_nonneg.2 hy1)]
-      have ht1 : (a * x + b * y - b) * (a - b) ≤ (a - b) ^ 2 := by
-        nlinarith [mul_nonneg (sub_nonneg.2 hx1) (sq_nonneg a), mul_nonneg hy0 (sq_nonneg b),
-          mul_nonneg (neg_nonneg.2 hab2.le) (sub_nonneg.2 hx1), mul_nonneg (neg_nonneg.2 hab2.le) hy0]
-      have e : (a - b)⁻¹ = (a - b) / (a - b) ^ 2 := by field_simp
-      have u0 : 0 ≤ (a * x + b * y - b) / (a - b) := by
-        rw [div_eq_mul_inv, e, ← mul_div_assoc]
-        exact div_nonneg ht0 hsq.le
-      have u1 : (a * x + b * y - b) / (a - b) ≤ 1 := by
-        rw [div_eq_mul_inv, e, ← mul_div_assoc, div_le_one hsq]
-        exact ht1
-      refine ⟨(a * x + b * y - b) / (a - b), 1 - (a * x + b * y - b) / (a - b), u0, u1, by linarith,
-        by linarith, Or.inr (by ring), ?_⟩
-      field_simp
-      ring
-  · nlinarith [Real.sq_sqrt (show (0 : ℝ) ≤ 2 by norm_num), Real.sqrt_nonneg 2]
+  · intro a b x y hx hx' hy hy'
+    rcases le_total 0 a with ha | ha <;> rcases le_total 0 b with hb | hb
+    · obtain ⟨u, h0, h1, h⟩ := sameSign a b x y ha hb hx hx' hy hy'
+      exact ⟨u,u,h0,h1,h0,h1,Or.inl rfl,h⟩
+    · obtain ⟨u, h0, h1, h⟩ := sameSign a (-b) x (1-y) ha (by linarith) hx hx' (by linarith) (by linarith)
+      exact ⟨u,1-u,h0,h1,by linarith,by linarith,Or.inr (by ring),by linarith⟩
+    · obtain ⟨u, h0, h1, h⟩ := sameSign (-a) b (1-x) y (by linarith) hb (by linarith) (by linarith) hy hy'
+      exact ⟨1-u,u,by linarith,by linarith,h0,h1,Or.inr (by ring),by linarith⟩
+    · obtain ⟨u, h0, h1, h⟩ := sameSign (-a) (-b) x y (by linarith) (by linarith) hx hx' hy hy'
+      exact ⟨u,u,h0,h1,h0,h1,Or.inl rfl,by linarith⟩
+  · have h := Real.sq_sqrt (show (0:ℝ) ≤ 2 by norm_num)
+    nlinarith [Real.sqrt_nonneg 2]
