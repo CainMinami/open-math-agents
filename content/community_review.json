@@ -61237,6 +61237,153 @@
     "mrmario2202"
    ],
    "issue": 274827
+  },
+  "mo-379951": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/379951",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-379951.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-379951.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274840"
+   ],
+   "reason": "Community review (issue 274840): The MathOverflow post https://mathoverflow.net/questions/379951 is an open-ended survey asking for other, potentially more fundamental forms of the uncertainty principle; it states no conjecture. In its introductory paragraph it accidentally reverses the inequality sign of the classical Heisenberg uncertainty principle (`≲` instead of `≳`). `statements/mo-379951.lean` ignores the actual question and explicitly formalizes that background typo (in dimension `N = 1` for `C_c^∞(ℝ)`), yielding a trivially false statement that invites a misprint-exploiting disproof. - **Actual source question** ( https://mathoverflow.net/questions/379951 ): \"So, what are some other forms of the uncertainty principle, and is there an estimate that capture the essence of this idea even better than the $L^2$ norm estimate and Sobolev embedding? (that is, one which is more fundamental?)\" - **Background typo in the post**: \"The most famous quatitative version is probably $\\|\\nabla u\\|_{L^2(\\mathbb R^N)} \\|xu\\|_{L^2(\\mathbb R^N)} \\lesssim \\|u\\|_{L^2(\\mathbb R^N)}^2$.\" (A clear reversal of the classical Heisenberg inequality `‖∇u‖_{L^2} ‖xu‖_{L^2} ≥ (N/2) ‖u‖_{L^2}^2`; comment `c964946` by Deane Yang refers to…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274840
+  },
+  "mo-393300": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/393300",
+    "https://math.stackexchange.com/questions/2380335",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-393300.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-393300.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274859"
+   ],
+   "reason": "Community review (issue 274859): MathOverflow question 393300 https://mathoverflow.net/questions/393300 asks for an algorithm/method to *construct* a regular map (or graph) for a hyperbolic tessellation `{p, q}`, and its EDIT explicitly distinguishes this from the pure existence question at https://math.stackexchange.com/questions/2380335 . `statements/mo-393300.lean` strips out the algorithmic/constructive requirement completely (and drops the hyperbolic condition `1/p + 1/q 1/2`), asserting only the pure non-constructive existence of a finite group `G = ⟨x, y⟩` with `|x| = p`, `|y| = q`, `|xy| = 2`—precisely the already-settled classical existence statement (e.g., via residual finiteness of `(p, q, 2)`-triangle groups) that the author excluded. Verbatim from https://mathoverflow.net/questions/393300 : \"If yes, is there an algorithm in the sense that there exist generators that can produce the whole regular map on applying to some set of vertices respecting the right edges for $\\{p,q\\}$ for a genus $g$?\" \"EDIT: My question is different from this question on the existence of regular tessellation on a closed surface $S$, which concerns mostly about the existence of such regular tessellation embedding on $S$. Howeve…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274859
+  },
+  "mo-395560": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/395560",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-395560.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-395560.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274861"
+   ],
+   "reason": "Community review (issue 274861): MathOverflow question 395560 https://mathoverflow.net/questions/395560 asks, beyond the étale case, for which classes of morphisms of schemes `f : X → Y` (such as smooth or proper) the `𝒪_Y`-module pushforward `f_* ℱ` of a sheaf with connection admits a connection, and what general obstruction exists (beyond the first Chern class of line bundles). `statements/mo-395560.lean` omits schemes, sheaves, connections, smooth/proper morphisms, and obstructions altogether, replacing the question with a single trivial 2-line contradiction for `Spec ℚ → Spec ℚ[X]` (plugging `p = X` and `m = 1` yields `nabla 0 = 1`, contradicting `nabla 0 = 0`). (Note also that comment #1012574 by `abx` already gave a counterexample for a branched double cover of smooth projective curves.) Verbatim from https://mathoverflow.net/questions/395560 : \"In the special case that $f$ is étale, the pushforward as a $\\mathcal{D}$-module gives a connection on the $\\mathcal{O}$-module pushforward. Can get this for other classes of $f$, say smooth, proper, or is there a good obstruction for this?\" Lean target (`statements/mo-395560.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/stateme…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274861
+  },
+  "mo-373896": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/373896",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-373896.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-373896.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274880"
+   ],
+   "reason": "Community review (issue 274880): MathOverflow 373896 asks how the principal polarization allows cancelling Jacobian summands `J(D_i)` against `J(C_j)` in an isomorphism `J(Y) × J(D_1) × ... × J(D_m) ≅ J(C_1) × ... × J(C_n)` (and why `n m`), in the Clemens-Griffiths proof of irrationality of cubic threefolds. Instead of formalizing abelian varieties, principal polarizations, theta divisors, or Jacobians, `statements/mo-373896.lean` imports only `Mathlib.Tactic.Ring` and defines a toy `PPAVSystem` that bakes unique decomposition directly into the definitions via `comps : Obj → List I`, `comps_prod`, and `ppavIso S A B := ListPerm (S.comps A) (S.comps B)`, reducing the main statement to elementary list-permutation cancellation (plus an unasked-for `Part3` assuming Riemann's singularity bound as a hypothesis on an arbitrary `singDim : S.Obj → Nat`, and `Part4` proving non-unique factorization in `ℤ[√-5]`). Note also that the underlying question was already answered in MO comment #946531 (citing Clemens-Griffiths Corollary 3.23 and Debarre 1996) and confirmed by the asker in comment #946532. Source: https://mathoverflow.net/questions/373896 Verbatim question excerpt: \"Question: Why is this the case? It seems that we're…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274880
+  },
+  "mo-370941": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/370941",
+    "https://mathoverflow.net/questions/370941#comment937740_370941",
+    "https://doi.org/10.1007/BF02391856",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370941.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370941.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274889"
+   ],
+   "reason": "Community review (issue 274889): MathOverflow 370941 asks, for an arbitrary irreducible quadratic `f ∈ ℤ[x]`, whether one can extract a power-saving error term for (1) from the Weyl-sum bound (2) (with exponent `2/3`), and explicitly asks as a second question: \"If so, what is the dependence on the polynomial `f`?\" In `statements/mo-370941.lean`, the first conjunct turns the extraction into a conditional Erdős-Turán deduction from an added `C * h^A` frequency bound (leaving the `f`-dependent `C, A` as hypotheses), while the second conjunct restricts the unconditional bound from general irreducible quadratics `f` to the special case `f = X^2 - Δ`, switches from exponent `2/3` to Hooley's `3/4`, and hides the dependence on `Δ` behind an existential `∃ C 0` quantified after `∀ Δ`—omitting the requested dependence on `f`. (The power-saving extraction itself is also already classical via the Erdős-Turán inequality and Hooley's 1963 paper, as pointed out in Lucia's MO comments #937740 and #937819, which explicitly note that Hooley does not track the dependence on `f`.) Source: https://mathoverflow.net/questions/370941 Comment: https://mathoverflow.net/questions/370941#comment937740_370941 Hooley (1963): https://doi.org/1…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274889
+  },
+  "mo-392513": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/392513",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-392513.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-392513.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274907"
+   ],
+   "reason": "Community review (issue 274907): MathOverflow 392513 asks whether there are *natural* Dirichlet series \"that are not quite in the Selberg class\" (normalized to converge absolutely for `Re(s) 1`) whose completed series `L(s) Δ(s)` has a pole in `Re(s) 1` (equivalently `Re(μ_j / λ_j) -1`), explicitly contrasting this with artificial constructions (\"why such series would not be of non-artificial interest\"). Instead of formalizing that question (or requiring that the series lie outside the Selberg class, i.e., lack a completion with `Re(μ_j) ≥ 0`), `statements/mo-392513.lean` (lines 39–51) hardcodes the product `L(s) = ζ(s) L(s, ψ_4)` of the Riemann zeta function and the Gaussian Hecke `L`-function for `ψ_4(z) = z^4 / N(z)^2` — which IS itself in the Selberg class, with standard completion `π^{-3s/2} Γ(s/2) Γ(s + 2) L(s)` having `μ_1 = 0, μ_2 = 2 ≥ 0` and no pole in `Re(s) 1` — and artificially divides its standard completion by the `(s ↔ 1 - s)`-invariant polynomial `(s - 2)(s + 1)`, using `2 Γ(s/2)/(s - 2) = Γ(s/2 - 1)` and `Γ(s + 2)/(s + 1) = Γ(s + 1)` to inject a spurious pole at `s = 2` (and `s = -1`). The file header explicitly notes that this \"uses the freedom to change the gamma factors in the question's funct…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274907
+  },
+  "mo-119973": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/119973",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119973.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119973.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269024"
+   ],
+   "reason": "Community review (issue 269024): The source https://mathoverflow.net/questions/119973 asks whether Craig interpolation for first-order logic can be derived from Lindstrom's theorem (maximality among regular logics with Compactness and downward Lowenheim-Skolem). The Lean statement works with a bare `AbstractLogic` record (only `neg`, `conj`, `embed`) and never mentions first-order logic, compactness, Lowenheim-Skolem, or regular logics. Its separating witness `GapLogic` is a 3-point lookup table over `Fin3Voc`, and `(HasDeltaInterp GapLogic ∧ ¬ HasCraigInterp GapLogic)` carries no `IsLindstromMaximal` hypothesis. So the theorem only separates two abstract interpolation notions on a toy logic and does not address the question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119973.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119973.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 269024
+  },
+  "mo-414239": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/414239",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-414239.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-414239.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274959"
+   ],
+   "reason": "Community review (issue 274959): MathOverflow 414239 asks \"Where is the error?\" in an attempted construction gluing an isotrivial elliptic surface over `𝔸¹` (with a single singular fiber `F_0` of Kodaira type `I_0*, II, II*, III, III*, IV, IV*`) to a trivial smooth elliptic fibration over `𝔸¹` along `𝔸¹ \\ {0}` to obtain an elliptic surface over `ℙ¹` with `e(X)` not divisible by `12`. Instead of formalizing elliptic surfaces, fibrations, fundamental groups, monodromy representations, or topological Euler characteristics, `statements/mo-414239.lean` imports only `Mathlib.Tactic.Ring` and substitutes a hardcoded finite enum `IsotrivialFiber`, hardcoded lookup tables `kodairaEuler` and `kodairaMonodromy`, a syntactic word relation `SL2Rel` (not even proved to be a complete presentation of `SL_2(ℤ)`), and trivial arithmetic identities such as `v0 + vInf = 12` where `v0 := 2 * a` and `vInf := 12 - 2 * a`. (The underlying question was also already completely resolved in MO comments #1062212, #1062219, and #1062222 by Dori Bejleri and acknowledged by the asker.) Source: https://mathoverflow.net/questions/414239 Verbatim question excerpt: \"Now construct $X$ by gluing one of these surfaces over $\\mathbb{A}^1$ to a trivial s…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274959
+  },
+  "mo-184308": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/184308",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-184308.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-184308.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/269224"
+   ],
+   "reason": "Community review (issue 269224): The MathOverflow post asks how D^b(A) relates to D^b(Ind A) for an abelian category A, and whether D^b(Ind A) can be rebuilt from the triangulated structure of D^b(A) alone. A comment replies that only semisimplicity of A seems to help. The Lean statement defines no abelian category, Ind-completion or derived category. Its Part 1 is circular: `structure DerivedEmbedding` already assumes `isFullyFaithful_deg0 : ∀ X Y, Equiv (Hom0 X Y) (Hom1 (embed X) (embed Y))` and `embed_shift`, so the shifted Hom bijection follows by instantiating `Y := shift0 k Y`. The remaining parts concern an abstract `HomZero` predicate and `ZIdx → Bool` models, which is not the question asked. Source: https://mathoverflow.net/questions/184308 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-184308.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-184308.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 269224
   }
  },
  "known": {
@@ -125995,6 +126142,191 @@
     "mrmario2202"
    ],
    "issue": 274833
+  },
+  "mo-376110": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/376110",
+    "https://arxiv.org/abs/1806.06129",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-376110.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-376110.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274846"
+   ],
+   "reason": "Community review (issue 274846): The MathOverflow question https://mathoverflow.net/questions/376110 asks whether `Cat/C` admits a model structure whose fibrant objects are precisely the fibered categories over `C` (confirmed as `iff` by the OP in comment `c953735`). While `statements/mo-376110.lean` faithfully formalizes this affirmative claim, the question is already settled in the negative by the retract obstruction cited in the thread's comments: Grothendieck fibrations are not closed under retracts (Loregian-Riehl, Remark 2.2.6, https://arxiv.org/abs/1806.06129 ), whereas fibrant objects in any model category are closed under retracts. The item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Source question and comments** ( https://mathoverflow.net/questions/376110 , posted 2020-11-10): - `c953643` (Adittya Chaudhuri): \"Also check arxiv.org/pdf/1806.06129.pdf (Categorical notions of fibration) by Loregian and Riehl\" - `c953722` (Alexander Campbell): \"Is any retract in $\\mathbf{Cat}/C$ of a fibered category over $C$ a fibered category over $C$?\" - `c953735` (Praphulla Koushik, OP): \"@MikeShulman yes, I mean fibered categories are the fibrant objects. I should have written it more…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274846
+  },
+  "mo-383416": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/383416",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-383416.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-383416.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274848"
+   ],
+   "reason": "Community review (issue 274848): MathOverflow question 383416 https://mathoverflow.net/questions/383416 asks whether every unital positive `K_0`-group homomorphism `α : K_0(A) → K_0(B)` between unital AF C*-algebras lifts to a `*-`homomorphism `h : A → B` with `h_* = α`. This is a standard textbook result—Exercise 7.7 in M. Rørdam, F. Larsen, and N. Laustsen, *An Introduction to K-Theory for C*-Algebras*—proved by the same argument as Elliott's classification theorem, as directly stated by Jamie Gabe in comments #975547 and #975620 on the post and explicitly cited in the docstring of `statements/mo-383416.lean`. Verbatim from comment #975547 (Jamie Gabe, 2021-02-08) on https://mathoverflow.net/questions/383416 : \"Yes, this is Exercise 7.7 in the book [Rørdam, M.; Larsen, F.; Laustsen, N. An introduction to K-theory for C∗-algebras].\" Verbatim from comment #975620 (Jamie Gabe, 2021-02-08): \"It's essentially the exact same argument as in Elliott's proof.\" Lean docstring (`statements/mo-383416.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-383416.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-383416.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274848
+  },
+  "mo-269433": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/269433",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274852"
+   ],
+   "reason": "Community review (issue 274852): **What is formalized.** https://mathoverflow.net/questions/269433 (2017-05-10) asks whether, for smooth symmetric uniformly elliptic A (λ|v|² ≤ ⟨v, Av⟩, |⟨v, Aw⟩| ≤ Λ|v||w|), the bound Δ_A ρ = div(A∇|x|) ≤ K₁/ρ + K₂ holds with constants depending only on n, λ, Λ. `main` states this. The merged proof is an `OMA.disproof`. **Settled in the comments.** Through the SE API, the question has no answers. Thompson pointed out (2017-05-11): \"can't you just write out whatever Δ_A|x| is in terms of the coefficients A_ij and their first derivatives?\", meaning that Δ_A ρ involves ∂A, which ellipticity does not control. The asker agreed: \"yeah, seems like I have somehow to assume some extra condition on the derivatives of the coefficients of the matrix … I guess there is no other way.\" So it was recognised on the page that the estimate cannot hold with constants depending only on (n, λ, Λ). **My check of the explicit counterexample.** n = 1, λ = 1, Λ = 3, A(y) = 2 + sin(2πy²), so 1 ≤ A ≤ 3. For y 0, ρ = y and Δ_A ρ = (A·ρ′)′ = A′(y) = 4πy·cos(2πy²). Sympy at y = k ∈ {1, 2, 5, 10} gives 4π, 8π, 20π, 40π, i.e. Δ_A ρ(k) = 4πk. This exceeds K₁/k + K₂ for any fixed constants once k is large, exactly…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 274852
+  },
+  "mo-373935": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/373935",
+    "https://mathoverflow.net/questions/373935#comment948642_373935",
+    "https://arxiv.org/abs/1902.09830",
+    "https://arxiv.org/abs/0711.3191",
+    "https://arxiv.org/abs/0806.4535",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-373935.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274884"
+   ],
+   "reason": "Community review (issue 274884): Both parts of `statements/mo-373935.lean` are already proved in the literature, and the Lean file's own docstring as well as Terry Tao's MathOverflow comment #948642 explicitly point to the settling reference. The existence of a threshold `R(δ)` independent of `n` (first conjunct, for all primes `p` and all `d 0`) was proved by Green and Tao (arXiv:0711.3191) for `d p` and extended to all `d` (including `d ≥ p`) by Tali Kaufman and Shachar Lovett, \"Worst case to average case reductions for polynomials\" (2008, arXiv:0806.4535). The quantitative polynomial-in-`log(1/δ)` bound `R(δ) ≤ C * (1 + log(max 1 δ⁻¹))^e` for `d p` (second conjunct) follows from Luka Milićević, \"Polynomial bound for partition rank in terms of analytic rank\" (arXiv:1902.09830; Geom. Funct. Anal. 29 (2019), 1503-1530, Theorem 4) together with Fourier inversion on `𝔽_p`. Source: https://mathoverflow.net/questions/373935 Comment: https://mathoverflow.net/questions/373935#comment948642_373935 Milićević (2019): https://arxiv.org/abs/1902.09830 Green-Tao (2007): https://arxiv.org/abs/0711.3191 Kaufman-Lovett (2008): https://arxiv.org/abs/0806.4535 Verbatim MO comment #948642 (Terry Tao, 2020-10-17): \"To my knowledge t…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274884
+  },
+  "mo-387546": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/387546",
+    "https://mathoverflow.net/questions/387546/can-we-simplify-the-definition-of-a-biadjunction-using-coherence-for-bicategorie#comment989972_387546",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-387546.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-387546.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274905"
+   ],
+   "reason": "Community review (issue 274905): MathOverflow 387546 asks whether, in `Bicat`, Gurski's definition of a biadjunction (whose modifications `Γ, Σ` include the identity-component unitors and associators `λ, ρ, α`) is in bijection (as sets, per footnote 1) with the simplified Gray-category-style definition dropping those identity 1-cells, via coherence for bicategories. `statements/mo-387546.lean` (547 lines) faithfully formalizes this bijection for both invertible modification pairs and full biadjunctions satisfying the two swallowtail identities. The question was already answered directly in the MathOverflow comments by Mike Shulman (`#comment989972_387546`): composing with the appropriate invertible unitor 2-cells yields the bijection (and preserves the swallowtail identities by coherence), and the OP explicitly confirmed this resolved the question in `#comment990156_387546`. Source: https://mathoverflow.net/questions/387546 Comment: https://mathoverflow.net/questions/387546/can-we-simplify-the-definition-of-a-biadjunction-using-coherence-for-bicategorie#comment989972_387546 Verbatim comment (`#comment989972_387546`, Mike Shulman): \"Surely yes: just compose with the appropriate unitor 2-cells. Have you tried that?\"…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274905
+  },
+  "mo-417227": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/417227",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274912"
+   ],
+   "reason": "Community review (issue 274912): **What is formalized.** https://mathoverflow.net/questions/417227 (2022-03-02) takes a triangulated category with a cogenerator X, meaning Hom(Y, X[i]) = 0 for all i implies Y = 0. It asks: if f : M → N has Hom(f, X[i]) = 0 for all i, is f = 0? `main` states \"yes\" for every triangulated category. The merged proof is an `OMA.disproof`. **Answered in the comments the day it was asked.** Through the SE API, the question has no answers. John Palmieri commented (2022-03-02, score 5): \"There are examples where the answer to the corresponding question with generators is no (these are called 'ghost maps' in classical stable homotopy theory). So can you just take the opposite category in such a situation?\" That is the negative answer, with its construction. **Check that the proof follows exactly this route.** The proof works in Dᵒᵖ, where D is the derived category of ℤ-modules (`h Dᵒᵖ (op (stalk 0)) …`). The free stalk ℤ generates D, so op(ℤ) cogenerates Dᵒᵖ (`oppositeStalkCogenerates`). The witness f is the opposite of the third map δ : ℤ/2 → ℤ[1] in the triangle ℤ →(×2) ℤ → ℤ/2 → ℤ[1]. By hand: δ ≠ 0, since the triangle does not split (ℤ/2 is not a summand of ℤ). And δ is a ghost: Hom(ℤ[i…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274912
+  },
+  "mo-390055": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/390055",
+    "https://mathoverflow.net/questions/390055/positivity-conjecture-for-somos-sequences#comment993796_390055",
+    "https://arxiv.org/abs/math/0403417",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-390055.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-390055.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274913"
+   ],
+   "reason": "Community review (issue 274913): MathOverflow 390055 asks whether the positive Laurent property is known for the Somos-6 and Somos-7 sequences (with parameters), and `statements/mo-390055.lean` faithfully formalizes the Somos-6 case: every term `s_n` of `s_{n+6} s_n = α s_{n+5} s_{n+1} + β s_{n+4} s_{n+2} + γ s_{n+3}^2` is a Laurent polynomial in `s_0, ..., s_5` and a polynomial in `α, β, γ` with nonnegative integer coefficients. This was already proved (for both Somos-6 and Somos-7) by Gabriel D. Carroll and David E. Speyer in *The Cube Recurrence* (*The Electronic Journal of Combinatorics* 11(1), 2004, #R73; arXiv:math/0403417), using a combinatorial model of groves to establish the positive Laurent property for the general parametric 3-term Gale–Robinson recurrence `y_{l+n} y_l = α y_{l+p} y_{l+n-p} + β y_{l+q} y_{l+n-q} + γ y_{l+r} y_{l+n-r}` with `n = p + q + r`; specializing `(p, q, r) = (1, 2, 3)` gives Somos-6 (and `(1, 2, 4)` gives Somos-7). Sam Hopkins pointed directly to this paper in comment `#comment993796_390055`. Source: https://mathoverflow.net/questions/390055 Comment: https://mathoverflow.net/questions/390055/positivity-conjecture-for-somos-sequences#comment993796_390055 Carroll & Speyer (2004):…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274913
+  },
+  "mo-404113": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/404113",
+    "https://doi.org/10.1090/S0002-9947-1963-0155161-0",
+    "https://doi.org/10.1007/s10444-015-9449-5",
+    "https://arxiv.org/abs/1807.02582",
+    "https://arxiv.org/abs/2009.06966",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-404113.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274918"
+   ],
+   "reason": "Community review (issue 274918): The MathOverflow post https://mathoverflow.net/questions/404113 asks for the decay rate of the Mercer eigenvalues `λ_i` of the 1D Matérn-`ν` covariance kernel `C_ν(|x - y|)` on `[0, 1]` for fixed `ν 0`. While `statements/mo-404113.lean` faithfully formalizes the Mercer decomposition and the two-sided bound `c ≤ λ_j (j + 1)^{2ν + 1} ≤ C`, this exact polynomial decay rate is a classical, well-established theorem rather than an open problem. The item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Source question** ( https://mathoverflow.net/questions/404113 , posted 2021-09-16): \"Question: how fast can $\\lambda_i$ decay along with $i$, say, $\\lambda\\sim \\exp(-i^{\\beta})$ for some constant $\\beta$? ... Is there a similar result about $C_\\nu$ for fixed $\\nu$?\" - **Classical settlement**: - For `ν 0`, the 1D Matérn kernel is a continuous, symmetric, strictly positive definite convolution kernel on `[0, 1]` whose spectral density is proportional to `(κ^2 + ξ^2)^{-(ν + 1/2)}`, strictly positive and integrable on `ℝ`, decaying as `|ξ|^{-(2ν + 1)}`. Mercer's theorem gives strictly positive nonincreasing eigenvalues `λ_j`, continuous orthonormal eigenfunctions f…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274918
+  },
+  "mo-409099": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/409099",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-409099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-409099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274931"
+   ],
+   "reason": "Community review (issue 274931): The MathOverflow post https://mathoverflow.net/questions/409099 is a self-described basic question asking for the standard blow-up rescaling of the elliptic system `-Δu = u^{p_1} v^{q_1}, -Δv = u^{p_2} v^{q_2}` that avoids sending one coefficient to `0`. In comment `c1050137`, the OP explicitly confirms that the question is already answered by the standard anisotropic scaling in Quittner and Souplet's textbook. `statements/mo-409099.lean` records only four elementary algebraic scaling identities reproducing that textbook rescaling, and the item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Source question** ( https://mathoverflow.net/questions/409099 , posted 2021-11-22): \"QUESTION. There must be some standard way to apply blow up analysis on a simple system like this that gets around this above perceived problem.\" - **Settling comment (verbatim)**: - `c1050137` (Math604, OP): \"I see in the system section in the book by Quittner and Souplet there is the correct scaling that fixes my perceived problem.\" (Referring to Pavol Quittner and Philippe Souplet, *Superlinear Parabolic Problems: Blow-up, Global Existence and Steady States*, Birkhäuser, 2007; 2n…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274931
+  },
+  "mo-405728": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/405728",
+    "https://doi.org/10.1007/s10231-020-00989-0",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-405728.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-405728.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274936"
+   ],
+   "reason": "Community review (issue 274936): The MathOverflow post https://mathoverflow.net/questions/405728 asks whether every boundary point `x` of a Stein manifold `M` with smooth, strictly pseudoconvex boundary is a strict modulus-maximum (peak) point for a holomorphic function on `M` smooth up to the boundary. `statements/mo-405728.lean` formalizes this without a compactness hypothesis on `M`, and that statement is already disproved by Nikolay Shcherbina and Liyou Zhang (2020/2021), as explicitly cited in the Lean file's own docstring. The item is absent from `data/settled_elsewhere` and `data/status_overrides.json`. - **Source question** ( https://mathoverflow.net/questions/405728 , posted 2021-10-08): \"Let $M$ be a Stein manifold with smooth, strictly pseudoconvex boundary, and $x$ a point on its boundary. Is there a holomorphic function $f$ on $M$, smooth on the boundary, with strict maximum of $|f|$ in $x$?\" - **Published counterexample**: Nikolay Shcherbina and Liyou Zhang, *A Kobayashi and Bergman complete domain without bounded representations*, *Annali di Matematica Pura ed Applicata (4)* 200(1), 149-163 (2021; published online 2020), https://doi.org/10.1007/s10231-020-00989-0 , construct an unbounded smooth stri…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274936
+  },
+  "mo-413831": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/413831",
+    "https://mathoverflow.net/questions/413831#comment1061176_413831",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-413831.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-413831.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274956"
+   ],
+   "reason": "Community review (issue 274956): The question is already settled in the negative by Will Sawin's counterexample in MathOverflow comment #1061176, accepted by the asker in comment #1061280 and explicitly cited in the docstring of `statements/mo-413831.lean` (which faithfully formalizes the yes/no question). Take `X = C × ℙ¹` for a smooth complex projective curve `C` of genus `g ≥ 2` and let `(E, φ)` be the pullback of a rank-`r` Higgs bundle on `C` with irreducible spectral curve (for instance, `r = 2`, `E_0 = O_C ⊕ K_C⁻¹`, `φ_0 = [[0, q], [1, 0]]` where `q ∈ H⁰(C, K_C²)` has a simple zero): the characteristic polynomial of `φ` is irreducible over `K(C)` and hence over `K(X) = K(C)(t)`, so `E` admits no proper nonzero `φ`-invariant subsheaf (and hence no Higgs quotient sheaf of rank `1 ≤ p r`). Source: https://mathoverflow.net/questions/413831 Settling comment: https://mathoverflow.net/questions/413831#comment1061176_413831 Verbatim MO comment #1061176 (Will Sawin, 2022-01-14): \"I think for a counterexample we can take $X =C \\times \\mathbb P^1$ where $C$ is a curve of higher genus and $\\mathfrak E$ the pullback of a Higgs bundle on $C$ with irreducible spectral curve. Quotient sheaves will correspond to subsets of…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274956
   }
  },
  "checked": {
