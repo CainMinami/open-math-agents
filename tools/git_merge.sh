@@ -2451,14 +2451,16 @@ lead() {
                 # Another writer's push took main's turn: this chain is not there and cannot land any more. The window goes
                 # back, and the requests that still have the time (each kept once) are built again on the live main.
                 log_push_failure "$shared_rc" moved
-                # (GitHub's ref update failed, whoever moved main meanwhile: the next group goes through REST first)
-                [[ $OUT != *"$REFS_FAIL"* ]] || ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
+                # (GitHub's ref update failed, or the push had no answer, whoever moved main meanwhile: the next group goes
+                # through REST first. 2 Jan, 08:08-08:27Z: six pushes in a row without an answer, each with main moved by a
+                # lane or a merge by hand; only a ref failure was noted, so each next group waited for Git again)
+                ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
                 writer_clock_restore || :
                 retry_shared_group transport-main-moved
                 return 0
               else
                 log_push_failure "$shared_rc" unknown
-                [[ $OUT != *"$REFS_FAIL"* ]] || ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
+                ! declare -F rest_merge_after >/dev/null || rest_merge_after || :
                 finish_group DEFER
                 return 0
               fi ;;

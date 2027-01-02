@@ -223,6 +223,8 @@ for a in "$@"; do [[ $a == push ]] || continue
     site) c=$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")
       "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main "$c"
       echo " ! [remote rejected] main -> main (fatal error in commit_refs)" >&2; exit 1 ;;
+    quiet) c=$("$real_git" -c user.name=t -c user.email=t@t --git-dir="$T/origin.git" commit-tree 'main^{tree}' -p main -m "[site] 1 files (claim c1)")
+      "$real_git" --git-dir="$T/origin.git" update-ref refs/heads/main "$c"; exit 124 ;;   # (no answer; timeout's own code)
     rule) echo " ! [remote rejected] main (repository rule violations found)" >&2; exit 1 ;;
   esac; done
 exec "$real_git" "$@"
@@ -317,6 +319,9 @@ echo "ok 2 the next group goes through REST at once"
 what="ref failure while a site lane moved main"; setup site "on $far 8"; run 11 12 13; landed 11 12 13
 [[ $(puts) == 3 && $(wc -l < pushes) == 1 ]] && grep -q 'kind=commit-refs main=moved' ws/merger_out.txt || fail "$what"
 echo "ok 2b the same when another writer moved main during the failed push: the next turn goes through REST"
+what="no answer while a site lane moved main"; setup quiet "on $far 8"; run 11 12 13; landed 11 12 13
+[[ $(puts) == 3 && $(wc -l < pushes) == 1 ]] && grep -q 'kind=timeout main=moved' ws/merger_out.txt || fail "$what"
+echo "ok 2c the same after a push without an answer"
 
 for line in "" off on "on 1600000000" "use $far" "on $far 0" "on $far 9" "on $far 2 x" "on $far"$'\n'"off" "ON $far"; do
   what="switch '$line'"; setup 429 "$line"; run 11
