@@ -711,6 +711,10 @@ jobs:
         run: node --experimental-strip-types --no-warnings --test tests/lean-solved.test.mjs
       - name: The list, the statistics and the small live copy from one lean fold, no full merges (LEAN_ALONE), under a 96 MB heap
         run: node --experimental-strip-types --no-warnings --test tests/lean-alone.test.mjs
+      - name: The solved list is not stored when the ledger or the steps were read short (LEDGER_GUARD)
+        run: node --experimental-strip-types --no-warnings --test tests/ledger-guard.test.mjs
+      - name: A shorter solved list only when two whole reads lack the same few ids, none of them the ledger's (LEAN_FEWER)
+        run: node --experimental-strip-types --no-warnings --test tests/lean-fewer.test.mjs
       - name: The merged solved list stored in parts (LIST_PARTS), same rows for every reader; switch off, no key of the parts is touched
         run: node --experimental-strip-types --no-warnings --test tests/list-parts.test.mjs
       - name: Statement correction chains (build, pages and desk)

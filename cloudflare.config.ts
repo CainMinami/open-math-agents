@@ -223,6 +223,30 @@ export default defineConfig({
       // ids, which only the merges made (isActive answers as it does without one). Log lines as before: { event: "lean_solved", ... }
       // (with again: 1 when a failed read lets the next run try once more) then { event: "lean_stats", ... }. Shipped "0".
       LEAN_ALONE: bindings.text("1"),
+      // The solved list against a ledger read short (lib/leansolved.ts GuardDeps, 2 Jan 2027). The list's only check was its number of
+      // rows: with the ledger's oldest shard missing, 5 proofs left it while 11 other rows came out wrong, and it was stored at once.
+      // "1": each list keeps how many entries each shard of the ledger had and how many steps it was made from (one key of 1.7 KB
+      // written with each list, read at each fold), and a list made from fewer in any shard, or from fewer steps, is not stored:
+      // always at first sight (a meta or a shard missing for one read), with another look the next minute. A fall of at most 20
+      // that is still there then is let through. A larger one is refused while it lasts and for 11 minutes at most, during which the
+      // list grows old (past 5 minutes the desk hands out a step only after its own last reads, and none past
+      // DESK_LIST_LATE_MINUTES); then the list is stored whatever is missing, and console.error says
+      // { event: "ledger_guard_gave_way", ... }: LOOK FOR THAT LINE, a loss of the ledger is on the page from then on. The other lines:
+      // { event: "lean_solved_guard", outcome, why, entries: [was, now], steps: [was, now], missing, shards, since_s }.
+      // "0" or absent: nothing of this is read or written. Shipped "0". tests/ledger-guard.test.mjs.
+      LEDGER_GUARD: bindings.text("0"),
+      // A solved list with fewer rows than the stored one (lib/leansolved.ts FewerDeps, 2 Jan 2027). Such a list was refused every time,
+      // so that one bad read never takes a proof off the list; but after rows were really taken back there was no new list until new
+      // proofs made up the number (80 rows: about 20 minutes). "1", and only with LIST_PARTS: the shorter list is stored once two
+      // attempts, 2 to 15 minutes apart, each read whole from the database itself, lack exactly the same ids, 100 at most, have a proof
+      // as new as every row they lack, and find none of those ids in the database's statistics, which listed them before. Never a row
+      // that only the ledger gave: each list keeps a record of those ids (one more key of 34 KB written with each list, read only
+      // when a list comes out shorter), and a shorter list is refused when it lacks one of them, when a shard of the ledger has
+      // fewer entries than that record says, or when the stored list has no record: a ledger read short twice in the same way
+      // agrees with itself. One read is never enough. "0" or absent: refused every time, as before. Each such attempt logs
+      // { event: "lean_solved_fewer", outcome: "accepted" | "refused", why, ids } (how many ids, never which). Shipped "0".
+      // tests/lean-fewer.test.mjs.
+      LEAN_FEWER: bindings.text("0"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
