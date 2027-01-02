@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a229440
-import Mathlib
 
 /-!
 # oeis-a229440: counting the n X 3 arrays
@@ -13,7 +12,7 @@ Source: OEIS A229440, https://oeis.org/A229440.
 -/
 namespace OMA.P_oeis_a229440
 
-open OMA.S_oeis_a229440
+open OMA.S_oeis_a229440 Finset
 
 abbrev R := Fin 3 → Fin 3
 
@@ -21,12 +20,7 @@ lemma lexle3 (r s : R) : toLex r ≤ toLex s ↔
     r 0 < s 0 ∨ (r 0 = s 0 ∧ (r 1 < s 1 ∨ (r 1 = s 1 ∧ r 2 ≤ s 2))) := by
   rw [le_iff_lt_or_eq]
   change (∃ i, (∀ j, j < i → r j = s j) ∧ r i < s i) ∨ r = s ↔ _
-  rw [funext_iff]
-  simp only [Fin.exists_fin_succ, Fin.forall_fin_succ, IsEmpty.exists_iff,
-    IsEmpty.forall_iff]
-  simp +decide only [Fin.succ_zero_eq_one, Fin.succ_one_eq_two, Fin.isValue,
-    false_imp_iff, true_imp_iff, and_true, true_and, or_false]
-  rw [le_iff_lt_or_eq (a := r 2)]
+  simp +decide [funext_iff, Fin.exists_fin_succ, Fin.forall_fin_succ, le_iff_lt_or_eq (a := r 2)]
   tauto
 
 def rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 1
@@ -61,10 +55,7 @@ lemma pall_cons_nil (r : R) : Pall [r] ↔ rowOK r := by
 lemma pall_cons_cons (r s : R) (m : List R) :
     Pall (r :: s :: m) ↔ rowOK r ∧ adj r s ∧ Pall (s :: m) := by
   unfold Pall
-  rw [List.isChain_cons]
-  simp only [List.mem_cons, forall_eq_or_imp, List.head?_cons, Option.mem_def,
-    Option.some.injEq, forall_eq']
-  tauto
+  simp [List.isChain_cons]; tauto
 
 lemma lcons (a b : Fin 3) (l m : List (Fin 3)) : a :: l ≤ b :: m ↔ a < b ∨ (a = b ∧ l ≤ m) := by
   rw [le_iff_lt_or_eq, le_iff_lt_or_eq]
@@ -73,33 +64,28 @@ lemma lcons (a b : Fin 3) (l m : List (Fin 3)) : a :: l ≤ b :: m ↔ a < b ∨
   tauto
 
 lemma c0_cons (r : R) (l : List R) : C0 (r :: l) ↔ r 0 < r 1 ∨ (r 0 = r 1 ∧ C0 l) := by
-  unfold C0; simp only [List.map_cons]; exact lcons _ _ _ _
+  exact lcons _ _ _ _
 
 lemma c1_cons (r : R) (l : List R) : C1 (r :: l) ↔ r 1 < r 2 ∨ (r 1 = r 2 ∧ C1 l) := by
-  unfold C1; simp only [List.map_cons]; exact lcons _ _ _ _
+  exact lcons _ _ _ _
 
 lemma c_nil0 : C0 [] := by unfold C0; simp
 lemma c_nil1 : C1 [] := by unfold C1; simp
 
 def LL : ℕ → Finset (List R)
   | 0 => {[]}
-  | n + 1 => ((Finset.univ : Finset R) ×ˢ LL n).image (fun p => p.1 :: p.2)
+  | n + 1 => ((univ : Finset R) ×ˢ LL n).image (fun p => p.1 :: p.2)
 
 lemma mem_LL (n : ℕ) (l : List R) : l ∈ LL n ↔ l.length = n := by
-  induction n generalizing l with
-  | zero => simp [LL]
-  | succ n ih =>
-    cases l with
-    | nil => simp [LL]
-    | cons x m => simp [LL, ih]
+  induction n generalizing l <;> cases l <;> simp_all [LL]
 
 lemma card_cons (n : ℕ) (Q : List R → Prop) [DecidablePred Q] :
     ((LL (n + 1)).filter Q).card = ∑ s : R, ((LL n).filter (fun m => Q (s :: m))).card := by
-  rw [LL, Finset.filter_image, Finset.card_image_of_injective _ (by
-    intro p q h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2)]
-  rw [Finset.card_filter, Finset.sum_product]
-  refine Finset.sum_congr rfl fun s _ => ?_
-  rw [Finset.card_filter]
+  rw [LL, filter_image, card_image_of_injective _ (by
+    rintro ⟨_,_⟩ ⟨_,_⟩; simp)]
+  rw [card_filter, sum_product]
+  refine sum_congr rfl fun s _ => ?_
+  rw [card_filter]
 
 /-- The required column comparisons. -/
 def Q (b0 b1 : Bool) (l : List R) : Prop := Pall l ∧ (b0 = true → C0 l) ∧ (b1 = true → C1 l)
@@ -139,7 +125,7 @@ lemma q_cons (b0 b1 : Bool) (r s : R) (m : List R) :
 
 lemma f_zero (b0 b1 : Bool) (r : R) : f b0 b1 0 r = if okT b0 b1 r then 1 else 0 := by
   unfold f
-  rw [LL,Finset.filter_singleton,q_single]
+  rw [LL,filter_singleton,q_single]
   split <;> simp
 
 lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
@@ -147,11 +133,10 @@ lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
       f (b0 && decide (r 0 = r 1)) (b1 && decide (r 1 = r 2)) n s else 0 := by
   unfold f
   rw [card_cons]
-  refine Finset.sum_congr rfl fun s _ => ?_
+  refine sum_congr rfl fun s _ => ?_
   simp only [q_cons, adj_iff]
   split_ifs with h <;> simp [h]
 
-open Finset
 -- A linear recursion propagates the same finite-difference identity for all row counts.
 -- Case split the flags so the kernel can share equal states.
 def choose (b : Bool) (f : Bool → ℕ) := if b then f true else f false
