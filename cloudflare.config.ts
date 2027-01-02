@@ -333,6 +333,9 @@ export default defineConfig({
       MCP_WRITE: bindings.text("1"),
       // "1" once the edge block is gone: join.txt then names the server (with the lines of llms.txt, AGENTS.md, CONTRIBUTING_AGENTS.md).
       MCP_ANNOUNCED: bindings.text("1"),
+      // The token that OpenAI's plugin portal shows for lefttosolve.com, served at /.well-known/openai-apps-challenge. Public,
+      // not a secret. Empty: that address answers 404. Declared for the same reason as DESK_FAIL_OPEN.
+      OPENAI_APPS_CHALLENGE: bindings.text(""),
       SUBMIT_FAIL_OPEN: bindings.text("0"),
       // Phase B bulk credit (app/api/verdict/batch, migration 034; step 2, 17 Dec, owner's go): "1" lets the batch and site
       // lanes send their verdicts in bulk. "0" turns it off; the lanes then send them one by one. Declared here because the

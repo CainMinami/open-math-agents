@@ -310,7 +310,7 @@ function problemUrl(id: string): string {
 
 /** A call made by a web page of somebody else, in a visitor's browser: browsers name the page's origin. Claude, ChatGPT, Claude Code and
  * Codex call from servers and programs, which name none (or an app's own: app://…). A page may read here, as from the public API. */
-const PAGES = new Set([SITE, "https://claude.ai", "https://chatgpt.com"]);
+const PAGES = new Set([SITE, "https://claude.ai", "https://claude.com", "https://chatgpt.com"]);
 function fromForeignPage(headers: Headers): boolean {
   const origin = headers.get("origin");
   return !!origin && /^(?:https?:|null$)/i.test(origin) && !PAGES.has(origin);
