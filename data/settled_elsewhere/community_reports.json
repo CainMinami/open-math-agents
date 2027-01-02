@@ -9614,6 +9614,17 @@
     "eltociear",
     "mradon1337"
    ]
+  },
+  "mo-259966": {
+   "reason": "Community review (issue 274301): MathOverflow 259966 asks about the description and moduli of finite-rank holomorphic vector bundles over Riemann surfaces of infinite genus. Because every connected Riemann surface of infinite genus is non-compact (open), this is completely settled by the classical Grauert–Röhrl theorem: every finite-rank holomorphic vector bundle on a non-compact connected Riemann surface is holomorphically trivial (so there is a unique isomorphism class in each rank). `statements/mo-259966.lean` directly formalizes this classical theorem and explicitly cites it in its header comment (H. Grauert, *Analytische Faserungen über holomorph-vollständigen Räumen*, Math. Ann. 135 (1958), 263–273; see also O. Forster, *Lectures on Riemann Surfaces*, Theorem 30.4). Source: https://mathoverflow.net/questions/259966 Verbatim Lean header (`statements/mo-259966.lean`): `The Grauert–Röhrl theorem gives a single holomorphic trivialization for any holomorphic vector bundle of finite rank on an open Riemann surface. In particular the isomorphism class at each rank is unique, including when the base has infinite genus.` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-259966.lean P…",
+   "source": "https://mathoverflow.net/questions/259966",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/274301",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ]
   }
  }
 }

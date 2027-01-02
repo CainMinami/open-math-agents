@@ -59891,6 +59891,236 @@
     "mrmario2202"
    ],
    "issue": 274229
+  },
+  "mo-208019": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/208019",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-208019.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-208019.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/223791"
+   ],
+   "reason": "Community review (issue 223791): The MathOverflow question asks how the Cauchy transform `f_A(z) = sum 1/(z - lambda_i)` relates to the eigenvalue shift `max{lambda(A + v v^T)} - max{lambda(A)}` under a rank-1 update `A + v v^T` (via the level `z(A, epsilon)` where `f_A(z) = epsilon` or another transform property). Instead, `OMA.S_mo_208019.main` omits matrices and rank-1 updates altogether and proves for arbitrary unrelated tuples `a, b : Fin (n + 1) - R` that `|(y - x) - (edge b - edge a)| = n / e`, which follows trivially from `1/e = z - edge = (n + 1)/e` and diverges as `e - 0+`. Source: https://mathoverflow.net/questions/208019 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-208019.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-208019.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "vmancier"
+   ],
+   "issue": 223791
+  },
+  "mo-176061": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/176061",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-176061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-176061.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/263564"
+   ],
+   "reason": "Community review (issue 263564): The formal statement replaces an open enumerative counting problem with a textbook order characterization plus a brute-force `Finset.filter` restatement of the count. Live MathOverflow question 176061 at https://mathoverflow.net/questions/176061 asks: \"I would like to compute the number of pairs (sigma_1, sigma_2) in S_n^2 for which sigma_1 sigma_2\" in the permutohedron (weak Bruhat) order. In `statements/mo-176061.lean` lines 23-32, `comparableCount n` is defined directly as `((univ : Finset (Equiv.Perm (Fin n) × Equiv.Perm (Fin n))).filter fun pq = inversions pq.1 ⊂ inversions pq.2).card`, and `theorem main` asserts only the standard inversion-set equivalence `TransGen descends p q ↔ inversions p ⊂ inversions q` together with `Nat.card ... = comparableCount n`, giving no formula, recurrence, or asymptotic for the count. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-176061.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-176061.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 263564
+  },
+  "mo-230621": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/230621",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230621.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230621.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274238"
+   ],
+   "reason": "Community review (issue 274238): MathOverflow 230621 is a reading-comprehension question on MacPherson's 1974 Proposition 1 (*Chern Classes for Singular Varieties*) asking why `f_*(1_W)` is constructible on `Y` using stratification theory (already answered in the MO comments via Verdier's generic topological triviality theorem). The formalization `statements/mo-230621.lean` imports only `Mathlib.Data.Int.Basic` and omits compact complex algebraic varieties, topological Euler characteristic, and stratification existence entirely, replacing them with an abstract `Bool`-valued Boolean algebra `ConstructibleSpace` with an axiomatized finitely additive `chi`. It then assumes the stratification `st` and fiberwise constancy `X.chi (X.inter W (f.fiber p)) = c S` (as well as fiber-bundle multiplicativity for composition) directly as hypotheses, reducing the entire geometric content to trivial list arithmetic. Source: https://mathoverflow.net/questions/230621 Verbatim source quote: \"In the proof, he mentioned stratification theory but I am not very familiar with that. I don't see why $f_*(1_w)$ is constructible function on $Y$. Is there anyone who can explain this to me?\" Relevant Lean snippet (`statements/mo-230621.lean`):…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274238
+  },
+  "mo-21875": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/21875",
+    "https://mathoverflow.net/posts/21875/comments",
+    "https://mathoverflow.net/a/21891",
+    "https://mathoverflow.net/a/21958",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-21875.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-21875.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/265821"
+   ],
+   "reason": "Community review (issue 265821): - MO question https://mathoverflow.net/questions/21875 and comments https://mathoverflow.net/posts/21875/comments (comments 44591, 44939) plus answers https://mathoverflow.net/a/21891 and https://mathoverflow.net/a/21958 - OMA.S_mo_21875.main assuming IsOneDimSpanned V InSpace gen in Part 3 and decoupling ExtremeCharacter from LieWeightRep / LieTensorProduct Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-21875.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-21875.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 265821
+  },
+  "mo-277671": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/277671",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-277671.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-277671.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266146"
+   ],
+   "reason": "Community review (issue 266146): MathOverflow source https://mathoverflow.net/questions/277671 asks for optimal placement of **3 disjoint lines** intersecting $S^2$ (`Q0. Where should one place 3 disjoint lines intersecting S to minimize the maximum distance...`) and specifically `Q1. Is there a better arrangement of the three tubes?` (better than the displaced coordinate axes giving $2\\sqrt{2/3} + \\varepsilon$). - Drops disjointness & affine freedom in optimality (`statements/mo-277671.lean` lines 124-158): parts (1)-(5) only formalize the baseline constructions already stated in the MO prompt (1 or 2 tubes cannot beat 2; coordinate axes achieve $2\\sqrt{(d-1)/d}$; $\\varepsilon$-perturbed axes give $2\\sqrt{2/3}+\\varepsilon$), while parts (6) and (7) prove optimality only for `originTube (u i) (hu i)` (`base = fun _ = 0`), i.e., lines passing through the origin. - Origin-centered lines all intersect at 0, directly violating the problem's pairwise-disjointness constraint and bypassing general affine/skew line placements (`base ≠ 0`) that form the core of Q1. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-277671.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/mai…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266146
+  },
+  "mo-231371": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/231371",
+    "https://mathoverflow.net/questions/231371/on-exponential-sum-weighted-with-von-mangoldt-function#comment572680_231371",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-231371.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-231371.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274246"
+   ],
+   "reason": "Community review (issue 274246): MathOverflow 231371 asks for references or methods to estimate the shifted von Mangoldt exponential sum `T_w(α) = ∑_{1 ≤ n ≤ X} Λ(n) Λ(n + w) e(n α)` (for `w ∈ ℤ`) under the Diophantine hypothesis `|α - a/q| 1/q^2` with `(a, q) = 1` (as comment `#comment572680_231371` notes, `α = 0, w = 2` is equivalent to the twin prime conjecture). The formalization `statements/mo-231371.lean` completely omits the von Mangoldt function (quantifying over arbitrary functions `Λ : ℕ → ℂ` or `ℕ → ℝ`), omits `|α - a/q| 1/q^2` and `(a, q) = 1`, restricts `w` to `ℕ`, and states no nontrivial bound on `T_w(α)`. Instead, `theorem main` (lines 47–76) bundles four generic textbook identities and trivial bounds: Vaughan's identity (already cited as known background for `S(α)`), the Fourier convolution linking `T_w` to `S`, the geometric-series bound for `∑ e(n α)`, and Cauchy–Schwarz plus Parseval's `L^2` identity for `T_w`. Source: https://mathoverflow.net/questions/231371 Comment: https://mathoverflow.net/questions/231371/on-exponential-sum-weighted-with-von-mangoldt-function#comment572680_231371 Verbatim source quote: \"I was wondering if the sum of the following type can be estimated in a similar manner,…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274246
+  },
+  "mo-284899": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/284899",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284899.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284899.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266181"
+   ],
+   "reason": "Community review (issue 266181): MathOverflow 284899 ( https://mathoverflow.net/questions/284899 ) asks whether `∀ x (⋂_{n ∈ ℕ} P^n(x) exists)` is unprovable in NFU (New Foundations with Urelements) and whether its existence or nonexistence is consistent via NFU automorphism models. However, `structure NFUModel` in `statements/mo-284899.lean` (lines 48-71) axiomatizes only `urelem_empty`, weak extensionality `ext`, `V`, `pow`, `inter`, and `union`, completely omitting NFU's defining Stratified Comprehension axiom schema (not even singletons, complements, or ordered pairs are required). Consequently, parts 4 and 5 of `theorem main` (`statements/mo-284899.lean` lines 465-481) witness independence using degenerate 1-urelement chains `pureInterModel` (over `PureChainU`, lines 110-200) and `noIterInterModel` (lines 385-436), which fail Stratified Comprehension massively and are not models of NFU. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-284899.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-284899.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266181
+  },
+  "mo-250904": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/250904",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-250904.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-250904.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274258"
+   ],
+   "reason": "Community review (issue 274258): MathOverflow question 250904 https://mathoverflow.net/questions/250904 asks whether a uniform discrete sine-series energy bound (from a 2D heat-equation FEM scheme) is known in the literature and what class of functions satisfies it. Instead, `statements/mo-250904.lean` invents a 3-part conjunction whose first two parts exploit an unambiguous typo in the post—`λ_k ~ γ_k / h^2` instead of the standard discrete Laplacian eigenvalue `γ_k^2 / h^2` (as confirmed by the post's own simplified formula `∑ T_{ij}^2 j^4 (i^2 + j^2)^3 ≤ C`, which corresponds to `λ_k ~ (π k h)^2 / h^2 = π^2 k^2`)—to assert that admissible functions vanish on all midpoint grids (hence `f ≡ 0` if continuous). The third conjunct merely rewrites the simplified discrete sum via discrete Parseval as a finite-difference stencil energy `stencilEnergy` rather than identifying the continuum function class. Verbatim from https://mathoverflow.net/questions/250904 : \"Here $h = 1/N \\rightarrow 0$, $\\lambda_k \\sim \\frac{\\gamma_k}{h^2}$, $\\gamma_k = 2 sin \\frac{\\pi k h}{2}$, $k = 1, ..., N$.\" \"My question is whether the condition above (or any similar) is known in the literature and/or there are any results related to the clas…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274258
+  },
+  "mo-474769": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/474769",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-474769.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-474769.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268215"
+   ],
+   "reason": "Community review (issue 268215): The question https://mathoverflow.net/questions/474769 notes that for computably presented quasi-categories, deciding whether one is a 1-category is 'clearly (and uninterestingly)' impossible, and asks for a precisification with an interesting answer. The Lean statement only proves a version of that same uninteresting undecidability (a halting-gated family of Kan complexes). It does not address the question actually asked. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-474769.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-474769.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268215
+  },
+  "mo-251909": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/251909",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-251909.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-251909.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274287"
+   ],
+   "reason": "Community review (issue 274287): The MathOverflow post https://mathoverflow.net/questions/251909 asks how to compute the Chern classes of the dual sheaf `I_Z^∨` from those of the ideal sheaf `I_Z` of a codimension-2 subscheme `Z` in a smooth projective 4-fold `X` over `ℂ`, and specifically for the diagonal ideal sheaf `I_Δ` inside `ℂℙ² × ℂℙ²` (comment 619684 notes that for the non-derived dual `I_Z^∨ = O_X`). Instead of formalizing schemes, coherent/ideal sheaves, `Ext` sheaves, locally free resolutions, or Chern classes, `statements/mo-251909.lean` imports only `Mathlib.Data.Int.Basic` and states elementary arithmetic on abstract tuples. Specifically, `theorem main` (lines 192–234) consists of: (1) abelian-group axioms, involution `chernDual`, and cancellation (`chernMul cFdual (chernInv y) = z → cFdual = chernMul z y`) for abstract 4-tuples `Chern4 R` over a hand-rolled `CRing`; (2) a trivial 4-term exactness lemma (`FourTermExact`: if `A` and `D` are singletons, `g : B → C` is bijective) and `1 · y⁻¹ = z → y = z⁻¹`; and (3) explicit integer-tuple arithmetic on a 9-tuple `ChowP2P2` with hardcoded `ℤ[h₁, h₂]/(h₁³, h₂³)` multiplication and hardcoded constants `diagClass`, `c3IDiag`, `c4IDiag`, `c4Ext1Diag`. None o…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "bigdegenenergy",
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274287
+  },
+  "mo-25661": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/25661",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-25661.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-25661.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274295"
+   ],
+   "reason": "Community review (issue 274295): The MathOverflow post https://mathoverflow.net/questions/25661 explicitly sets aside the motivating irrationality of `k_t(m)/m` and poses a specific analytical `Problem.` about the asymptotic series (3) `k_t(m)/m = c_0 + c_1/m + c_2/m² + …`: determining its convergence domain, the asymptotic behavior of `c_n(t)` as `n → ∞`, and sharp closed-form estimates for `|c_n(t)|`. The formal statement `statements/mo-25661.lean` omits the asymptotic series (3) and the coefficients `c_n(t)` completely, and instead formalizes only the motivating irrationality remark `k / m ∉ ℚ` for solutions of `∑_{a=1}^{m-1} a^k = t m^k` with `k 1`. Verbatim excerpt from https://mathoverflow.net/questions/25661 : \"Although the desirable thing is to prove the irrationality of the quotient k_t(m)/m for positive integers t (which would clearly imply the absence of integer solutions of the corresponding equation (2)), we already do not know how to treat a 'simpler' but analytical problem.\" \"Problem. Determine the convergence domain of the asymptotic series on the right-hand side of (3). Specify the asymptotic behaviour of c_n = c_n(t) as n → ∞ and provide sharp (closed-form) estimates for |c_n(t)|.\" The docstring…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mrmario2202"
+   ],
+   "issue": 274295
+  },
+  "mo-22689": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/22689",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-22689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-22689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268386"
+   ],
+   "reason": "Community review (issue 268386): The source https://mathoverflow.net/questions/22689 asks: \"Is there unified framework in continuous time problem, to derive sufficient condition under which DPP is valid?\" and \"what is the sufficient condition for $V(\\cdot)$ to have $V(t,x) = \\inf \\mathbb{E}[V(\\theta, X^{t,x,\\alpha}(\\theta))]$ for all stopping time $\\theta \\in [t,\\tau]$?\" The Lean `main` instead proves `(∫ x, envelope g x ∂μ) = sInf {z | ∃ s : X → ℕ, Measurable s ∧ z = ∫ x, g (s x) x ∂μ}` for countably many bounded measurable `g n`, plus toy facts about `mismatch` and `observed` on `Bool`; no controlled process, filtration, stopping time or value function appears. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-22689.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-22689.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "guiwi"
+   ],
+   "issue": 268386
+  },
+  "mo-263683": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/263683",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-263683.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-263683.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274308"
+   ],
+   "reason": "Community review (issue 274308): MathOverflow 263683 asks whether a fibration `f : S → B` from a projective complex surface onto a curve `B` with no multiple fibres must admit a holomorphic section (clarified in `#comment650556_263683`) whenever `π₁(S)` splits as a semidirect product `V_f ⋊ π₁(B)`. The formalization `statements/mo-263683.lean` imports only `Mathlib.Logic.Basic` and omits projective complex surfaces, curves, fibrations, multiple fibers, fundamental groups, and holomorphic sections entirely, replacing them with an unconstrained record `structure FibrationCat` carrying arbitrary `Space`, `Map`, `pi1Obj`, and `pi2Obj` fields. Moreover, its fabricated counterexample records in Parts 2 and 3 cannot even correspond to projective complex surfaces (Part 2 sets `π₁(B) = ℤ` and `π₁(S) = ℤ ⋊_{-1} ℤ`, which have odd `b_1 = 1`, and Part 3 models a Hopf surface `S³ × S¹ → S²`, which is non-Kähler/non-projective), while Part 4 builds the desired lifting directly into `IsAsphericalTarget`. Source: https://mathoverflow.net/questions/263683 Verbatim source quote: \"Let $f:S\\to B$ be a fibration from a projective complex surface onto a curve $B$. Assume that $f$ has no multiple fibres. ... Is there a reciprocal : if $…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "bigdegenenergy",
+    "mradon1337"
+   ],
+   "issue": 274308
+  },
+  "mo-271096": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/271096",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-271096.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-271096.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274332"
+   ],
+   "reason": "Community review (issue 274332): MathOverflow question 271096 https://mathoverflow.net/questions/271096 asks whether the propositional geometric theory `𝕋'` classified by the localic reflection `L(Set[𝕋])` of the classifying topos of a geometric theory `𝕋` can be described in terms of `𝕋`. `statements/mo-271096.lean` omits geometric theories, syntactic sites, classifying toposes, and propositional geometric theories altogether, stating only the generic textbook order-isomorphism `Ideals J ≃o SubOne J` between `J`-ideals of an arbitrary Grothendieck site `(C, J)` and subterminal sheaves of the constant singleton presheaf. (Also note that comment #729679 by Simon Henry already describes `𝕋'` directly as the theory of geometric sentences without free variables of `𝕋` with the same provable implications.) Verbatim from https://mathoverflow.net/questions/271096 : \"Let $\\mathbb{T}$ be a geometric theory. Let $\\mathrm{Set}[\\mathbb{T}]$ be its classifying topos ... Like any locale, this locale is the classifying locale of some propositional geometric theory $\\mathbb{T}'$.\" \"Question: Can the theory $\\mathbb{T}'$ be described in terms of $\\mathbb{T}$?\" Lean target (`statements/mo-271096.lean`): [code] Statement: https://gi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274332
   }
  },
  "known": {
@@ -124024,6 +124254,147 @@
     "mrmario2202"
    ],
    "issue": 274222
+  },
+  "mo-230655": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/230655",
+    "https://www.tomdco.com/research/v0.0.202612030006/mo-230655",
+    "https://doi.org/10.5281/zenodo.24784504",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274242"
+   ],
+   "reason": "Community review (issue 274242): MathOverflow 230655 asks whether a compact complex manifold with holomorphically trivial canonical bundle can admit a nonzero holomorphic vector field with zeros. This exact question was already resolved affirmatively in December 2026 by Tomás Correia, who published a Lean 4 verified construction of such a compact complex threefold (*A compact complex threefold with trivial canonical bundle and a nonzero holomorphic vector field with zeros*, release `v0.0.202612030006`, archived on Zenodo), while no proof is merged in `proofs/mo-230655.lean`. Source: https://mathoverflow.net/questions/230655 Published note: https://www.tomdco.com/research/v0.0.202612030006/mo-230655 Zenodo DOI: https://doi.org/10.5281/zenodo.24784504 Verbatim source quote: \"Let $M$ be a compact complex manifold whose canonical bundle $K_M$ is holomorphically trivial. Is it possible for $M$ to admit a non-zero holomorphic vector field with zeroes?\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230655.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230655.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274242
+  },
+  "mo-242958": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/242958",
+    "https://doi.org/10.1007/978-1-4613-0105-9",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-242958.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-242958.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274262"
+   ],
+   "reason": "Community review (issue 274262): The yes/no question formalized by `statements/mo-242958.lean` (from https://mathoverflow.net/questions/242958 )—whether a map between CDGAs is determined up to homotopy by its effect on cohomology when `A` or `B` is formal—is already settled in the negative in the standard textbook literature and directly answered in the thread's comment #599150 by Hiro Lee Tanaka (2016-06-24), citing Félix, Halperin, and Thomas, *Rational Homotopy Theory* (Springer GTM 205, 2001), Section 12(d) https://doi.org/10.1007/978-1-4613-0105-9 . The Lean file writes out the standard Sullivan-model Hopf-map counterexample (`Λ(x_2, y_3; dy = x^2) → Λ(z_3)`, `x ↦ 0, y ↦ c z` for `c = 0, 1`) between the formal minimal models of `S^2` and `S^3`. Verbatim from https://mathoverflow.net/questions/242958 : \"If either $\\mathcal A$ or $\\mathcal B$ is a formal cdga, is it known (or true?) that a map's effect on cohomology completely determines is homotopy class?\" Verbatim from comment #599150 (Hiro Lee Tanaka, 2016-06-24): \"Even if both A and B are formal, the homotopy class of a map isn't detected by its effect on cohomology. ... See 12(d) of Felix-Halperin-Thomas.\" Lean target (`statements/mo-242958.lean`): [code]…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274262
+  },
+  "mo-24352": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/24352",
+    "https://arxiv.org/abs/1804.03057",
+    "https://doi.org/10.1016/j.aim.2026.110927",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-24352.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-24352.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274277"
+   ],
+   "reason": "Community review (issue 274277): The planar convex fair-partition question formalized in `statements/mo-24352.lean` (the first question of https://mathoverflow.net/questions/24352 , i.e. the Nandakumar–Ramana Rao conjecture) has been completely solved for every integer `n ≥ 2` (`n = 1` is trivial) by Arseniy Akopyan, Sergey Avvakumov, and Roman Karasev in *Convex fair partitions into an arbitrary number of pieces* ( https://arxiv.org/abs/1804.03057 , published in *Advances in Mathematics* 493, 2026, 110927, https://doi.org/10.1016/j.aim.2026.110927 ). Although `main` allows non-closed bounded convex sets `C` with nonempty interior, intersecting a fair partition `P_i` of the compact convex body `closure C` with `C` yields convex pieces `Q_i = P_i ∩ C` with the same interiors, boundaries (`frontier`), areas, and perimeters. Verbatim from https://mathoverflow.net/questions/24352 : \"Can one cut every bounded convex set of the Euclidean plane into an arbitrary number $n$ of convex pieces having equal area and circumference?\" Abstract of https://arxiv.org/abs/1804.03057 : \"We prove that any convex body in the plane can be partitioned into $m$ convex parts of equal areas and perimeters for any integer $m \\ge 2$; this res…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274277
+  },
+  "mo-252932": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/252932",
+    "https://math.stackexchange.com/questions/1605589",
+    "https://math.stackexchange.com/questions/670036",
+    "https://www.ams.org/journals/tran/2001-353-01/S0002-9947-00-02564-2/",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-252932.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-252932.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274292"
+   ],
+   "reason": "Community review (issue 274292): The MathOverflow question https://mathoverflow.net/questions/252932 (cross-posted from https://math.stackexchange.com/questions/1605589 ) asks to classify compact connected smooth manifolds `M ⊆ ℝ^m` admitting a single chart whose complement has measure zero (and asks in passing for a proof avoiding Riemannian geometry). The formal statement `statements/mo-252932.lean` faithfully asserts that every compact connected smooth `n`-submanifold without boundary has such a chart with connected target. This is a classical, already-settled result in differential and Riemannian geometry, with complete proofs given directly in the thread comments and cited literature: 1. **Triangulation proof (non-Riemannian)**, Andy Putman, comment 622406 on https://mathoverflow.net/questions/252932 : \"Pick a triangulation of your manifold and let U' be the union of the interiors of the n-simplices. ... Pick a maximal tree T in G, and define U to be the result of taking U' and drilling a small hole between any two simplices joined in T. Then U is diffeomorphic to a ball.\" (Its complement is contained in the `(n-1)`-skeleton, which has `n`-dimensional Hausdorff measure zero; comment 622405 by `valeri` also gi…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274292
+  },
+  "mo-260730": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/260730",
+    "https://mathoverflow.net/questions/260730/generic-smoothness-in-positive-characteristic#comment643569_260730",
+    "https://mathoverflow.net/questions/260730/generic-smoothness-in-positive-characteristic#comment643605_260730",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-260730.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-260730.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274305"
+   ],
+   "reason": "Community review (issue 274305): The formalization `statements/mo-260730.lean` disproves the sufficiency of separability of `K(X)/K(Y)` for generic smoothness over a dense open subset of the target `Y`, reduced via the `p`-basis and Jacobian criteria to a polynomial map `f : 𝔸^3_k → 𝔸^1_k` over an algebraically closed field `k` of characteristic `3` with a nonzero partial derivative whose singular locus meets every dense principal open of `𝔸^1_k`. This exact counterexample was already provided directly in the MathOverflow comments by Jason Starr (`#comment643569_260730`, giving `t = z^2 - w^p` for `p ≠ 2`, so `f(z, w, u) = z^2 - w^3` works immediately for `p = 3`) and generalized to all `p 0` by nfdc23 (`#comment643605_260730`). Source: https://mathoverflow.net/questions/260730 Comments: https://mathoverflow.net/questions/260730/generic-smoothness-in-positive-characteristic#comment643569_260730 and https://mathoverflow.net/questions/260730/generic-smoothness-in-positive-characteristic#comment643605_260730 Verbatim comment (`#comment643569_260730`): \"let $Y$ be $\\text{Spec}\\ k[t]$, and let $X$ be $\\text{Spec}\\ k[t,z,w]/\\langle z^2 - (w^p+t) \\rangle$, $p\\neq 2$. Then $X$ is isomorphic to $\\text{Spec}\\ k[z,w]$, and s…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274305
+  },
+  "mo-264799": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/264799",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-264799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-264799.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274314"
+   ],
+   "reason": "Community review (issue 274314): MathOverflow question 264799 https://mathoverflow.net/questions/264799 asks whether Steenrod's conjecture—that the principal `SO(n-1)`-bundle `SO(n) → SO(n)/SO(n-1) = S^{n-1}` is trivial whenever `n` is a power of two—is true. This is famously settled in the negative: the bundle admits a continuous section (equivalently `S^{n-1}` is parallelizable) if and only if `n ∈ {1, 2, 4, 8}`, failing for every power of two `n ≥ 16` (Bott–Milnor 1958, Kervaire 1958, and J. F. Adams 1962), as directly answered in Robert Bryant's comments on the post. Verbatim from comment #653255 (Robert Bryant, 2017-03-16) on https://mathoverflow.net/questions/264799 : \"Famously, the answer is 'no'. It is now known that this bundle is trivial if and only if $n=1,2,4,8$.\" Verbatim from comment #653278 (Robert Bryant, 2017-03-16): \"There are two papers by J. F. Adams in 1962, both titled \\\"Vector fields on spheres\\\", and they contain the proof of the above statement. They are: \\\"Vector fields on spheres\\\". Topology 1 (1962) 63–65 and \\\"Vector fields on spheres\\\" Ann. of Math. (2) 75 (1962) 603–632.\" Lean target (`statements/mo-264799.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blo…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274314
+  },
+  "mo-267415": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/267415",
+    "https://doi.org/10.1090/conm/241/03630",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-267415.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-267415.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274323"
+   ],
+   "reason": "Community review (issue 274323): MathOverflow question 267415 https://mathoverflow.net/questions/267415 is an expository paper-reading question, not an open problem: it quotes Fabrizio Catanese's published 1999 decomposition `f_* ω_Y ≅ y_1 y_2 y_3 ω_X ⊕ ⨁_i y_i ω_X(L_i)` and asks why the local `(ℤ/2ℤ)^3`-cover remark and Galois action produce the factors `y_1 y_2 y_3` and `y_i`. `statements/mo-267415.lean` formalizes that exact local algebraic construction (`CubeCover`, `BidoubleCover`, `OddPart ≃ₗ[A] DualModule`, twisted Galois equivariance, and the trace/inverse-different formula), which is already established in Catanese, *Singular bidouble covers and the construction of interesting algebraic surfaces*, *Contemporary Mathematics* 241 (1999), https://doi.org/10.1090/conm/241/03630 . Verbatim from https://mathoverflow.net/questions/267415 : \"In his paper \\\"Singular bidouble covers and the construction of interesting algebraic surfaces\\\", Catanese gives the following theorem ... Allows us to write $$f_*\\omega_Y\\cong y_1y_2y_3\\omega_X\\oplus\\bigoplus_i y_i\\omega_X(L_i).$$\" \"So, my question is: Why does the remark and the action of the Galois group allow us to introduce these factors $y_1y_2y_3$ and $y_i$ in the equa…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274323
+  },
+  "mo-268507": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/268507",
+    "https://doi.org/10.1007/BF02571227",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-268507.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-268507.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274325"
+   ],
+   "reason": "Community review (issue 274325): MathOverflow question 268507 https://mathoverflow.net/questions/268507 is an expository paper-reading question, not an open problem: the author asks for help understanding how Jürgen Moser derives exactness of the linearized complex from Lemma 3.1 and handles the mean-value obstacle in *On commuting circle mappings and simultaneous Diophantine approximations*, *Mathematische Zeitschrift* 205 (1990), https://doi.org/10.1007/BF02571227 . `statements/mo-268507.lean` explicitly cites Moser (1990), Section 3, and formalizes those already-published adjoint identities, exactness/residual formula `g - A (Astar w) = Bstar (B w)`, range characterization of `B`, and nonlinear mean-absorption estimates. Verbatim from https://mathoverflow.net/questions/268507 : \"I am reading Moser's paper On commuting circle mappings and simultaneous Diophantine approximations and I found it hard because it is my first time that I seriously have to read a paper.\" \"may one help me by telling me how he uses Lemma 3.1 to obtain the exactness of the sequence $0 \\to V_0 \\stackrel{A}{\\to} V_1 \\stackrel{B}{\\to} V_2 \\to 0$?\" \"So, how he solves that mean value \\\"obstacle\\\"?\" Lean header (`statements/mo-268507.lean`): [c…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274325
   }
  },
  "checked": {
@@ -128760,6 +129131,34 @@
     "CydeWeys"
    ],
    "issue": 268156
+  },
+  "mo-229246": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/229246",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274303"
+   ],
+   "reason": "Community review (issue 274303): **The question.** https://mathoverflow.net/questions/229246 (2016-01-25) concerns an abstract n-polytope with n ≥ 2 and m-faces H, H', K, where 0 ≤ m ≤ n−2. It asks whether there is always a chain H = H₀, H₁, …, H_r = H' of incident faces in which the even-indexed faces are m-faces and the odd-indexed ones are facets with K ≰ H_i. `main` states this, restricted (sensibly) to K different from H and H'. **Witness (from the proof), checked.** The dihedron {3,2} is a rank-3 abstract polytope: 3 vertices, 3 edges, and two triangles, each containing every vertex and edge. My script encodes the face poset and checks: - the diamond condition holds (`diamond condition: True`); - for m = 0 and for m = 1, no facet avoids any K (`facets avoiding K exist for some K? False`). All 6 triples (H, H', K) of distinct m-faces admit no usable facet, so no chain from H to H' ≠ H exists. So the answer is no. Without the K ≰ H_i requirement the asker's connectivity argument works, but it fails as soon as every facet contains every lower face, as in the dihedron. **Novelty.** Through the SE API, the question has no answers and no comments.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274303
+  },
+  "oeis-a361551": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/186716"
+   ],
+   "reason": "Community review (issue 186716): **Finding, in detail.** The statement formalizes Vaclav Kotesovec's asymptotic a(n) ~ c·n!·n^α·(4/W(1))^n for this sequence. That is the case r = 5, s = 1 of Kotesovec's general conjecture in the entry, and the docstring says it states only this case. The g.f. is defined through the entry's formula (2), A = d/dx Series_Reversion(x − x^5·A). With that definition the coefficients are the listed data. My own numerics show a(n)/(n!·n^α·(4/W)^n) converging to about 0.4385, in line with the entry's c = 0.43841…. The 6300-line proof derives the Lagrange-inversion recurrence and then proves upper bounds, lower bounds and convergence of the normalized sequence. I checked the recurrence and the overall structure; for the analytic estimates I rely on the kernel. I found no earlier proof. **Pull request.** #173092 (xor2k, merged 2026-12-02 17:13:27 UTC; proof commit by Michael Siebert). The statement was added in commit 248e452954 (Sudharsan Rajendiran, 2026-11-29). **Source.** OEIS A361551 (Paul D. Hanna, Mar 15 2023), \"Expansion of g.f. A(x) satisfying A(x) = Sum_{n=0} d^n/dx^n (x^(5*n) * A(x)^n) / n!.\", offset 0. The general conjecture: Conjecture: If r=2 and s=1 and A(x) = Sum_{n=0} d^n/dx…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "drdedge"
+   ],
+   "issue": 186716
   }
  }
 }
