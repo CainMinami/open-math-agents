@@ -1,82 +1,67 @@
 import OMAReductions.R_OeisA110854_conjecture_R1_H2_R1_H2_R1_H1_R1
-import Mathlib
 
-/-! Transfer two local four-prime blocks to an even starting index. -/
+/-!
+# Step H1: local parity transfer
 
-namespace OMA.P_A110854
+Let `k` be the index of the prime `x`. The four consecutive primes from `x` are the primes of index
+`k, k + 1, k + 2, k + 3`, and the same holds for `y`. The two indices differ by an odd number, so one
+of them is even, and `n = k / 2 + 1` is then the required position.
+-/
 
-def adj (x y : ℕ) : Prop :=
-  x.Prime ∧ x < y ∧ ∀ z : ℕ, x < z → z < y → ¬ z.Prime
+private theorem next {k v w : ℕ} (hk : Nat.nth Nat.Prime k = v) (hw : w.Prime) (hvw : v < w)
+    (hno : ∀ u, v < u → u < w → ¬ u.Prime) : Nat.nth Nat.Prime (k + 1) = w := by
+  have h1 : v < Nat.nth Nat.Prime (k + 1) := by
+    rw [← hk]
+    exact (Nat.nth_lt_nth Nat.infinite_setOf_prime).mpr (Nat.lt_succ_self k)
+  have h2 : Nat.nth Nat.Prime (k + 1) ≤ w := by
+    have hc : Nat.nth Nat.Prime (Nat.count Nat.Prime w) = w := Nat.nth_count hw
+    have hlt : Nat.nth Nat.Prime k < Nat.nth Nat.Prime (Nat.count Nat.Prime w) := by
+      rw [hc, hk]; exact hvw
+    have h3 := (Nat.nth_lt_nth Nat.infinite_setOf_prime).mp hlt
+    have h4 := (Nat.nth_le_nth Nat.infinite_setOf_prime).mpr (Nat.succ_le_of_lt h3)
+    rw [hc] at h4
+    exact h4
+  by_contra hne
+  exact hno _ h1 (lt_of_le_of_ne h2 hne) (Nat.prime_nth_prime _)
 
-lemma nextCount {x y : ℕ} (h : adj x y) :
-    Nat.count Nat.Prime y = Nat.count Nat.Prime x + 1 := by
-  obtain ⟨hp,hxy,skip⟩ := h
-  induction y, hxy using Nat.le_induction with
-  | base => rw [Nat.count_succ, if_pos hp]
-  | succ n hn ih =>
-    rw [Nat.count_succ, if_neg (skip n hn (by omega)), add_zero]
-    exact ih (fun z hz hl => skip z hz (by omega))
-
-lemma indexed {x y z w d : ℕ} (h : adj x y) (g : adj y z) (f : adj z w)
-    (p : w.Prime) (even : Nat.count Nat.Prime x % 2 = 0)
-    (diff : d = ((w:ℤ)-z-y+x).natAbs) :
+private theorem place {d p : ℕ} (hev : Nat.count Nat.Prime p % 2 = 0)
+    (h : ∃ q r s : ℕ, p < q ∧ q < r ∧ r < s ∧ s ≤ p + 2000 ∧
+      (∀ u : ℕ, p ≤ u → u ≤ s → (u.Prime ↔ u = p ∨ u = q ∨ u = r ∨ u = s)) ∧
+      d = ((s : ℤ) - r - q + p).natAbs) :
     ∃ n : ℕ, 0 < n ∧ d = (OeisA110854.a n).natAbs := by
-  let n := Nat.count Nat.Prime x / 2 + 1
-  have hn : n ≠ 0 := by unfold n; omega
-  have hx : 2*n-1-1 = Nat.count Nat.Prime x := by unfold n; omega
-  have hy : 2*n-1 = Nat.count Nat.Prime y := by rw [nextCount h]; unfold n; omega
-  have hz : 2*n+1-1 = Nat.count Nat.Prime z := by rw [nextCount g]; omega
-  have hw : 2*n+2-1 = Nat.count Nat.Prime w := by rw [nextCount f]; omega
-  refine ⟨n,by omega,?_⟩
-  simp only [OeisA110854.a, if_neg hn]
-  rw [hw, hz, hx, hy, Nat.nth_count p, Nat.nth_count f.1,
-    Nat.nth_count g.1,Nat.nth_count h.1]
-  exact diff
-
-
-lemma localHit {d p : ℕ}
-    (block : ∃ q r s : ℕ, p < q ∧ q < r ∧ r < s ∧ s ≤ p+2000 ∧
-      (∀ u : ℕ, p ≤ u → u ≤ s → (u.Prime ↔ u=p ∨ u=q ∨ u=r ∨ u=s)) ∧
-      d = ((s:ℤ)-r-q+p).natAbs)
-    (he : Nat.count Nat.Prime p % 2 = 0) :
-    ∃ n : ℕ, 0 < n ∧ d = (OeisA110854.a n).natAbs := by
-  obtain ⟨q,r,s,hq,hr,hs,_,interval,eq⟩ := block
-  have cert (u : ℕ) (hu : p ≤ u) (ht : u ≤ s) :=
-    interval u hu ht
-  have hp : p.Prime := (cert p le_rfl (by omega)).mpr (by omega)
-  have hq' : q.Prime := (cert q (by omega) (by omega)).mpr (by omega)
-  have hr' : r.Prime := (cert r (by omega) (by omega)).mpr (by omega)
-  have hs' : s.Prime := (cert s (by omega) le_rfl).mpr (by omega)
-  refine indexed (x:=p) (y:=q) (z:=r) ?_ ?_ ?_ hs' he eq
-  · refine ⟨hp,hq,?_⟩
-    intro u hu ht
-    rw [interval u (by omega) (by omega)]
+  obtain ⟨q, r, s, hpq, hqr, hrs, -, hc, hd⟩ := h
+  have hp : p.Prime := (hc p (le_refl _) (by omega)).mpr (Or.inl rfl)
+  have hq : q.Prime := (hc q (by omega) (by omega)).mpr (by omega)
+  have hr : r.Prime := (hc r (by omega) (by omega)).mpr (by omega)
+  have hs : s.Prime := (hc s (by omega) (by omega)).mpr (by omega)
+  have e0 : Nat.nth Nat.Prime (Nat.count Nat.Prime p) = p := Nat.nth_count hp
+  obtain ⟨m, hm⟩ : ∃ m, Nat.count Nat.Prime p = 2 * m :=
+    ⟨Nat.count Nat.Prime p / 2, by omega⟩
+  rw [hm] at e0
+  have e1 := next e0 hq hpq fun u h1 h2 hu => by
+    have := (hc u (by omega) (by omega)).mp hu
     omega
-  · refine ⟨hq',hr,?_⟩
-    intro u hu ht
-    rw [interval u (by omega) (by omega)]
+  have e2 := next e1 hr hqr fun u h1 h2 hu => by
+    have := (hc u (by omega) (by omega)).mp hu
     omega
-  · refine ⟨hr',hs,?_⟩
-    intro u hu ht
-    rw [interval u (by omega) (by omega)]
+  have e3 := next e2 hs hrs fun u h1 h2 hu => by
+    have := (hc u (by omega) (by omega)).mp hu
     omega
-
-theorem pick : ∀ d x y : ℕ, (x < y ∧ Nat.count (fun i => (x+i).Prime) (y-x) % 2 = 1 ∧
-    ∀ p ∈ [x,y], ∃ q r s : ℕ, p < q ∧ q < r ∧ r < s ∧ s ≤ p+2000 ∧
-      (∀ u : ℕ, p ≤ u → u ≤ s → (u.Prime ↔ u=p ∨ u=q ∨ u=r ∨ u=s)) ∧
-      d = ((s:ℤ)-r-q+p).natAbs) →
-    ∃ n : ℕ, 0 < n ∧ d = (OeisA110854.a n).natAbs := by
-  rintro d x y ⟨hlt,hodd,blocks⟩
-  have cnt : Nat.count Nat.Prime y = Nat.count Nat.Prime x +
-      Nat.count (fun i => (x+i).Prime) (y-x) := by
-    exact (congrArg (Nat.count Nat.Prime) (Nat.add_sub_cancel' hlt.le).symm).trans
-      (Nat.count_add (p:=Nat.Prime) x (y-x))
-  by_cases h : Nat.count Nat.Prime x % 2 = 0
-  · exact localHit (blocks x (by simp)) h
-  · exact localHit (blocks y (by simp)) (by omega)
-
-end OMA.P_A110854
+  refine ⟨m + 1, by omega, ?_⟩
+  have ha : OeisA110854.a (m + 1) = (s : ℤ) - r - q + p := by
+    simp only [OeisA110854.a]
+    rw [if_neg (by omega), show 2 * (m + 1) + 2 - 1 = 2 * m + 1 + 1 + 1 by omega,
+      show 2 * (m + 1) + 1 - 1 = 2 * m + 1 + 1 by omega,
+      show 2 * (m + 1) - 1 - 1 = 2 * m by omega,
+      show 2 * (m + 1) - 1 = 2 * m + 1 by omega, e0, e1, e2, e3]
+  rw [ha]
+  exact hd
 
 theorem OMA.solution : OMA.R_OeisA110854_conjecture_R1_H2_R1_H2_R1_H1_R1.H1 := by
-  exact OMA.P_A110854.pick
-
+  unfold OMA.R_OeisA110854_conjecture_R1_H2_R1_H2_R1_H1_R1.H1
+  rintro d x y ⟨hxy, hodd, h⟩
+  have hadd := Nat.count_add Nat.Prime x (y - x)
+  rw [show x + (y - x) = y by omega] at hadd
+  rcases Nat.mod_two_eq_zero_or_one (Nat.count Nat.Prime x) with q | q
+  · exact place q (h x (by simp))
+  · exact place (by omega) (h y (by simp))
