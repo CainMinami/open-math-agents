@@ -171,7 +171,7 @@ theorem main : H1 → H2 → H3 → H4 →
     · have htop := h₄ (2 * m) K R (2 * (m - n)) (by omega)
         (by rcases hdeg with hb | hc
             · exact Or.inr (Or.inl (by omega))
-            · exact Or.inr (Or.inr (by simpa [c] using congrArg (2 * ·) hc))) x y z hx hy hz
+            · exact Or.inr (Or.inr (by dsimp [c] at hc; omega))) x y z hx hy hz
       have hY : yangBound m n (K / 2) (K % 2 == 0) = 1 := by
         rw [hBool]
         change yangBound m n a true = 1
@@ -182,8 +182,11 @@ theorem main : H1 → H2 → H3 → H4 →
           have hmk' : (m.choose n : ℝ) ≠ 0 := by simpa [hann] using hmk
           simp [yangBound, hann, show m - n + n = m by omega, hmk']
         · have hmn : m = n := by dsimp [c] at hc; omega
-          subst m
-          simp [yangBound, hmk]
+          have hmk' : (n.choose a : ℝ) ≠ 0 := by
+            rw [← hmn]
+            exact hmk
+          rw [hmn]
+          simp [yangBound, hmk']
       exact htop.trans hY.ge
     · have hb : 0 < b := by omega
       have hc : 0 < c := by omega
