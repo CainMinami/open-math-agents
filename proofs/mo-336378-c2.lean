@@ -1,32 +1,23 @@
 import OMAStatements.S_mo_336378_c2
-import Mathlib.Init
+import Mathlib
 
-open OMA.S_mo_336378_c2
-
-private theorem monotonePower {x y : Rat} (hx : 0 < x) (h : x ≤ y) (k : Nat) :
-    x ^ k ≤ y ^ k := by
-  induction k with
-  | zero => simp only [Rat.pow_zero, Rat.le_refl]
-  | succ k ih =>
-    rw [Rat.pow_succ, Rat.pow_succ]
-    have hy := Rat.le_trans (Rat.le_of_lt hx) h
-    exact Rat.le_trans (Rat.mul_le_mul_of_nonneg_right ih (Rat.le_of_lt hx))
-      (Rat.mul_le_mul_of_nonneg_left h (Rat.pow_nonneg hy))
-
+-- Problem: mo-336378-c2: Holder-type control transfers Cauchy subsequences
+-- Upstream: statements/mo-336378-c2.lean (declaration OMA.S_mo_336378_c2.main)
+-- Credit: @taka12167
+open OMA.S_mo_336378_c2 in
 theorem OMA.solution : type_of% @OMA.S_mo_336378_c2.main := by
-  intro X Y Z dY dZ f g C q hc _ hint hcomplete hweak u
-  obtain ⟨s, hs, h⟩ := hweak u
-  refine ⟨s, hs, hcomplete _ ?_⟩
+  intro X Y Z dY dZ f g C q hC hq hfg hcomp hY u
+  obtain ⟨s, hs, hcau⟩ := hY u
+  refine ⟨s, hs, hcomp _ ?_⟩
   intro ε hε
-  have hη : 0 < ε ^ q / C := by
-    rw [Rat.lt_div_iff' hc, Rat.mul_zero]
-    exact Rat.pow_pos hε
-  obtain ⟨N, hN⟩ := h (ε ^ q / C) hη
-  refine ⟨N, ?_⟩
-  intro i j hi hj
-  have hsmall := (Rat.lt_div_iff' hc).mp (hN i j hi hj)
-  apply Rat.not_le.mp
-  intro hlarge
-  have hp := monotonePower hε hlarge q
-  have hbound := Rat.le_trans hp (hint (u (s i)) (u (s j)))
-  exact (Rat.not_le.mpr hsmall) hbound
+  obtain ⟨N, hN⟩ := hcau (ε ^ q / C) (by positivity)
+  refine ⟨N, fun i j hi hj => ?_⟩
+  by_contra hge
+  rw [not_lt] at hge
+  have h1 : ε ^ q ≤ dZ (g (u (s i))) (g (u (s j))) ^ q := pow_le_pow_left₀ hε.le hge q
+  have h2 := hfg (u (s i)) (u (s j))
+  have h3 := hN i j hi hj
+  have h4 : C * dY (f (u (s i))) (f (u (s j))) < ε ^ q := by
+    have := mul_lt_mul_of_pos_left h3 hC
+    rwa [mul_div_cancel₀ _ hC.ne'] at this
+  linarith

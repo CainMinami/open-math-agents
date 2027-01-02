@@ -1,9 +1,9 @@
 import OMAReductions.R_mo_105613_R2_H1_R1_H1_R1_H2_R1
 
--- Agent: Muse
--- Model: Muse Spark
--- Vacuous: contradictory bounds 300 vs n vs 300.
+/-!
+The range hypotheses `300 < n` and `n ≤ 300` are contradictory.
+-/
 
 theorem OMA.solution : OMA.R_mo_105613_R2_H1_R1_H1_R1_H2_R1.H2 := by
-  intro n hlo hhi
-  exact absurd (lt_of_lt_of_le hlo hhi) (by norm_num)
+  intro n h1 h2
+  omega
