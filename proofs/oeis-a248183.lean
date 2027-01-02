@@ -14,9 +14,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a248183.main := by
         push_cast
         field_simp
         ring
-    rw [this, div_lt_div_iff₀ (by positivity) (by positivity)]
+    rw [this]
+    field_simp
     norm_cast
-    simp
     rw [show proposal n ≤ k ↔ Nat.sqrt (2 * n ^ 2 + 4) < 2 * k + 3 by unfold proposal; omega,
       Nat.sqrt_lt]
     obtain ⟨u, rfl | rfl⟩ := Nat.even_or_odd' n <;> obtain ⟨v, rfl | rfl⟩ := Nat.even_or_odd' k <;>

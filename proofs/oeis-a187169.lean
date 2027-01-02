@@ -6,17 +6,16 @@ open OMA.S_oeis_a187169
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 400000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a187169.main := by
-  have h : shapes.all fun w => w.2.1 ≤ 7 ∧ w.2.2.1 ≤ 7 ∧ w.2.2.2 ≤ 7 := by decide +kernel
+  have h : shapes.all fun w => w.2 ≤ 7 := by decide +kernel
   constructor <;> intro n
   case' left =>
     rcases n with _|_|_|_|_|_|_|_|_|_|_|k <;> try decide +kernel
-    simp [lag,numerator]
+    simp [lag, numerator]
+  -- Above the boundary each summand is polynomial in the side length.
   all_goals
     unfold S_oeis_a187169.sequence
     generalize shapes = L at *
-    induction L with
-    | nil => simp
-    | cons w L ih =>
-      simp at *
-      simp (disch := omega) [placed,Nat.cast_sub]
-      linarith [ih h.2]
+    induction L <;> simp [Prod.le_def] at *
+    rename_i ih
+    simp (disch := omega) [placed]
+    linarith [ih h.2]

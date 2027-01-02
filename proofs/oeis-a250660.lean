@@ -17,16 +17,13 @@ def push (f : R → ℕ) (v : R) := ∑ u, if Edge u v then f u else 0
 
 lemma count_succ (n : ℕ) (f : R → ℕ) : count (n+1) f = count n (push f) := by
   unfold count
-  rw [← (Fin.consEquiv (fun _ : Fin (n+2) => R)).sum_comp, Fintype.sum_prod_type, sum_comm]
+  rw [← (Fin.consEquiv (fun _ : Fin (n+2) => R)).sum_comp, Fintype.sum_prod_type_right]
   refine sum_congr rfl (fun x _ => ?_)
   unfold push
   change (∑ r : R, if Walk (Fin.cons r x : Fin (n+2) → R) then f r else 0) = _
-  have e (r : R) : Walk (Fin.cons r x : Fin (n+2) → R) ↔ Edge r (x 0) ∧ Walk x := by
-    simp only [Walk, Fin.forall_fin_succ (n := n), Fin.cons_zero, Fin.castSucc_zero,
-      ← Fin.succ_castSucc, Fin.cons_succ]
-  by_cases h : Walk x
-  · simp only [e, iff_true_intro h, and_true, if_true]
-  · simp only [e, h, and_false, if_false, sum_const_zero]
+  by_cases h : Walk x <;> unfold Walk at h ⊢
+  · simp [Fin.forall_fin_succ (n := n), iff_true_intro h]
+  · simp [Fin.forall_fin_succ (n := n), h]
 
 lemma start (n : ℕ) : a n = count n (fun _ => 1) := by
   let e : (Fin 7 → Fin (n+1) → Fin 2) ≃ (Fin (n+1) → R) :=
@@ -43,13 +40,6 @@ lemma sumCons {m : ℕ} (f : (Fin (m+1) → Fin 2) → ℕ) :
   rw [← Fintype.sum_prod_type']
   exact (Fintype.sum_equiv (Fin.consEquiv fun _ => Fin 2) _ _ (fun p => rfl)).symm
 
-lemma allRows (f : R → ℕ) : ∑ r, f r = ∑ x0 : Fin 2, ∑ x1 : Fin 2, ∑ x2 : Fin 2, ∑ x3 : Fin 2, ∑ x4 : Fin 2, ∑ x5 : Fin 2, ∑ x6 : Fin 2, f ![x0, x1, x2, x3, x4, x5, x6] := by
-  have last (g : (Fin 0 → Fin 2) → ℕ) : ∑ x, g x = g ![] := by
-    rw [Fintype.sum_unique]
-    exact congrArg g (Subsingleton.elim _ _)
-  simp only [sumCons, last]
-  rfl
-
 -- Sum over valid prefixes only. Consecutive positions are tested as soon as possible.
 def transfer (f : R → ℕ) (r : R) := ∑ x0 : Fin 2,
   ∑ x1 : Fin 2, if cell x0 (r 0) x1 (r 1) then
@@ -62,10 +52,14 @@ def transfer (f : R → ℕ) (r : R) := ∑ x0 : Fin 2,
 
 lemma eval_push (f : R → ℕ) (r : R) : push f r = transfer f r := by
   unfold push transfer
-  rw [allRows]
-  simp only [Edge, Fin.forall_fin_succ, Fin.forall_fin_zero, and_true]
-  change (∑ x0 : Fin 2, ∑ x1 : Fin 2, ∑ x2 : Fin 2, ∑ x3 : Fin 2, ∑ x4 : Fin 2, ∑ x5 : Fin 2, ∑ x6 : Fin 2, if cell x0 (r 0) x1 (r 1) ∧ cell x1 (r 1) x2 (r 2) ∧ cell x2 (r 2) x3 (r 3) ∧ cell x3 (r 3) x4 (r 4) ∧ cell x4 (r 4) x5 (r 5) ∧ cell x5 (r 5) x6 (r 6) then f ![x0, x1, x2, x3, x4, x5, x6] else 0) = _
+  have last (g : (Fin 0 → Fin 2) → ℕ) : ∑ x, g x = g ![] := by
+    rw [Fintype.sum_unique]
+    exact congrArg g (Subsingleton.elim _ _)
+  simp only [sumCons, last]
+  simp only [Edge, Fin.forall_fin_succ, Fin.forall_fin_zero, and_true,
+    Fin.castSucc_zero, Fin.castSucc_succ, Fin.cons_zero, Fin.cons_succ]
   simp only [ite_and, sum_ite_irrel, sum_const_zero]
+  rfl
 
 def tab : ℕ → R → ℕ
   | 0 => fun _ => 1

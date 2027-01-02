@@ -270,62 +270,29 @@ def slot (c : ℕ) : ℕ := (0x8706000500000002070600050000000200000000000000000
 
 def getColumn (a b c : ℕ) : ℕ := (a >>> (b * slot c)) % 2 ^ b
 
-def tab0 := getColumn 0x1fe 1
-def t0 (r s : Row) := tab0 (pc r s)
-
-def tab1 := getColumn 0x58d2240 3
-def t1 (r s : Row) := tab1 (pc r s)
-
-def tab2 := getColumn 0xfa6312100 4
-def t2 (r s : Row) := tab2 (pc r s)
-
-def tab3 := getColumn 0x2350a102041000 6
-def t3 (r s : Row) := tab3 (pc r s)
-
-def tab4 := getColumn 0x46463c2810404000 7
-def t4 (r s : Row) := tab4 (pc r s)
-
-def tab5 := getColumn 0x7e70543020204000 7
-def t5 (r s : Row) := tab5 (pc r s)
-
-def tab6 := getColumn 0xd2541c070102010000 8
-def t6 (r s : Row) := tab6 (pc r s)
-
+def tab : ℕ → ℕ → ℕ
+  | 0 => getColumn 0x1fe 1
+  | 1 => getColumn 0x58d2240 3
+  | 2 => getColumn 0xfa6312100 4
+  | 3 => getColumn 0x2350a102041000 6
+  | 4 => getColumn 0x46463c2810404000 7
+  | 5 => getColumn 0x7e70543020204000 7
+  | 6 => getColumn 0xd2541c070102010000 8
+  | _ => fun _ => 0
 
 def allowed (c : ℕ) : Bool := QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)
 
 def transfer (g : ℕ → ℕ) (c : ℕ) : ℕ :=
   bif allowed c then Tn (fun t => g (c % 16 * 16 + t)) (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) else 0
 
-def step0 (c : ℕ) : Bool := tab0 c == (bif allowed c then 1 else 0)
-def step1 (c : ℕ) : Bool := tab1 c == transfer tab0 c
-def step2 (c : ℕ) : Bool := tab2 c == transfer tab1 c
-def step3 (c : ℕ) : Bool := tab3 c == transfer tab2 c
-def step4 (c : ℕ) : Bool := tab4 c == transfer tab3 c
-def step5 (c : ℕ) : Bool := tab5 c == transfer tab4 c
-def step6 (c : ℕ) : Bool := tab6 c == transfer tab5 c
-
-def relB (c : ℕ) : Bool :=
-  transfer tab6 c + 5 * tab5 c + 4 * tab2 c == 4 * tab6 c + 5 * tab3 c + tab1 c
-
-def rowB (c : ℕ) : Bool := step0 c && step1 c && step2 c && step3 c && step4 c && step5 c && step6 c && relB c
-
-lemma chunk0_ok : (List.range' 0 256).all rowB = true := by
+-- For all 16 × 16 pairs of rows check the initial condition, one
+-- common transition law for the six steps, and the final dependence.
+lemma row_ok : ∀ c < 256,
+    tab 0 c = (bif allowed c then 1 else 0) ∧
+    (∀ j < 6, tab (j+1) c = transfer (tab j) c) ∧
+    transfer (tab 6) c + 5 * tab 5 c + 4 * tab 2 c =
+      4 * tab 6 c + 5 * tab 3 c + tab 1 c := by
   decide +kernel
-
-lemma row_ok (c : ℕ) (hc : c < 256) : step0 c = true ∧ step1 c = true ∧ step2 c = true ∧ step3 c = true ∧ step4 c = true ∧ step5 c = true ∧ step6 c = true ∧ relB c = true := by
-  have h := List.all_eq_true.mp chunk0_ok c
-    (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
-  simpa only [rowB, Bool.and_eq_true, and_assoc] using h
-
-lemma W0f (r s : Row) : W 0 r s = t0 r s := by
-  rw [W_zero]
-  have h := (row_ok (pc r s) (pc_lt r s)).1
-  unfold step0 allowed at h
-  simp only [pc_div, pc_mod, dig0, dig1, dig2, dig3] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
 
 lemma transfer_eq {n : ℕ} {g : ℕ → ℕ} (ih : ∀ r s, W n r s = g (pc r s)) (r s : Row) :
     W (n+1) r s = transfer g (pc r s) := by
@@ -335,37 +302,28 @@ lemma transfer_eq {n : ℕ} {g : ℕ → ℕ} (ih : ∀ r s, W n r s = g (pc r s
   unfold transfer allowed
   simp only [Q_iff, pc_div, pc_mod, dig0, dig1, dig2, dig3, Bool.cond_eq_ite]
 
-lemma W1f (r s : Row) : W 1 r s = t1 r s :=
-  (transfer_eq (g := tab0) W0f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.1).symm
-
-lemma W2f (r s : Row) : W 2 r s = t2 r s :=
-  (transfer_eq (g := tab1) W1f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.1).symm
-
-lemma W3f (r s : Row) : W 3 r s = t3 r s :=
-  (transfer_eq (g := tab2) W2f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.1).symm
-
-lemma W4f (r s : Row) : W 4 r s = t4 r s :=
-  (transfer_eq (g := tab3) W3f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.1).symm
-
-lemma W5f (r s : Row) : W 5 r s = t5 r s :=
-  (transfer_eq (g := tab4) W4f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.1).symm
-
-lemma W6f (r s : Row) : W 6 r s = t6 r s :=
-  (transfer_eq (g := tab5) W5f r s).trans
-    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.1).symm
+lemma Wtab (j : ℕ) (hj : j ≤ 6) : ∀ r s, W j r s = tab j (pc r s) := by
+  induction j with
+  | zero =>
+    intro r s
+    have h := (row_ok (pc r s) (pc_lt r s)).1
+    unfold allowed at h
+    simp only [pc_div, pc_mod, dig0, dig1, dig2, dig3, Bool.cond_eq_ite] at h
+    simp only [W_zero, Q_iff]
+    exact h.symm
+  | succ j ih =>
+    intro r s
+    exact (transfer_eq (g := tab j) (ih (by omega)) r s).trans
+      ((row_ok (pc r s) (pc_lt r s)).2.1 j hj).symm
 
 lemma W_rec (k : ℕ) : ∀ r s : Row, W (k + 7) r s + 5 * W (k + 5) r s + 4 * W (k + 2) r s = 4 * W (k + 6) r s + 5 * W (k + 3) r s + W (k + 1) r s := by
   induction k with
   | zero =>
     intro r s
-    simp only [Nat.zero_add, W1f, W2f, W3f, W5f, W6f, t1, t2, t3, t5, t6]
-    rw [transfer_eq (n := 6) (g := tab6) W6f]
-    exact beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.2
+    simp only [Nat.zero_add, Wtab 1 (by decide), Wtab 2 (by decide),
+      Wtab 3 (by decide), Wtab 5 (by decide), Wtab 6 le_rfl]
+    rw [transfer_eq (n := 6) (g := tab 6) (Wtab 6 le_rfl)]
+    exact (row_ok (pc r s) (pc_lt r s)).2.2
   | succ k ih =>
     intro r s
     rw [W_succ (k + 1), W_succ (k + 2), W_succ (k + 3), W_succ (k + 5), W_succ (k + 6), W_succ (k + 7)]
@@ -383,46 +341,15 @@ lemma cnt_rec (k : ℕ) : cnt (k + 8) + 5 * cnt (k + 6) + 4 * cnt (k + 3) = 4 * 
   refine Finset.sum_congr rfl (fun r _ => Finset.sum_congr rfl (fun s _ => ?_))
   exact W_rec k r s
 
-lemma cnt1 : cnt 1 = 34 := by
+lemma small_count (j : ℕ) (hj : j ≤ 6) :
+    cnt (j+1) = Ts (fun x => Ts (fun y => tab j (x * 16 + y))) := by
   rw [cnt_sum]
-  simp only [W0f, t0, pc]
-  rw [total2 tab0]
-  decide +kernel
+  simp only [Wtab j hj, pc]
+  exact total2 (tab j)
 
-lemma cnt2 : cnt 2 = 44 := by
-  rw [cnt_sum]
-  simp only [W1f, t1, pc]
-  rw [total2 tab1]
-  decide +kernel
-
-lemma cnt3 : cnt 3 = 78 := by
-  rw [cnt_sum]
-  simp only [W2f, t2, pc]
-  rw [total2 tab2]
-  decide +kernel
-
-lemma cnt4 : cnt 4 = 135 := by
-  rw [cnt_sum]
-  simp only [W3f, t3, pc]
-  rw [total2 tab3]
-  decide +kernel
-
-lemma cnt5 : cnt 5 = 218 := by
-  rw [cnt_sum]
-  simp only [W4f, t4, pc]
-  rw [total2 tab4]
-  decide +kernel
-
-lemma cnt6 : cnt 6 = 339 := by
-  rw [cnt_sum]
-  simp only [W5f, t5, pc]
-  rw [total2 tab5]
-  decide +kernel
-
-lemma cnt7 : cnt 7 = 503 := by
-  rw [cnt_sum]
-  simp only [W6f, t6, pc]
-  rw [total2 tab6]
+lemma counts : cnt 1 = 34 ∧ cnt 2 = 44 ∧ cnt 3 = 78 ∧ cnt 4 = 135 ∧
+    cnt 5 = 218 ∧ cnt 6 = 339 ∧ cnt 7 = 503 := by
+  simp (disch := decide) only [small_count]
   decide +kernel
 
 lemma a_cast (n : ℕ) : (a n : ℚ) = (cnt n : ℚ) := by
@@ -432,54 +359,9 @@ lemma a_rec (k : ℕ) : (a (k + 8) : ℚ) + 5 * (a (k + 6) : ℚ) + 4 * (a (k + 
   simp only [a_cast]
   exact_mod_cast cnt_rec k
 
-lemma a1 : (a 1 : ℚ) = 34 := by
-  rw [a_cast, cnt1]
-  norm_num
-
-lemma a2 : (a 2 : ℚ) = 44 := by
-  rw [a_cast, cnt2]
-  norm_num
-
-lemma a3 : (a 3 : ℚ) = 78 := by
-  rw [a_cast, cnt3]
-  norm_num
-
-lemma a4 : (a 4 : ℚ) = 135 := by
-  rw [a_cast, cnt4]
-  norm_num
-
-lemma a5 : (a 5 : ℚ) = 218 := by
-  rw [a_cast, cnt5]
-  norm_num
-
-lemma a6 : (a 6 : ℚ) = 339 := by
-  rw [a_cast, cnt6]
-  norm_num
-
-lemma a7 : (a 7 : ℚ) = 503 := by
-  rw [a_cast, cnt7]
-  norm_num
-
-/-- The g.f. as stated. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    ((1 - X) ^ 5 * (1 + X)) =
-      X * (34 - 92 * X + 72 * X ^ 2 + 43 * X ^ 3 - 102 * X ^ 4 + 58 * X ^ 5 - 11 * X ^ 6) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 - X) ^ 5 * (1 + X)) = A - C (4 : ℚ) * (A * X ^ 1) + C (5 : ℚ) * (A * X ^ 2) - C (5 : ℚ) * (A * X ^ 4) + C (4 : ℚ) * (A * X ^ 5) - (A * X ^ 6) := by
-    simp only [map_ofNat]
-    ring
-  have e2 : (X * (34 - 92 * X + 72 * X ^ 2 + 43 * X ^ 3 - 102 * X ^ 4 + 58 * X ^ 5 - 11 * X ^ 6) : ℚ⟦X⟧) = C (34 : ℚ) * X ^ 1 - C (92 : ℚ) * X ^ 2 + C (72 : ℚ) * X ^ 3 + C (43 : ℚ) * X ^ 4 - C (102 : ℚ) * X ^ 5 + C (58 : ℚ) * X ^ 6 - C (11 : ℚ) * X ^ 7 := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_C, hA,
-    coeff_mk]
-  rcases Nat.lt_or_ge n 8 with hn | hn
-  · interval_cases n <;> norm_num only [a1, a2, a3, a4, a5, a6, a7, if_true, if_false]
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 8 := ⟨n - 8, by omega⟩
-    simp (disch := omega) only [if_pos, if_neg, Nat.add_sub_assoc, Nat.reduceSub]
-    linear_combination a_rec k
+lemma initial : (a 1 : ℚ) = 34 ∧ (a 2 : ℚ) = 44 ∧ (a 3 : ℚ) = 78 ∧
+    (a 4 : ℚ) = 135 ∧ (a 5 : ℚ) = 218 ∧ (a 6 : ℚ) = 339 ∧ (a 7 : ℚ) = 503 := by
+  norm_num [a_cast, counts]
 
 def closed_Q (n : ℕ) : ℚ := if n % 2 = 0 then (336 + 154 * n + 71 * n ^ 2 + 14 * n ^ 3 + n ^ 4) / 24 else (312 + 154 * n + 71 * n ^ 2 + 14 * n ^ 3 + n ^ 4) / 24
 
@@ -494,22 +376,23 @@ lemma closed_key (n : ℕ) (hn : 2 ≤ n) : (a n : ℚ) = closed_Q n := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     rcases Nat.lt_or_ge n 8 with h | h
-    · interval_cases n <;> norm_num [closed_Q, a2, a3, a4, a5, a6, a7]
+    · interval_cases n <;> norm_num [closed_Q, initial]
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
       have h := a_rec m
       simp (disch := omega) only [ih] at h
       linear_combination h - closed_Q_rec (m + 2) (by omega)
 
-theorem closed_even : ∀ n : ℕ, 1 < n → n % 2 = 0 → (a n : ℚ) = (336 + 154 * n + 71 * n ^ 2 + 14 * n ^ 3 + n ^ 4) / 24 := by
-  intro n hn hp
-  rw [closed_key n (by omega), closed_Q, if_pos (by omega)]
-
-theorem closed_odd : ∀ n : ℕ, 1 < n → n % 2 = 1 → (a n : ℚ) = (312 + 154 * n + 71 * n ^ 2 + 14 * n ^ 3 + n ^ 4) / 24 := by
-  intro n hn hp
-  rw [closed_key n (by omega), closed_Q, if_neg (by omega)]
-
 end OMA.S_oeis_a206262
 
-open OMA.S_oeis_a206262 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a206262.main :=
-  ⟨gf, closed_even, closed_odd⟩
+open OMA.S_oeis_a206262 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a206262.main := by
+  refine ⟨?_, ?_, ?_⟩
+  · -- Beyond the numerator the coefficient of the product is the row recurrence.
+    ring_nf
+    ext (_|_|_|_|_|_|_|_|k) <;>
+      simp [initial, coeff_mul_X_pow', coeff_X_pow, coeff_X, ← map_ofNat C] <;> try norm_num
+    linarith only [a_rec k]
+  · intro n hn hp
+    rw [closed_key n hn, closed_Q, if_pos hp]
+  · intro n hn hp
+    rw [closed_key n hn, closed_Q, if_neg (by omega)]
