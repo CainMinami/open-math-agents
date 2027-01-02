@@ -232,3 +232,4 @@ theorem sol_aux :
 end OMA.P705
 
 theorem OMA.solution : type_of% @OMA.S_mo_70548_c2.main := OMA.P705.sol_aux
+
