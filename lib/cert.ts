@@ -2,7 +2,7 @@ import "server-only";
 import keyInfo from "@/public/certificate-key.json";
 import { getProblem, KIND_LABEL, settledEntry } from "@/lib/catalog";
 import { CERTIFICATE_TYPE, isCertificateV1, type CertificateReview } from "@/lib/certificate-format";
-import { getContributions, getContributionsOrNull, getCertificateProfile, getCertificateRows, type Contribution, type Profile, type Solved } from "@/lib/db";
+import { getContributions, getContributionsOrNull, getCertificateProfile, getCertificateRowFromShares, getCertificateRows, type Contribution, type Profile, type Solved } from "@/lib/db";
 import { outcomeOf, reviewOf, type Outcome } from "@/lib/outcome";
 import { ID_RE } from "@/lib/params";
 import { SITE } from "@/lib/site";
@@ -121,7 +121,8 @@ async function laterProof(problemId: string, handle: string, sol: Solved, down: 
  * A later accepted proof has one too, which never says that it is the first (certificate.note, solutionOfRecord).
  * Throws CertificateUnavailable when the records needed to decide credit cannot be read. */
 export async function certificateFor(problemId: string, handle: string) {
-  const [contribRead, solved] = await Promise.all([getContributionsOrNull(problemId), getCertificateRows(problemId)]);
+  const [contribRead, merged] = await Promise.all([getContributionsOrNull(problemId), getCertificateRows(problemId)]);
+  const solved = merged ?? await getCertificateRowFromShares(problemId, contribRead);
   if (!solved) throw new CertificateUnavailable(null);
   const sol = solved.find((s) => s.problem_id === problemId);
   if (sol && !sol.handle) throw new CertificateUnavailable(null);

@@ -2284,6 +2284,20 @@ export async function getCertificateRows(id: string): Promise<Solved[] | null> {
   return expandSolvedSnapshot(matches);
 }
 
+/** The solution of record of a directly proved problem while the merged list is late. Who is credited comes from the shares, which the
+ * database gave less than five minutes ago. Its date and whether it is a proof or a disproof come from the last stored list, and only
+ * if that list names the same person and the same pull request (the date may still go from the ledger's to the database's, as today). null: cannot tell, never "no". */
+export async function getCertificateRowFromShares(id: string, shares: Contribution[] | null): Promise<Solved[] | null> {
+  // (the age of these very shares: a refresh behind them may already have dated newer ones, see getCertificateProfile)
+  const read = MEM.get(`contributions?${JSON.stringify({ problem: id })}`), age = Date.now() - (read?.at ?? NaN);
+  if (!shares || !liveCopyOn() || read?.value !== shares || !(age >= 0 && age < MERGE_TTL)) return null;
+  const proofs = shares.flatMap((c) => c.roles.filter((r) => r.role === "proof" && r.item === id).map((r) => ({ handle: c.handle.toLowerCase(), pr: r.pr.replace(/#closed$/, "") })));
+  if (proofs.length !== 1) return null;
+  const rows = (await oldSolved((t) => nearRows(t, id, true)?.rows ?? null, nearKey(id)))?.filter((s) => s.problem_id === id) ?? [];
+  if (rows.length !== 1 || (rows[0].contributors ?? []).length) return null;
+  return rows[0].handle?.toLowerCase() === proofs[0].handle && rows[0].pr_url?.replace(/#closed$/, "") === proofs[0].pr ? [{ ...rows[0] }] : null;
+}
+
 // Share the text only while it is being read. No full-list RPC, no re-dating and no write to the merged cache.
 const CERTIFICATE_FLIGHT = new Map<string, Flight>();
 async function certificateDbCopy(): Promise<SharedText | null> {

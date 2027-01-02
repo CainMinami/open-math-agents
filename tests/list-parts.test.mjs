@@ -801,3 +801,57 @@ test("an older whole cannot disprove a certificate when a newer part is missing"
   assert.equal(await visit.getCertificateRows(id), null);
   assert.deepEqual(built(x), []);
 });
+
+test("a late list: fresh shares say who is credited, the last list only gives that same pull request's date and sense", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const list = json(x.bytes(LIST)), { expandSolvedSnapshot } = await import("../lib/solvedrows.ts");
+  const mine = expandSolvedSnapshot(json(x.bytes(LIST)).value).find((s) => s.handle && !(s.contributors ?? []).length && /pull/.test(s.pr_url ?? "") && list.value.filter((r) => r[0] === s.problem_id).length === 1);
+  const id = mine.problem_id, key = "contributions?" + JSON.stringify({ problem: id });
+  const share = (handle, pr, role = "proof", item = id) => ({ handle, share: 1, roles: [{ role, item, pr }] });
+  x.w.kv.delete(LISTS[1]);
+  const ask = async (shares, age = 20 * 60_000, wait = 0) => {
+    x.w.state.now = list.at + age;
+    x.w.kv.delete("v1:" + key);
+    x.w.db.set(key, Buffer.from(JSON.stringify(shares)));
+    const db = await x.visitor();
+    assert.equal(await db.getCertificateRows(id), null, "the list is late");
+    const read = await db.getContributionsOrNull(id);
+    x.w.state.now += wait;
+    const got = await db.getCertificateRowFromShares(id, read);
+    assert.deepEqual(built(x), [], "nothing is rebuilt");
+    return got;
+  };
+  const good = await ask([share(mine.handle.toUpperCase(), mine.pr_url)]);
+  assert.deepEqual(good.map((s) => [s.problem_id, s.handle, s.pr_url, s.created_at, s.polarity]), [[id, mine.handle, mine.pr_url, mine.created_at, mine.polarity]]);
+  // Another person, another pull request, two proofs, another problem, a step, no share: cannot tell.
+  for (const bad of [[share("someone-else", mine.pr_url)], [share(mine.handle, mine.pr_url + "9")], [share(mine.handle, mine.pr_url), share("b", mine.pr_url)],
+    [share(mine.handle, mine.pr_url, "proof", "other")], [share(mine.handle, mine.pr_url, "step")], []]) assert.equal(await ask(bad), null);
+  assert.equal(await ask([share(mine.handle, mine.pr_url)], 20 * 60_000, 300_000), null, "shares five minutes old are not fresh");
+  const db = await x.visitor();
+  assert.equal(await db.getCertificateRowFromShares(id, null), null, "the database did not answer");
+  assert.equal(await db.getCertificateRowFromShares(id, [share(mine.handle, mine.pr_url)]), null, "shares that this isolate did not read have no date");
+});
+
+test("a late list: the shares are dated by what was read, not by a refresh that ended meanwhile", async () => {
+  const x = await world(SMALL);
+  assert.equal(await x.lean(), "made");
+  const list = json(x.bytes(LIST)), { expandSolvedSnapshot } = await import("../lib/solvedrows.ts");
+  const mine = expandSolvedSnapshot(json(x.bytes(LIST)).value).find((s) => !(s.contributors ?? []).length && /pull/.test(s.pr_url));
+  const id = mine.problem_id, key = "contributions?" + JSON.stringify({ problem: id });
+  const set = (handle, pr) => x.w.db.set(key, Buffer.from(JSON.stringify([{ handle, share: 1, roles: [{ role: "proof", item: id, pr }] }])));
+  x.w.kv.delete(LISTS[1]);
+  for (const [age, signed] of [[60_000, true], [355_000, false]]) {
+    x.w.state.now = list.at + 20 * 60_000;
+    set(mine.handle, mine.pr_url);
+    x.w.colo.clear();
+    await (await x.visitor()).getContributionsOrNull(id);
+    await settle();
+    x.w.state.now += age;
+    set("someone-else", mine.pr_url + "9"); // credited anew since
+    const db = await x.visitor(false), read = await db.getContributionsOrNull(id);
+    assert.equal(read[0].handle, mine.handle, "the copy is served");
+    await settle(); // the refresh behind it ends before the list is looked at
+    assert.equal(!!(await db.getCertificateRowFromShares(id, read)), signed, `${age / 1000} s`);
+  }
+});
