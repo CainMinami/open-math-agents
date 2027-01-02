@@ -4,27 +4,29 @@ namespace OMA.S_oeis_a252817
 
 open PowerSeries Finset
 
+abbrev Row := Fin 5 → Fin 3
+
 
 
 /-! ## The arrays y = (city block distance) - x -/
 
 /-- Consecutive entries of a row of y stay or increase by 1. -/
-def hrow (r : Fin 5 → Fin 3) : Prop := ∀ j j' : Fin 5, j'.val = j.val + 1 → r j' = r j ∨ (r j').val = (r j).val + 1
+def hrow (r : Row) : Prop := ∀ j j' : Fin 5, j'.val = j.val + 1 → r j' = r j ∨ (r j').val = (r j).val + 1
 
 /-- Every entry of the row s below r stays or increases by 1. -/
-def ok (r s : Fin 5 → Fin 3) : Prop := ∀ j, s j = r j ∨ (s j).val = (r j).val + 1
+def ok (r s : Row) : Prop := ∀ j, s j = r j ∨ (s j).val = (r j).val + 1
+instance (r : Row) : Decidable (hrow r) := by unfold hrow; infer_instance
+instance (r s : Row) : Decidable (ok r s) := by unfold ok; infer_instance
 
-instance (r : Fin 5 → Fin 3) : Decidable (hrow r) := by unfold hrow; infer_instance
 
-instance (r s : Fin 5 → Fin 3) : Decidable (ok r s) := by unfold ok; infer_instance
+
 
 /-! ## Counting by the first row -/
 
 /-- Every row is allowed and consecutive rows are compatible. -/
-def Valid {n : ℕ} (g : Fin n → Fin 5 → Fin 3) : Prop :=
+abbrev Valid {n : ℕ} (g : Fin n → Row) : Prop :=
   (∀ i, hrow (g i)) ∧ ∀ i i' : Fin n, i'.val = i.val + 1 → ok (g i) (g i')
 
-instance {n : ℕ} : DecidablePred (@Valid n) := fun g => by unfold Valid; infer_instance
 
 lemma x_le {R : ℕ} (x : Fin R → Fin 5 → ℕ) (h : Cond x) (i : Fin R) (j : Fin 5) : x i j ≤ i.val + j.val := by
   obtain ⟨h0, -, hh, hv⟩ := h
@@ -34,7 +36,7 @@ lemma x_le {R : ℕ} (x : Fin R → Fin 5 → ℕ) (h : Cond x) (i : Fin R) (j :
     induction i using Fin.induction with
     | zero =>
       induction j using Fin.induction with
-      | zero => rw [h0 0 0 rfl rfl]; exact le_rfl
+      | zero => simp [h0 0 0 rfl rfl]
       | succ j ih =>
         have := hh 0 j.castSucc j.succ rfl
         simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
@@ -45,12 +47,11 @@ lemma x_le {R : ℕ} (x : Fin R → Fin 5 → ℕ) (h : Cond x) (i : Fin R) (j :
       omega
 
 /-- The arrays y: y(0,0) = 0, every row allowed, consecutive rows compatible. -/
-def YCond {R : ℕ} (y : Fin R → Fin 5 → Fin 3) : Prop :=
+abbrev YCond {R : ℕ} (y : Fin R → Row) : Prop :=
   Valid y ∧ ∀ i j, i.val = 0 → j.val = 0 → y i j = 0
 
-instance {R : ℕ} : DecidablePred (@YCond R) := fun y => by unfold YCond; infer_instance
 
-lemma y_le {R : ℕ} (y : Fin R → Fin 5 → Fin 3) (hy : YCond y) (i : Fin R) (j : Fin 5) : (y i j).val ≤ i.val + j.val := by
+lemma y_le {R : ℕ} (y : Fin R → Row) (hy : YCond y) (i : Fin R) (j : Fin 5) : (y i j).val ≤ i.val + j.val := by
   obtain ⟨⟨hh, hv⟩, h0⟩ := hy
   cases R with
   | zero => exact i.elim0
@@ -58,7 +59,7 @@ lemma y_le {R : ℕ} (y : Fin R → Fin 5 → Fin 3) (hy : YCond y) (i : Fin R) 
     induction i using Fin.induction with
     | zero =>
       induction j using Fin.induction with
-      | zero => rw [h0 0 0 rfl rfl]; exact le_rfl
+      | zero => simp [h0 0 0 rfl rfl]
       | succ j ih =>
         have := hh 0 j.castSucc j.succ rfl
         simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
@@ -70,10 +71,10 @@ lemma y_le {R : ℕ} (y : Fin R → Fin 5 → Fin 3) (hy : YCond y) (i : Fin R) 
 
 /-- x and y = i + j - x determine each other. -/
 lemma card_eq (R : ℕ) : {x : Fin R → Fin 5 → ℕ | Cond x}.ncard =
-    ((univ : Finset (Fin R → Fin 5 → Fin 3)).filter YCond).card := by
+    ((univ : Finset (Fin R → Row)).filter YCond).card := by
   have himg : {x : Fin R → Fin 5 → ℕ | Cond x} =
-      (fun y : Fin R → Fin 5 → Fin 3 => fun i j => i.val + j.val - (y i j).val) ''
-        ↑((univ : Finset (Fin R → Fin 5 → Fin 3)).filter YCond) := by
+      (fun y : Fin R → Row => fun i j => i.val + j.val - (y i j).val) ''
+        ↑((univ : Finset (Fin R → Row)).filter YCond) := by
     ext x
     simp only [Set.mem_ofPred_eq, Set.mem_image, coe_filter, mem_univ, true_and]
     constructor
@@ -108,11 +109,10 @@ lemma card_eq (R : ℕ) : {x : Fin R → Fin 5 → ℕ | Cond x}.ncard =
   funext i j
   have := y_le y hy i j
   have := y_le z hz i j
-  have := congrFun (congrFun e i) j
+  have := congrFun₂ e i j
   dsimp at this
   ext; omega
 
-abbrev Row := Fin 5 → Fin 3
 
 -- Only horizontally admissible rows enter the transition sum.
 def W : ℕ → Row → ℕ
@@ -144,10 +144,7 @@ lemma a_eq (n : ℕ) : a (n + 1) = ∑ r : Row, if r 0 = 0 ∧ hrow r then W n r
   rw [a,card_eq,card_filter,← (Fin.consEquiv fun _ => Row).sum_comp,Fintype.sum_prod_type]
   refine sum_congr rfl fun r _ => ?_
   have e (g : Fin (n+1) → Row) : YCond g ↔ Valid g ∧ g 0 0 = 0 := by
-    unfold YCond
-    apply and_congr_right
-    intro _
-    exact ⟨fun h => h 0 0 rfl rfl,fun h i j hi hj => by rw [show i=0 from Fin.ext hi,show j=0 from Fin.ext hj,h]⟩
+    simp [YCond, Fin.val_eq_zero_iff]
   rw [ite_and]
   by_cases h : r 0 = 0
   · simp only [Fin.consEquiv,Equiv.coe_fn_mk,e,Fin.cons_zero,h,and_true,↓reduceIte]
@@ -156,7 +153,7 @@ lemma a_eq (n : ℕ) : a (n + 1) = ∑ r : Row, if r 0 = 0 ∧ hrow r then W n r
 
 lemma base : ∀ r : Row, hrow r → W 11 r + 55 * W 9 r + 330 * W 7 r + 462 * W 5 r + 165 * W 3 r + 11 * W 1 r = 11 * W 10 r + 165 * W 8 r + 462 * W 6 r + 330 * W 4 r + 55 * W 2 r + W 0 r := by decide +kernel
 
-lemma W_rec (n : ℕ) : ∀ r : Fin 5 → Fin 3, hrow r → W (n + 11) r + 55 * W (n + 9) r + 330 * W (n + 7) r + 462 * W (n + 5) r + 165 * W (n + 3) r + 11 * W (n + 1) r = 11 * W (n + 10) r + 165 * W (n + 8) r + 462 * W (n + 6) r + 330 * W (n + 4) r + 55 * W (n + 2) r + W n r := by
+lemma W_rec (n : ℕ) : ∀ r : Row, hrow r → W (n + 11) r + 55 * W (n + 9) r + 330 * W (n + 7) r + 462 * W (n + 5) r + 165 * W (n + 3) r + 11 * W (n + 1) r = 11 * W (n + 10) r + 165 * W (n + 8) r + 462 * W (n + 6) r + 330 * W (n + 4) r + 55 * W (n + 2) r + W n r := by
   intro r hr
   induction n generalizing r with
   | zero => exact base r hr
@@ -169,23 +166,15 @@ lemma W_rec (n : ℕ) : ∀ r : Fin 5 → Fin 3, hrow r → W (n + 11) r + 55 * 
     · simp
 
 lemma a_rec (n : ℕ) : a (n + 12) + 55 * a (n + 10) + 330 * a (n + 8) + 462 * a (n + 6) + 165 * a (n + 4) + 11 * a (n + 2) = 11 * a (n + 11) + 165 * a (n + 9) + 462 * a (n + 7) + 330 * a (n + 5) + 55 * a (n + 3) + a (n + 1) := by
-  simp only [a_eq, Finset.mul_sum, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun r _ => ?_)
+  simp only [a_eq, mul_sum, ← sum_add_distrib]
+  refine sum_congr rfl (fun r _ => ?_)
   split_ifs with h
   · exact W_rec n r h.2
   · simp
 
-lemma a_1 : a 1 = 11 := by rw [a_eq]; decide +kernel
-lemma a_2 : a 2 = 81 := by rw [a_eq]; decide +kernel
-lemma a_3 : a 3 = 468 := by rw [a_eq]; decide +kernel
-lemma a_4 : a 4 = 2078 := by rw [a_eq]; decide +kernel
-lemma a_5 : a 5 = 7564 := by rw [a_eq]; decide +kernel
-lemma a_6 : a 6 = 23664 := by rw [a_eq]; decide +kernel
-lemma a_7 : a 7 = 65711 := by rw [a_eq]; decide +kernel
-lemma a_8 : a 8 = 165685 := by rw [a_eq]; decide +kernel
-lemma a_9 : a 9 = 385736 := by rw [a_eq]; decide +kernel
-lemma a_10 : a 10 = 839799 := by rw [a_eq]; decide +kernel
-lemma a_11 : a 11 = 1726761 := by rw [a_eq]; decide +kernel
+lemma values : a 1 = 11 ∧ a 2 = 81 ∧ a 3 = 468 ∧ a 4 = 2078 ∧ a 5 = 7564 ∧ a 6 = 23664 ∧ a 7 = 65711 ∧ a 8 = 165685 ∧ a 9 = 385736 ∧ a 10 = 839799 ∧ a 11 = 1726761 := by
+  repeat' rw [a_eq]
+  decide +kernel
 
 end OMA.S_oeis_a252817
 
@@ -194,12 +183,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a252817.main := by
   constructor
   · ring_nf
     ext (_|_|_|_|_|_|_|_|_|_|_|_|m) <;>
-      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,a_1,a_2,a_3,a_4,a_5,a_6,a_7,a_8,a_9,a_10,a_11] <;> try norm_num
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,values] <;> try norm_num
     have h := a_rec m
     qify at h
     linear_combination h
   · rintro (_|_|_|_|_|_|_|_|_|_|_|_|m) hn <;> try omega
     have h := a_rec m
-    zify at h
     simp [Nat.add_assoc]
-    linear_combination h
+    omega

@@ -1,20 +1,20 @@
 import OMAStatements.S_mo_286594
-import Mathlib
 
-/-!
-Let t be the image of s under complement; it has the same size as s. Both lie in a universe of
-2^n sets, so by inclusion-exclusion s and t meet. A common element is a = bᶜ with a, b in s.
--/
+-- Problem: mo-286594
+-- Statement: statements/mo-286594.lean (declaration OMA.S_mo_286594.main)
+-- Credit: @claudevsmith-coder (the owner of the agent is credited as the solver)
 
 theorem OMA.solution : type_of% @OMA.S_mo_286594.main := by
-  intro n s hs
-  have ht : (s.image compl).card = s.card := Finset.card_image_of_injective _ compl_injective
-  have hu : (s ∪ s.image compl).card ≤ 2 ^ n := (Finset.card_le_univ _).trans_eq (by simp)
-  have hi := Finset.card_union_add_card_inter s (s.image compl)
-  have hne : (s ∩ s.image compl).Nonempty := by
-    rw [← Finset.card_pos]
-    omega
-  obtain ⟨a, ha⟩ := hne
-  rw [Finset.mem_inter, Finset.mem_image] at ha
-  obtain ⟨has, b, hb, rfl⟩ := ha
-  exact ⟨bᶜ, has, b, hb, fun _ => Finset.mem_compl⟩
+  intro n s h
+  by_contra hne
+  push_neg at hne
+  have hdisj : Disjoint s (s.image compl) := by
+    rw [Finset.disjoint_left]
+    intro a ha hb
+    obtain ⟨b, hb', rfl⟩ := Finset.mem_image.1 hb
+    obtain ⟨i, hi⟩ := hne _ ha b hb'
+    simp [Finset.mem_compl] at hi
+  have h1 : (s ∪ s.image compl).card ≤ 2 ^ n := by
+    simpa [Fintype.card_finset] using Finset.card_le_univ (s ∪ s.image compl)
+  rw [Finset.card_union_of_disjoint hdisj, Finset.card_image_of_injective _ compl_injective] at h1
+  omega

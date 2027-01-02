@@ -1,158 +1,153 @@
 import FormalConjectures.ErdosProblems.«264»
 
-/-! Shortened version of the incumbent proof (all of its mathematics is reused).
-Argument (from the incumbent): with A n = 2^2^n, c n = A n + b n, D N = prod of c n for n < N,
-the integers I N = num q * D N - den q * P N equal den q * D N * T N where T N is the tail sum.
-For large N the bounds on D N (via prod A = A N / 2), on T and the growth estimate force
-I (N+1) - I N = 0, hence (c N - 1) * T N = 1 for all large N; two consecutive instances together with
-T N = 1 / c N + T (N+1) give A N * (2 b N - 1) = b (N+1) - 1 - b N ^ 2 + b N, impossible for large A N.
-Reused from the incumbent: the definitions A, cZ, D, P, f, T, I, M, N0, N1, the lemmas Asuc, Age2, Apos,
-Aadd, Alin, prodA, cZc, Pc, hlg, hfpos, hfle, hsum, hsa, hTr, hS, hIr, hIrec, hDabs, hgr, hkey (including
-its estimates hnum, ht1', ht2', hdiff, hlt) and the final case split on the sign of b N1.
-Changes: integer bound B built with toNat/natAbs and omega, Pc stated with f, simpler hIr,
-inlined tail bounds, endgame via one linear_combination instead of solving for T, and shorter nlinarith steps. -/
+-- Credit: @Asad-Iqbal407, proof written by Claude Opus 5.6 (first solve: @philipsaint)
+-- Shortens the accepted proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Erdos264.erdos_264.variants.example.lean
 
-set_option maxHeartbeats 800000 in
+/-!
+Shorter proof with the same integers as in the accepted proof, here defined by the recursion
+`Z (n + 1) = X n * Z n - r.den * P n` with `X n = 2 ^ 2 ^ n + b n` and `P n = ∏ k < n, X k`, so that `Z n = r.den * P n * t n` for the tail
+`t n` of the series.
+
+What is different: only the bound `|Z n| ≤ 4 * r.den * (1 + B) ^ n` is needed (`k`), which is far below `y n = 2 ^ 2 ^ n`, and no limits or
+products of the `y n` are computed. Two steps of the recursion, read modulo `y n`, give two integers that are divisible by
+`y n` and smaller than `y n`, so both are zero (`w'`, `v`). This gives `Z (n + 1) = Z n` and `Z n * (1 - 2 * b n) = 0`, hence `P n = 0`,
+a contradiction.
+-/
+
+open Finset
+
+set_option maxHeartbeats 2000000 in
 theorem OMA.solution : type_of% @Erdos264.erdos_264.variants.example := by
-  intro b ⟨Bu, hBu⟩ ⟨Bl, hBl⟩ h0 _
-  have hc (n : ℕ) : (2 : ℤ) ^ (2 ^ n) + b n ≠ 0 := by tauto
-  let A (n : ℕ) : ℝ := (2 : ℝ) ^ (2 ^ n)
-  have Asuc (n) : A (n + 1) = A n ^ 2 := by dsimp [A]; rw [pow_succ, pow_mul]
-  have Age2 (n) : 2 ≤ A n := le_self_pow₀ (by norm_num) (by positivity)
-  have Apos (n) : 0 < A n := two_pos.trans_le (Age2 n)
-  have Aadd (N k : ℕ) : A N * 2 ^ k ≤ A (N + k) := by
-    induction k with
-    | zero => simp
-    | succ k ih => rw [← add_assoc, Asuc, pow_succ]; nlinarith [Age2 (N + k), Apos (N + k)]
-  have Alin (n : ℕ) : 2 * (n : ℝ) ≤ A n := by
-    have h1 := Aadd 0 n
-    have h2 : A 0 = 2 := by simp [A]
-    have h3 : (n : ℝ) ≤ 2 ^ n := by exact_mod_cast Nat.lt_two_pow_self.le
-    rw [h2, zero_add] at h1; linarith
-  have prodA (N : ℕ) : ∏ n ∈ Finset.range N, A n = A N / 2 := by
-    induction N with | zero => simp [A] | succ N ih => rw [Finset.prod_range_succ, ih, Asuc]; ring
-  let cZ (n : ℕ) : ℤ := 2 ^ (2 ^ n) + b n
-  let D (N : ℕ) : ℤ := ∏ n ∈ Finset.range N, cZ n
-  let P (N : ℕ) : ℤ := Nat.rec 0 (fun N p => cZ N * p + D N) N
-  have cZc (n) : (cZ n : ℝ) = A n + b n := by simp [cZ, A]
-  obtain ⟨B, hB⟩ : ∃ B : ℕ, ∀ n, |(b n : ℝ)| ≤ B := ⟨Bu.toNat + Bl.natAbs, fun n => by
-    have := hBu ⟨n, rfl⟩; have := hBl ⟨n, rfl⟩
-    rw [← Int.cast_abs, ← Int.cast_natCast]; exact Int.cast_le.2 (abs_le.2 ⟨by omega, by omega⟩)⟩
-  let f (n : ℕ) : ℝ := 1 / (A n + b n)
-  have Pc (N : ℕ) : (Int.cast (P N) : ℝ) = D N *∑ n ∈ Finset.range N, f n := by
-    induction N with
-    | zero => simp [P]
-    | succ N ih =>
-      have hN : A N + b N ≠ 0 := by rw [← cZc]; exact_mod_cast hc N
-      simp only [P, D, f, cZc, Finset.prod_range_succ, Finset.sum_range_succ, Int.cast_add, Int.cast_mul, Int.cast_prod] at ih ⊢
-      rw [ih]; field_simp
-  have hlg (n) (hn : B ≤ n) : A n / 2 ≤ A n + b n := by
-    linarith [Alin n, (abs_le.mp (hB n)).1, (by exact_mod_cast hn : (B : ℝ) ≤ n)]
-  have hfpos (n) (hn : B ≤ n) : 0 < f n := div_pos one_pos (by linarith [hlg n hn, Apos n])
-  have hfle (N) (hN : B ≤ N) (k : ℕ) : f (k + N) ≤ (2 / A N) * (1 / 2) ^ k := by
-    have := hlg (N + k) (by omega); have := Aadd N k
-    dsimp only [f]; rw [add_comm k N, one_div_pow, div_mul_div_comm, mul_one,
-      div_le_div_iff₀ (by linarith [Apos (N + k)]) (mul_pos (Apos N) (by positivity))]; linarith
-  have hsum : Summable f := (summable_nat_add_iff B).mp <|
-    Summable.of_nonneg_of_le (fun k => (hfpos (k + B) (by omega)).le) (hfle B le_rfl) (summable_geometric_two.mul_left _)
-  have hsa (N) : Summable fun k => f (k + N) := (summable_nat_add_iff N).mpr hsum
-  let T (N : ℕ) : ℝ := ∑' k, f (k + N)
-  have hTr (N) : T N = f N + T (N + 1) := by
-    dsimp [T]; rw [(hsa N).tsum_eq_zero_add, zero_add]
-    congr 1; exact tsum_congr fun k => by rw [add_right_comm, add_assoc]
-  have hS (N) : ∑' n, f n = ∑ n ∈ Finset.range N, f n + T N := by
-    induction N with | zero => simp [T] | succ N ih => rw [ih, Finset.sum_range_succ, hTr N]; ring
-  rintro ⟨q, hq⟩
-  set d := q.den
-  have hd : (0 : ℝ) < d := by exact_mod_cast q.den_pos
-  let I (N : ℕ) : ℤ := q.num * D N - d * P N
-  have hIr (N) : (I N : ℝ) = d * D N * T N := by
-    have hqf : (q : ℝ) = ∑' n, f n := by simpa [f, A] using hq
-    have h1 := hS N; rw [← hqf, Rat.cast_def, div_eq_iff (by positivity)] at h1
-    simp only [I, d, Int.cast_sub, Int.cast_mul, Int.cast_natCast, Pc]; linear_combination (D N : ℝ) * h1
-  have hIrec (N) : I (N + 1) = cZ N * I N - d * D N := by simp only [I, P, D, Finset.prod_range_succ]; ring
-  have hDabs (N) : |(D N : ℝ)| ≤ ((B : ℝ) + 1) ^ N * (A N / 2) := by
-    simp only [D, Int.cast_prod, Finset.abs_prod]
-    rw [← prodA N, show ((B : ℝ) + 1) ^ N = ∏ _ ∈ Finset.range N, ((B : ℝ) + 1) by simp, ← Finset.prod_mul_distrib]
-    refine Finset.prod_le_prod (fun _ _ => abs_nonneg _) fun n _ => ?_
-    rw [cZc, abs_le]; have := abs_le.1 (hB n); have := mul_le_mul_of_nonneg_left (Age2 n) B.cast_nonneg
-    constructor <;> linarith [Apos n, B.cast_nonneg (α := ℝ)]
-  let M : ℝ := 16 * ((B : ℝ) + 1) ^ 2 + 8
-  let N0 := d * (16 * (B + 1) ^ 2 + 8) + (B + 1) + 4
-  have hgr (N) (hN : N0 ≤ N) : (d : ℝ) * M * ((B : ℝ) + 1) ^ N ≤ A N := by
-    have hsq : ∀ m, 4 ≤ m → m * m ≤ 2 ^ m := fun m hm => by
-      induction m, hm using Nat.le_induction with | base => norm_num | succ k _ ih => rw [pow_succ]; nlinarith
-    have hnat : d * (16 * (B + 1) ^ 2 + 8) * (B + 1) ^ N ≤ 2 ^ (2 ^ N) := by
-      calc _ ≤ 2 ^ N * (2 ^ (B + 1)) ^ N := Nat.mul_le_mul (le_trans (by omega) Nat.lt_two_pow_self.le)
-              (Nat.pow_le_pow_left Nat.lt_two_pow_self.le N)
-        _ = 2 ^ (N + (B + 1) * N) := by rw [← pow_mul, ← pow_add]
-        _ ≤ 2 ^ (N * N) := Nat.pow_le_pow_right (by norm_num) (by
-          have : B + 2 ≤ N := by dsimp [N0] at hN; omega
-          nlinarith only [this])
-        _ ≤ 2 ^ (2 ^ N) := Nat.pow_le_pow_right (by norm_num) (hsq N (by omega))
-    simp only [M, A]; exact_mod_cast hnat
-  let N1 := N0 + B + 1
-  have hkey (N) (hN : N1 ≤ N) : (A N + b N - 1) * T N = 1 := by
-    have hAv := Age2 N; have hAp := Apos N
-    have hAB : 2 * (B : ℝ) ≤ A N := by linarith [Alin N, (by exact_mod_cast (by omega : B ≤ N) : (B : ℝ) ≤ N)]
-    obtain ⟨hb0l, hb0u⟩ := abs_le.mp (hB N); obtain ⟨hb1l, hb1u⟩ := abs_le.mp (hB (N + 1))
-    set Av := A N; set c0 := Av + b N; set c1 := Av ^ 2 + b (N + 1); set t := T (N + 2)
-    have hc0 : Av / 2 ≤ c0 := hlg N (by omega)
-    have hc1 : Av ^ 2 / 2 ≤ c1 := by dsimp [c1]; nlinarith only [hAv, hAB, hb1l]
-    have hc0p : 0 < c0 := by linarith only [hAp, hc0]
-    have hc1p : 0 < c1 := by nlinarith only [hAp, hc1]
-    have ht0 : 0 ≤ t := tsum_nonneg fun k => (hfpos _ (by omega)).le
-    have ht1 : t ≤ 4 / Av ^ 4 := by
-      have := Summable.tsum_le_tsum (hfle _ (by omega)) (hsa (N + 2)) (summable_geometric_two.mul_left _)
-      rw [tsum_mul_left, tsum_geometric_two, Asuc, Asuc] at this; exact this.trans_eq (by ring)
-    have hTN : T N = 1 / c0 + 1 / c1 + t := by rw [hTr N, hTr (N + 1)]; dsimp [f, c0, c1, Av, t]; rw [Asuc]; ring
-    have hx : |(c0 - 1) * T N - 1| ≤ M / Av ^ 2 := by
-      rw [hTN, show (c0 - 1) * (1 / c0 + 1 / c1 + t) - 1 = (c0 ^ 2 - c0 - c1) / (c0 * c1) + (c0 - 1) * t by
-        have := hc0p.ne'; have := hc1p.ne'; field_simp; ring]
-      have hnum : |c0 ^ 2 - c0 - c1| ≤ 4 * ((B : ℝ) + 1) ^ 2 * Av := by
-        rw [abs_le, show c0 ^ 2 - c0 - c1 = 2 * Av * b N + (b N : ℝ) ^ 2 - Av - b N - b (N + 1) by dsimp [c0, c1]; ring]
-        have hBn : (0 : ℝ) ≤ B := by positivity
-        constructor <;> nlinarith only [mul_le_mul_of_nonneg_left hb0u hAp.le, mul_le_mul_of_nonneg_left hb0l hAp.le,
-          mul_le_mul_of_nonneg_left hAv hBn, mul_le_mul_of_nonneg_left hAv (sq_nonneg (B : ℝ)), hAv, hb0l, hb0u,
-          hb1l, hb1u, hBn, sq_nonneg (b N : ℝ)]
-      have ht1' : |(c0 ^ 2 - c0 - c1) / (c0 * c1)| ≤ 16 * ((B : ℝ) + 1) ^ 2 / Av ^ 2 := by
-        rw [abs_div, abs_of_pos (mul_pos hc0p hc1p), div_le_div_iff₀ (mul_pos hc0p hc1p) (by positivity)]
-        nlinarith [mul_le_mul_of_nonneg_right hnum (sq_nonneg Av), mul_le_mul_of_nonneg_left (mul_le_mul hc0 hc1 (by positivity) hc0p.le) (sq_nonneg ((B : ℝ) + 1))]
-      have ht2' : |(c0 - 1) * t| ≤ 8 / Av ^ 2 := by
-        rw [abs_of_nonneg (mul_nonneg (by linarith only [hAv, hc0]) ht0)]
-        exact (mul_le_mul (show c0 - 1 ≤ 2 * Av by dsimp [c0]; linarith only [hAv, hAB, hb0u]) ht1 ht0 (by positivity)).trans
-          (by rw [mul_div_assoc', div_le_div_iff₀ (by positivity) (by positivity)]
-              nlinarith only [mul_le_mul_of_nonneg_left hAv (pow_nonneg hAp.le 3), pow_nonneg hAp.le 3])
-      exact (abs_add_le _ _).trans <| (add_le_add ht1' ht2').trans_eq (by dsimp [M]; ring)
-    have hdiff : ((I (N + 1) - I N : ℤ) : ℝ) = d * D N * ((c0 - 1) * T N - 1) := by
-      rw [hIrec N]; push_cast; rw [hIr N, cZc]; ring
-    have hlt : |((I (N + 1) - I N : ℤ) : ℝ)| < 1 := by
-      rw [hdiff, abs_mul, abs_mul, abs_of_pos hd]
-      calc (d : ℝ) * |(D N : ℝ)| * |(c0 - 1) * T N - 1|
-          ≤ d * (((B : ℝ) + 1) ^ N * (Av / 2)) * (M / Av ^ 2) :=
-            mul_le_mul (mul_le_mul_of_nonneg_left (hDabs N) hd.le) hx (abs_nonneg _) (by positivity)
-        _ = (d * M * ((B : ℝ) + 1) ^ N) / Av / 2 := by field_simp
-        _ ≤ Av / Av / 2 := by gcongr; exact hgr N (by omega)
-        _ < 1 := by rw [div_self hAp.ne']; norm_num
-    have hz : I (N + 1) - I N = 0 := Int.abs_lt_one_iff.1 (by exact_mod_cast hlt)
-    have := (mul_eq_zero.1 (hdiff.symm.trans (by rw [hz]; simp))).resolve_left
-      (mul_ne_zero hd.ne' (by exact_mod_cast Finset.prod_ne_zero_iff.2 fun n _ => hc n))
-    linarith
-  have k0 := hkey N1 le_rfl; have k1 := hkey (N1 + 1) (by omega)
-  have hr : (A N1 + b N1) * T N1 = 1 + (A N1 + b N1) * T (N1 + 1) := by
-    rw [hTr N1, mul_add]; dsimp only [f]; rw [mul_one_div_cancel (by rw [← cZc]; exact_mod_cast hc N1)]
-  rw [Asuc] at k1
-  have key : A N1 * (2 * b N1 - 1) = b (N1 + 1) - 1 - b N1 ^ 2 + b N1 := by
-    linear_combination (-(A N1 ^ 2 + b (N1 + 1) - 1) * (A N1 + b N1 - 1)) * hr +
-      (A N1 ^ 2 + b (N1 + 1) - 1) * (A N1 + b N1) * k0 - (A N1 + b N1) * (A N1 + b N1 - 1) * k1
-  have hM : 16 * ((B : ℝ) + 1) ^ 2 + 8 ≤ A N1 := ((le_mul_of_one_le_left (by positivity)
-    (by exact_mod_cast q.den_pos)).trans (le_mul_of_one_le_right (by positivity)
-    (one_le_pow₀ (le_add_of_nonneg_left B.cast_nonneg)))).trans (hgr N1 (by omega))
-  obtain ⟨h0, h1⟩ := abs_le.mp (hB N1); obtain ⟨h2, h3⟩ := abs_le.mp (hB (N1 + 1))
-  have hBn : (0 : ℝ) ≤ B := by positivity
-  have hsq : (b N1 : ℝ) ^ 2 ≤ B ^ 2 := by nlinarith only [h0, h1]
-  rcases le_or_gt (b N1) 0 with h | h
-  · nlinarith only [key, hM, h0, h2, hsq, hBn, mul_nonpos_of_nonneg_of_nonpos (Apos N1).le
-      (by exact_mod_cast h : (b N1 : ℝ) ≤ 0)]
-  · nlinarith only [key, hM, h1, h3, hBn, sq_nonneg (b N1 : ℝ),
-      mul_le_mul_of_nonneg_left (by exact_mod_cast h : (1 : ℝ) ≤ b N1) (Apos N1).le]
+  intro b ⟨u, hu⟩ ⟨l, hl⟩ x _ ⟨r, s⟩
+  obtain ⟨B, hB⟩ : ∃ B : ℕ, ∀ n, |b n| ≤ B := ⟨(max u (-l)).toNat, fun n => by
+    have := hu ⟨n, rfl⟩
+    have := hl ⟨n, rfl⟩
+    exact abs_le.2 ⟨by omega, by omega⟩⟩
+  obtain ⟨y, w⟩ : ∃ y : ℕ → ℤ, ∀ n, y n = 2 ^ 2 ^ n := ⟨_, fun _ => rfl⟩
+  let X n := y n + b n
+  let P n := ∏ k ∈ range n, X k
+  let t n := ∑' k, (1 : ℝ) / X (k + n)
+  have X0 n : X n ≠ 0 := fun h => x ⟨n, by simpa [X, w] using h⟩
+  have y0 n : 1 ≤ y n := w n ▸ one_le_pow₀ one_le_two
+  have y1 n k : y n * 2 ^ k ≤ y (k + n) := by
+    simp only [w, ← pow_add]
+    gcongr
+    · norm_num
+    · rw [pow_add]
+      nlinarith [Nat.lt_two_pow_self (n := k), Nat.one_le_two_pow (n := n)]
+  have p n : |P n| ≤ (1 + B) ^ n * y n := by
+    induction n with
+    | zero => simp [P, w]
+    | succ n i =>
+      have a : |X n| ≤ (1 + B) * y n := by
+        have := abs_le.1 (hB n)
+        exact abs_le.2 ⟨by nlinarith [y0 n], by nlinarith [y0 n]⟩
+      have : 0 ≤ y n := by linarith [y0 n]
+      calc |P (n + 1)| = |P n| * |X n| := by rw [← abs_mul, ← prod_range_succ]
+        _ ≤ (1 + B) ^ n * y n * ((1 + B) * y n) := by gcongr
+        _ = _ := by simp only [w]; ring
+  have T n (h : 2 * B ≤ y n) : Summable (fun k => (1 : ℝ) / X (k + n)) ∧ |t n| ≤ 4 / y n := by
+    have j k : ‖(1 : ℝ) / X (k + n)‖ ≤ 2 / y n * (1 / 2) ^ k := by
+      have a : y n * 2 ^ k ≤ 2 * |X (k + n)| := by
+        have := y1 n k
+        have := y1 n 0
+        have := abs_le.1 (hB (k + n))
+        have := le_abs_self (X (k + n))
+        have : y n ≤ y n * 2 ^ k := le_mul_of_one_le_right (by linarith [y0 n]) (one_le_pow₀ one_le_two)
+        simp only [X] at *
+        linarith
+      have a : (y n * 2 ^ k : ℝ) ≤ 2 * |(X (k + n) : ℝ)| := by exact_mod_cast a
+      have c : (0 : ℝ) < y n := by exact_mod_cast y0 n
+      rw [norm_div, norm_one, Real.norm_eq_abs, one_div_pow, div_mul_div_comm, mul_one,
+        div_le_div_iff₀ (by exact_mod_cast abs_pos.2 (X0 _)) (by positivity)]
+      linarith
+    exact ⟨.of_norm_bounded (summable_geometric_two.mul_left _) j,
+      (tsum_of_norm_bounded (hasSum_geometric_two.mul_left _) j).trans_eq (by ring)⟩
+  have Y n (h : 2 * B ≤ n) : 2 * B ≤ y n := by
+    have := y1 n 0
+    have : n < 2 ^ 2 ^ n := Nat.lt_two_pow_self.trans Nat.lt_two_pow_self
+    rw [w]
+    exact_mod_cast h.trans this.le
+  obtain ⟨Z, Z0, z⟩ : ∃ Z : ℕ → ℤ, Z 0 = r.num ∧ ∀ n, Z (n + 1) = X n * Z n - r.den * P n :=
+    ⟨Nat.rec r.num fun n z => X n * z - r.den * P n, rfl, fun _ => rfl⟩
+  have S := (summable_nat_add_iff (f := fun n => (1 : ℝ) / X n) _).1 (T _ (Y _ le_rfl)).1
+  have c (n : ℕ) : (Z n : ℝ) = r.den * P n * t n := by
+    induction n with
+    | zero =>
+      have : t 0 = r := by simp [t, X, w, s]
+      have := Rat.den_mul_eq_num r
+      simp only [‹t 0 = r›, Z0, P, range_zero, prod_empty, Int.cast_one, mul_one]
+      exact_mod_cast this.symm
+    | succ n i =>
+      have a : t n = 1 / X n + t (n + 1) := by
+        have := ((summable_nat_add_iff n).2 S).tsum_eq_zero_add
+        simpa only [zero_add, add_right_comm _ 1, add_assoc] using this
+      have := X0 n
+      have e : P (n + 1) = P n * X n := prod_range_succ ..
+      rw [z, e]
+      push_cast
+      rw [i, a]
+      field_simp
+      ring
+  have k n (h : 2 * B ≤ n) : |Z n| ≤ 4 * r.den * (1 + B) ^ n := by
+    have a : (0 : ℝ) < y n := by exact_mod_cast y0 n
+    have b : |(P n : ℝ)| ≤ (1 + B) ^ n * y n := by exact_mod_cast p n
+    have : |(Z n : ℝ)| ≤ 4 * r.den * (1 + B) ^ n := calc
+      _ = r.den * |(P n : ℝ)| * |t n| := by rw [c, abs_mul, abs_mul, Nat.abs_cast]
+      _ ≤ r.den * ((1 + B) ^ n * y n) * (4 / y n) := by gcongr; exact (T n (Y n h)).2
+      _ = _ := by field_simp
+    exact_mod_cast this
+  have a : ∀ n ≥ 9, n + n * (n + 4) ≤ 2 ^ n := fun n h => by
+    induction n, h using Nat.le_induction with
+    | base => norm_num
+    | succ n h i => rw [pow_succ]; nlinarith
+  obtain ⟨n, h⟩ : ∃ n, n = 8 * r.den + 2 * (1 + B) + 9 := ⟨_, rfl⟩
+  have L : 8 * r.den * (1 + B) ^ (n + 4) < y n := by
+    have : 8 * r.den * (1 + B) ^ (n + 4) < 2 ^ 2 ^ n := calc
+      _ < 2 ^ (8 * r.den) * (2 ^ (1 + B)) ^ (n + 4) := by
+        gcongr
+        · exact Nat.lt_two_pow_self
+        · exact Nat.lt_two_pow_self
+      _ = 2 ^ (8 * r.den + (1 + B) * (n + 4)) := by rw [← pow_mul, pow_add]
+      _ ≤ _ := Nat.pow_le_pow_right two_pos (by nlinarith [a n (by omega)])
+    rw [w]
+    exact_mod_cast this
+  let M : ℤ := 4 * r.den * (1 + B) ^ (n + 2)
+  have m j (h : j ≤ 2) : |Z (n + j)| ≤ M := (k _ (by omega)).trans (by
+    simp only [M]
+    gcongr
+    omega)
+  have q {a c A : ℤ} (h : |a| ≤ A) (i : |c| ≤ M) : |a * c| ≤ A * M :=
+    (abs_mul a c).trans_le (mul_le_mul h i (abs_nonneg _) ((abs_nonneg _).trans h))
+  have m0 := m 0 (by omega)
+  have m1 := m 1 (by omega)
+  have m2 := m 2 (by omega)
+  have b0 := hB n
+  have b1 := hB (n + 1)
+  have L : 2 * (1 + B) ^ 2 * M < y n := lt_of_eq_of_lt (by simp only [M]; ring) L
+  have e : y (n + 1) = y n ^ 2 := by simp only [w]; ring
+  have f := z (n + 1)
+  rw [show P (n + 1) = P n * X n from prod_range_succ ..] at f
+  have g := z n
+  simp only [X, e] at f g
+  have q0 := abs_le.1 (q b0 m0)
+  have q1 := abs_le.1 (q b0 m1)
+  have q2 := abs_le.1 (q b1 m1)
+  have q3 := abs_le.1 (q ((abs_mul _ _).trans_le (mul_le_mul b0 b0 (abs_nonneg _) (by positivity))) m0)
+  rw [abs_le] at m0 m1 m2
+  simp only [add_zero] at *
+  have N : 0 ≤ B * M := by positivity
+  have w' := Int.eq_zero_of_abs_lt_dvd (m := y n)
+    (x := (b (n + 1) + b n) * Z (n + 1) - b n * b n * Z n - Z (n + 2))
+    ⟨-(y n * (Z (n + 1) - Z n) + Z (n + 1) - 2 * b n * Z n), by linear_combination -f + (y n + b n) * g⟩
+    (abs_lt.2 ⟨by nlinarith, by nlinarith⟩)
+  have V : Z (n + 1) - 2 * (b n * Z n) = y n * (Z n - Z (n + 1)) := by
+    refine mul_left_cancel₀ (by linarith [y0 n] : y n ≠ 0) ?_
+    linear_combination -f + (y n + b n) * g - w'
+  have v := Int.eq_zero_of_abs_lt_dvd ⟨_, V⟩ (abs_lt.2 ⟨by nlinarith, by nlinarith⟩)
+  have o := sub_eq_zero.1 ((mul_eq_zero.1 (V.symm.trans v)).resolve_left (by linarith [y0 n]))
+  have : Z n * (1 - 2 * b n) = 0 := by rw [← o] at v; linarith
+  have o' := (mul_eq_zero.1 this).resolve_right (by omega)
+  rw [← o, o'] at g
+  have : r.den * P n = 0 := by linarith
+  simp [P, prod_eq_zero_iff, X0] at this
