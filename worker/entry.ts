@@ -328,23 +328,25 @@ const PARTIAL = /data-partial(="1"|\\?":\\?"1)/;
 // Nor a problem's page or brief that says its steps, its records or its proofs could not be read (app/p/[id]/page.tsx data-unread, lib/pack.ts STEPS_UNREAD, PROOFS_UNREAD_HERE, MAIN_UNREAD_HERE; data-unread="main": main's index not known): kept,
 // it would replace the last good copy, 6 hours for crawlers. Nor a science page or a problem list that could not read the accepted proofs (components/AsOf.tsx).
 // (/feed, "events": the quote before the attribute is the page's own, a person's text has a backslash there)
-const UNREAD = /data-unread(="(steps|proofs|records|events|main)"|\\?":\\?"(steps|proofs|records|main)")|[^\\]"data-unread":"events"|Reduction steps: they could not be read just now|NOTE: the accepted proofs could not be read just now|NOTE: the proofs on main could not be read just now/;
-const MAY_BE_UNREAD = /^\/(feed|p\/[^/]+(\/agent\.txt)?|(cs|chemistry|neurology|physics)(\/p\/[^/]+(\/agent\.txt)?)?|programs\/[^/]+)$/;
+const UNREAD = /data-unread(="(steps|proofs|records|events|main|board)"|\\?":\\?"(steps|proofs|records|main|board)")|[^\\]"data-unread":"events"|Reduction steps: they could not be read just now|NOTE: the accepted proofs could not be read just now|NOTE: the proofs on main could not be read just now/;
+const MAY_BE_UNREAD = /^\/(contributors|feed|p\/[^/]+(\/agent\.txt)?|(cs|chemistry|neurology|physics)(\/p\/[^/]+(\/agent\.txt)?)?|programs\/[^/]+)$/;
 const incomplete = (payload: string) => PARTIAL.test(payload) || UNREAD.test(payload);
 const unfinished = (payload: string) => RSC_ERROR.test(payload) || incomplete(payload);
 // A science page or brief that could not read the accepted proofs is kept 30 seconds under a key of its own, never in place of the page's copy:
 // while the proofs cannot be read, a data centre asks KV and the ledger again for a page at most that often, not once a visitor.
-const PROOFS_LATE = /data-unread(="(proofs|events|main)"|\\?":\\?"(proofs|main)")|[^\\]"data-unread":"events"|NOTE: the accepted proofs could not be read just now|NOTE: the proofs on main could not be read just now/;
+const PROOFS_LATE = /data-unread(="(proofs|events|main|board)"|\\?":\\?"(proofs|main|board)")|[^\\]"data-unread":"events"|NOTE: the accepted proofs could not be read just now|NOTE: the proofs on main could not be read just now/;
 const SCIENCE = /^\/((cs|chemistry|neurology|physics)(\/p\/[^/]+(\/agent\.txt)?)?|feed|programs\/[^/]+|p\/[^/]+\/agent\.txt)$/; // (and the brief of any problem, a problem list, and /feed when its events could not be read)
+// (the home page and /contributors without any leaderboard at hand, data-unread="board": never in place of a copy that has one)
+const mayBeLate = (path: string) => path === "/" || path === "/contributors" || SCIENCE.test(path);
 const LATE_TTL = 30;
 const lateKey = (key: Request) => new Request(key.url.replace(`${ORIGIN}/`, `${ORIGIN}/__late/`));
 const lateCopy = async (cache: Cache, key: Request, path: string): Promise<Response | undefined> => {
-  const hit = SCIENCE.test(path) ? await cache.match(lateKey(key)).catch(() => undefined) : undefined;
+  const hit = mayBeLate(path) ? await cache.match(lateKey(key)).catch(() => undefined) : undefined;
   return hit && !expired(hit) ? hit : undefined;
 };
 /** Keeps `body`, the text of `res`, that way if it says so. */
 async function keepLate(cache: Cache, key: Request, path: string, body: string, res: Response): Promise<void> {
-  if (!SCIENCE.test(path) || !PROOFS_LATE.test(body) || RSC_ERROR.test(body)) return;
+  if (!mayBeLate(path) || !PROOFS_LATE.test(body) || RSC_ERROR.test(body)) return;
   const copy = new Response(body, res);
   copy.headers.delete("vary");
   copy.headers.set("cache-control", `public, max-age=${LATE_TTL}`);
@@ -718,6 +720,18 @@ async function vinextRendered(): Promise<void> {
 // goes back to an older copy: /solved shows points and /live the labs' counts, and none may read lower than it did there.
 const SHARED_MAX_AGE: Record<string, number> = { "/live": 600, "/board": 3600, "/solved": 3600 }; // seconds
 const SHARED_EVERY = 300;
+// SHARED_LISTS=1 (cloudflare.config.ts; anything else: off): the same for the home page and /contributors, which a quiet data centre's
+// first visitor waited 0.9 to 1.8 s for (2 Jan 2027). A copy made elsewhere less than the page's own time ago (ROUTE_TTL) is as good
+// as one made here: it is kept here and nothing is rendered.
+const SHARED_LISTS: Record<string, { age: number; every: number }> = { "/": { age: 600, every: 60 }, "/contributors": { age: 3600, every: 300 } };
+const listOf = (path: string) => (Object.hasOwn(SHARED_LISTS, path) ? SHARED_LISTS[path] : undefined);
+const sharedAge = (path: string) => listOf(path)?.age ?? SHARED_MAX_AGE[path];
+/** Whether the page may be every data centre's: the home page with both leaderboards, all time and this week, and their rows, /contributors
+ * with its board. One made while a board was missing or late stays where it was made. */
+function complete(text: string, path: string): boolean {
+  if (path === "/") return !oldWeek(text) && !incomplete(text) && text.includes('id="hp-table"') && text.includes('id="hp-week-table"');
+  return !incomplete(text) && / with points · [1-9]/.test(text); // (never "0 ever joined": the statistics could not be read)
+}
 const SHARED_WAIT_MS = 600; // a slow KV must not add to the wait for a render
 type PageKV = {
   getWithMetadata(k: string, type: "stream"): Promise<{ value: ReadableStream | null; metadata: { at?: number; link?: string } | null }>;
@@ -725,13 +739,14 @@ type PageKV = {
 };
 const sharedAt = new Map<string, number>(); // when this isolate last looked at each copy
 function sharedStore(env: unknown, url: URL, own: boolean): PageKV | null {
-  const e = env as { SHARED_PAGES?: string; DESK_KV?: PageKV } | null;
-  return e?.SHARED_PAGES === "1" && !own && !url.search && Object.hasOwn(SHARED_MAX_AGE, url.pathname) ? e.DESK_KV ?? null : null;
+  const e = env as { SHARED_PAGES?: string; SHARED_LISTS?: string; DESK_KV?: PageKV } | null;
+  const on = listOf(url.pathname) ? e?.SHARED_LISTS === "1" : e?.SHARED_PAGES === "1" && Object.hasOwn(SHARED_MAX_AGE, url.pathname);
+  return on && !own && !url.search ? e?.DESK_KV ?? null : null;
 }
 const sharedKey = (url: URL, env: unknown) => `page:${BUILD}${livePageKey(url, env)}:${url.pathname}`;
 const seenKey = (url: URL, env: unknown) => new Request(`${ORIGIN}/__html_seen/${BUILD}${livePageKey(url, env)}${url.pathname}`);
 
-async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache): Promise<Response | undefined> {
+async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache, key: Request, ctx: ExecutionContext): Promise<Response | undefined> {
   const kv = sharedStore(env, url, own);
   if (!kv) return undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -739,12 +754,18 @@ async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache): P
     const got = await Promise.race([kv.getWithMetadata(sharedKey(url, env), "stream"), new Promise<null>((r) => { timer = setTimeout(() => r(null), SHARED_WAIT_MS); })]);
     if (!got?.value) return undefined;
     const at = Number(got.metadata?.at ?? 0), seen = await cache.match(seenKey(url, env));
-    if (Date.now() - at > SHARED_MAX_AGE[url.pathname] * 1000 || (seen && Number(await seen.text()) > at)) {
+    if (Date.now() - at > sharedAge(url.pathname) * 1000 || (url.pathname === "/" && at - HOME_TTL_MS < weekBegan(Date.now()) + HOME_TTL_MS) || (seen && Number(await seen.text()) > at)) {
       await got.value.cancel();
       return undefined;
     }
+    const ttl = listOf(url.pathname) ? routeTtl(url.pathname) : 0, link: Record<string, string> = { "x-content-type-options": "nosniff", ...(got.metadata?.link ? { link: got.metadata.link } : {}) };
+    if (Date.now() - at < ttl * 1000) {
+      const copy = new Response(got.value, { headers: { ...link, "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${ttl + staleFor(ttl, url.pathname)}`, [MADE_AT]: String(at), [FRESH_UNTIL]: String(at + ttl * 1000) } });
+      ctx.waitUntil(Promise.all([cache.put(key, copy.clone()), markSeen(env, url, cache, at)]).catch(() => undefined));
+      return copy;
+    }
     // (fresh until just before the time it was made: always past, even read in the same millisecond, so the page is rendered for this data centre behind the answer)
-    return new Response(got.value, { headers: { "content-type": "text/html; charset=utf-8", [FRESH_UNTIL]: String(at - 1) } });
+    return new Response(got.value, { headers: { ...link, "content-type": "text/html; charset=utf-8", [FRESH_UNTIL]: String(at - 1) } });
   } catch {
     return undefined;
   } finally {
@@ -752,11 +773,30 @@ async function sharedCopy(env: unknown, url: URL, own: boolean, cache: Cache): P
   }
 }
 
+/** Notes when this data centre's copy of the page was made. */
+const markSeen = (env: unknown, url: URL, cache: Cache, at: number) =>
+  cache.put(seenKey(url, env), new Response(String(at), { headers: { "cache-control": `public, max-age=${sharedAge(url.pathname)}` } })).catch(() => undefined);
+
 /** Keeps a page just stored here as the network's last copy too, unless a recent one is there. Behind the answer. */
 function share(env: unknown, url: URL, res: Response, own: boolean, cache: Cache, ctx: ExecutionContext) {
   const kv = sharedStore(env, url, own), key = sharedKey(url, env), now = Date.now();
   if (!kv || !(res.headers.get("content-type") ?? "").startsWith("text/html")) return;
-  ctx.waitUntil(cache.put(seenKey(url, env), new Response(String(now), { headers: { "cache-control": `public, max-age=${SHARED_MAX_AGE[url.pathname]}` } })).catch(() => undefined));
+  const list = listOf(url.pathname);
+  if (list) {
+    // (one without its board is neither shared nor noted: the network's last good copy stays better than it)
+    const text = res.clone().text(), link = res.headers.get("link") ?? ""; // (as shareProblem)
+    ctx.waitUntil((async () => {
+      if (!complete(await text, url.pathname)) return;
+      await markSeen(env, url, cache, now);
+      if (now - (sharedAt.get(key) ?? 0) < list.every * 1000) return;
+      sharedAt.set(key, now);
+      const last = await kv.getWithMetadata(key, "stream");
+      await last.value?.cancel();
+      if (now - Number(last.metadata?.at ?? 0) >= list.every * 1000) await kv.put(key, await text, { expirationTtl: list.age, metadata: link && link.length < 900 ? { at: now, link } : { at: now } });
+    })().catch(() => undefined));
+    return;
+  }
+  ctx.waitUntil(markSeen(env, url, cache, now));
   if (now - (sharedAt.get(key) ?? 0) < SHARED_EVERY * 1000) return;
   sharedAt.set(key, now);
   const page = res.clone();
@@ -872,7 +912,10 @@ function store(req: Request, url: URL, res: Response, bot: boolean, key: Request
   copy.headers.set(MADE_AT, String(Date.now()));
   copy.headers.delete("vary");
   copy.headers.delete("x-page-cache");
-  if (url.pathname === "/") return copy.arrayBuffer().then(async (b) => (oldWeek(await new Response(b).text()) ? undefined : cache.put(key, new Response(b, copy)))).catch(() => undefined);
+  if (url.pathname === "/") return copy.arrayBuffer().then(async (b) => {
+    const text = await new Response(b).text();
+    return oldWeek(text) ? undefined : incomplete(text) ? keepLate(cache, key, "/", text, copy) : cache.put(key, new Response(b, copy));
+  }).catch(() => undefined);
   if (PROFILE.test(url.pathname) || MAY_BE_UNREAD.test(url.pathname)) return copy.arrayBuffer().then(async (b) => {
     const text = await new Response(b).text();
     return incomplete(text) ? keepLate(cache, key, url.pathname, text, copy) : cache.put(key, new Response(b, copy));
@@ -1055,7 +1098,7 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
     const bot = CRAWLER.test(req.headers.get("user-agent") ?? "");
     const key = new Request(`${ORIGIN}/${bot ? "__html_bot" : marked ? "__html_lang" : "__html"}/${BUILD}${rankKey(url)}${livePageKey(url, env)}${url.pathname}${url.search}`);
     const reader = problemReader(req, env, url, bot, marked);
-    const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname)
+    const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache, key, ctx) ?? await lateCopy(cache, key, url.pathname)
       ?? (reader ? await problemCopy(reader, url, key, cache, ctx) : undefined);
     if (hit) {
       const stale = expired(hit);

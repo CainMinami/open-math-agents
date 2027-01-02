@@ -25,7 +25,7 @@ const STUBS = {
   "@/components/MathTitle": "export default (p) => p.text;",
   "@/components/ContributorsTable": "export default () => null;", "@/components/AuditorsTable": "export default () => null;", "@/components/WeekRanks": "export default () => null; export const RANK_VIEWS = [];",
   "@/lib/writeups": "export const writeupsWanted = () => Array.from({ length: globalThis.__bugs25.wanted }, (_, i) => ({ problem: { id: `p${i + 1}`, title: `T${i + 1}`, source: 's' }, note: '', proofUrl: '#', volunteerUrl: '#', paper: null }));",
-  "@/lib/supporters": "export const getSupporters = async () => new Map();", "@/lib/auditors": "export const getAuditors = () => [];", "@/lib/weekranks": "export const getWeekRanks = null;",
+  "@/lib/supporters": "export const getSupporters = async () => new Map();", "@/data/gen/auditors.json": "export default [];", "@/lib/weekranks": "export const getWeekRanks = null;",
   "@/lib/db": `const M = globalThis.__bugs25; export const getEverJoined = async () => 9, getLeaderboardKept = async () => M.rows, getLeaderboardKeptRead = async () => ({ value: M.rows, ok: !M.none }), getWindowBoard = async () => M.rows, deskOnline = true,
     rowsAt = () => M.at, solvedAsOf = () => (Date.now() - M.at > 300_000 ? M.at : null);`,
   "cloudflare:workers": "export const env = {}, waitUntil = () => {};",

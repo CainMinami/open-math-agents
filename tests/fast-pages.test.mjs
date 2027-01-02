@@ -112,9 +112,16 @@ test("the counts made at the build are those of the catalogue and of the reviews
   assert.deepEqual(JSON.parse(read("data/gen/page_counts.json")), { total: META.total, community: sourceProblems("Community proposals").length, reviews: statementReviews() });
 });
 
-test("/map, /live/queue and /about load neither the catalogue nor the reviews", () => {
-  const heavy = /^(lib\/(catalog|outcome)\.ts|data\/gen\/cards\.|content\/open_review\.json)/;
-  for (const page of ["app/map/page.tsx", "app/live/queue/page.tsx", "app/about/page.tsx"]) {
+test("the auditors made at the build are those of the review files and the catalogue, in the order and the form of their table", async () => {
+  const { getAuditors } = await import("../lib/auditors.ts");
+  const rows = JSON.parse(read("data/gen/auditors.json")), all = getAuditors();
+  assert.ok(rows.length > 0 && rows.length === Math.min(100, all.length));
+  assert.deepEqual(rows, all.slice(0, 100).map((r) => [r.handle, r.findings, r.misstated, r.known, r.settled, r.checks, r.confirmations, r.stake]));
+});
+
+test("/map, /live/queue, /about and /contributors load neither the catalogue nor the reviews", () => {
+  const heavy = /^(lib\/(catalog|outcome)\.ts|data\/gen\/cards\.|content\/(open|community)_review\.json)/;
+  for (const page of ["app/map/page.tsx", "app/live/queue/page.tsx", "app/about/page.tsx", "app/contributors/page.tsx"]) {
     const seen = new Set();
     const walk = (file) => {
       if (seen.has(file)) return;

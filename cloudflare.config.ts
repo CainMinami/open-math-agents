@@ -184,6 +184,10 @@ export default defineConfig({
       // One last copy of /live, /board and /solved for the whole network, in DESK_KV: a data centre that has none serves it at once and
       // renders the page behind the answer (worker/entry.ts, tests/shared-pages.test.mjs). "1": on; "0": each data centre renders its own.
       SHARED_PAGES: bindings.text("1"),
+      // The same for the home page (at most 10 minutes old) and /contributors (at most an hour), worker/entry.ts SHARED_LISTS. A copy younger than the
+      // page's own time (1 and 5 minutes) is kept by the data centre and nothing is rendered. A page without its leaderboards is never shared.
+      // "1": on; "0" or absent: each data centre renders its own.
+      SHARED_LISTS: bindings.text("1"),
       // The problems' pages, rendered again in one data centre after another (worker/entry.ts problemReader, tests/shared-problems.test.mjs). "1":
       // where a data centre has no copy, a crawler gets one made elsewhere up to 6 hours ago (the age its own may have) and nothing is rendered; a
       // browser gets one up to 10 minutes old at once, and the page is made again behind it. Never a brief (agent.txt). One key a page in DESK_KV,

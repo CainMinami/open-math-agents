@@ -18,9 +18,9 @@ function kvStore() {
 }
 
 /** One isolate of one data centre; kv is shared by all. */
-function worker({ kv = null, on = "1", live = {}, status = 200, stored = new Map() } = {}) {
+function worker({ kv = null, on = "1", live = {}, status = 200, stored = new Map(), body = (n) => `page ${n}`, head = {} } = {}) {
   const renders = [], queued = [], module = { exports: {} };
-  const handler = { fetch: async (req) => { renders.push(req.url); return new Response(`page ${renders.length}`, { status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store, must-revalidate", "x-vinext-cache": "MISS" } }); } };
+  const handler = { fetch: async (req) => { renders.push(req.url); return new Response(body(renders.length), { status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store, must-revalidate", "x-vinext-cache": "MISS", ...head } }); } };
   const cache = {
     async match(req) { const h = stored.get(req.url); return h ? new Response(h.body, { headers: h.headers }) : undefined; },
     async put(req, res) { stored.set(req.url, { body: await res.text(), headers: Object.fromEntries(res.headers) }); },
@@ -211,3 +211,80 @@ test("live view and previous week switches separate both the local and shared pa
   assert.equal(kv.rows.size, 3);
   assert.equal([...stored.keys()].filter(k => k.includes("/__html_seen/")).length, 3);
 });
+
+// SHARED_LISTS: the home page and /contributors.
+const monday = () => { const d = Math.floor(Date.now() / 86_400_000); return new Date((d - ((d + 3) % 7)) * 86_400_000).toISOString().slice(0, 10); };
+const homePage = (n, { all = true, week = true, since = monday() } = {}) => `<i>${n}</i><div data-week="${since}">${all ? '<table id="hp-table">' : '<p data-unread="board">'}${week ? '<table id="hp-week-table">' : ""}</div>`;
+const board = (n) => `<i>${n}</i>500+ with points · 7,276 ever joined`;
+const lists = (o) => worker({ live: { SHARED_LISTS: "1" }, on: "0", ...o });
+const newWeek = () => Date.now() - Date.parse(monday()) < 20 * 60_000; // (a Monday's first minutes: no older copy of the home page may be served)
+
+test("the home page and /contributors: a young copy made elsewhere is kept and nothing is rendered, an older one is served and made again behind it", async (t) => {
+  if (newWeek()) return t.skip("the week has just begun");
+  for (const [path, body, fresh, max] of [["/", homePage, 60, 600], ["/contributors", board, 300, 3600]]) {
+    const kv = kvStore();
+    await lists({ kv, body, head: { link: "</f.woff2>; rel=preload" } }).get(path);
+    assert.equal(kv.calls.writes, 1, path);
+    const b = lists({ kv, body }), first = await b.get(path);
+    assert.deepEqual([first.text, first.state, b.renders.length], [body(1), "HIT", 0], "as good as a page made here");
+    assert.equal(first.res.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+    assert.equal(first.res.headers.get("x-page-cache-fresh-until"), null);
+    assert.equal(first.res.headers.get("link"), "</f.woff2>; rel=preload", "its fonts and styles are still asked for first");
+    const reads = kv.calls.reads;
+    assert.equal((await b.get(path)).state, "HIT");
+    assert.deepEqual([kv.calls.reads, b.renders.length], [reads, 0], "kept in this data centre");
+    for (const [k, h] of b.stored) if (k.includes("/__html/")) assert.ok(Number(h.headers["x-page-cache-fresh-until"]) <= Date.now() + fresh * 1000, "no longer fresh than where it was made");
+    age(kv, fresh + 5);
+    const c = lists({ kv, body }), old = await c.get(path);
+    assert.deepEqual([old.text, old.state, c.renders.length], [body(1), "STALE", 1]);
+    age(kv, max + 5);
+    const d = lists({ kv, body });
+    assert.deepEqual([(await d.get(path)).state, d.renders.length], [null, 1], "too old: rendered, as before");
+  }
+});
+
+test("SHARED_LISTS off: neither page reads nor writes KV, whatever SHARED_PAGES says; and it alone does not share the others", async () => {
+  for (const off of [undefined, "0", ""]) {
+    const kv = kvStore(), w = worker({ kv, body: homePage, live: { SHARED_LISTS: off } });
+    await w.get("/");
+    await w.get("/contributors");
+    assert.deepEqual(kv.calls, { reads: 0, writes: 0 });
+  }
+  const kv = kvStore(), w = lists({ kv, body: board });
+  for (const p of ["/board", "/live", "/solved", "/contributors?window=24h", "/a/someone", "/feed"]) await w.get(p);
+  await w.get("/contributors", { "User-Agent": "Googlebot/2.1" });
+  await w.get("/contributors", { "User-Agent": "Mozilla/5.0", cookie: "lts_in=1; lts_lang=fr" });
+  assert.deepEqual(kv.calls, { reads: 0, writes: 0 });
+});
+
+test("a home page without one of its two leaderboards, or of another week, and a /contributors without its board are never shared", async () => {
+  const late = ["/contributors", () => '<p data-unread="board">The leaderboard is being prepared.</p>'];
+  for (const [path, body] of [["/", (n) => homePage(n, { all: false })], ["/", (n) => homePage(n, { week: false })], ["/", (n) => homePage(n, { since: "2026-12-21" })], ["/", () => "Empty for now."], late, ["/contributors", () => "Nobody in this window."]]) {
+    const kv = kvStore();
+    await lists({ kv, body }).get(path);
+    assert.equal(kv.calls.writes, 0, body(1));
+  }
+});
+
+test("a data centre that could only make a page without its board still takes the network's good copy", async (t) => {
+  if (newWeek()) return t.skip("the week has just begun");
+  for (const [path, body] of [["/", homePage], ["/contributors", board]]) {
+    const kv = kvStore(), stored = new Map(), late = () => '<p data-unread="board">being prepared</p>';
+    await lists({ kv, stored, body: late }).get(path);
+    await new Promise((r) => setTimeout(r, 5));
+    await lists({ kv, body }).get(path);
+    assert.equal((await lists({ kv, stored, body: late }).get(path)).text, body(1));
+  }
+});
+
+test("a home page made before this week's Monday is never taken from the network", async () => {
+  const kv = kvStore();
+  await lists({ kv, body: homePage }).get("/");
+  for (const r of kv.rows.values()) r.metadata.at = Date.parse(monday()) - 1000;
+  const b = lists({ kv, body: homePage });
+  assert.equal((await b.get("/")).state, null);
+  assert.equal(b.renders.length, 1);
+});
+
+// The leaderboards themselves, when they are empty or late (run with this file by .github/workflows/test.yml).
+await import("./board-late.test.mjs");

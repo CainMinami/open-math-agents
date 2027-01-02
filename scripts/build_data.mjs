@@ -8,6 +8,7 @@
 //   data/gen/catalog.sql    core sources: statements, Lean, full-text index, upstream Lean files (one row per problem)
 //   data/gen/catalog-mo.sql the MathOverflow long tail, packed ~20 questions per row with a contentless full-text
 //                           index, so loading 20,000+ questions writes about 2,000 rows instead of 70,000
+//   data/gen/auditors.json  the Auditor track of /contributors (scripts/build_auditors.mjs), for the same reason
 //   public/map-data.json    the map's static layer, served as a static file (no Worker request)
 //   public/map-squares.json, map-titles.json: the same in two files, the squares first (lib/mapdata.ts)
 // Run after scripts/build_statements.mjs. Usage: node scripts/build_data.mjs
@@ -559,3 +560,6 @@ if (fs.existsSync("content/i18n")) (await import("./build_i18n.mjs")).build();
 
 // The dates of each statement's changes, for the panel "History and progress" (scripts/history.mjs, lib/historyread.ts).
 if (process.env.NEXT_PUBLIC_HISTORY === "1") (await import("./history_shards.mjs")).build(ROOT, [...new Map([...core, ...mo, ...all].map((p) => [p.id, p])).values()]);
+
+// The Auditor track, counted from the files above and the review files (scripts/build_auditors.mjs; the small trees of the tests have none).
+if (["content/open_review.json", "content/community_review.json", "data/settled_elsewhere/community_reports.json"].every((f) => fs.existsSync(path.join(ROOT, f)))) await (await import("./build_auditors.mjs")).build(new URL("../", import.meta.url));

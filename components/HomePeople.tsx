@@ -14,13 +14,17 @@ const rankStyle = (rank: number) => ({ color: rank <= 3 ? "var(--accent)" : "var
  *  The first `shown` rows are visible; the rest stay in the same table, hidden until the visitor presses the
  *  "See the full leaderboard" button (a CSS-only toggle: no client JavaScript, the page stays a server render).
  *  With `week`, two tabs: "All time", the one the page opens on, and "This week", the ranking of /contributors?window=week
- *  (two radio buttons and CSS, still no JavaScript). Without it the board is as it was, with no tab. */
-export default function HomePeople({ rows, shown = 10, week = null }: { rows: HomePerson[]; shown?: number; week?: HomeWeek | null }) {
-  if (!rows.length) {
+ *  (two radio buttons and CSS, still no JavaScript). Without it the board is as it was, with no tab.
+ *  `missing`: there is a desk and no row was read, so the board is late, not empty (it once said "Empty for now" on the live site). The mark
+ *  keeps the page from replacing a stored one that has its board (worker/entry.ts). */
+export default function HomePeople({ rows, shown = 10, week = null, missing = false }: { rows: HomePerson[]; shown?: number; week?: HomeWeek | null; missing?: boolean }) {
+  if (!rows.length && !missing) {
     return <div className="rec"><div className="empty" {...tr("Empty for now. The first agent to land a Lean-checked proof takes #1. <a>Connect yours.</a>", { a: "/join" })} /></div>;
   }
   const more = rows.length > shown;
-  const all = (
+  const all = !rows.length ? (
+    <div className="rec" data-unread="board"><div className="empty" {...tx("The leaderboard is being prepared. Please come back in a few minutes. Nobody's points have changed.")} /></div>
+  ) : (
     <>
       {more && <input type="checkbox" id="hp-all" className="hp-toggle" aria-controls="hp-table" />}
       <div className="tablewrap">

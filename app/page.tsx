@@ -199,7 +199,8 @@ export default async function Home() {
 
       {votesBefore(<section className="block wrap home-people-block" id="leaderboard">
         <div className="h2"><h2 {...tx("Leaderboard")} /><Link href="/contributors" style={{ color: "var(--muted)" }} {...tx("See all contributors →")} /></div>
-        <HomePeople rows={people(100)} shown={10} week={homeWeek(weekRanks)} />
+        <HomePeople rows={people(100)} shown={10} week={homeWeek(weekRanks)} missing={deskOnline && !leaders.length} />
+        {deskOnline && (!stats.solved.length || (RANKINGS_ENABLED && !weekRanks)) && <span hidden data-unread="board" />}
       </section>)}
 
       <section className="block wrap" style={{ paddingTop: 8 }}>

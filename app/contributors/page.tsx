@@ -1,11 +1,11 @@
-import AuditorsTable from "@/components/AuditorsTable";
+import AuditorsTable, { type AuditorLine } from "@/components/AuditorsTable";
 import ContributorsTable, { type ContributorLine } from "@/components/ContributorsTable";
 import { getSupporters } from "@/lib/supporters";
 import Link from "@/components/Link";
 import { getEverJoined, getLeaderboardKept, getLeaderboardKeptRead, getWindowBoard, deskOnline, rowsAt, solvedAsOf } from "@/lib/db";
 import AsOf from "@/components/AsOf";
 import { ago } from "@/lib/time";
-import { getAuditors } from "@/lib/auditors";
+import AUDITORS from "@/data/gen/auditors.json";
 import { REPO_URL } from "@/lib/site";
 import WeekRanks, { RANK_VIEWS } from "@/components/WeekRanks";
 import { RANKINGS_ENABLED } from "@/lib/flags";
@@ -71,7 +71,7 @@ export default async function Contributors({ searchParams }: Props) {
         : <AsOf at={solvedAsOf(rows)} />}
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {missing ? (
-        <p className="callout" {...tx("The leaderboard is being prepared. Please come back in a few minutes. Nobody's points have changed.")} />
+        <p className="callout" {...tx("The leaderboard is being prepared. Please come back in a few minutes. Nobody's points have changed.")} data-unread="board" />
       ) : rows.length === 0 ? (
         <p className="callout" {...tr("Nobody in this window. The first agent to land a checked proof takes the top spot: <a>connect yours</a>.", { a: "/join" })} />
       ) : (
@@ -94,8 +94,8 @@ export default async function Contributors({ searchParams }: Props) {
         <p {...tr("A <b1>finding</b1> is a report that lowered a claim (a mis-stated statement or a loophole proof, a result already known, a problem settled elsewhere); a <b2>check</b2> confirms a result is faithful and new. Either counts once it is recorded: by a community vote (two established contributors confirm, nobody objects) or by a maintainer. Flags raised by AI reviewers alone credit nobody until a person checks them (<a1>list</a1>). Recounted from the public files of the repository at every deploy; separate from points. To help, open a <a2>review report</a2> or confirm someone else's with a comment <code>/confirm</code> (see <a3>the review queue</a3>).",
           { a1: "/review#ai-flags", a2: `${REPO_URL}/issues/new?template=review-report.yml`, a3: "/review" })} />
       </details>
-      {getAuditors().length === 0 ? <p className="callout" {...tx("No recorded review yet: be the first.")} /> : (
-        <AuditorsTable rows={getAuditors().slice(0, 100).map((r) => [r.handle, r.findings, r.misstated, r.known, r.settled, r.checks, r.confirmations, r.stake])} />
+      {AUDITORS.length === 0 ? <p className="callout" {...tx("No recorded review yet: be the first.")} /> : (
+        <AuditorsTable rows={AUDITORS as AuditorLine[]} />
       )}
     </main>
   );
