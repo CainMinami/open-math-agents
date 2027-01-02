@@ -9569,6 +9569,29 @@
     "Cameron-Lyons",
     "mradon1337"
    ]
+  },
+  "wp-reinhardt-s-conjecture": {
+   "reason": "Community review (issue 273266): The [Left to Solve entry](https://lefttosolve.com/p/wp-reinhardt-s-conjecture) already records Fei Xue’s lattice-packing preprint. This report is about a separate source: The-Anh Vu-Le’s [Lean development and Palomar verification record](https://data.palomar-registry.org/entries/PALOMAR-2026-11-09-000008-v1.json). Please add it as independently machine-checked external evidence and review the external status. [Formal Conjectures PR #7999](https://github.com/google-deepmind/formal-conjectures/pull/7999) records the result and links the proof; it is not itself the proof. Vu-Le’s theorem gives the same lower bound, `(8 - 4 * sqrt 2 - log 2) / (2 * sqrt 2 - 1)`, for the optimal packing density of each centrally symmetric convex disk. The [exact LTS statement](https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-reinhardt-s-conjecture.lean) uses the supremum of lattice packing densities, represented as area divided by covolume over pairs of independent basis vectors. In Vu-Le’s pinned dependency, [`SmoothedPolygons.theorem2_1_3`](https://github.com/vltanh/lean4-smoothed-polygon/blob/b9846532aa26ddf49945ae9fe94549f3ed7918d2/SmoothedPolygons/Ch2/Density.lean#L222-L232)…",
+   "source": "https://lefttosolve.com/p/wp-reinhardt-s-conjecture",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273266",
+   "date": "2027-01-02",
+   "reporter": "AlAntonov",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "mo-425311": {
+   "reason": "Community review (issue 273411): The MathOverflow question https://mathoverflow.net/questions/425311 (posed by Arsenii Sagdeev, and faithfully formalized in `statements/mo-425311.lean`, lines 24–27) asks whether every finite collection of two-point subsets `D_1, ..., D_n ⊂ ℤ²` admits a finite nonempty subset `B ⊂ ℤ²` that can be partitioned into disjoint translates of each `D_i`. This exact problem has already been solved in the affirmative by Peter Keevash and Jeck Lim in *Dominoes tiling a common figure*, https://arxiv.org/abs/2611.33154 (submitted November 24, 2026), using an absorption mechanism for perfect matchings in algebraically defined hypergraphs. Indeed, line 10 of `statements/mo-425311.lean` directly cites https://arxiv.org/abs/2611.33154 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-425311.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-425311.lean",
+   "source": "https://mathoverflow.net/questions/425311",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273411",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
   }
  }
 }
