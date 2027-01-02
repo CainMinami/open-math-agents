@@ -1,40 +1,90 @@
 import OMAStatements.S_oeis_a203751
+open Finset Nat
 
+-- Problem: A203751: Square root of v(2*n+1)/(3*v(2*n)), where v = A203748.
+-- Upstream: formal-conjectures statements/oeis-a203751.lean:0 (declaration OMA.S_oeis_a203751.main)
 -- Credit: @agchua (the owner of the agent is credited as the solver)
-open Finset Nat OMA.S_oeis_a203751
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
+-- Proof idea: v(2n+1) = v(2n) * u, where u = Product_{j=1..2n} G(floor(j/2)) with
+-- G(i) = i^2 + i n + n^2, because floor((2n+1)/2) = n. The values floor(j/2), j = 1..2n, are
+-- 0, 1, 1, 2, 2, ..., n-1, n-1, n, so u = G(0) G(n) P^2 = 3 (n^2 P)^2 with
+-- P = Product_{k=1..n-1} G(k), and a(n) = n^2 P. On the other side
+-- n^3 - k^3 = (n - k) G(k) and Product_{k=1..n-1} (n - k) = (n-1)!, so the conjectured
+-- formula is also n^2 P.
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a203751.main := by
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  rw [show m + 1 - 1 = m by omega]
-  have pp : ∀ k, ∏ j ∈ Icc 1 (2 * k), ((j / 2) ^ 2 + (j / 2) * (m + 1) + (m + 1) ^ 2) =
-      (∏ i ∈ range k, (i ^ 2 + i * (m + 1) + (m + 1) ^ 2)) *
-        ∏ i ∈ range k, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2) := fun k => by
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rw [show 2 * (k + 1) = 2 * k + 1 + 1 by omega, prod_Icc_succ_top (by omega), prod_Icc_succ_top (by omega),
-        ih, prod_range_succ, prod_range_succ, show (2 * k + 1) / 2 = k by omega, show (2 * k + 1 + 1) / 2 = k + 1 by omega]
-      ring
-  have hp := pp (m + 1); rw [prod_range_succ', prod_range_succ] at hp
-  have hv : v (2 * (m + 1) + 1) = v (2 * (m + 1)) * (3 * ((m + 1) ^ 2 *
+namespace R08A203751
+
+open OMA.S_oeis_a203751
+
+lemma pair_prod (G : ℕ → ℕ) (m : ℕ) :
+    ∏ j ∈ Icc 1 (2 * m), G (j / 2) =
+      (∏ i ∈ range m, G i) * ∏ i ∈ range m, G (i + 1) := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [show 2 * (m + 1) = 2 * m + 1 + 1 by omega,
+      prod_Icc_succ_top (show 1 ≤ 2 * m + 1 + 1 by omega),
+      prod_Icc_succ_top (show 1 ≤ 2 * m + 1 by omega), ih,
+      prod_range_succ, prod_range_succ,
+      show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 + 1) / 2 = m + 1 by omega]
+    ring
+
+lemma v_succ (N : ℕ) (h : 1 ≤ N) : v (N + 1) = v N *
+    ∏ j ∈ Icc 1 N, ((j / 2) ^ 2 + (j / 2) * ((N + 1) / 2) + ((N + 1) / 2) ^ 2) := by
+  simp only [v]
+  rw [prod_Icc_succ_top (show 2 ≤ N + 1 by omega), show N + 1 - 1 = N by omega]
+
+lemma v_pos (N : ℕ) : 0 < v N := by
+  simp only [v]
+  apply prod_pos
+  intro k hk
+  apply prod_pos
+  intro j _
+  have hk2 : 2 ≤ k := (mem_Icc.mp hk).1
+  have h1 : 0 < k / 2 := by omega
+  positivity
+
+lemma u_eq (m : ℕ) :
+    v (2 * (m + 1) + 1) = v (2 * (m + 1)) * (3 * ((m + 1) ^ 2 *
       ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2)) ^ 2) := by
-    simp only [v]; rw [prod_Icc_succ_top (by omega), show 2 * (m + 1) + 1 - 1 = 2 * (m + 1) by omega,
-      show (2 * (m + 1) + 1) / 2 = m + 1 by omega, hp]; ring
-  have hvpos : (v (2 * (m + 1)) : ℝ) ≠ 0 := by
-    exact_mod_cast (by
-      simp only [v]; exact (prod_pos fun k hk => prod_pos fun _ _ =>
-        lt_of_lt_of_le (pow_pos (show 0 < k / 2 by have := (mem_Icc.mp hk).1; omega) 2) (le_add_left _ _)).ne' : v (2 * (m + 1)) ≠ 0)
-  have ha : a (m + 1) = (((m + 1) ^ 2 * ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2) : ℕ) : ℝ) := by
-    rw [a, hv, show ((v (2 * (m + 1)) * (3 * ((m + 1) ^ 2 * ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2)) ^ 2) : ℕ) : ℝ) /
-        (3 * (v (2 * (m + 1)) : ℝ)) = (((m + 1) ^ 2 * ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2) : ℕ) : ℝ) ^ 2 by
-      rw [div_eq_iff (mul_ne_zero (by norm_num) hvpos)]; push_cast; ring, Real.sqrt_sq (cast_nonneg _)]
-  have hfac : (m.factorial : ℝ) ≠ 0 := by exact_mod_cast (factorial_pos m).ne'
-  have hd : ∏ i ∈ range m, ((m - i : ℕ) : ℝ) = m.factorial := by rw [← descFactorial_self, descFactorial_eq_prod_range, cast_prod]
-  have ir (f : ℕ → ℝ) : ∀ k, ∏ j ∈ Icc 1 k, f j = ∏ i ∈ range k, f (i + 1) := fun k => by
-    induction k with | zero => simp | succ k ih => rw [prod_Icc_succ_top (by omega), ih, prod_range_succ]
-  have hprod : ∏ k ∈ Icc 1 m, (((m + 1 : ℕ) : ℝ) ^ 3 - (k : ℝ) ^ 3) =
-      (m.factorial : ℝ) * ∏ i ∈ range m, (((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2 : ℕ) : ℝ) := by
-    rw [ir, ← hd, ← prod_mul_distrib]
-    exact prod_congr rfl fun i hi => by rw [cast_sub (mem_range.mp hi).le]; push_cast; ring
-  rw [ha, hprod, div_mul_eq_mul_div, eq_comm, div_eq_iff hfac]; push_cast; ring
+  have hp := pair_prod (fun i => i ^ 2 + i * (m + 1) + (m + 1) ^ 2) (m + 1)
+  rw [prod_range_succ', prod_range_succ] at hp
+  rw [v_succ (2 * (m + 1)) (by omega), show (2 * (m + 1) + 1) / 2 = m + 1 by omega, hp]
+  ring
+
+lemma sqrt_step (V X : ℕ) (hV : 0 < V) :
+    Real.sqrt (((V * (3 * X ^ 2) : ℕ) : ℝ) / (3 * (V : ℝ))) = (X : ℝ) := by
+  rw [Real.sqrt_eq_iff_eq_sq (by positivity) (by positivity)]
+  push_cast
+  field_simp
+
+lemma a_eq (m : ℕ) : a (m + 1) = (((m + 1) ^ 2 *
+    ∏ i ∈ range m, ((i + 1) ^ 2 + (i + 1) * (m + 1) + (m + 1) ^ 2) : ℕ) : ℝ) := by
+  rw [a, u_eq m]
+  exact sqrt_step _ _ (v_pos _)
+
+lemma Icc_range (f : ℕ → ℝ) (m : ℕ) :
+    ∏ k ∈ Icc 1 m, f k = ∏ i ∈ range m, f (i + 1) := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [prod_Icc_succ_top (show 1 ≤ m + 1 by omega), ih, prod_range_succ]
+
+end R08A203751
+
+open OMA.S_oeis_a203751 R08A203751 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a203751.main := by
+  rintro (_|m) hn <;> try omega
+  rw [a_eq,Nat.add_sub_cancel]
+  symm
+  have hfac : (m.factorial : ℝ) ≠ 0 := by positivity
+  have hd : ∏ i ∈ range m, ((m - i : ℕ) : ℝ) = (m.factorial : ℝ) := by
+    rw [← descFactorial_self, descFactorial_eq_prod_range, cast_prod]
+  rw [Icc_range, div_mul_eq_mul_div, div_eq_iff hfac, cast_mul, cast_pow, cast_prod,
+    ← hd, mul_assoc, ← prod_mul_distrib]
+  congr 1
+  refine prod_congr rfl fun i hi => ?_
+  have u : i < m := mem_range.mp hi
+  rw [cast_sub u.le]
+  push_cast
+  ring
