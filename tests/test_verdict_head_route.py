@@ -156,6 +156,7 @@ class HeadRouteTest(unittest.TestCase):
         if fail_diff:
             (base / "tools/batch_heads.py").write_text("raise SystemExit(1)\n")
         shutil.copy(REPO / "tools/prooflen.py", base / "tools")
+        shutil.copy(REPO / "tools/group_landing.py", base / "tools")
         if advertise_at_lint is not None:
             # Move the test remote only when the worker asks for the lint base.
             (base / "tools/verify_writer_head.py").write_text(
