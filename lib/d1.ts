@@ -119,14 +119,24 @@ export async function catalogMatch(match: string, limit: number, strict = false)
 /**
  * Problem ids matching a free-text query, best first. Core (BM25; title 4×, Lean name 2×, fields and tags 1.5×) and
  * MathOverflow (BM25 on title 4×, text 1×, tags 1.5×) are queried together and interleaved by rank.
+ * build: the catalogue this isolate has; with it and SEARCH_WORDS_TTL, the ids (never a state: callers read it now) are kept for
+ * the same words, as lib/find.ts does. Only when both indexes answered: a failed read is not kept, and is read again as before.
  */
-export async function catalogSearch(q: string, limit = 2000): Promise<string[]> {
+export async function catalogSearch(q: string, limit = 2000, build = ""): Promise<string[]> {
   const t = terms(q);
   if (t.length === 0) return [];
-  const run = async (match: string) => (await catalogMatch(match, limit)).ids;
+  const read = async (strict: boolean) => {
+    const hits = (await catalogMatch(t.join(" AND "), limit, strict)).ids;
+    return hits.length || t.length === 1 ? hits : (await catalogMatch(t.join(" OR "), limit, strict)).ids;
+  };
+  if (build) {
+    try {
+      const ttl = (await import("@/lib/fewerreads")).searchWordsTtl();
+      if (ttl) return await (await import("@/lib/edgecache")).cachedJSON(`words1:${build}:${limit}:${t.join(" ")}`, ttl, () => read(true));
+    } catch (e) { console.error("catalogSearch kept", e); }
+  }
   try {
-    const hits = await run(t.join(" AND "));
-    return hits.length || t.length === 1 ? hits : await run(t.join(" OR "));
+    return await read(false);
   } catch (e) {
     console.error("catalogSearch", e);
     return [];

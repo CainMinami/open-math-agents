@@ -23,7 +23,7 @@ case " $* " in
 esac
 PATH=${PATH#*:} exec python3 -I "$here/tests/lane_api_stub.py" "$@"
 P
-# git: the reads of main take their answers from $fx/reads, a word each ("ok", "429"; "hang": no answer; the last word stays); $fx/read.<n> and
+# git: the reads of main take their answers from $fx/reads, a word each ("ok", "429"; "hang": no answer; "slow": after 8 s; the last word stays); $fx/read.<n> and
 # $fx/push.<n> run once right before that read or push. $fx/lost: the first push arrives, its answer does not
 cat > "$top/bin/git" <<'P'
 #!/usr/bin/env bash
@@ -32,6 +32,7 @@ case " $* " in
     echo "store=${GIT_OBJECT_DIRECTORY:-none}" >> "$fx/fetches"; n=$(wc -l < "$fx/fetches"); [[ ! -x $fx/read.$n ]] || "$fx/read.$n"
     read -ra w < "$fx/reads"; (( ${#w[@]} < 2 )) || echo "${w[*]:1}" > "$fx/reads"
     [[ ${w[0]} != hang ]] || exec "$(type -P sleep)" 9999
+    [[ ${w[0]} != slow ]] || { "$(type -P sleep)" 8; w=(ok); }
     [[ ${w[0]} == ok ]] || { echo "error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429" >&2; exit 128; } ;;
   *" push -q origin "*:refs/heads/main*)
     echo "${*: -1}" >> "$fx/pushes"; n=$(wc -l < "$fx/pushes"); [[ ! -x $fx/push.$n ]] || "$fx/push.$n"
@@ -112,6 +113,11 @@ what="main moved between that read and the push"; start "$on" "ok 429 429 ok"; h
 [[ $(rest) == 2 && $(pushed) == 2 && $(o show main:proofs/a.lean) == pa ]] || fail "$(rest) reads, $(pushed) pushes"
 what="and Git reads main again after that push"; start "$on" "ok 429 ok"; hook read.2 <<<'merged 70 proofs/z.lean pz'; hook push.1 <<<'merged 71 proofs/a.lean pa'; land; landed; [[ $(rest) == 1 && $(pushed) == 2 && $(o show main:proofs/a.lean) == pa ]] && ! grep -q 'planned again' "$fx/err" || fail "$(rest) reads, $(pushed) pushes"
 what="Git hangs"; start "$on" "ok hang ok"; GMR_FETCH_SECONDS=2 land; landed; [[ $(rest) == 1 && $(pushed) == 1 && ! -s $fx/sleeps ]] || fail "$(rest) reads"
+cuts() { sed -n 's/.*main not read by Git in \([0-9]*\)s: cut$/\1/p' "$fx/err" | xargs; }
+what="Git hangs: REST after GMR_GIT_FIRST"; start "$on" "ok hang ok"; GMR_FETCH_SECONDS=60 GMR_GIT_FIRST=3 land; landed; [[ $(cuts) == 3 && $(rest) == 1 && $(pushed) == 1 && ! -s $fx/sleeps ]] || fail "cut at [$(cuts)], $(rest) reads"
+what="Git hangs before any plan: asked again, never planned on REST"; start "$on" "hang hang ok"; GMR_GIT_FIRST=3 land; landed; [[ $(cuts) == "3 6" && $(rest) == 0 && ! -s $fx/calls && $(pushed) == 1 ]] || fail "cut at [$(cuts)], $(rest) reads"
+what="and with no limit after three cuts"; start "$on" "hang hang hang slow ok"; GMR_GIT_FIRST=1 land; landed; [[ $(cuts) == "1 2 4" && $(rest) == 0 ]] || fail "cut at [$(cuts)]"
+what="a slow Git, and REST gives nothing"; start "$on" "ok slow slow slow ok"; GMR_GIT_FIRST=3 STUB_LIE=refuse land; landed; [[ $(cuts) == "3 6" && $(rest) == 0 && $(pushed) == 1 ]] || fail "cut at [$(cuts)], $(rest) reads"
 what="Git asks for more time than the landing has"; start "$on" "ok 429 ok"; BATCH_LAND_DEADLINE=$(( $(date +%s) + 40 )) GMR_HOLD_S=60 land; landed; (( $(sort -n "$fx/sleeps" | tail -1) <= 40 )) || fail "waits: $(tr '\n' ' ' < "$fx/sleeps")"
 what="Git is left alone after a refusal"; start "$on" "ok 429 ok"; hook push.1 <<<'merged 71 proofs/a.lean pa'; GMR_HOLD_S=60 land; landed; [[ $(rest) == 2 && $(wc -l < "$fx/fetches") -le 4 ]] || fail "$(rest) reads, $(wc -l < "$fx/fetches") fetches"
 what="a push refused on a main read through REST, then Git reads main"; start "$on" "ok 429 ok"; hook push.1 <<<'merged 71 proofs/a.lean pa'; land; landed

@@ -809,6 +809,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
   private prereqDeps: PrereqHoldDeps | null;
   private blobs: BlobStoreOpts;
   private creditFinal: boolean;
+  private retryFirst: boolean;
   private acceptTable: boolean | null = null;
   /** Whether the accept table has its credited_at column here (lib/acceptshadow.ts ensureAcceptSchema; without it no row
    * is provisional): once found, kept; a missing one is asked again, so a later upgrade is seen. */
@@ -824,8 +825,9 @@ export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
   }
   readonly blobStats: BlobStats = { put: 0, exists: 0, putFailed: 0, got: 0, getFailed: 0 };
   readonly mirrorStats: MirrorStats = { put: 0, exists: 0, failed: 0, got: 0, getFailed: 0 };
-  constructor(db: D1Like, opts: { keepLoneHours?: number; keepMaxHours?: number; mainIndexMaxAgeMs?: number; prereqHold?: PrereqHoldDeps; blobStore?: BlobStoreOpts; creditFinal?: boolean } = {}) {
+  constructor(db: D1Like, opts: { keepLoneHours?: number; keepMaxHours?: number; mainIndexMaxAgeMs?: number; prereqHold?: PrereqHoldDeps; blobStore?: BlobStoreOpts; creditFinal?: boolean; retryFirst?: boolean } = {}) {
     this.db = db;
+    this.retryFirst = opts.retryFirst === true;
     this.creditFinal = opts.creditFinal === true;
     this.blobs = opts.blobStore ?? { mode: "d1", bucket: null };
     this.mainMaxAgeMs = opts.mainIndexMaxAgeMs && opts.mainIndexMaxAgeMs > 0 ? opts.mainIndexMaxAgeMs : undefined;   // (mainSnapshot's default)
@@ -1284,10 +1286,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
       if (end === null || cursor >= end) end = Number((await this.db.prepare("SELECT COALESCE(MAX(rowid), 0) AS m FROM sub_blobs").first<{ m: number }>())?.m ?? 0);
       type Row = { rid: number; sha256: string; size: number; content: string; tries?: number; window_rows?: number };
       // rows that failed earlier and are due (a quarter of the batch at most), then the next ones after the cursor
+      // (CROSS JOIN: the same rows, but SQLite starts from the retries. From a plain JOIN it starts from sub_blobs: 211,000 rows read a minute for none)
       const retryCap = Math.max(1, Math.ceil(batch / 4));
       const retries = (await this.db.prepare(
-        `SELECT b.rowid AS rid, b.sha256, b.size, b.content, t.tries FROM sub_blob_backfill_retry t JOIN sub_blobs b ON b.sha256 = t.sha256
-         WHERE t.next_at <= ?1 AND b.size > 0 AND b.store = 'd1' ORDER BY t.next_at LIMIT ?2`,
+        `SELECT b.rowid AS rid, b.sha256, b.size, b.content, t.tries FROM sub_blob_backfill_retry t ${this.retryFirst ? "CROSS " : ""}JOIN sub_blobs b ON b.sha256 = t.sha256
+         WHERE t.next_at <= ?1 AND b.size > 0 AND b.store = 'd1' ORDER BY t.next_at, b.rowid LIMIT ?2`,
       ).bind(iso(t0), retryCap).all<Row>()).results ?? [];
       let retryBytes = 0;
       const retryRows: Row[] = [];

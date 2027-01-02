@@ -20,6 +20,7 @@ import { LIST_KEY as ELSEWHERE_KEY, addReport, saveReport, type Cleared, type El
 import { globalCopyAt, renewGlobal, renewGlobalBytes } from "@/lib/edgecache";
 import { shownCopy, heldAt, heldText, heldValue, KV_MAX_CHARS, listPart, listPartsValue, renewListParts } from "@/lib/edgecache";
 import { partKey, partsKey, partsNear, readIndex, type PartsIndex } from "@/lib/listparts";
+import { cutSoon, headOf, readSlice, ROWS, STATS_SOLVED, type CopyId } from "@/lib/nearslices";
 import { solvedIds } from "@/lib/solved-index";
 import type { SolvedVersion } from "@/lib/solvedview";
 import { idSet, NOREPEAT_DAYS, NOREPEAT_OFF_KEY, noRepeatOn, RELEASED_MAX, STALE, type NoRepeat } from "@/lib/norepeat";
@@ -1019,7 +1020,16 @@ async function stepsText(ttl: number): Promise<SharedText | null> {
   return p;
 }
 async function stepsNear(id: string, ttl: number): Promise<{ rows: StepRow[]; empty: boolean } | null> {
+  const fresh = (at: number | undefined) => Date.now() - (at ?? 0) < ttl * 1000;
+  // (NEAR_SLICES) out of the data centre's copy without reading it whole. The desk (60 s) reads as before.
+  const c = nearSlicesOn() && deskOnline && ttl >= 600 && !fresh(MEM.get(STEPS_COMPACT)?.at) && !fresh(STEPS_TEXT?.at)
+    ? await headOf(new Request(`${CACHE_ORIGIN}/__desk_cache/${encodeURIComponent(STEPS_COMPACT)}`)) : null;
+  if (c && fresh(c.at)) {
+    const s = await readSlice(STEPS_COMPACT, c, id), rows = s && (nearRows(s, nearKey(id))?.rows as StepRow[] | undefined);
+    if (rows) return { rows, empty: false };   // (only a list with rows is ever cut)
+  }
   const t = await stepsText(ttl);
+  if (c && t?.at === c.at) cutSoon(STEPS_COMPACT, c, ROWS, async () => ({ texts: [t.text] }));
   return t && (nearRows(t, nearKey(id)) as { rows: StepRow[]; empty: boolean } | null);
 }
 /** getSteps() for a reader that only looks at the problem, steps and siblings of `id`: those steps, or every step. */
@@ -1352,6 +1362,33 @@ const partRows = (): number | undefined => {
     return typeof v === "string" && /^[1-9]\d{2,5}$/.test(v) && Number(v) <= 200_000 ? Number(v) : undefined;
   } catch { return undefined; }
 };
+/**
+ * NEAR_SLICES ("1": on; anything else: as before), 2 Jan 2027: an answer about one problem reads its rows of the three large lists from the
+ * slices each data centre cuts out of the copies it holds (lib/nearslices.ts), not the copies whole. The same rows of the same copies.
+ */
+export const nearSlicesOn = () => {
+  try { return (cfEnv as unknown as { NEAR_SLICES?: unknown }).NEAR_SLICES === "1"; } catch { return false; }
+};
+/** (NEAR_SLICES) The list in parts that solvedParts would give, when it is under 5 minutes old and the data centre's own: its date and attempt only. */
+async function solvedCopy(): Promise<CopyId | null> {
+  if (!nearSlicesOn() || !listPartsOn()) return null;
+  const key = partsKey(SOLVED_KEY), held = heldAt(key), whole = heldAt(SOLVED_KEY), fresh = (at: number) => Date.now() - at < MERGE_TTL;
+  if (fresh(whole)) return null;
+  const index = fresh(held) ? readIndex(heldValue(key, held)) : null;
+  const c = index ? { at: held, gen: index.gen } : await headOf(jsonCacheRequest(key));
+  return c?.gen && fresh(c.at) && c.at >= held && c.at >= whole ? c : null;
+}
+/** (NEAR_SLICES) Every part of that same list, to be cut. */
+async function partTexts(c: CopyId): Promise<{ texts: string[]; rows: number } | null> {
+  const p = await solvedParts(MERGE_TTL), texts: string[] = [];
+  if (!p || p.index.gen !== c.gen) return null;
+  for (const part of p.index.parts) {
+    const t = await listPart(SOLVED_KEY, p.at, part, false);
+    if (!t) return null;
+    texts.push(t.text);
+  }
+  return { texts, rows: p.index.rows };
+}
 /** When the newest stored copy of the list was made (0: none), from its first bytes: (LIST_PARTS) the index of its parts counts too. */
 const listCopyAt = (): Promise<number> =>
   (listPartsOn() ? Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt)).then((at) => Math.max(...at)) : globalCopyAt(SOLVED_KEY));
@@ -2554,8 +2591,14 @@ async function certificateDbCopy(): Promise<SharedText | null> {
 }
 /** (LIVE_COPY) What `pick` finds in the text of the last solved list, or the whole list when this isolate has it parsed; null without a copy. */
 async function oldSolved(pick: (t: SharedText) => unknown[] | null, near?: string): Promise<Solved[] | null> {
+  const c = near !== undefined && liveCopyOn() ? await solvedCopy() : null;
+  if (c) {
+    const s = await readSlice(SOLVED_KEY, c, near!), found = s && pick(s);
+    if (found) return datedRows(expandSolvedSnapshot(found), c.at);
+  }
   // (LIST_PARTS) from the parts: all of them, or for one problem's rows (near) those that have them
   const parted = listPartsOn() && liveCopyOn() ? await fromParts(KEPT_FOR * 1000, pick, near) : null;
+  if (c && parted && !parted.whole && parted.at === c.at) cutSoon(SOLVED_KEY, c, ROWS, () => partTexts(c));
   if (parted) return datedRows(parted.rows, parted.at);
   const t = liveCopyOn() ? await keptCopy<SolvedRow[]>(SOLVED_KEY, KEPT_FOR * 1000, "text").catch(() => null) : null;
   if (!t) return null;
@@ -2598,7 +2641,16 @@ export async function getStepsNearOrNull(id: string): Promise<Step[] | null> {
 }
 /** getStats().solved for the same reader. old: as getSolvedNear's. */
 export async function getStatsSolvedNear(id: string, old = false): Promise<Stats["solved"]> {
+  const held = heldAt(STATS_KEY), fresh = (at: number) => Date.now() - at < MERGE_TTL;
+  // (NEAR_SLICES) the copy keptCopy would give, when it is the data centre's own
+  const c = old && liveCopyOn() && nearSlicesOn() && !fresh(held) ? await headOf(jsonCacheRequest(STATS_KEY)) : null;
+  const cut = c && fresh(c.at) && c.at >= held ? c : null;
+  if (cut) {
+    const s = await readSlice(STATS_KEY, cut, id), found = s && (nearObjects(s, "solved", nearKey(id)) as Stats["solved"] | null);
+    if (found) return datedRows(found, cut.at);
+  }
   const last = old && liveCopyOn() ? await keptCopy<Stats>(STATS_KEY, KEPT_FOR * 1000, "text").catch(() => null) : null;
+  if (cut && last && !("value" in last) && last.at === cut.at) cutSoon(STATS_KEY, cut, STATS_SOLVED, async () => ({ texts: [last.text] }));
   const rows = last && ("value" in last ? last.value.solved : nearObjects(last, "solved", nearKey(id)) as Stats["solved"] | null);
   if (rows) return datedRows(rows, last!.at);
   const t = await sharedCopy<Stats>(STATS_KEY, 300, STATS_PAGE_STALE);
