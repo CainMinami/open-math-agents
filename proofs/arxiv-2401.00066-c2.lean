@@ -1,674 +1,305 @@
 import OMAStatements.S_arxiv_2401_00066_c2
 import Mathlib
+-- ID: arxiv-2401.00066-c2
+-- UTC: 2027-01-02T10:29:00Z
+-- SHA: 5285e7f1093ea155c07991113288201504bb2c34
+-- Model: GPT-6
 
-/-!
-Proof of arxiv-2401.00066-c2. Source of the argument: Jae Hwang Lee, A Quantum H^*(T)-module via Quasimap
-Invariants, https://arxiv.org/abs/2401.00066, Sections 5 and 6 (the relations of the Lemma of Section 6, the
-generating set 1, x_2, x_4, x_2 x_4 and the comparison matrix of the last Proposition).
-
-Outline. (a) The generating series of the invariants are summed with binom(2d,d) d = 2 (2d-1) binom(2d-2,d-1).
-(b) With F = 1 + f the identity F^2 (1 - 4 q_4) = 1 follows from the differential equation
-(1 - 4z) F' = 2 F. (c) The matrices of the two operators commute and satisfy the relations of the Batyrev ring,
-so the polynomial ring acts through the Batyrev ring. (d) The classes 1, x_2, x_4, x_2 x_4 span the Batyrev ring
-over C[[q_2, q_4]], by explicit reduction, and evaluation at 1 sends them to a basis (the matrix has
-determinant F^3), so evaluation at 1 is the isomorphism.
--/
-
-namespace OMA.S_arxiv_2401_00066_c2
-
-theorem centralSq :
-    (PowerSeries.mk (fun d => ((2 * d).choose d : ℂ))) ^ 2 * (1 - 4 * PowerSeries.X) = 1 := by
-  set B : PowerSeries ℂ := PowerSeries.mk (fun d => ((2 * d).choose d : ℂ)) with hB
-  have h1 : (1 - 4 * PowerSeries.X) * PowerSeries.derivative ℂ B = 2 * B := by
-    have h4 : (4 : PowerSeries ℂ) = PowerSeries.C 4 := (map_ofNat _ 4).symm
-    have h2 : (2 : PowerSeries ℂ) = PowerSeries.C 2 := (map_ofNat _ 2).symm
-    ext n
-    rw [sub_mul, one_mul, map_sub, h4, h2, mul_assoc, PowerSeries.coeff_C_mul, PowerSeries.coeff_C_mul]
-    have hc : ∀ n : ℕ, ((n : ℂ) + 1) * ((2 * (n + 1)).choose (n + 1) : ℂ)
-        = 2 * (2 * n + 1) * ((2 * n).choose n : ℂ) := by
-      intro n
-      have := Nat.succ_mul_centralBinom_succ n
-      simp only [Nat.centralBinom] at this
-      exact_mod_cast this
-    have h := hc n
-    rcases n with _ | n
-    · rw [PowerSeries.coeff_zero_X_mul]
-      simp only [PowerSeries.coeff_derivative, hB, PowerSeries.coeff_mk]
-      push_cast at h ⊢
-      linear_combination h
-    · rw [PowerSeries.coeff_succ_X_mul]
-      simp only [PowerSeries.coeff_derivative, hB, PowerSeries.coeff_mk]
-      push_cast at h ⊢
-      linear_combination h
-  apply PowerSeries.derivative.ext
-  · have h4 : PowerSeries.derivative ℂ (4 : PowerSeries ℂ) = 0 := by
-      have : (4 : PowerSeries ℂ) = PowerSeries.C 4 := (map_ofNat _ 4).symm
-      rw [this, PowerSeries.derivative_C]
-    have h1' : PowerSeries.derivative ℂ (1 : PowerSeries ℂ) = 0 := PowerSeries.derivative_one
-    rw [Derivation.leibniz, PowerSeries.derivative_pow, map_sub, Derivation.leibniz, h4, h1',
-      PowerSeries.derivative_X]
-    simp only [smul_eq_mul]
-    push_cast
-    linear_combination (2 * B) * h1
-  · simp [hB]
-
-noncomputable def J (a : ℕ) (u : ℕ → ℂ) : Coeffs := fun β => if β 0 = a then u (β 1) else 0
-
-theorem coeff_J (a : ℕ) (u : ℕ → ℂ) (β : Fin 2 →₀ ℕ) :
-    MvPowerSeries.coeff β (J a u) = if β 0 = a then u (β 1) else 0 := rfl
-
-theorem q2_J (a : ℕ) (u : ℕ → ℂ) : q₂ * J a u = J (a + 1) u := by
-  ext β
-  rw [q₂, MvPowerSeries.X, MvPowerSeries.coeff_monomial_mul, coeff_J, coeff_J]
-  by_cases h : Finsupp.single 0 1 ≤ β
-  · have h' : 1 ≤ β 0 := by simpa using h 0
-    rw [if_pos h]
-    have e : (β 0 - 1 = a) ↔ (β 0 = a + 1) := by omega
-    simp [e]
-  · have h' : ¬ 1 ≤ β 0 := by
-      intro h1
-      exact h (by simpa [Finsupp.single_le_iff] using h1)
-    rw [if_neg h, if_neg (show ¬ β 0 = a + 1 by omega)]
-
-theorem q4_J (a : ℕ) (u : ℕ → ℂ) :
-    q₄ * J a u = J a (fun d => if d = 0 then 0 else u (d - 1)) := by
-  ext β
-  rw [q₄, MvPowerSeries.X, MvPowerSeries.coeff_monomial_mul, coeff_J, coeff_J]
-  by_cases h : Finsupp.single 1 1 ≤ β
-  · have h' : 1 ≤ β 1 := by simpa using h 1
-    rw [if_pos h]
-    have e : β 1 ≠ 0 := by omega
-    simp [e]
-  · have h' : ¬ 1 ≤ β 1 := by
-      intro h1
-      exact h (by simpa [Finsupp.single_le_iff] using h1)
-    have h0 : β 1 = 0 := by omega
-    rw [if_neg h]
-    simp [h0]
-
-theorem C_J (c : ℂ) (a : ℕ) (u : ℕ → ℂ) :
-    MvPowerSeries.C c * J a u = J a (fun d => c * u d) := by
-  ext β
-  rw [MvPowerSeries.coeff_C_mul, coeff_J, coeff_J]
-  split_ifs <;> simp
-
-noncomputable def cb (d : ℕ) : ℂ := ((2 * d).choose d : ℂ)
-
-theorem cb_zero : cb 0 = 1 := by simp [cb]
-
-theorem cb_succ (n : ℕ) : ((n : ℂ) + 1) * cb (n + 1) = 2 * (2 * n + 1) * cb n := by
-  have := Nat.succ_mul_centralBinom_succ n
-  simp only [Nat.centralBinom] at this
-  unfold cb
-  exact_mod_cast this
-
-theorem f_J : f = J 0 (fun d => if d = 0 then 0 else cb d) := by
-  ext β
-  rw [coeff_J]
-  change (if β 0 = 0 ∧ 1 ≤ β 1 then ((2 * β 1).choose (β 1) : ℂ) else 0) = _
-  by_cases h0 : β 0 = 0 <;> by_cases h1 : β 1 = 0 <;> simp [h0, h1, cb, Nat.one_le_iff_ne_zero]
-
-theorem F_J : 1 + f = J 0 cb := by
-  ext β
-  rw [map_add, f_J, coeff_J, coeff_J, MvPowerSeries.coeff_one]
-  have e : β = 0 ↔ β 0 = 0 ∧ β 1 = 0 := by
-    constructor
-    · rintro rfl; simp
-    · rintro ⟨h0, h1⟩
-      ext i; fin_cases i <;> simp [h0, h1]
-  by_cases h0 : β 0 = 0 <;> by_cases h1 : β 1 = 0 <;> simp [e, h0, h1, cb_zero]
-
-theorem F_sq : (1 + f) ^ 2 * (1 - 4 * q₄) = 1 := by
-  have hs : PowerSeries.HasSubst (MvPowerSeries.X 1 : MvPowerSeries (Fin 2) ℂ) :=
-    PowerSeries.HasSubst.X 1
-  have h : PowerSeries.subst (MvPowerSeries.X 1 : MvPowerSeries (Fin 2) ℂ)
-      (PowerSeries.mk (fun d => ((2 * d).choose d : ℂ))) = 1 + f := by
-    rw [F_J]
-    ext β
-    rw [PowerSeries.coeff_subst_single, coeff_J, PowerSeries.coeff_mk]
-    have e : β = Finsupp.single 1 (β 1) ↔ β 0 = 0 := by
-      constructor
-      · intro h; rw [h]; simp
-      · intro h0
-        ext i; fin_cases i <;> simp [h0]
-    simp only [e, cb]
-  have h2 := congrArg (PowerSeries.substAlgHom (S := ℂ) hs) centralSq
-  rw [map_mul, map_pow, map_sub, map_one, map_mul, map_ofNat, PowerSeries.substAlgHom_X,
-    PowerSeries.coe_substAlgHom, h] at h2
-  exact h2
-
-theorem two_half : 2 * half = 1 := by
-  have : (2 : Coeffs) = MvPowerSeries.C 2 := (map_ofNat _ 2).symm
-  rw [half, this, ← map_mul]
-  norm_num
-
-theorem p_J : half * f = J 0 (fun d => if d = 0 then 0 else cb d / 2) := by
-  rw [f_J, half, C_J]
-  congr 1
-  funext d
-  split_ifs <;> ring
-
-theorem qqF_J : q₂ * q₄ * (1 + f) = J 1 (fun d => if d = 0 then 0 else cb (d - 1)) := by
-  rw [F_J, mul_assoc, q4_J, q2_J]
-
-theorem qF_J : q₂ * (1 + f) = J 1 cb := by
-  rw [F_J, q2_J]
-
-theorem qp_J : half * q₂ * f = J 1 (fun d => if d = 0 then 0 else cb d / 2) := by
-  rw [mul_comm half, mul_assoc, p_J, q2_J]
-
-theorem neg_J (a : ℕ) (u : ℕ → ℂ) : -J a u = J a (fun d => -u d) := by
-  ext β
-  rw [map_neg, coeff_J, coeff_J]
-  split_ifs <;> simp
-
-theorem two_J (a : ℕ) (u : ℕ → ℂ) : 2 * J a u = J a (fun d => 2 * u d) := by
-  have : (2 : Coeffs) = MvPowerSeries.C 2 := (map_ofNat _ 2).symm
-  rw [this, C_J]
-
-theorem coeff_L (k : Fin 2) (j i : Fin 4) (β : Fin 2 →₀ ℕ) :
-    MvPowerSeries.coeff β (lightSeries k j i) = lightInvariant k (β 0) (β 1) j i := rfl
-
-theorem tp_symm (a d : ℕ) (j i : Fin 4) : twoPointed a d j i = twoPointed a d i j := by
-  fin_cases j <;> fin_cases i <;> simp [twoPointed, withOne, withPoint]
-
-theorem L_symm (k : Fin 2) (j i : Fin 4) : lightSeries k j i = lightSeries k i j := by
-  ext β
-  rw [coeff_L, coeff_L, lightInvariant, lightInvariant, tp_symm]
-  fin_cases k <;> fin_cases j <;> fin_cases i <;> simp [pairing]
-
-theorem eqJ0 (k : Fin 2) (j i : Fin 4) (u : ℕ → ℂ)
-    (h0 : ∀ d, lightInvariant k 0 d j i = u d)
-    (h1 : ∀ a d, lightInvariant k (a + 1) d j i = 0) : lightSeries k j i = J 0 u := by
-  ext β
-  rw [coeff_L, coeff_J]
-  rcases h : β 0 with _ | a
-  · simp [h0]
-  · simp [h1]
-
-theorem eqJ1 (k : Fin 2) (j i : Fin 4) (u : ℕ → ℂ)
-    (h0 : ∀ d, lightInvariant k 0 d j i = 0)
-    (h1 : ∀ d, lightInvariant k 1 d j i = u d)
-    (h2 : ∀ a d, lightInvariant k (a + 2) d j i = 0) : lightSeries k j i = J 1 u := by
-  ext β
-  rw [coeff_L, coeff_J]
-  rcases h : β 0 with _ | _ | a
-  · simp [h0]
-  · simp [h1]
-  · simp [h2]
-
-theorem eqZ (k : Fin 2) (j i : Fin 4)
-    (h : ∀ a d, lightInvariant k a d j i = 0) : lightSeries k j i = 0 := by
-  ext β
-  rw [coeff_L, h]; simp
-
-theorem L_zero (k : Fin 2) (j i : Fin 4) 
-    (h : (j, i) ∈ ({(0,0),(0,3),(3,0),(3,3),(1,1),(1,2),(2,1),(2,2)} : Finset (Fin 4 × Fin 4))) :
-    lightSeries k j i = 0 := by
-  apply eqZ
-  intro a d
-  simp only [Finset.mem_insert, Finset.mem_singleton, Prod.mk.injEq] at h
-  rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    fin_cases k <;> simp [lightInvariant, pairing, twoPointed, withOne, withPoint]
-
-theorem odd_ne (d : ℕ) : (2 * (d : ℂ) - 1) ≠ 0 := by
-  intro h
-  have h1 : (2 * (d : ℂ)) = 1 := by linear_combination h
-  have h2 : 2 * d = 1 := by exact_mod_cast h1
-  omega
-
-theorem L001 : lightSeries 0 0 1 = -(half * f) := by
-  rw [p_J, neg_J]
-  apply eqJ0
-  · intro d
-    rcases Nat.eq_zero_or_pos d with rfl | hd
-    · simp [lightInvariant, pairing]
-    · have hd' : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
-      simp [lightInvariant, hd.ne', twoPointed, withOne, cb]
-      field_simp
-  · intro a d
-    simp [lightInvariant, twoPointed, withPoint]
-
-theorem L002 : lightSeries 0 0 2 = 1 + f := by
-  rw [F_J]
-  apply eqJ0
-  · intro d
-    rcases Nat.eq_zero_or_pos d with rfl | hd
-    · simp [lightInvariant, pairing, cb]
-    · have hd' : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
-      simp [lightInvariant, hd.ne', twoPointed, withOne, cb]
-      field_simp
-  · intro a d
-    simp [lightInvariant, twoPointed, withPoint]
-
-theorem L101 : lightSeries 1 0 1 = 1 + f := by
-  rw [F_J]
-  apply eqJ0
-  · intro d
-    rcases Nat.eq_zero_or_pos d with rfl | hd
-    · simp [lightInvariant, pairing, cb]
-    · have hd' : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
-      simp [lightInvariant, hd.ne', twoPointed, withOne, cb]
-      field_simp
-  · intro a d
-    simp [lightInvariant, twoPointed, withPoint]
-
-theorem L102 : lightSeries 1 0 2 = -(2 * (1 + f)) := by
-  rw [F_J, two_J, neg_J]
-  apply eqJ0
-  · intro d
-    rcases Nat.eq_zero_or_pos d with rfl | hd
-    · simp [lightInvariant, pairing, cb]
-    · have hd' : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
-      simp [lightInvariant, hd.ne', twoPointed, withOne, cb]
-      field_simp
-  · intro a d
-    simp [lightInvariant, twoPointed, withPoint]
-
-theorem L013 : lightSeries 0 1 3 = q₂ * q₄ * (1 + f) := by
-  rw [qqF_J]
-  apply eqJ1
-  · intro d
-    simp [lightInvariant, pairing, twoPointed]
-  · intro d
-    rcases d with _ | d
-    · simp [lightInvariant, twoPointed, withPoint]
-    · have h := cb_succ d
-      have h1 : (2 * (d : ℂ) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero (2 * d)
-      have h3 : 2 * ((d : ℂ) + 1) - 1 = 2 * d + 1 := by ring
-      simp [lightInvariant, twoPointed, withPoint]
-      change ((d : ℂ) + 1) * (cb (d + 1) / (2 * (2 * ((d : ℂ) + 1) - 1))) = _
-      rw [h3, mul_div_assoc', div_eq_iff (mul_ne_zero two_ne_zero h1)]
-      linear_combination h
-  · intro a d
-    simp [lightInvariant, twoPointed]
-
-theorem L023 : lightSeries 0 2 3 = -(2 * (q₂ * q₄ * (1 + f))) := by
-  rw [qqF_J, two_J, neg_J]
-  apply eqJ1
-  · intro d
-    simp [lightInvariant, pairing, twoPointed]
-  · intro d
-    rcases d with _ | d
-    · simp [lightInvariant, twoPointed, withPoint]
-    · have h := cb_succ d
-      have h1 : (2 * (d : ℂ) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero (2 * d)
-      have h3 : 2 * ((d : ℂ) + 1) - 1 = 2 * d + 1 := by ring
-      simp [lightInvariant, twoPointed, withPoint]
-      change ((d : ℂ) + 1) * (-cb (d + 1) / (2 * ((d : ℂ) + 1) - 1)) = _
-      rw [h3, mul_div_assoc', div_eq_iff h1]
-      linear_combination -h
-  · intro a d
-    simp [lightInvariant, twoPointed]
-
-theorem L113 : lightSeries 1 1 3 = -(half * q₂ * f) := by
-  rw [qp_J, neg_J]
-  apply eqJ1
-  · intro d
-    simp [lightInvariant, pairing, twoPointed]
-  · intro d
-    rcases Nat.eq_zero_or_pos d with rfl | hd
-    · simp [lightInvariant, twoPointed, withPoint]
-    · have h1 := odd_ne d
-      simp [lightInvariant, twoPointed, withPoint, hd.ne', cb]
-      field_simp
-      ring
-  · intro a d
-    simp [lightInvariant, twoPointed]
-
-theorem L123 : lightSeries 1 2 3 = q₂ * (1 + f) := by
-  rw [qF_J]
-  apply eqJ1
-  · intro d
-    simp [lightInvariant, pairing, twoPointed]
-  · intro d
-    have h1 := odd_ne d
-    simp [lightInvariant, twoPointed, withPoint, cb]
-    field_simp
-    ring
-  · intro a d
-    simp [lightInvariant, twoPointed]
-
-theorem qstar_zero (φ : Cohomology) : star 0 φ =
-    ![q₂ * q₄ * (1 + f) * φ 1 - 2 * (q₂ * q₄ * (1 + f)) * φ 2, φ 0,
-      -(half * f) * φ 0 + q₂ * q₄ * (1 + f) * φ 3, -(half * f) * φ 1 + (1 + f) * φ 2] := by
-  have h2 : (MvPowerSeries.C 2 : Coeffs) = 2 := map_ofNat _ 2
-  funext m
-  simp only [star, Fin.sum_univ_four, LinearMap.add_apply, LinearMap.smulRight_apply, LinearMap.proj_apply,
-    Pi.add_apply, Pi.smul_apply, smul_eq_mul, L_symm 0 1 0, L_symm 0 2 0, L_symm 0 3 1, L_symm 0 3 2,
-    L001, L002, L013, L023, L_zero 0 0 0 (by decide), L_zero 0 0 3 (by decide), L_zero 0 3 0 (by decide),
-    L_zero 0 3 3 (by decide), L_zero 0 1 1 (by decide), L_zero 0 1 2 (by decide), L_zero 0 2 1 (by decide),
-    L_zero 0 2 2 (by decide)]
-  fin_cases m <;> simp [dualBasis, h2] <;> try ring
-  linear_combination (- φ 0 * f) * two_half
-
-theorem qstar_one (φ : Cohomology) : star 1 φ =
-    ![-(half * q₂ * f) * φ 1 + q₂ * (1 + f) * φ 2, q₂ * φ 3,
-      (1 + f) * φ 0 - (half * q₂ * f) * φ 3, (1 + f) * φ 1 - 2 * (1 + f) * φ 2] := by
-  have h2 : (MvPowerSeries.C 2 : Coeffs) = 2 := map_ofNat _ 2
-  funext m
-  simp only [star, Fin.sum_univ_four, LinearMap.add_apply, LinearMap.smulRight_apply, LinearMap.proj_apply,
-    Pi.add_apply, Pi.smul_apply, smul_eq_mul, L_symm 1 1 0, L_symm 1 2 0, L_symm 1 3 1, L_symm 1 3 2,
-    L101, L102, L113, L123, L_zero 1 0 0 (by decide), L_zero 1 0 3 (by decide), L_zero 1 3 0 (by decide),
-    L_zero 1 3 3 (by decide), L_zero 1 1 1 (by decide), L_zero 1 1 2 (by decide), L_zero 1 2 1 (by decide),
-    L_zero 1 2 2 (by decide)]
-  fin_cases m <;> simp [dualBasis, h2] <;> try ring
-  linear_combination (- φ 3 * q₂ * f) * two_half
-
-theorem key : half * f + (half * f) ^ 2 = q₄ * (1 + f) ^ 2 := by
-  have h1 := F_sq
-  have h2 := two_half
-  linear_combination (half ^ 2) * h1 + (-half * f + q₄ * (1 + f) ^ 2 * (2 * half + 1)) * h2
-
-theorem f_eq : f = 2 * (half * f) := by
-  linear_combination (-f) * two_half
-
-theorem comm01 : star 0 * star 1 = star 1 * star 0 := by
-  apply LinearMap.ext
-  intro φ
-  have hk := key
-  have hf := f_eq
-  rw [Module.End.mul_apply, Module.End.mul_apply, qstar_zero, qstar_one, qstar_one, qstar_zero]
-  have e : half * q₂ * f = q₂ * (half * f) := by ring
-  rw [e]
-  generalize half * f = p at *
-  generalize f = g at *
-  subst hf
-  funext m
-  fin_cases m <;> simp
-  · linear_combination (2 * φ 0 * q₂) * hk
-  · ring
-  · ring
-  · linear_combination (-2 * φ 3 * q₂) * hk
-
-theorem rel1 (φ : Cohomology) : star 0 (star 0 φ) = q₄ • star 1 (star 1 φ) := by
-  have hk := key
-  have hf := f_eq
-  rw [qstar_zero, qstar_zero, qstar_one, qstar_one]
-  have e : half * q₂ * f = q₂ * (half * f) := by ring
-  rw [e]
-  generalize half * f = p at *
-  generalize f = g at *
-  subst hf
-  funext m
-  fin_cases m <;> simp
-  · linear_combination (2 * φ 3 * q₂ ^ 2 * q₄) * hk
-  · ring
-  · ring
-  · linear_combination (-2 * φ 0) * hk
-
-theorem rel2 (φ : Cohomology) :
-    (2 : Coeffs) • star 0 (star 1 φ) + star 1 (star 1 φ) = q₂ • φ := by
-  have hk := key
-  have hf := f_eq
-  rw [qstar_zero, qstar_one, qstar_one]
-  have e : half * q₂ * f = q₂ * (half * f) := by ring
-  rw [e]
-  generalize half * f = p at *
-  generalize f = g at *
-  subst hf
-  funext m
-  fin_cases m <;> simp
-  · linear_combination (-2 * q₂ * (-2 * φ 0 + φ 3 * q₂)) * hk
-  · ring
-  · linear_combination (-2 * q₂ * (φ 1 - 2 * φ 2)) * hk
-  · ring
-
-theorem exists_poly_hom {R E : Type*} [CommRing R] [Ring E] [Algebra R E] (S₀ S₁ : E)
-    (hc : S₀ * S₁ = S₁ * S₀) :
-    ∃ θ : MvPolynomial (Fin 4) R →ₐ[R] E,
-      θ (MvPolynomial.X 0) = S₀ ∧ θ (MvPolynomial.X 1) = S₀ ∧
-      θ (MvPolynomial.X 2) = S₀ + S₀ + S₁ ∧ θ (MvPolynomial.X 3) = S₁ := by
-  have hcomm : ∀ a ∈ ({S₀, S₁} : Set E), ∀ b ∈ ({S₀, S₁} : Set E), a * b = b * a := by
-    intro a ha b hb
-    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> first | rfl | exact hc | exact hc.symm
-  letI : CommRing (Algebra.adjoin R ({S₀, S₁} : Set E)) := Algebra.adjoinCommRingOfComm R hcomm
-  let s₀ : Algebra.adjoin R ({S₀, S₁} : Set E) := ⟨S₀, Algebra.subset_adjoin (by simp)⟩
-  let s₁ : Algebra.adjoin R ({S₀, S₁} : Set E) := ⟨S₁, Algebra.subset_adjoin (by simp)⟩
-  refine ⟨(Algebra.adjoin R ({S₀, S₁} : Set E)).val.comp
-    (MvPolynomial.aeval ![s₀, s₀, s₀ + s₀ + s₁, s₁]), ?_, ?_, ?_, ?_⟩
-  · simp [s₀]
-  · simp [s₀]
-  · simp [s₀, s₁]
-  · simp [s₁]
-
-theorem exists_bat_hom :
-    ∃ θ : BatyrevRing →ₐ[Coeffs] Module.End Coeffs Cohomology,
-      θ (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1)) = star 0 ∧
-      θ (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3)) = star 1 := by
-  obtain ⟨θ, h0, h1, h2, h3⟩ := exists_poly_hom (R := Coeffs) (star 0) (star 1) comm01
-  have hC : ∀ c, θ (MvPolynomial.C c) = algebraMap Coeffs _ c := fun c => θ.commutes c
-  have hI : ∀ a ∈ batyrevIdeal, θ a = 0 := by
-    have : batyrevIdeal ≤ RingHom.ker θ := by
-      rw [batyrevIdeal, Ideal.span_le]
-      rintro a (⟨m, rfl⟩ | rfl | rfl)
-      · rw [SetLike.mem_coe, RingHom.mem_ker]
-        simp only [Fin.sum_univ_four, map_add, map_mul, hC, Fin.sum_univ_two, h0, h1, h2, h3]
-        apply LinearMap.ext
-        intro φ
-        funext i
-        simp [ray, Algebra.algebraMap_eq_smul_one]
-        ring
-      · rw [SetLike.mem_coe, RingHom.mem_ker]
-        rw [map_sub, map_mul, map_mul, map_pow, hC, h0, h1, h3]
-        apply LinearMap.ext
-        intro φ
-        have := rel1 φ
-        simp [pow_two, Algebra.algebraMap_eq_smul_one, this]
-      · rw [SetLike.mem_coe, RingHom.mem_ker]
-        rw [map_sub, map_mul, hC, h2, h3]
-        apply LinearMap.ext
-        intro φ
-        have := rel2 φ
-        simp only [LinearMap.sub_apply, Module.End.mul_apply, LinearMap.add_apply,
-          Algebra.algebraMap_eq_smul_one, LinearMap.smul_apply, Module.End.one_apply, LinearMap.zero_apply]
-        rw [← this, two_smul]
-        abel
-    exact fun a ha => this ha
-  exact ⟨Ideal.Quotient.liftₐ batyrevIdeal θ hI, h1, h3⟩
-
-theorem bat_rel1 : (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 0)) =
-    Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) := by
-  rw [Ideal.Quotient.eq]
-  have h : ((∑ i, MvPolynomial.C (((∑ j, (![-1, 0] : Fin 2 → ℤ) j * ray i j : ℤ) : Coeffs)) *
-      MvPolynomial.X i : MvPolynomial (Fin 4) Coeffs)) ∈ batyrevIdeal :=
-    Ideal.subset_span (Or.inl ⟨![-1, 0], rfl⟩)
-  simp [Fin.sum_univ_four, ray] at h
-  convert h using 1
-  ring
-
-theorem bat_rel2 : (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 2)) =
-    2 * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) +
-      Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) := by
-  have h : ((∑ i, MvPolynomial.C (((∑ j, (![0, 1] : Fin 2 → ℤ) j * ray i j : ℤ) : Coeffs)) *
-      MvPolynomial.X i : MvPolynomial (Fin 4) Coeffs)) ∈ batyrevIdeal :=
-    Ideal.subset_span (Or.inl ⟨![0, 1], rfl⟩)
-  rw [← Ideal.Quotient.eq_zero_iff_mem] at h
-  simp [Fin.sum_univ_four, ray] at h
-  have h1 := bat_rel1
-  have t : Ideal.Quotient.mk batyrevIdeal 2 = 2 := map_ofNat _ 2
-  rw [t] at h
-  linear_combination -h + 2 * h1
-
-theorem bat_rel3 : (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1)) ^ 2 =
-    algebraMap Coeffs BatyrevRing q₄ * (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3)) ^ 2 := by
-  have h : (MvPolynomial.X 0 * MvPolynomial.X 1 - MvPolynomial.C q₄ * MvPolynomial.X 3 ^ 2 :
-      MvPolynomial (Fin 4) Coeffs) ∈ batyrevIdeal :=
-    Ideal.subset_span (Or.inr (Or.inl rfl))
-  rw [← Ideal.Quotient.eq_zero_iff_mem, map_sub, map_mul, map_mul, map_pow, bat_rel1] at h
-  change _ - algebraMap Coeffs BatyrevRing q₄ * _ = 0 at h
-  linear_combination h
-
-theorem bat_rel4 : (2 * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) +
-      Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3)) *
-      Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) = algebraMap Coeffs BatyrevRing q₂ := by
-  have h : (MvPolynomial.X 2 * MvPolynomial.X 3 - MvPolynomial.C q₂ :
-      MvPolynomial (Fin 4) Coeffs) ∈ batyrevIdeal :=
-    Ideal.subset_span (Or.inr (Or.inr rfl))
-  rw [← Ideal.Quotient.eq_zero_iff_mem, map_sub, map_mul, bat_rel2] at h
-  change _ - algebraMap Coeffs BatyrevRing q₂ = 0 at h
-  linear_combination h
-
-theorem bat_span (b : BatyrevRing) : ∃ c : Cohomology,
-    b = algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) +
-      algebraMap Coeffs BatyrevRing (c 2) * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) +
-      algebraMap Coeffs BatyrevRing (c 3) * (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) *
-        Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3)) := by
-  have r0 := bat_rel1
-  have r2 := bat_rel2
-  have r3 := bat_rel3
-  have r4 := bat_rel4
-  have e0 := congrArg (algebraMap Coeffs BatyrevRing) F_sq
-  simp only [map_mul, map_pow, map_sub, map_one, map_ofNat] at e0
-  generalize hF : algebraMap Coeffs BatyrevRing (1 + f) = F at *
-  generalize hx : Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) = x at *
-  generalize hy : Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) = y at *
-  generalize hq : algebraMap Coeffs BatyrevRing q₂ = q at *
-  generalize hr : algebraMap Coeffs BatyrevRing q₄ = r at *
-  have k : x ^ 2 * y = q * r * F ^ 2 * (y - 2 * x) := by
-    linear_combination (F ^ 2 * y) * r3 + (F ^ 2 * (r * y - 2 * r * x)) * r4 - (x ^ 2 * y) * e0
-  have mulx : ∀ b : BatyrevRing, (∃ c : Cohomology, b = algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) → (∃ c : Cohomology, b * x =
-      algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) := by
-    rintro _ ⟨c, rfl⟩
-    refine ⟨![q₂ * q₄ * c 1, c 0 - 2 * q₂ * q₄ * (1 + f) ^ 2 * c 3, q₂ * q₄ * (1 + f) ^ 2 * c 3,
-      c 2 - 2 * q₄ * c 1], ?_⟩
-    simp only [Matrix.cons_val, map_mul, map_sub, map_pow, map_ofNat, hF, hq, hr]
-    generalize algebraMap Coeffs BatyrevRing (c 0) = c0
-    generalize algebraMap Coeffs BatyrevRing (c 1) = c1
-    generalize algebraMap Coeffs BatyrevRing (c 2) = c2
-    generalize algebraMap Coeffs BatyrevRing (c 3) = c3
-    linear_combination c3 * k + c1 * r3 + c1 * r * r4
-  have muly : ∀ b : BatyrevRing, (∃ c : Cohomology, b = algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) → (∃ c : Cohomology, b * y =
-      algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) := by
-    rintro _ ⟨c, rfl⟩
-    refine ⟨![q₂ * c 2, q₂ * c 3 + 4 * q₂ * q₄ * (1 + f) ^ 2 * c 3,
-      c 0 - 2 * q₂ * q₄ * (1 + f) ^ 2 * c 3, c 1 - 2 * c 2], ?_⟩
-    simp only [Matrix.cons_val, map_mul, map_add, map_sub, map_pow, map_ofNat, map_one, hq, hr]
-    rw [← map_one (algebraMap Coeffs BatyrevRing), ← map_add, hF]
-    generalize algebraMap Coeffs BatyrevRing (c 0) = c0
-    generalize algebraMap Coeffs BatyrevRing (c 1) = c1
-    generalize algebraMap Coeffs BatyrevRing (c 2) = c2
-    generalize algebraMap Coeffs BatyrevRing (c 3) = c3
-    linear_combination (-2 * c3) * k + (c2 + c3 * x) * r4
-  have add : ∀ b b' : BatyrevRing, (∃ c : Cohomology, b = algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) → (∃ c : Cohomology, b' =
-      algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) → (∃ c : Cohomology, b + b' =
-      algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * x + algebraMap Coeffs BatyrevRing (c 2) * y +
-      algebraMap Coeffs BatyrevRing (c 3) * (x * y)) := by
-    rintro _ _ ⟨c, rfl⟩ ⟨c', rfl⟩
-    refine ⟨c + c', ?_⟩
-    simp only [Pi.add_apply, map_add]
-    ring
-  obtain ⟨g, rfl⟩ := Ideal.Quotient.mk_surjective b
-  induction g using MvPolynomial.induction_on with
-  | C a =>
-    refine ⟨![a, 0, 0, 0], ?_⟩
-    simp
-    rfl
-  | add g g' h h' =>
-    rw [map_add]
-    exact add _ _ h h'
-  | mul_X g i h =>
-    rw [map_mul]
-    fin_cases i
-    · change ∃ c : Cohomology, _ * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 0) = _
-      rw [r0]
-      exact mulx _ h
-    · change ∃ c : Cohomology, _ * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) = _
-      rw [hx]
-      exact mulx _ h
-    · change ∃ c : Cohomology, _ * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 2) = _
-      rw [r2, mul_add, two_mul, mul_add]
-      exact add _ _ (add _ _ (mulx _ h) (mulx _ h)) (muly _ h)
-    · change ∃ c : Cohomology, _ * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) = _
-      rw [hy]
-      exact muly _ h
-
-theorem table :
-    (star 0 (T 0) = T 1 - (half * f) • T 2 ∧
-      star 0 (T 1) = (q₂ * q₄ * (1 + f)) • T 0 - (half * f) • T 3 ∧
-      star 0 (T 2) = (-2 * q₂ * q₄ * (1 + f)) • T 0 + (1 + f) • T 3 ∧
-      star 0 (T 3) = (q₂ * q₄ * (1 + f)) • T 2 ∧
-      star 1 (T 0) = (1 + f) • T 2 ∧
-      star 1 (T 1) = -(half * q₂ * f) • T 0 + (1 + f) • T 3 ∧
-      star 1 (T 2) = (q₂ * (1 + f)) • T 0 - (2 * (1 + f)) • T 3 ∧
-      star 1 (T 3) = q₂ • T 1 - (half * q₂ * f) • T 2) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [qstar_zero, qstar_one] <;> funext m <;>
-    fin_cases m <;> simp [T] <;> ring
-
-end OMA.S_arxiv_2401_00066_c2
-
-open OMA.S_arxiv_2401_00066_c2 in
+open OMA.S_arxiv_2401_00066_c2 MvPowerSeries
+set_option maxHeartbeats 60000000 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2401_00066_c2.main := by
-  refine ⟨table, ?_⟩
-  obtain ⟨θ, h0, h1⟩ := exists_bat_hom
-  let L : BatyrevRing →ₗ[Coeffs] Cohomology :=
-    { toFun := fun b => θ b (T 0)
-      map_add' := fun a b => by simp
-      map_smul' := fun a b => by simp }
-  have hL : ∀ b, L b = θ b (T 0) := fun b => rfl
-  have hval : ∀ c : Cohomology, L (algebraMap Coeffs BatyrevRing (c 0) +
-      algebraMap Coeffs BatyrevRing (c 1) * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) +
-      algebraMap Coeffs BatyrevRing (c 2) * Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3) +
-      algebraMap Coeffs BatyrevRing (c 3) * (Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 1) *
-        Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X 3))) =
-      ![c 0 - 2 * (1 + f) ^ 2 * q₂ * q₄ * c 3, c 1, -(half * f) * c 1 + (1 + f) * c 2,
-        (1 + f) ^ 2 * c 3] := by
-    intro c
-    have hT : T 0 = ![1, 0, 0, 0] := by funext m; fin_cases m <;> simp [T]
-    rw [hL, hT]
-    simp only [map_add, map_mul, AlgHom.commutes, h0, h1, LinearMap.add_apply, Module.End.mul_apply,
-      Algebra.algebraMap_eq_smul_one, LinearMap.smul_apply, Module.End.one_apply, qstar_zero, qstar_one]
-    funext m
-    fin_cases m <;> simp <;> ring
-  have hF := F_sq
-  have hbij : Function.Bijective L := by
-    constructor
-    · rw [injective_iff_map_eq_zero]
-      intro b hb
-      obtain ⟨c, rfl⟩ := bat_span b
-      rw [hval] at hb
-      have e0 := congrFun hb 0
-      have e1 := congrFun hb 1
-      have e2 := congrFun hb 2
-      have e3 := congrFun hb 3
-      simp only [Matrix.cons_val, Pi.zero_apply] at e0 e1 e2 e3
-      have c3 : c 3 = 0 := by linear_combination (1 - 4 * q₄) * e3 - c 3 * hF
-      have c1 : c 1 = 0 := e1
-      have c0 : c 0 = 0 := by rw [c3] at e0; linear_combination e0
-      have c2 : c 2 = 0 := by
-        rw [c1] at e2
-        linear_combination ((1 + f) * (1 - 4 * q₄)) * e2 - c 2 * hF
-      rw [c0, c1, c2, c3]
-      simp
-    · intro v
-      refine ⟨_, (hval ![v 0 + 2 * q₂ * q₄ * v 3, v 1,
-        (1 + f) * (1 - 4 * q₄) * (v 2 + half * f * v 1), (1 - 4 * q₄) * v 3]).trans ?_⟩
-      funext m
-      fin_cases m <;> simp
-      · linear_combination (-2 * q₂ * q₄ * v 3) * hF
-      · linear_combination (v 2 + half * f * v 1) * hF
-      · linear_combination (v 3) * hF
-  refine ⟨(θ.restrictScalars ℂ).comp batyrevMap, ?_, LinearEquiv.ofBijective L hbij, ?_, ?_⟩
+  have products :
+      (OMA.S_arxiv_2401_00066_c2.star 0 (T 0) = T 1 - (half * f) • T 2 ∧
+        OMA.S_arxiv_2401_00066_c2.star 0 (T 1) = (q₂ * q₄ * (1 + f)) • T 0 - (half * f) • T 3 ∧
+        OMA.S_arxiv_2401_00066_c2.star 0 (T 2) = (-2 * q₂ * q₄ * (1 + f)) • T 0 + (1 + f) • T 3 ∧
+        OMA.S_arxiv_2401_00066_c2.star 0 (T 3) = (q₂ * q₄ * (1 + f)) • T 2 ∧
+        OMA.S_arxiv_2401_00066_c2.star 1 (T 0) = (1 + f) • T 2 ∧
+        OMA.S_arxiv_2401_00066_c2.star 1 (T 1) = -(half * q₂ * f) • T 0 + (1 + f) • T 3 ∧
+        OMA.S_arxiv_2401_00066_c2.star 1 (T 2) = (q₂ * (1 + f)) • T 0 - (2 * (1 + f)) • T 3 ∧
+        OMA.S_arxiv_2401_00066_c2.star 1 (T 3) = q₂ • T 1 - (half * q₂ * f) • T 2) := by
+    have cf (b : Fin 2 →₀ ℕ) : coeff b f = if b 0 = 0 ∧ 1 ≤ b 1 then (Nat.centralBinom (b 1) : ℂ) else 0 := rfl
+    have cl (b : Fin 2 →₀ ℕ) (k j i) : coeff b (lightSeries k j i) = lightInvariant k (b 0) (b 1) j i := rfl
+    have cz (b : Fin 2 →₀ ℕ) : b = 0 ↔ b 0 = 0 ∧ b 1 = 0 := by
+      constructor
+      · rintro rfl; simp
+      · rintro ⟨h,g⟩; ext i; fin_cases i <;> assumption
+    have cx (b : Fin 2 →₀ ℕ) (i : Fin 2) (p : Coeffs) :
+        coeff b (X i * p) = if 1 ≤ b i then coeff (b - Finsupp.single i 1) p else 0 := by
+      simp [X, coeff_monomial_mul, Finsupp.single_le_iff]
+    have cq : q₂ = X 0 * (1 : Coeffs) := (mul_one _).symm
+    have ct : (2 : Coeffs) = C 2 := by rw [← one_add_one_eq_two, ← (one_add_one_eq_two (R := ℂ)), map_add, map_one]
+    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_⟩
+    all_goals funext i; fin_cases i <;> simp [OMA.S_arxiv_2401_00066_c2.star, T, Fin.sum_univ_succ, Pi.single_apply, dualBasis]
+    all_goals
+        apply MvPowerSeries.ext
+        intro b
+        simp only [ct, half, mul_assoc, coeff_mul_C, coeff_C_mul, map_add, map_neg, map_zero,
+          cl, cq, one_mul, q₄, cx, cf, coeff_one, cz, Finsupp.tsub_apply, Finsupp.single_apply]
+        generalize b 0 = a, b 1 = d
+        rcases a with _|_|a <;> cases d <;>
+          simp +decide [Matrix.cons_val, lightInvariant, pairing, twoPointed, withOne, withPoint, Nat.centralBinom,
+            Nat.succ_ne_zero, Nat.succ_sub_one, Nat.succ_le_succ_iff]
+    all_goals
+        rename_i n
+        have hn : (n : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero n
+        have hm : 2 * ((n : ℂ) + 1) - 1 ≠ 0 := by
+          rw [show 2 * ((n : ℂ) + 1) - 1 = 2 * n + 1 by ring]
+          exact_mod_cast Nat.succ_ne_zero (2*n)
+        have hs : (if n = 0 then (1 : ℂ) else 0) + (if 1 ≤ n then ((2*n).choose n : ℂ) else 0) =
+            ((2*n).choose n : ℂ) := by cases n <;> simp
+        try rw [hs]
+        have h := congrArg (Nat.cast : ℕ → ℂ) (Nat.succ_mul_centralBinom_succ n)
+        simp only [Nat.centralBinom, Nat.cast_mul, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat] at h
+        try rw [show 2 * ((n : ℂ) + 1) - 1 = 2 * n + 1 by ring] at *
+        have hi := mul_inv_cancel₀ hm
+        field_simp [hm, hn] <;> first | ring1 | linear_combination h | linear_combination -h | linear_combination (2 * (n : ℂ) + 1)⁻¹ * h + ((2*n).choose n : ℂ) * hi | linear_combination -(2 * (n : ℂ) + 1)⁻¹ * h - 2 * ((2*n).choose n : ℂ) * hi | (rw [mul_comm (n : ℂ) 2, div_eq_iff hm]; linear_combination h)
+  have series (g : MvPowerSeries (Fin 2) ℂ)
+      (hg : ∀ b, coeff b g = if b 0 = 0 then (Nat.centralBinom (b 1) : ℂ) else 0) :
+      (1 - 4 * X 1) * g^2 = 1 := by
+    have h0 : pderiv ℂ 0 g = 0 := by
+      ext b
+      simp [coeff_pderiv, hg]
+    have h1 : (1 - 4 * X 1) * pderiv ℂ 1 g = 2 * g := by
+      rw [sub_mul, one_mul, mul_assoc]
+      have cx (b : Fin 2 →₀ ℕ) (p : MvPowerSeries (Fin 2) ℂ) :
+          coeff b (X 1 * p) = if 1 ≤ b 1 then coeff (b - Finsupp.single 1 1) p else 0 := by
+        simp [X, coeff_monomial_mul, Finsupp.single_le_iff]
+      ext b
+      rw [show (4 : MvPowerSeries (Fin 2) ℂ) = C 4 by rw [map_ofNat],
+          show (2 : MvPowerSeries (Fin 2) ℂ) = C 2 by rw [map_ofNat], map_sub, coeff_C_mul, coeff_C_mul, cx]
+      simp [coeff_pderiv, hg, Finsupp.tsub_apply]
+      have h := congrArg (Nat.cast : ℕ → ℂ) (Nat.succ_mul_centralBinom_succ (b 1))
+      push_cast at h
+      by_cases hz : b 0 = 0
+      · simp [hz]
+        generalize b 1 = n at *
+        cases n with
+        | zero => norm_num [Nat.centralBinom]
+        | succ n => simp at *; linear_combination h
+      · simp [hz]
+    apply pderiv.ext
+    · intro i
+      have dh (j : Fin 2) : pderiv ℂ j 4 = 0 := by rw [← map_ofNat (C (σ := Fin 2) (R := ℂ)) 4, pderiv_C]
+      fin_cases i
+      · simp [Derivation.leibniz, dh, h0, pow_two]
+      · simp [Derivation.leibniz, dh, pow_two]
+        linear_combination 2 * g * h1
+    · have hc : constantCoeff g = 1 := by rw [← coeff_zero_eq_constantCoeff, hg]; simp
+      simp [hc]
+  refine ⟨products, ?_⟩
+  let A := OMA.S_arxiv_2401_00066_c2.star 0
+  let B := OMA.S_arxiv_2401_00066_c2.star 1
+  let h := half * f
+  have hh : 2 * h = f := by
+    unfold h half
+    rw [← mul_assoc, ← map_ofNat (C (σ := Fin 2) (R := ℂ)) 2, ← map_mul]
+    norm_num
+  have hg := series (1+f) (by
+    intro b
+    have cf : coeff b f = if b 0 = 0 ∧ 1 ≤ b 1 then (Nat.centralBinom (b 1) : ℂ) else 0 := rfl
+    have cz : b = 0 ↔ b 0 = 0 ∧ b 1 = 0 := by
+      constructor
+      · rintro rfl; simp
+      · rintro ⟨a,c⟩; ext i; fin_cases i <;> assumption
+    simp only [map_add, cf, coeff_one, cz]
+    by_cases hz : b 0 = 0 <;> cases b 1 <;> simp [hz])
+  have rel : q₄ * (1+2*h)^2 - h - h^2 = 0 := by
+    rw [← hh] at hg
+    unfold q₄
+    apply mul_left_cancel₀ (show (4 : Coeffs) ≠ 0 by intro he; have ht := congrArg (constantCoeff (σ := Fin 2) (R := ℂ)) he; rw [map_ofNat,map_zero] at ht; norm_num at ht)
+    linear_combination -hg
+  have ex (D E : Module.End Coeffs Cohomology) (he : ∀ i, D (T i) = E (T i)) : D = E := by
+    apply LinearMap.ext
+    intro v
+    have hv : v = ∑ i, v i • T i := by ext j; simp [T, Pi.single_apply, ite_mul, mul_ite]
+    rw [hv, map_sum, map_sum]
+    simp only [map_smul, he]
+  obtain ⟨a,b,c,d,e,l,m,n⟩ := products
+  have hf : half * q₂ * f = q₂ * h := by unfold h; ring
+  have four (p : Fin 4 → Prop) (a : p 0) (b : p 1) (c : p 2) (d : p 3) : ∀ i, p i := by intro i; fin_cases i <;> assumption
+  have laws : A * B = B * A ∧ A^2 = q₄ • (B^2) ∧ (A+A+B)*B = q₂ • (1 : Module.End Coeffs Cohomology) := by
+    refine ⟨?_,?_,?_⟩ <;> apply ex <;> apply four <;>
+      simp only [A,B,pow_two,Module.End.mul_apply,LinearMap.add_apply,LinearMap.smul_apply,
+        Module.End.one_apply, a,b,c,d,e,l,m,n,map_add,map_sub,map_smul,hf] <;>
+      (try simp only [show half * f = h from rfl]) <;> (try simp only [← hh]) <;>
+      funext j <;> fin_cases j <;> simp [-mul_eq_zero,T, Pi.single_apply] <;>
+      first | ring1 | linear_combination -2*q₂*rel | linear_combination 2*q₂*rel |
+        linear_combination -2*q₂^2*q₄*rel | linear_combination 2*rel |
+        linear_combination -4*q₂*rel | linear_combination 2*q₂^2*rel
+  let S := Algebra.adjoin Coeffs ({A,B} : Set (Module.End Coeffs Cohomology))
+  letI : CommRing S := Algebra.adjoinCommRingOfComm Coeffs (s := {A,B}) (by
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+    rintro _ (rfl|rfl) _ (rfl|rfl)
+    · rfl
+    · exact laws.1
+    · exact laws.1.symm
+    · rfl)
+  let x : S := ⟨A, Algebra.subset_adjoin (by simp)⟩
+  let y : S := ⟨B, Algebra.subset_adjoin (by simp)⟩
+  let F : MvPolynomial (Fin 4) Coeffs →ₐ[Coeffs] S := MvPolynomial.aeval ![x,x,x+x+y,y]
+  have hk : batyrevIdeal ≤ RingHom.ker F := by
+    apply Ideal.span_le.mpr
+    rintro _ (⟨r,rfl⟩|rfl|h')
+    · rw [SetLike.mem_coe, RingHom.mem_ker]
+      simp [F,Fin.sum_univ_succ,ray,Matrix.cons_val]
+      ring
+    · rw [SetLike.mem_coe, RingHom.mem_ker]
+      simp only [F,map_sub,map_mul,map_pow,MvPolynomial.aeval_X,MvPolynomial.aeval_C,sub_eq_zero]
+      exact Subtype.ext laws.2.1
+    · have h'' := Set.mem_singleton_iff.mp h'
+      rw [h'', SetLike.mem_coe, RingHom.mem_ker]
+      simp only [F,map_sub,map_mul,MvPolynomial.aeval_X,MvPolynomial.aeval_C,sub_eq_zero]
+      exact Subtype.ext laws.2.2
+  let G := S.val.comp (Ideal.Quotient.liftₐ batyrevIdeal F (fun a ha => hk ha))
+  let X' (i : Fin 4) := Ideal.Quotient.mk batyrevIdeal (MvPolynomial.X i)
+  have GX (i : Fin 4) : G (X' i) = (![x,x,x+x+y,y] i).val := by
+    change (F (MvPolynomial.X i)).val = _
+    simp [F]
+  let P : BatyrevRing →ₗ[Coeffs] Cohomology :=
+    { toFun := fun z => G z (T 0), map_add' := by intros; rw [map_add]; rfl, map_smul' := by intros; rw [map_smul]; rfl }
+  have P1 : P 1 = T 0 := by change G 1 (T 0) = _; rw [map_one]; rfl
+  have hu : IsUnit (1+f) := by
+    apply MvPowerSeries.isUnit_iff_constantCoeff.mpr
+    have hc : constantCoeff f = 0 := rfl
+    simp [hc]
+  have sur : Function.Surjective P := by
+    have p0 : T 0 ∈ LinearMap.range P := ⟨1,P1⟩
+    have p2 : T 2 ∈ LinearMap.range P := by
+      obtain ⟨r,hr⟩ := hu.exists_left_inv
+      refine ⟨r • X' 3, ?_⟩
+      rw [map_smul]
+      change r • G (X' 3) (T 0) = _
+      rw [GX]
+      change r • B (T 0) = _
+      rw [show B (T 0) = _ from e,smul_smul,hr,one_smul]
+    have p1 : T 1 ∈ LinearMap.range P := by
+      rw [← sub_add_cancel (T 1) ((half*f) • T 2), ← a]
+      refine Submodule.add_mem _ ⟨X' 1, ?_⟩ (Submodule.smul_mem _ _ p2)
+      change G (X' 1) (T 0) = _
+      rw [GX]; rfl
+    have p3 : T 3 ∈ LinearMap.range P := by
+      obtain ⟨r,hr⟩ := hu.exists_left_inv
+      obtain ⟨w,hw⟩ := p2
+      have hw' : P (X' 1 * w) = A (T 2) := by
+        change G (X' 1 * w) (T 0) = _
+        rw [map_mul,GX, Module.End.mul_apply]
+        exact congrArg A hw
+      rw [← one_smul Coeffs (T 3), ← hr, mul_smul]
+      apply Submodule.smul_mem
+      rw [eq_sub_of_add_eq' c.symm]
+      exact Submodule.sub_mem _ ⟨_,hw'⟩ (Submodule.smul_mem _ _ p0)
+    intro v
+    change v ∈ LinearMap.range P
+    have hv : v = ∑ i, v i • T i := by ext j; simp [T, Pi.single_apply, ite_mul, mul_ite]
+    rw [hv]
+    apply Submodule.sum_mem
+    intro i _
+    apply Submodule.smul_mem
+    fin_cases i <;> assumption
+  let u := X' 1
+  let v := X' 3
+  let K := algebraMap Coeffs BatyrevRing
+  let π := Ideal.Quotient.mkₐ Coeffs batyrevIdeal
+  have lin (r : Fin 2 → ℤ) :
+      K (-(r 0 : Coeffs) + 2 * (r 1 : Coeffs)) * X' 0 + (K (r 0) * u +
+      (K (-(r 1 : Coeffs)) * X' 2 + K (r 1) * v)) = 0 := by
+    have H : π (∑ i, MvPolynomial.C (((∑ j, r j * ray i j : ℤ) : Coeffs)) * MvPolynomial.X i) = 0 :=
+      Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span (Or.inl ⟨r,rfl⟩))
+    simp [Fin.sum_univ_succ,ray,Matrix.cons_val] at H
+    rw [map_ofNat π 2] at H
+    norm_num at H
+    simp only [map_add, map_neg, map_mul, map_intCast, map_ofNat]
+    unfold u v X'
+    unfold π at H
+    simp only [Ideal.Quotient.mkₐ_eq_mk] at H
+    linear_combination H
+  have xu : X' 0 = u := by
+    have H := lin ![1,0]
+    simp [Matrix.cons_val] at H
+    linear_combination -H
+  have xv : X' 2 = u+u+v := by
+    have H := lin ![0,1]
+    simp [Matrix.cons_val,xu,map_ofNat] at H
+    linear_combination -H
+  have ru : u*u = K q₄ * v^2 := by
+    have H : π (MvPolynomial.X 0 * MvPolynomial.X 1 - MvPolynomial.C q₄ * MvPolynomial.X 3 ^ 2) = 0 :=
+      Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span (Or.inr (Or.inl rfl)))
+    rw [map_sub,map_mul,map_mul,map_pow,MvPolynomial.C_eq_algebraMap,AlgHom.commutes,sub_eq_zero] at H
+    change X' 0 * u = K q₄ * v^2 at H
+    rwa [xu] at H
+  have rv : (u+u+v)*v = K q₂ := by
+    have H : π (MvPolynomial.X 2 * MvPolynomial.X 3 - MvPolynomial.C q₂) = 0 :=
+      Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span (Or.inr (Or.inr rfl)))
+    rw [map_sub,map_mul,MvPolynomial.C_eq_algebraMap,AlgHom.commutes,sub_eq_zero] at H
+    change X' 2 * v = K q₂ at H
+    rwa [xv] at H
+  let W : Cohomology →ₗ[Coeffs] BatyrevRing :=
+    (LinearMap.proj 0).smulRight 1 + (LinearMap.proj 1).smulRight u +
+    (LinearMap.proj 2).smulRight v + (LinearMap.proj 3).smulRight (u*v)
+  let N := LinearMap.range W
+  have w0 : 1 ∈ N := ⟨T 0, by simp [W,T,Pi.single_apply]⟩
+  have w1 : u ∈ N := ⟨T 1, by simp [W,T,Pi.single_apply]⟩
+  have w2 : v ∈ N := ⟨T 2, by simp [W,T,Pi.single_apply]⟩
+  have w3 : u*v ∈ N := ⟨T 3, by simp [W,T,Pi.single_apply]⟩
+  have sc (r : Coeffs) {z} (hz : z ∈ N) : K r * z ∈ N := by
+    exact (Algebra.smul_def r z) ▸ N.smul_mem r hz
+  have vv : v*v ∈ N := by
+    rw [show v*v = K q₂ * 1 - (u*v+u*v) by linear_combination rv]
+    exact N.sub_mem (sc _ w0) (N.add_mem w3 w3)
+  have uu : u*u ∈ N := by rw [ru,pow_two]; exact sc _ vv
+  have uvv : u*v*v ∈ N := by
+    have unit : IsUnit (1 - 4 * q₄) := by
+      apply MvPowerSeries.isUnit_iff_constantCoeff.mpr
+      simp [q₄]
+    obtain ⟨r,hr⟩ := unit.exists_left_inv
+    rw [← one_mul (u*v*v), ← map_one K, ← hr,map_mul,mul_assoc]
+    apply sc
+    rw [map_sub,map_one,map_mul,map_ofNat]
+    rw [show (1-4*K q₄)*(u*v*v) = K q₂*u - (K q₄*(K q₂*v)+K q₄*(K q₂*v)) by
+      linear_combination (u-2*K q₄*v)*rv - 2*v*ru]
+    exact N.sub_mem (sc _ w1) (N.add_mem (sc _ (sc _ w2)) (sc _ (sc _ w2)))
+  have uvu : u*v*u ∈ N := by
+    rw [show u*v*u = K q₄*(K q₂*v-(u*v*v+u*v*v)) by linear_combination v*ru + K q₄*v*rv]
+    exact sc _ (N.sub_mem (sc _ w2) (N.add_mem uvv uvv))
+  have sw : Function.Surjective W := by
+    intro z
+    obtain ⟨p,rfl⟩ := Ideal.Quotient.mk_surjective z
+    change π p ∈ N
+    induction p using MvPolynomial.induction_on with
+    | C r =>
+      rw [MvPolynomial.C_eq_algebraMap,AlgHom.commutes]
+      simpa [K] using sc r w0
+    | add p q hp hq => rw [map_add]; exact N.add_mem hp hq
+    | mul_X p i hp =>
+      rw [map_mul]
+      change π p * X' i ∈ N
+      obtain ⟨w,hw⟩ := hp
+      rw [← hw]
+      have cl (t : BatyrevRing) (ht : t ∈ N) (hut : u*t ∈ N) (hvt : v*t ∈ N)
+          (huvt : u*v*t ∈ N) : W w * t ∈ N := by
+        simp only [W, LinearMap.add_apply, LinearMap.smulRight_apply, add_mul, smul_mul_assoc, one_mul]
+        exact N.add_mem (N.add_mem (N.add_mem (N.smul_mem _ ht) (N.smul_mem _ hut))
+          (N.smul_mem _ hvt)) (N.smul_mem _ huvt)
+      have cu := cl u w1 uu (by simpa only [mul_comm v u] using w3) uvu
+      have cv := cl v w2 w3 vv uvv
+      fin_cases i
+      · change W w * X' 0 ∈ N; rw [xu]; exact cu
+      · exact cu
+      · change W w * X' 2 ∈ N; rw [xv,mul_add,mul_add]; exact N.add_mem (N.add_mem cu cu) cv
+      · exact cv
+  have inj := OrzechProperty.injective_of_surjective_endomorphism (P.comp W) (sur.comp sw)
+  have ip : Function.Injective P := by
+    intro r s
+    obtain ⟨a,rfl⟩ := sw r
+    obtain ⟨b,rfl⟩ := sw s
+    exact fun eq => congrArg W (inj eq)
+  refine ⟨(G.restrictScalars ℂ).comp batyrevMap, ?_, LinearEquiv.ofBijective P ⟨ip,sur⟩, P1, ?_⟩
   · intro k
+    simp only [AlgHom.comp_apply,AlgHom.restrictScalars_apply,batyrevMap,MvPolynomial.aeval_X]
     fin_cases k
-    · simpa [batyrevMap] using h0
-    · simpa [batyrevMap] using h1
-  · change θ 1 (T 0) = T 0
-    simp
-  · intro ξ b
-    change θ (batyrevMap ξ * b) (T 0) = θ (batyrevMap ξ) (θ b (T 0))
-    rw [map_mul, Module.End.mul_apply]
+    · exact GX 1
+    · exact GX 3
+  · intro ξ z
+    change G (batyrevMap ξ * z) (T 0) = G (batyrevMap ξ) (G z (T 0))
+    rw [map_mul]; rfl
+
