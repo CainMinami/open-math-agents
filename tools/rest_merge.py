@@ -8,7 +8,8 @@ Prints one line as soon as each is known:
   OK<tab><request><tab><merge commit>     merged by us; the commit was read again: second parent the head, one new file, our bytes
   DEFER<tab><request>                     not known, or not this review's pull request any more: to be reviewed again
   END<tab><word>                          done, time, moved (main is not the one checked), wait (try again in some minutes),
-                                          stop (a limit or a refusal of GitHub's: not again until a person renews the switch)
+                                          stop (a limit or a refusal of GitHub's: not again in this job until a person renews the
+                                          switch; GitHub's time to wait goes to the file OMA_API_LAND_UNTIL)
 A request that is not named was not merged and keeps its turn.
 
 Right before each merge: the switch is the same, the pull request is open, into main, no draft, one file, still at the reviewed head, and
@@ -73,6 +74,32 @@ def content_sent():
     if os.environ.get("OMA_CONTENT_CALLS"):
         with open(os.environ["OMA_CONTENT_CALLS"], "a", encoding="ascii") as text:
             text.write(f"{int(time.time())}\n")
+
+
+def waits(top, limited):
+    """Until when GitHub's answer says to wait, a day at most; 0: nothing said. Limited: a minute at least, as its documentation asks."""
+    wait = re.search(rb"(?im)^retry-after: *([0-9]{1,6})$", top)
+    left = re.search(rb"(?im)^x-ratelimit-remaining: *([0-9]+)$", top)
+    reset = re.search(rb"(?im)^x-ratelimit-reset: *([0-9]{10})$", top)
+    now = int(time.time())
+    until = now + 60 if limited else 0
+    if re.search(rb"(?im)^retry-after:", top):   # (not in seconds: an hour)
+        until = max(until, now + (int(wait[1]) if wait else 3600) + 1)
+    if left and int(left[1]) == 0 and reset:
+        until = max(until, int(reset[1]) + 1)
+    return min(until, now + 86400)
+
+
+def keep(path, line):
+    """One line for the next landings, whole or not at all. This landing ends the same when the disk does not take it."""
+    if not path:
+        return
+    try:
+        with open(path + ".tmp", "w", encoding="ascii") as text:
+            text.write(line)
+        os.replace(text.name, path)
+    except OSError as error:
+        print(f"{os.path.basename(path)} is not written ({type(error).__name__})", file=sys.stderr)
 
 
 def ask(path, seconds, method="GET", body=None, own=False):
@@ -270,6 +297,8 @@ def series(api, directory, main, control, rows, answers):
             answers[status] = answers.get(status, 0) + 1
             if status in (401, 429) or (status == 403 and "not accessible by integration" not in words) or (
                     status != 200 and re.search(rb"(?im)^retry-after:", top)):
+                # (both REST routes send with this token: neither goes on before GitHub's time)
+                keep(os.environ.get("OMA_API_LAND_UNTIL"), f"{waits(top, True)}\n")
                 if status not in range(200, 500):
                     say("DEFER", request)
                 return "stop"
