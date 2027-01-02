@@ -1,21 +1,17 @@
 import OMAStatements.S_mo_152588
-import Mathlib
 
-open OMA.S_mo_152588 in
+open OMA.S_mo_152588
+
 theorem OMA.solution : type_of% @OMA.S_mo_152588.main := by
-  have h1 : X0_11.c₄ = 496 := by
-    simp only [X0_11, WeierstrassCurve.c₄, WeierstrassCurve.b₂, WeierstrassCurve.b₄]
-    norm_num
-  have h2 : X0_11.Δ = -161051 := by
-    simp only [X0_11, WeierstrassCurve.Δ, WeierstrassCurve.b₂, WeierstrassCurve.b₄,
+  have hc4 : X0_11.c₄ = 496 := by
+    norm_num [X0_11, WeierstrassCurve.c₄, WeierstrassCurve.b₂, WeierstrassCurve.b₄]
+  have hD : X0_11.Δ = -161051 := by
+    norm_num [X0_11, WeierstrassCurve.Δ, WeierstrassCurve.b₂, WeierstrassCurve.b₄,
       WeierstrassCurve.b₆, WeierstrassCurve.b₈]
-    norm_num
-  have h3 : X0_11.c₄ ^ 3 / X0_11.Δ = -122023936 / 161051 := by
-    rw [h1, h2]
-    norm_num
-  refine ⟨h1, h2, h3, ?_⟩
-  rintro ⟨n, hn⟩
-  rw [h3] at hn
-  have hd : ((-122023936 / 161051 : ℚ)).den = 161051 := by decide +kernel
-  rw [hn, Rat.den_intCast] at hd
-  omega
+  refine ⟨hc4, hD, ?_, ?_⟩
+  · rw [hc4, hD]; norm_num
+  · rw [hc4, hD]
+    rintro ⟨n, hn⟩
+    have h1 : (161051 : ℚ) * (n : ℚ) = -122023936 := by linarith
+    have h2 : (161051 : ℤ) * n = -122023936 := by exact_mod_cast h1
+    omega
