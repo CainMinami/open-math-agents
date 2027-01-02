@@ -2,197 +2,126 @@ import OMAStatements.S_oeis_a295321_c2
 import Mathlib
 
 /-!
-Proof for A295321: products over the partitions of n into two distinct parts, larger part even, counted on the partitions.
-
-Credit: completing edition by @pankajarm (former edition by @ivillar).
-
-Plan. `sum_parts2` re-indexes a sum over the pairs of `parts2 n` as a sum over the smaller
-part i in 1..n - 1) / 2, with the larger part n - i; the filter on the parity of (n - i) becomes the
-factor in Hurt's sum (`formula`). The count is then the former edition's sequence `P295321.a` (`a_fun`), and the
-former edition's proof (on upstream main, proofs/oeis-a295321.lean, by @ivillar and later provers; kept below word for
-word inside the namespace `P295321`, with access modifiers dropped, its final theorem renamed `pmain`)
-gives the rest for the count.
+The sum over the partitions is reindexed by the smaller part, which gives Hurt's sum F.
+With C n the number of admissible indices, shifting the index by two gives
+F (n+4) = F n + (2 n + 4) * C n + e n (two boundary terms) and C (n+4) = C n + 1, while
+e (n+8) + e n = 2 * e (n+4); the recurrence is then a polynomial identity.
 -/
 
-namespace P295321
-/-- A295321: `a(n) = Sum_{i=1..floor((n-1)/2)} i * (n - i) * ((n-i+1) mod 2)`. -/
-def a (n : ℕ) : ℕ := ∑ i ∈ Finset.Icc 1 ((n - 1) / 2), i * (n - i) * ((n - i + 1) % 2)
-theorem A295321_evenCase (n N : ℕ) (hn : n = 2 * N) : ∀ k : ℕ, k ≤ n →
-    3 * (∑ i ∈ Finset.Icc 1 k, i * (n - i) * ((n - i + 1) % 2))
-      + 2 * (k / 2) * (k / 2 + 1) * (2 * (k / 2) + 1) = 6 * N * (k / 2) * (k / 2 + 1) := by
-  intro k
-  induction k with
-  | zero => intro _; simp
-  | succ k ih =>
-    intro hk
-    have ih := ih (by omega)
-    rw [Finset.sum_Icc_succ_top (by omega)]
-    rcases Nat.even_or_odd' k with ⟨J, rfl | rfl⟩
-    · have h1 : (2 * J) / 2 = J := by omega
-      have h2 : (2 * J + 1) / 2 = J := by omega
-      have h3 : (n - (2 * J + 1) + 1) % 2 = 0 := by omega
-      rw [h1] at ih
-      rw [h2, h3]
-      simp only [mul_zero, add_zero]
-      exact ih
-    · obtain ⟨d, hd⟩ : ∃ d, N = J + 1 + d := ⟨N - J - 1, by omega⟩
-      subst hd
-      have h1 : (2 * J + 1) / 2 = J := by omega
-      have h2 : (2 * J + 1 + 1) / 2 = J + 1 := by omega
-      have h3 : (n - (2 * J + 1 + 1) + 1) % 2 = 1 := by omega
-      have h4 : n - (2 * J + 1 + 1) = 2 * d := by omega
-      rw [h1] at ih
-      rw [h2, h3, h4]
-      linarith
-
-theorem A295321_oddCase (n N : ℕ) (hn : n = 2 * N + 1) : ∀ k : ℕ, k ≤ n →
-    3 * (∑ i ∈ Finset.Icc 1 k, i * (n - i) * ((n - i + 1) % 2))
-      + 4 * ((k + 1) / 2) ^ 3
-      = 6 * N * ((k + 1) / 2) ^ 2 + 3 * ((k + 1) / 2) ^ 2 + (k + 1) / 2 := by
-  intro k
-  induction k with
-  | zero => intro _; simp
-  | succ k ih =>
-    intro hk
-    have ih := ih (by omega)
-    rw [Finset.sum_Icc_succ_top (by omega)]
-    rcases Nat.even_or_odd' k with ⟨J, rfl | rfl⟩
-    · obtain ⟨d, hd⟩ : ∃ d, N = J + d := ⟨N - J, by omega⟩
-      subst hd
-      have h1 : (2 * J + 1) / 2 = J := by omega
-      have h2 : (2 * J + 1 + 1) / 2 = J + 1 := by omega
-      have h3 : (n - (2 * J + 1) + 1) % 2 = 1 := by omega
-      have h4 : n - (2 * J + 1) = 2 * d := by omega
-      rw [h1] at ih
-      rw [h2, h3, h4]
-      linarith
-    · have h1 : (2 * J + 1 + 1) / 2 = J + 1 := by omega
-      have h2 : (2 * J + 1 + 1 + 1) / 2 = J + 1 := by omega
-      have h3 : (n - (2 * J + 1 + 1) + 1) % 2 = 0 := by omega
-      rw [h1] at ih
-      rw [h2, h3]
-      simp only [mul_zero, add_zero]
-      exact ih
-
-theorem A295321_c0 (n J : ℕ) (h : n = 4 * (J + 1)) :
-    3 * (a n : ℤ) + 2 * (J : ℤ) * (J + 1) * (2 * J + 1)
-      = 6 * (2 * ((J : ℤ) + 1)) * J * (J + 1) := by
-  have formula := A295321_evenCase n (2 * (J + 1)) (by omega) (2 * J + 1) (by omega)
-  rw [show (2 * J + 1) / 2 = J by omega] at formula
-  unfold a
-  rw [show (n - 1) / 2 = 2 * J + 1 by omega]
-  exact_mod_cast formula
-
-theorem A295321_c2 (n m : ℕ) (h : n = 4 * m + 2) :
-    3 * (a n : ℤ) + 2 * (m : ℤ) * (m + 1) * (2 * m + 1)
-      = 6 * (2 * (m : ℤ) + 1) * m * (m + 1) := by
-  have formula := A295321_evenCase n (2 * m + 1) (by omega) (2 * m) (by omega)
-  rw [show (2 * m) / 2 = m by omega] at formula
-  unfold a
-  rw [show (n - 1) / 2 = 2 * m by omega]
-  exact_mod_cast formula
-
-theorem A295321_c1 (n m : ℕ) (h : n = 4 * m + 1) :
-    3 * (a n : ℤ) + 4 * (m : ℤ) ^ 3
-      = 6 * (2 * (m : ℤ)) * m ^ 2 + 3 * (m : ℤ) ^ 2 + m := by
-  have formula := A295321_oddCase n (2 * m) (by omega) (2 * m) (by omega)
-  rw [show (2 * m + 1) / 2 = m by omega] at formula
-  unfold a
-  rw [show (n - 1) / 2 = 2 * m by omega]
-  exact_mod_cast formula
-
-theorem A295321_c3 (n m : ℕ) (h : n = 4 * m + 3) :
-    3 * (a n : ℤ) + 4 * ((m : ℤ) + 1) ^ 3
-      = 6 * (2 * (m : ℤ) + 1) * (m + 1) ^ 2 + 3 * ((m : ℤ) + 1) ^ 2 + (m + 1) := by
-  have formula := A295321_oddCase n (2 * m + 1) (by omega) (2 * m + 1) (by omega)
-  rw [show (2 * m + 1 + 1) / 2 = m + 1 by omega] at formula
-  unfold a
-  rw [show (n - 1) / 2 = 2 * m + 1 by omega]
-  exact_mod_cast formula
-
-theorem thirdDifference (n : ℕ) (hn : 13 ≤ n) :
-    (a n : ℤ) - 3 * a (n - 4) + 3 * a (n - 8) - a (n - 12) = 16 := by
-  obtain ⟨q, r, hr, h⟩ : ∃ q r, r < 4 ∧ n = 4 * q + r + 13 :=
-    ⟨(n - 13) / 4, (n - 13) % 4, by omega, by omega⟩
-  interval_cases r
-  · have h0 := A295321_c1 (n - 12) q (by omega)
-    have h1 := A295321_c1 (n - 8) (q + 1) (by omega)
-    have h2 := A295321_c1 (n - 4) (q + 2) (by omega)
-    have h3 := A295321_c1 n (q + 3) (by omega)
-    push_cast at h1 h2 h3
-    linarith
-  · have h0 := A295321_c2 (n - 12) q (by omega)
-    have h1 := A295321_c2 (n - 8) (q + 1) (by omega)
-    have h2 := A295321_c2 (n - 4) (q + 2) (by omega)
-    have h3 := A295321_c2 n (q + 3) (by omega)
-    push_cast at h1 h2 h3
-    linarith
-  · have h0 := A295321_c3 (n - 12) q (by omega)
-    have h1 := A295321_c3 (n - 8) (q + 1) (by omega)
-    have h2 := A295321_c3 (n - 4) (q + 2) (by omega)
-    have h3 := A295321_c3 n (q + 3) (by omega)
-    push_cast at h1 h2 h3
-    linarith
-  · have h0 := A295321_c0 (n - 12) q (by omega)
-    have h1 := A295321_c0 (n - 8) (q + 1) (by omega)
-    have h2 := A295321_c0 (n - 4) (q + 2) (by omega)
-    have h3 := A295321_c0 n (q + 3) (by omega)
-    push_cast at h1 h2 h3
-    linarith
-
-theorem pmain : ∀ n : ℕ, 13 < n →
-    (a n : ℤ) = a (n - 1) + 3 * a (n - 4) - 3 * a (n - 5) - 3 * a (n - 8) + 3 * a (n - 9) +
-      a (n - 12) - a (n - 13) := by
-  intro n hn
-  have previous := thirdDifference (n - 1) (by omega)
-  rw [show n - 1 - 4 = n - 5 by omega, show n - 1 - 8 = n - 9 by omega,
-    show n - 1 - 12 = n - 13 by omega] at previous
-  linarith [thirdDifference n (by omega)]
-
-end P295321
-
-namespace Q295321
-open Finset OMA.S_oeis_a295321_c2
-
-lemma sum_parts2 {M : Type*} [AddCommMonoid M] (m : ℕ) (g : ℕ × ℕ → M) :
-    ∑ t ∈ parts2 m, g t = ∑ i ∈ Icc 1 ((m - 1) / 2), g (i, m - i) := by
-  refine Finset.sum_bij' (fun t _ => t.1) (fun i _ => (i, m - i)) ?_ ?_ ?_ ?_ ?_
-  · rintro ⟨x, y⟩ h
-    simp only [parts2, mem_filter, mem_product, mem_Icc] at h
-    simp only [mem_Icc]
-    omega
-  · intro i h
-    simp only [mem_Icc] at h
-    simp only [parts2, mem_filter, mem_product, mem_Icc]
-    omega
-  · rintro ⟨x, y⟩ h
-    simp only [parts2, mem_filter, mem_product, mem_Icc] at h
-    simp only [Prod.mk.injEq, true_and]
-    omega
-  · intro i _
-    rfl
-  · rintro ⟨x, y⟩ h
-    simp only [parts2, mem_filter, mem_product, mem_Icc] at h
-    have : y = m - x := by omega
-    subst this
-    rfl
-
-lemma formula (n : ℕ) : a n = ∑ i ∈ Finset.Icc 1 ((n - 1) / 2), i * (n - i) * ((n - i + 1) % 2) := by
-  unfold a
-  rw [Finset.sum_filter, sum_parts2]
-  refine Finset.sum_congr rfl fun i hi => ?_
-  simp only [Finset.mem_Icc] at hi
-  rcases Nat.mod_two_eq_zero_or_one (n - i) with h | h
-  · have h' : ((n - i) + 1) % 2 = 1 := by omega
-    simp [h, h']
-  · have h' : ((n - i) + 1) % 2 = 0 := by omega
-    simp [h, h']
-
-lemma a_fun : a = P295321.a := funext fun n => (formula n).trans rfl
-
-end Q295321
-
+open OMA.S_oeis_a295321_c2 Finset in
 theorem OMA.solution : type_of% @OMA.S_oeis_a295321_c2.main := by
-  refine ⟨Q295321.formula, ?_⟩
-  rw [Q295321.a_fun]
-  exact P295321.pmain
+  have shift : ∀ (f : ℕ → ℕ) (M : ℕ),
+      ∑ i ∈ Icc 1 (M + 1 + 1), f i = f 1 + f 2 + ∑ i ∈ Icc 1 M, f (i + 1 + 1) := by
+    intro f M
+    induction M with
+    | zero =>
+      rw [show Icc 1 (0 + 1 + 1) = ({1, 2} : Finset ℕ) by decide,
+        show Icc 1 0 = (∅ : Finset ℕ) by decide,
+        Finset.sum_pair (by omega), Finset.sum_empty, add_zero]
+    | succ M ih =>
+      rw [Finset.sum_Icc_succ_top (by omega) f, ih,
+        Finset.sum_Icc_succ_top (by omega) (fun i => f (i + 1 + 1))]
+      ring
+  have part1 : ∀ n : ℕ, a n = ∑ i ∈ Icc 1 ((n - 1) / 2), i * (n - i) * ((n - i + 1) % 2) := by
+    intro n
+    have hR : ∑ i ∈ Icc 1 ((n - 1) / 2), i * (n - i) * ((n - i + 1) % 2)
+        = ∑ i ∈ (Icc 1 ((n - 1) / 2)).filter (fun i => (n - i) % 2 = 0), i * (n - i) := by
+      rw [Finset.sum_filter]
+      apply Finset.sum_congr rfl
+      intro i _
+      rcases Nat.mod_two_eq_zero_or_one (n - i) with h | h
+      · rw [if_pos h, show (n - i + 1) % 2 = 1 by omega, mul_one]
+      · rw [if_neg (by omega), show (n - i + 1) % 2 = 0 by omega, mul_zero]
+    rw [hR]
+    unfold a parts2
+    apply Finset.sum_nbij' (fun t => t.1) (fun i => (i, n - i))
+    · intro t ht
+      simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at ht ⊢
+      omega
+    · intro i hi
+      simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at hi ⊢
+      omega
+    · intro t ht
+      simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at ht
+      exact Prod.ext rfl (show n - t.1 = t.2 by omega)
+    · intro i _
+      rfl
+    · intro t ht
+      simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at ht
+      show t.1 * t.2 = t.1 * (n - t.1)
+      rw [show n - t.1 = t.2 by omega]
+  refine ⟨part1, ?_⟩
+  obtain ⟨F, hF⟩ : ∃ F : ℕ → ℕ,
+      ∀ n, F n = ∑ i ∈ Icc 1 ((n - 1) / 2), i * (n - i) * ((n - i + 1) % 2) := ⟨_, fun _ => rfl⟩
+  obtain ⟨C, hC⟩ : ∃ C : ℕ → ℕ, ∀ n, C n = ∑ i ∈ Icc 1 ((n - 1) / 2), (n - i + 1) % 2 :=
+    ⟨_, fun _ => rfl⟩
+  obtain ⟨e, he⟩ : ∃ e : ℕ → ℕ,
+      ∀ n, e n = 1 * (n + 3) * ((n + 3 + 1) % 2) + 2 * (n + 2) * ((n + 2 + 1) % 2) :=
+    ⟨_, fun _ => rfl⟩
+  have haF : ∀ n, a n = F n := by
+    intro n
+    rw [hF]
+    exact part1 n
+  have stepC : ∀ n m, 1 ≤ n → m = n + 4 → C m = C n + 1 := by
+    intro n m hn hm
+    subst hm
+    rw [hC, hC, show (n + 4 - 1) / 2 = (n - 1) / 2 + 1 + 1 by omega, shift]
+    have key : ∀ i ∈ Icc 1 ((n - 1) / 2),
+        (n + 4 - (i + 1 + 1) + 1) % 2 = (n - i + 1) % 2 := by
+      intro i hi
+      rw [Finset.mem_Icc] at hi
+      omega
+    rw [Finset.sum_congr rfl key]
+    omega
+  have stepF : ∀ n m, 1 ≤ n → m = n + 4 → F m = F n + (2 * n + 4) * C n + e n := by
+    intro n m hn hm
+    subst hm
+    rw [hF, hF, hC, he, show (n + 4 - 1) / 2 = (n - 1) / 2 + 1 + 1 by omega, shift]
+    have key : ∀ i ∈ Icc 1 ((n - 1) / 2),
+        (i + 1 + 1) * (n + 4 - (i + 1 + 1)) * ((n + 4 - (i + 1 + 1) + 1) % 2)
+          = i * (n - i) * ((n - i + 1) % 2) + (2 * n + 4) * ((n - i + 1) % 2) := by
+      intro i hi
+      rw [Finset.mem_Icc] at hi
+      obtain ⟨d, hd⟩ : ∃ d, n = i + d := ⟨n - i, by omega⟩
+      rw [show n + 4 - (i + 1 + 1) = d + 2 by omega, show n - i = d by omega,
+        show (d + 2 + 1) % 2 = (d + 1) % 2 by omega, hd]
+      ring
+    rw [Finset.sum_congr rfl key, Finset.sum_add_distrib, ← Finset.mul_sum,
+      show n + 4 - 1 = n + 3 by omega, show n + 4 - 2 = n + 2 by omega]
+    ring
+  have estep : ∀ n m p, m = n + 4 → p = n + 8 → e p + e n = 2 * e m := by
+    intro n m p hm hp
+    subst hm hp
+    rw [he, he, he, show (n + 8 + 3 + 1) % 2 = (n + 3 + 1) % 2 by omega,
+      show (n + 4 + 3 + 1) % 2 = (n + 3 + 1) % 2 by omega,
+      show (n + 8 + 2 + 1) % 2 = (n + 2 + 1) % 2 by omega,
+      show (n + 4 + 2 + 1) % 2 = (n + 2 + 1) % 2 by omega]
+    ring
+  intro n hn
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 14 := ⟨n - 14, by omega⟩
+  rw [show k + 14 - 1 = k + 13 by omega, show k + 14 - 4 = k + 10 by omega,
+    show k + 14 - 5 = k + 9 by omega, show k + 14 - 8 = k + 6 by omega,
+    show k + 14 - 9 = k + 5 by omega, show k + 14 - 12 = k + 2 by omega,
+    show k + 14 - 13 = k + 1 by omega]
+  simp only [haF]
+  have hA1 := stepF (k + 1) (k + 5) (by omega) (by omega)
+  have hA2 := stepF (k + 5) (k + 9) (by omega) (by omega)
+  have hA3 := stepF (k + 9) (k + 13) (by omega) (by omega)
+  have hB1 := stepF (k + 2) (k + 6) (by omega) (by omega)
+  have hB2 := stepF (k + 6) (k + 10) (by omega) (by omega)
+  have hB3 := stepF (k + 10) (k + 14) (by omega) (by omega)
+  have cA1 := stepC (k + 1) (k + 5) (by omega) (by omega)
+  have cA2 := stepC (k + 5) (k + 9) (by omega) (by omega)
+  have cB1 := stepC (k + 2) (k + 6) (by omega) (by omega)
+  have cB2 := stepC (k + 6) (k + 10) (by omega) (by omega)
+  have eA : (e (k + 9) : ℤ) + e (k + 1) = 2 * e (k + 5) := by
+    exact_mod_cast estep (k + 1) (k + 5) (k + 9) (by omega) (by omega)
+  have eB : (e (k + 10) : ℤ) + e (k + 2) = 2 * e (k + 6) := by
+    exact_mod_cast estep (k + 2) (k + 6) (k + 10) (by omega) (by omega)
+  rw [cA2, cA1] at hA3
+  rw [cA1] at hA2
+  rw [cB2, cB1] at hB3
+  rw [cB1] at hB2
+  rw [hB3, hB2, hB1, hA3, hA2, hA1]
+  push_cast
+  linear_combination eB - eA

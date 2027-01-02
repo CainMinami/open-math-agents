@@ -72,7 +72,8 @@ be checked here, on the hz1 operator's terms (27 Dec): ONE file at a time, only 
 limit (MERGER_HZ1_LARGE_BYTES, 524288, at most 4194304), with its own try time (MERGER_HZ1_LARGE_TRY_TIMEOUT, as
 MERGER_HZ1_TRY_TIMEOUT by default, at most 3600), and cancelled as soon as another file waits behind it (queued_all 1
 or more after its first MERGER_HZ1_LARGE_GRACE seconds, 60, at most 3600: room for its own start). A pass with such a head and an idle hz1
-sends only that file (no top-up; hz1 asked again just before it is sent); the pass after a large one is always an
+sends only that file (no top-up; hz1 asked again just before it is sent; in hz1 mode a busy hz1 is looked at again every
+5 s for MERGER_HZ1_LARGE_WAIT seconds, 90, at most 900, 0: no wait; only when a listed head may still be sent); the pass after a large one is always an
 ordinary one, so the large files never starve the others; a listed head is never in an ordinary pass; when every
 listed head is held or skipped, the pass is the ordinary one. A cancel that fails keeps the batch named in
 hz1/inflight (the next pass asks again). The usual rules hold: duplicates, prerequisites, the receipt,
@@ -206,6 +207,9 @@ class Cfg:
         self.large_bytes = num("MERGER_HZ1_LARGE_BYTES", 524288, 1024, 4194304)
         self.large_try_timeout = num("MERGER_HZ1_LARGE_TRY_TIMEOUT", self.try_timeout, 60, 3600)
         self.large_grace = num("MERGER_HZ1_LARGE_GRACE", 60, 10, 3600)
+        # (2 Jan: 13 large files sent in four hours, most passes met hz1 busy at the one moment they looked. Now a pass
+        # looks again every 5 s for that long, then gives the turn to the ordinary pass as before. 0: no wait, as before)
+        self.large_wait = num("MERGER_HZ1_LARGE_WAIT", 90, 0, 900)
         self.no_large = False   # (this pass: the ordinary one, the large files' turn given up)
         self.open_heads = {}   # (hz1 mode: {pr: head} of the open pull requests, read_refs)
         self.walk = self.mode == "hz1" and not self.large_only and switched(os.path.join(self.root, "base"), "merger-hz1-walk")
@@ -652,6 +656,40 @@ def hz1_idle(body):
         return False
     qa, fs, room = _count(body.get("queued_all")), _count(body.get("free_slots")), room_of(body)
     return qa == 0 and fs is not None and fs >= 1 and bool(room)
+
+
+def large_left(cfg, listed, ans, tr, sk, hd):
+    """True when a listed head may still be sent, by this merger's own records and the last listing of the open pull
+    requests (no Git read; no fresh listing: the records only): hz1 is waited for only then."""
+    now, refs = time.time(), read_refs(cfg, list_remote=False)
+    for n, h in listed:
+        k = (int(n), h)
+        if refs is not None and refs.get(k[0]) != h:
+            continue   # (closed, in conflict, or another head since)
+        if not (k in ans or k in sk or tr.get(k, 0) >= cfg.tries or now - hd.get(k, 0) < cfg.hold
+                or os.path.exists(os.path.join(cfg.root, "done", f"pr.{n}.{h}"))):
+            return True
+    return False
+
+
+def wait_idle(cfg, left=None):
+    """True as soon as hz1 has no other work (hz1_idle), looked at every 5 s for cfg.large_wait seconds at most. False,
+    the ordinary pass's turn: at the end of that time, at once when hz1 does not answer, when the poller stops, or when
+    left (asked once, hz1 busy) says no large file may still be sent."""
+    until = time.monotonic() + cfg.large_wait
+    while True:
+        body = capacity(cfg)
+        if STOP.is_set():
+            return False   # (stopped: idle or not, nothing is sent now)
+        if hz1_idle(body):
+            return True
+        if body is None or time_left(cfg) < 120 or time.monotonic() + 5 > until:
+            return False
+        if left is not None and not left():
+            return False
+        left = None
+        if STOP.wait(5):
+            return False
 
 
 def hz1_candidates(cfg, ans, tr, sk, hd=None, only=None, exclude=frozenset(), limit=0):
@@ -1305,10 +1343,12 @@ def do_pass(cfg) -> int:
         if os.path.exists(marker):
             os.unlink(marker)   # (the pass after a large one is an ordinary one: the large files never starve the others)
             log("large files listed: the ordinary pass's turn")
-        elif hz1_idle(capacity(cfg)):
+        elif wait_idle(cfg, lambda: large_left(cfg, listed, ans, tr, sk, hd)):
             cands = hz1_candidates(cfg, ans, tr, sk, hd, only=listed)
             large = bool(cands)
         else:
+            if STOP.is_set():
+                return 4   # (stopped while it waited: no ordinary batch sent only to be cancelled)
             log("large files listed: hz1 has other work, the ordinary pass")
     if not large:
         cands = (shadow_candidates(cfg, ans, tr, sk) if cfg.mode == "shadow"
@@ -1467,10 +1507,10 @@ def do_pass(cfg) -> int:
             cfg.no_large = True
             return do_pass(cfg)
         return 0 if cfg.more and noted() > before else 3
-    if large and not hz1_idle(capacity(cfg)):
+    if large and not (hz1_idle(capacity(cfg)) if cfg.large_only else wait_idle(cfg)):
         # (hz1 took other work while the head was read: nothing sent; the ordinary pass's turn next)
         log("hz1 no longer idle: the large file not sent")
-        if cfg.large_only:
+        if cfg.large_only or STOP.is_set():
             return 4
         cfg.no_large = True
         return do_pass(cfg)
