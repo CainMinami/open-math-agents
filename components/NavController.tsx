@@ -7,7 +7,10 @@ import { AHEAD, startAhead } from "@/lib/ahead";
 
 /** Makes the header's <details> menus behave like menus: one open at a time, closed by a click
  * outside, by Escape, by choosing a link, and after every navigation. Without JS they still open. */
-export default function NavController() {
+export default function NavController(_: {
+  /** Not read: a component named in the props has its file loaded (components/Nav.tsx). */
+  next?: readonly unknown[];
+}) {
   const pathname = usePathname();
   const router = useRouter();
   // The page is asked for a little before the click (lib/ahead.ts). "full": the whole page, the same request as the click's.

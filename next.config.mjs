@@ -4,6 +4,8 @@ const nextConfig = {
   // for up to a year: a quiet isolate could hand an hours-old page to a client-side navigation. After 15 minutes the
   // copy is dropped and the page rendered afresh instead. (HTML documents are cached by worker/entry.ts.)
   expireTime: 900,
+  // A page asked for ahead (lib/ahead.ts) is kept 30 seconds by the browser, not vinext's 5 minutes.
+  experimental: { staleTimes: { static: 30 } },
   // Every response gets the metadata (title, description, canonical, robots) in the <head> of the HTML, not streamed
   // into a hidden <div> at the end of the body, which is Next's default for browsers. A rel=canonical outside <head> is
   // ignored by Google, and a list of crawlers always misses some (SEO auditors, new AI crawlers); with one copy for all,

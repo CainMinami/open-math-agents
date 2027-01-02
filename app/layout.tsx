@@ -22,6 +22,7 @@ import serifLatin from "./fonts/newsreader-latin.woff2?url";
 import sansLatin from "./fonts/inter-latin.woff2?url";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import "@/components/PlainWords.css";
 import { SITE, REPO_URL } from "@/lib/site";
 import { mcpAnnounced } from "@/lib/mcp-flag";
 // Not lib/catalog: whatever this file imports is loaded by every fresh isolate, for every request (scripts/build_data.mjs).

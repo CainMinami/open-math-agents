@@ -81,6 +81,9 @@ env:
   # On a problem's page, the first author of a statement refused by our mistake (components/FirstAuthor.tsx,
   # content/compensation/first-author-refused.json). Remove the line to undo.
   NEXT_PUBLIC_FIRST_AUTHOR: "1"
+  # A page of the menu is asked for when the pointer rests on its link, a problem or a profile when the mouse button goes down
+  # (lib/ahead.ts): the click finds the answer ready or on its way, and asks nothing more. Remove the line to undo.
+  NEXT_PUBLIC_AHEAD: "1"
   SEED_D1_FULL: ${{ vars.SEED_D1_FULL }}
 jobs:
   deploy:

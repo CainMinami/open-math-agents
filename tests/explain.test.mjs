@@ -16,7 +16,7 @@ import { entryOf, firstSentences, lead, proofWords, reductionWords, stillOpenOut
 const root = new URL("../", import.meta.url);
 const STUBS = {
   "@/components/Link": "import { createElement } from 'react'; export default (p) => createElement('a', p);",
-  "server-only": "", "./PlainWords.module.css": "export default new Proxy({}, { get: (_, k) => String(k) });",
+  "server-only": "",
 };
 registerHooks({
   resolve(s, c, next) {

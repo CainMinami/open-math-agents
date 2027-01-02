@@ -1,5 +1,9 @@
 import Link from "@/components/Link";
+import CopyPrompt from "@/components/CopyPrompt";
+import FollowButton from "@/components/FollowButton";
 import NavController from "@/components/NavController";
+import ReductionList from "@/components/ReductionList";
+import ReportError from "@/components/ReportError";
 import ThemeToggle from "@/components/ThemeToggle";
 import { CHEMISTRY_SHOWN } from "@/lib/chemistry-meta";
 import { NEUROLOGY } from "@/lib/neurology-core";
@@ -53,6 +57,11 @@ const sciences = () => (
   </div>
 );
 
+// The browser components of a problem's page (5 KB). Named here, every page loads them with its own (static files: not the Worker). Before, the
+// first click on a problem waited for them after the page's data had arrived: 0.3 to 0.4 s on a phone (2 Jan 2027). tests/page-weight.test.mjs
+// says when the problem's page has one that is not here.
+const NEXT = [CopyPrompt, FollowButton, ReductionList, ReportError];
+
 export default function Nav() {
   // "Log in" only once a provider is configured (lib/auth.ts, docs/auth-setup.md); without it the header is as before.
   // The header is part of pages shared by everyone (page cache), so both links are in it for all, and the browser shows one
@@ -70,7 +79,7 @@ export default function Nav() {
   return (
     <nav className="nav">
       {login && <script dangerouslySetInnerHTML={{ __html: out ? HINT_SCRIPT_BACK : HINT_SCRIPT }} />}
-      <NavController />
+      <NavController next={NEXT} />
       {menu(N("Problems"), <>{sciences()}{links(PROBLEMS)}</>)}
       <Link href="/prizes" className="desk-link prizes-link" {...tx("Prizes")} />
       {menu(N("Results"), links(RESULTS))}

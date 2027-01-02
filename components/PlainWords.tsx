@@ -4,7 +4,9 @@ import { firstSentences, lead, stillOpenOut, type ProofWords, type ReductionWord
 import { renderComment, renderStatement } from "@/lib/render";
 import type { Outcome } from "@/lib/outcome";
 import { fit, own, tr, trs, tx } from "@/lib/i18n";
-import css from "./PlainWords.module.css";
+
+// Classes of components/PlainWords.css, which every page has (app/layout.tsx).
+const css = { plain: "pw-plain", words: "pw-words", notes: "pw-notes", from: "pw-from", end: "pw-end", small: "pw-small", more: "pw-more", steps: "pw-steps" };
 
 /**
  * "In plain words", at the top of the page of a solved problem or step (NEXT_PUBLIC_EXPLAIN=1), folded until it is asked for: what was proved, what it changes, how

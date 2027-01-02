@@ -131,3 +131,24 @@ test("the pages send rows, not finished markup", () => {
   assert.doesNotMatch(read("app/status/page.tsx"), /<li/);
   for (const f of ["app/physics/page.tsx", "lib/biology-rows.ts"]) assert.match(read(f), /haystack: searchText\(/);
 });
+test("a click on a problem waits for no script and no stylesheet of its own", () => {
+  // The browser components that the problem's page imports are the ones the header names (components/Nav.tsx NEXT): every page has loaded them.
+  const own = [...read("app/p/[id]/page.tsx").matchAll(/^import (\w+)[^;\n]* from "@\/components\/(\w+)";$/gm)]
+    .filter(([, , file]) => /^"use client";/.test(read(`components/${file}.tsx`))).map(([, name]) => name);
+  assert.ok(own.length >= 4, own.join());
+  const nav = read("components/Nav.tsx"), named = /const NEXT = \[([^\]]+)\]/.exec(nav)[1].split(", ");
+  assert.deepEqual(named.toSorted(), own.toSorted());
+  assert.match(nav, /<NavController next=\{NEXT\} \/>/);
+  for (const n of named) assert.ok(nav.includes(`import ${n} from "@/components/${n}";`), n);
+  // They stay small: with the rest of the header they are one file of every page.
+  const size = named.reduce((n, f) => n + Buffer.byteLength(read(`components/${f}.tsx`)), 0);
+  assert.ok(size < 20_000, `${size} bytes of source`);
+  // "In plain words": its classes are in the styles of every page, after the general ones.
+  assert.match(read("app/layout.tsx"), /import "\.\/globals\.css";\nimport "@\/components\/PlainWords\.css";/);
+  const words = read("components/PlainWords.tsx"), css = read("components/PlainWords.css").replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(words, /import[^;]*\.css"/);
+  const classes = Object.fromEntries([.../const css = \{([^}]+)\}/.exec(words)[1].matchAll(/(\w+): "([\w-]+)"/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual([...new Set([...words.matchAll(/css\.(\w+)/g)].map((m) => m[1]))].filter((k) => k !== "css").toSorted(), Object.keys(classes).toSorted());
+  assert.deepEqual([...new Set([...css.matchAll(/\.(pw-\w+)/g)].map((m) => m[1]))].toSorted(), Object.values(classes).toSorted());
+  assert.doesNotMatch(css, /:global/);
+});
