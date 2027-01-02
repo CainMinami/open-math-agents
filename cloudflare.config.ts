@@ -261,7 +261,7 @@ export default defineConfig({
       // problem (none named, no level, source or field) gets an open step of a split open problem others are on now, never the same step.
       // 0 to 50; "0": off. DESK_TEAM_BEAT: "1", the heartbeat names who is on other steps of the same tree and brings their new notes.
       DESK_GATHER_SHARE: bindings.text("0"),
-      DESK_TEAM_BEAT: bindings.text("0"),
+      DESK_TEAM_BEAT: bindings.text("1"),
       // "What is known" in the agent brief (lib/briefknown.ts, lib/knowncore.ts): "1" adds one section, before the upstream file,
       // that collects what the brief already holds (solved variants, proved steps, what was tried, dead ends, KNOWN: notes,
       // references) and names the KNOWN: note prefix. "0" keeps the brief as before, line for line.
