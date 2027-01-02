@@ -1,37 +1,27 @@
 import OMAStatements.S_mo_484782
-import Mathlib
 
-open OMA.S_mo_484782 in
+open OMA.S_mo_484782
+
 theorem OMA.solution : type_of% @OMA.S_mo_484782.main := by
   intro n g
-  have hne : ∀ i : Fin n, i.castSucc ≠ Fin.last n := fun i => Fin.castSucc_ne_last i
   refine ⟨?_, ?_, ?_⟩
   · intro i j h
-    have h1 : Equiv.swap i.castSucc (Fin.last n) = Equiv.swap j.castSucc (Fin.last n) :=
-      mul_right_cancel h
-    have h2 := congrArg (fun e : Equiv.Perm (Fin (n + 1)) => e (Fin.last n)) h1
-    simp only [Equiv.swap_apply_right] at h2
-    exact Fin.castSucc_injective n h2
+    have hs := mul_right_cancel (show
+      Equiv.swap i.castSucc (Fin.last n) * g =
+        Equiv.swap j.castSucc (Fin.last n) * g from h)
+    apply Fin.castSucc_injective n
+    simpa only [Equiv.swap_apply_right] using
+      congrArg (fun p : Perm n => p (Fin.last n)) hs
   · intro i
-    refine ⟨?_, ?_⟩
+    constructor
     · intro h
-      have h1 : Equiv.swap i.castSucc (Fin.last n) = 1 := by
-        have : Equiv.swap i.castSucc (Fin.last n) * g = 1 * g := by
-          rw [one_mul]; exact h
-        exact mul_right_cancel this
-      have h2 := congrArg (fun e : Equiv.Perm (Fin (n + 1)) => e (Fin.last n)) h1
-      simp only [Equiv.swap_apply_right, Equiv.Perm.one_apply] at h2
-      exact hne i h2
-    · simp only [neighbor]
-      rw [← mul_assoc, Equiv.swap_mul_self, one_mul]
-  · simp only [lap, parity, neighbor]
-    have : ∀ i : Fin n, ((Equiv.Perm.sign g : ℤˣ) : ℤ) -
-        ((Equiv.Perm.sign (Equiv.swap i.castSucc (Fin.last n) * g) : ℤˣ) : ℤ) =
-        2 * ((Equiv.Perm.sign g : ℤˣ) : ℤ) := by
-      intro i
-      rw [Equiv.Perm.sign_mul, Equiv.Perm.sign_swap (hne i)]
-      push_cast
-      ring
-    rw [Finset.sum_congr rfl (fun i _ => this i)]
-    simp
+      have hs := mul_right_cancel (show
+        Equiv.swap i.castSucc (Fin.last n) * g = 1 * g from
+          h.trans (one_mul g).symm)
+      apply Fin.castSucc_ne_last i
+      simpa using congrArg (fun p : Perm n => p (Fin.last n)) hs
+    · exact Equiv.swap_mul_self_mul _ _ _
+  · have hp (i : Fin n) : parity n (neighbor n i g) = -parity n g := by
+      simp [parity, neighbor, Equiv.Perm.sign_swap (Fin.castSucc_ne_last i)]
+    simp [lap, hp, nsmul_eq_mul]
     ring
