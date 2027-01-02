@@ -16,6 +16,10 @@
 # Switch: .github/merger-rest-push, one line "on <expiry> [merges a minute]" (a 10-digit Unix time; 1 to 8, 1 if not
 # given), read from the merger's own checkout before every merge. Absent, past or anything else: off, as today.
 # At GitHub's first limit or unexpected refusal it stops until that line is changed (rest-merge-stopped holds the line).
+# What a new job forgets: every note named here (rest-merge-stopped, api-land-stopped, api-trees-stopped, api-land-until, the
+# short pauses) and the hour's count (content-calls) are files of this job's workspace, not in its checkpoint (tools/merger_loop.sh
+# state_save). A restart in place keeps them. A new job can use a route again that was stopped, before GitHub's time too, and
+# counts its hour from nothing; like every job it asks for a Git push first.
 # 29 Dec: the whole group in one update of main (tools/api_land.py), tried before the merges one by one. The commits built and
 # checked here for the push are made again on GitHub through its REST Git calls, each with the same id, then main is moved to
 # the last one, never by force: the commits that a push would have landed, replacements too, so everything after it is as after
@@ -24,6 +28,11 @@
 # Only in the 15 minutes after a refused or unanswered push, on a main read again and unmoved. In any doubt nothing has
 # moved main, and the merges one by one or the next push follow. An update without an answer: main is read, as after a push.
 # Switch: .github/merger-api-land, one line "on <expiry>" (a 10-digit Unix time). Absent, past or anything else: off.
+# Its trees, several in one call (36 requests: 43 calls instead of 73): .github/merger-api-trees, one line "on <expiry> <2 to 12>".
+# Absent, past or anything else: off. A plain no of GitHub's to that form ends it alone, until the line is changed
+# (api-trees-stopped); a limit, no access or no clear answer ends the landing (tools/api_land.py has the list).
+# The time that GitHub gives to either route to wait is kept (api-land-until): neither sends anything before it. A file
+# without such a time holds them for an hour from its writing, then it is put aside (api-land-until.bad); the log says both.
 # A limit of GitHub's, an unexpected refusal, two pull requests refused in a row or another id than ours stops it until that
 # line is changed (api-land-stopped).
 route_on() {  # what both routes need
@@ -33,6 +42,19 @@ route_on() {  # what both routes need
     # (.github/merger-api-merge on: verdict_one.sh merges through the API itself, at its own pace. Never both)
     ! merger_api_merge_gap > /dev/null
 }
+api_wait_over() {
+  local file=${GITHUB_WORKSPACE:-}/api-land-until at="" now; now=$(date +%s)
+  [[ -e $file ]] || return 0
+  { read -r at < "$file"; } 2>/dev/null || :
+  # (GitHub's time is a day away at most: tools/rest_merge.py waits)
+  if [[ $at =~ ^[1-9][0-9]{9}$ ]] && (( at <= now + 90000 )); then (( now >= at )); return; fi
+  if [[ -n $(find "$file" -mmin +60 2>/dev/null) ]]; then   # (one reader moves it, and says so)
+    if mv "$file" "$file.bad" 2>/dev/null; then rm -f "$file.said"; rest_merge_log "api-land-until holds no time: ignored after an hour"; fi
+    [[ ! -e $file ]]; return
+  fi
+  ! ( set -o noclobber; : > "$file.said" ) 2>/dev/null || rest_merge_log "api-land-until holds no time: no REST merge for up to an hour"
+  return 1
+}
 api_land_on() {
   local root=${GITHUB_WORKSPACE:-} stopped=""
   local -a ctl=()
@@ -41,7 +63,7 @@ api_land_on() {
   if [[ -e $root/api-land-stopped ]]; then
     { read -r stopped < "$root/api-land-stopped"; } 2>/dev/null && [[ $stopped != "${ctl[0]}" ]] || return 1
   fi
-  [[ -z $(find "$root/api-land-wait" -mmin -5 2>/dev/null) ]] || return 1
+  [[ -z $(find "$root/api-land-wait" -mmin -5 2>/dev/null) ]] && api_wait_over || return 1
   API_LAND_LINE=${ctl[0]}
 }
 # 2 Jan: one group push left without an answer at 01:44Z kept every group on this route for 15 minutes, with the hour's calls
@@ -97,12 +119,16 @@ api_land_group() {
   api_land_first && (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] &&
     left=$(api_land_time) || return 1
   said=$(export OMA_CONTENT_CALLS="$GITHUB_WORKSPACE/content-calls" OMA_API_OBJECT_WAIT="$GITHUB_WORKSPACE/rest-wait"
+         export OMA_API_TREES_NOTE="$GITHUB_WORKSPACE/api-trees-stopped" OMA_API_LAND_UNTIL="$GITHUB_WORKSPACE/api-land-until"
          OMA_ORDINARY_GROUP_TURN=1 writer_transport python3 -I base/tools/api_land.py "$MYREPO" "$MAIN" "$TIP" "$left" \
            "$GITHUB_WORKSPACE/base/.github/merger-api-land") && rc=0 || { rc=$?; (( rc != 75 )) || return 1; }   # (75: not our turn)
   IFS=$'\t' read -r word commit <<< "$said" || :
   if [[ $word == landed && $rc == 0 ]]; then transfer_note+=" api-land"; push_clean=1
   elif [[ -z $word || $word == lost || $word == landed ]]; then   # (or cut short: main says it)
     word=lost
+    if [[ $commit == access || $commit == limit ]]; then   # (GitHub's last word on the update: nothing more with this token)
+      printf '%s\n' "$API_LAND_LINE" > "$GITHUB_WORKSPACE/api-land-stopped"; : > "$GITHUB_WORKSPACE/rest-merge-wait"
+    fi
     # (the merges one by one take over for five minutes; without them this route is all there is)
     ! rest_merge_on || : > "$GITHUB_WORKSPACE/api-land-wait"
     if shared_push_landed; then transfer_note=" shared-refs-confirmed"; word=lost-landed rc=0
@@ -115,7 +141,9 @@ api_land_group() {
       moved) rc=2 ;;
       limit) [[ $commit == hour ]] || { printf '%s\n' "$API_LAND_LINE" > "$GITHUB_WORKSPACE/api-land-stopped"; : > "$GITHUB_WORKSPACE/rest-merge-wait"; }
              : > "$GITHUB_WORKSPACE/api-land-wait" ;;
-      stop) printf '%s\n' "$API_LAND_LINE" > "$GITHUB_WORKSPACE/api-land-stopped" ;;
+      stop) printf '%s\n' "$API_LAND_LINE" > "$GITHUB_WORKSPACE/api-land-stopped"
+            # (the token was refused: the merges one by one, with the same one, do not follow at once)
+            [[ $commit != access ]] || : > "$GITHUB_WORKSPACE/rest-merge-wait" ;;
       refused)   # its request alone goes back, for half an hour, and the others are built again for this route, once
         rc=5
         while IFS=$'\t' read -r R S X; do
@@ -158,7 +186,7 @@ rest_merge_configured() {
   REST_MERGE_LINE=${ctl[0]} REST_MERGE_RATE=$rate
 }
 rest_merge_on() {
-  rest_merge_configured && [[ -z $(find "$GITHUB_WORKSPACE/rest-merge-wait" -mmin -5 2>/dev/null) ]]
+  rest_merge_configured && [[ -z $(find "$GITHUB_WORKSPACE/rest-merge-wait" -mmin -5 2>/dev/null) ]] && api_wait_over
 }
 rest_merge_first() {  # a push was refused in the last 15 minutes: REST before the next one
   rest_merge_on && git_push_refused_recently
@@ -229,7 +257,8 @@ rest_merge_group() {
       END) word=$R ;;
     esac
   done < <(OMA_REST_MERGE_CLOCK="$GITHUB_WORKSPACE/rest-merge-last" OMA_REST_MERGE_REFUSED="$GITHUB_WORKSPACE/rest-merge-refused" \
-             OMA_API_OBJECT_WAIT="$GITHUB_WORKSPACE/rest-wait" OMA_CONTENT_CALLS="$GITHUB_WORKSPACE/content-calls" timeout -k 5 "$(( left + 60 ))" \
+             OMA_API_OBJECT_WAIT="$GITHUB_WORKSPACE/rest-wait" OMA_CONTENT_CALLS="$GITHUB_WORKSPACE/content-calls" \
+             OMA_API_LAND_UNTIL="$GITHUB_WORKSPACE/api-land-until" timeout -k 5 "$(( left + 60 ))" \
              python3 -I base/tools/rest_merge.py "$MYREPO" "$MAIN" "$left" "$GITHUB_WORKSPACE/base/.github/merger-rest-push" < gm_rest_rows)
   fi
   case ${word:-none} in
