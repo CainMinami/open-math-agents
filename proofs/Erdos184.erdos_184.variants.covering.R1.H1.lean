@@ -8,467 +8,164 @@ import Mathlib
 # Contraction step for Pyber's covering theorem
 
 Let `v w` be adjacent vertices of `G` with at most one common neighbour, and let `G'` be `G` with
-the edge `vw` contracted into `v` (the vertex `w` stays, isolated). A cover of `G'` by cycles and
-edges lifts to a cover of `G` with one more piece:
-
-* a cycle of `G'` avoiding `v` is a cycle of `G`;
-* a cycle of `G'` through `v`, say `v x ... y v`, lifts to `t y ... x t'` closed up through the
-  edge `vw` when `t ≠ t'`, where `t, t' ∈ {v, w}` are the ends attached to `y` and `x` in `G`
-  (`w` whenever possible);
-* an edge of `G'` lifts to an edge of `G` in the same way;
-* one more piece, the triangle on `v`, `w` and the common neighbour, or the edge `vw`, covers the
-  edge `vw` and the edge from `v` to the common neighbour;
-* `G'` has one more connected component than `G`, which pays for the extra piece.
+the edge `vw` contracted into `v`. Every edge `e` of `G'` lifts to an edge `f e` of `G`: an edge
+`vb` lifts to `tb`, where the end `t` is `w` if `w b` is an edge and `v` otherwise. A cycle of `G'`
+through `v` lifts to a cycle of `G` containing the lifts of its edges, closed up through `vw` if
+needed. One more piece (the triangle on `v`, `w` and the common neighbour, or the edge `vw`) covers
+the rest, and `G'` has one more connected component than `G`, which pays for it.
 -/
 
+section
 open SimpleGraph
 
-namespace Erdos184CoveringStep
-
-variable {V : Type}
-
-lemma not_mem_support_of_isolated {G : SimpleGraph V} {w : V}
-    (hw : ∀ a b, G.Adj a b → a ≠ w) :
-    ∀ {a b : V} (r : G.Walk a b), b ≠ w → w ∉ r.support := by
-  intro a b r
-  induction r with
-  | nil =>
-    intro hb
-    rw [Walk.support_nil, List.mem_singleton]
-    exact fun h => hb h.symm
-  | cons h r ih =>
-    intro hb
-    rw [Walk.support_cons, List.mem_cons, not_or]
-    exact ⟨fun e => hw _ _ h e.symm, ih hb⟩
-
-lemma close_path [DecidableEq V] (G : SimpleGraph V) {a b y x : V}
-    (r : G.Walk y x) (hr : r.IsPath) (hxy : x ≠ y)
-    (ha : a ∉ r.support) (hb : b ∉ r.support)
-    (hay : G.Adj a y) (hxb : G.Adj x b) (hab : a = b ∨ G.Adj b a) :
-    ∃ c : G.Walk a a, c.IsCycle ∧ s(a, y) ∈ c.edges ∧ s(x, b) ∈ c.edges ∧
-      ∀ e ∈ r.edges, e ∈ c.edges := by
-  have hyb : y ≠ b := fun h => hb (h ▸ r.start_mem_support)
+/-- Close a path from `y` to `x` into a cycle through the edges `a y` and `x b`. -/
+lemma close_path {V : Type} {G : SimpleGraph V} {a b y x : V} (r : G.Walk y x) (hr : r.IsPath)
+    (hxy : x ≠ y) (ha : a ∉ r.support) (hb : b ∉ r.support) (hay : G.Adj a y) (hxb : G.Adj x b)
+    (hab : a = b ∨ G.Adj b a) :
+    ∃ c : G.Walk a a, c.IsCycle ∧ ∀ e, e = s(a, y) ∨ e = s(x, b) ∨ e ∈ r.edges → e ∈ c.edges := by
   rcases hab with rfl | hba
-  · refine ⟨Walk.cons hay (r.concat hxb), ?_, ?_, ?_, ?_⟩
-    · rw [Walk.cons_isCycle_iff]
-      refine ⟨hr.concat ha hxb, ?_⟩
-      rw [Walk.edges_concat, List.concat_eq_append, List.mem_append, List.mem_singleton, not_or]
-      refine ⟨fun h => ha (Walk.fst_mem_support_of_mem_edges r h), fun h => ?_⟩
-      rcases Sym2.eq_iff.mp h with ⟨-, h2⟩ | ⟨-, h2⟩
-      · exact hyb h2
-      · exact hxy h2.symm
-    · rw [Walk.edges_cons]
-      exact List.mem_cons.mpr (Or.inl rfl)
-    · rw [Walk.edges_cons, Walk.edges_concat, List.concat_eq_append]
-      exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton.mpr rfl))
-    · intro e he
-      rw [Walk.edges_cons, Walk.edges_concat, List.concat_eq_append]
-      exact List.mem_cons_of_mem _ (List.mem_append_left _ he)
-  · have hab' : a ≠ b := hba.ne.symm
-    refine ⟨Walk.cons hay ((r.concat hxb).concat hba), ?_, ?_, ?_, ?_⟩
-    · rw [Walk.cons_isCycle_iff]
-      refine ⟨(hr.concat hb hxb).concat ?_ hba, ?_⟩
-      · rw [Walk.support_concat, List.mem_append, List.mem_singleton, not_or]
-        exact ⟨ha, hab'⟩
-      · rw [Walk.edges_concat, Walk.edges_concat, List.concat_eq_append, List.concat_eq_append,
-          List.mem_append, List.mem_append, List.mem_singleton, List.mem_singleton, not_or,
-          not_or]
-        refine ⟨⟨fun h => ha (Walk.fst_mem_support_of_mem_edges r h), fun h => ?_⟩, fun h => ?_⟩
-        · rcases Sym2.eq_iff.mp h with ⟨-, h2⟩ | ⟨h1, -⟩
-          · exact hyb h2
-          · exact hab' h1
-        · rcases Sym2.eq_iff.mp h with ⟨h1, -⟩ | ⟨-, h2⟩
-          · exact hab' h1
-          · exact hyb h2
-    · rw [Walk.edges_cons]
-      exact List.mem_cons.mpr (Or.inl rfl)
-    · rw [Walk.edges_cons, Walk.edges_concat, Walk.edges_concat, List.concat_eq_append,
-        List.concat_eq_append]
-      exact List.mem_cons_of_mem _
-        (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton.mpr rfl)))
-    · intro e he
-      rw [Walk.edges_cons, Walk.edges_concat, Walk.edges_concat, List.concat_eq_append,
-        List.concat_eq_append]
-      exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ he))
+  · have : r.length ≠ 0 := fun h => hxy (Walk.eq_of_length_eq_zero h).symm
+    refine ⟨.cons hay (r.concat hxb), Walk.isCycle_iff_isPath_tail_and_le_length.mpr
+      ⟨by simpa using hr.concat ha hxb, by simp; omega⟩, fun e h => ?_⟩
+    simp [Walk.edges_concat]
+    tauto
+  · refine ⟨.cons hay ((r.concat hxb).concat hba), Walk.isCycle_iff_isPath_tail_and_le_length.mpr
+      ⟨by simpa using (hr.concat hb hxb).concat (by simp [ha, hba.ne']) hba, by simp⟩,
+      fun e h => ?_⟩
+    simp [Walk.edges_concat]
+    tauto
 
-section Lift
-
-variable [DecidableEq V] {G G' : SimpleGraph V} {v w : V}
-
-/-- A cycle of the contracted graph lifts to a cycle of `G`. -/
-lemma lift_cycle (hvw : G.Adj v w)
-    (hG' : ∀ a b : V, G'.Adj a b ↔
-      a ≠ b ∧ a ≠ w ∧ b ≠ w ∧ (G.Adj a b ∨ (a = v ∧ G.Adj w b) ∨ (b = v ∧ G.Adj w a)))
-    {u : V} (p : G'.Walk u u) (hp : p.IsCycle) :
-    ∃ (u' : V) (p' : G.Walk u' u'), p'.IsCycle ∧
-      (∀ e ∈ p.edges, v ∉ e → e ∈ p'.edges) ∧
-      (∀ b, s(v, b) ∈ p.edges →
-        (G.Adj w b → s(w, b) ∈ p'.edges) ∧ (¬ G.Adj w b → s(v, b) ∈ p'.edges)) := by
-  have F1 : ∀ a b, G'.Adj a b → a ≠ w := fun a b h => ((hG' a b).mp h).2.1
-  have F2 : ∀ a b, G'.Adj a b → a ≠ v → b ≠ v → G.Adj a b := by
-    intro a b h ha hb
-    rcases ((hG' a b).mp h).2.2.2 with h | ⟨h, -⟩ | ⟨h, -⟩
-    · exact h
-    · exact absurd h ha
-    · exact absurd h hb
-  have F3 : ∀ b, G'.Adj v b → G.Adj v b ∨ G.Adj w b := by
-    intro b h
-    rcases ((hG' v b).mp h).2.2.2 with h' | ⟨-, h'⟩ | ⟨h', -⟩
-    · exact Or.inl h'
-    · exact Or.inr h'
-    · exact absurd h'.symm ((hG' v b).mp h).1
-  have hatt : ∀ b, G'.Adj v b → ∃ t, G.Adj t b ∧ (G.Adj w b → t = w) ∧
-      (¬ G.Adj w b → t = v) ∧ (t = v ∨ t = w) := by
-    intro b h
-    by_cases hwb : G.Adj w b
-    · exact ⟨w, hwb, fun _ => rfl, fun h' => absurd hwb h', Or.inr rfl⟩
-    · exact ⟨v, (F3 b h).resolve_right hwb, fun h' => absurd h' hwb, fun _ => rfl, Or.inl rfl⟩
-  by_cases hv : v ∈ p.support
-  · obtain ⟨c, hc, hce⟩ : ∃ c : G'.Walk v v, c.IsCycle ∧ ∀ e, e ∈ c.edges ↔ e ∈ p.edges :=
-      ⟨p.rotate v hv, (Walk.isCycle_rotate hv).mpr hp, fun e => (p.rotate_edges v hv).mem_iff⟩
-    cases c with
-    | nil => exact absurd rfl hc.ne_nil
-    | cons h q =>
-      rename_i x
-      rw [Walk.cons_isCycle_iff] at hc
-      obtain ⟨hq, hvx⟩ := hc
-      obtain ⟨qr, hqrp, hqre⟩ : ∃ qr : G'.Walk v x, qr.IsPath ∧
-          ∀ e, e ∈ qr.edges ↔ e ∈ q.edges :=
-        ⟨q.reverse, hq.reverse, fun e => by rw [Walk.edges_reverse, List.mem_reverse]⟩
-      cases qr with
-      | nil => exact absurd rfl h.ne
-      | cons h' r =>
-        rename_i y
-        rw [Walk.cons_isPath_iff] at hqrp
-        obtain ⟨hr, hvr⟩ := hqrp
-        have hxy : x ≠ y := by
-          rintro rfl
-          exact hvx ((hqre _).mp (by rw [Walk.edges_cons]; exact List.mem_cons.mpr (Or.inl rfl)))
-        have hpe : ∀ e, e ∈ p.edges → e = s(v, x) ∨ e = s(v, y) ∨ e ∈ r.edges := by
-          intro e he
-          have h1 := (hce e).mpr he
-          rw [Walk.edges_cons, List.mem_cons] at h1
-          rcases h1 with h1 | h1
-          · exact Or.inl h1
-          · have h2 := (hqre e).mpr h1
-            rw [Walk.edges_cons, List.mem_cons] at h2
-            exact Or.inr h2
-        have hxw : x ≠ w := fun e => F1 x v h.symm e
-        have hwr : w ∉ r.support := not_mem_support_of_isolated F1 r hxw
-        have hrG : ∀ e ∈ r.edges, e ∈ G.edgeSet := by
-          intro e he
-          induction e using Sym2.ind with
-          | h a b =>
-            have ha : a ≠ v := fun e => hvr (e ▸ Walk.fst_mem_support_of_mem_edges r he)
-            have hb : b ≠ v := fun e => hvr (e ▸ Walk.snd_mem_support_of_mem_edges r he)
-            exact F2 a b (r.adj_of_mem_edges he) ha hb
-        obtain ⟨ax, hax, hax1, hax2, hax3⟩ := hatt x h
-        obtain ⟨ay, hay, hay1, hay2, hay3⟩ := hatt y h'
-        have hsx : ax ∉ (r.transfer G hrG).support := by
-          rw [Walk.support_transfer]
-          rcases hax3 with rfl | rfl
-          · exact hvr
-          · exact hwr
-        have hsy : ay ∉ (r.transfer G hrG).support := by
-          rw [Walk.support_transfer]
-          rcases hay3 with rfl | rfl
-          · exact hvr
-          · exact hwr
-        have hab : ay = ax ∨ G.Adj ax ay := by
-          rcases hax3 with rfl | rfl <;> rcases hay3 with rfl | rfl
-          · exact Or.inl rfl
-          · exact Or.inr hvw
-          · exact Or.inr hvw.symm
-          · exact Or.inl rfl
-        obtain ⟨c, hc, hc1, hc2, hc3⟩ :=
-          close_path G (r.transfer G hrG) (hr.transfer hrG) hxy hsy hsx hay hax.symm hab
-        refine ⟨ay, c, hc, ?_, ?_⟩
-        · intro e he hve
-          rcases hpe e he with rfl | rfl | h3
-          · exact absurd (Sym2.mem_mk_left v x) hve
-          · exact absurd (Sym2.mem_mk_left v y) hve
-          · exact hc3 e (by rw [Walk.edges_transfer]; exact h3)
-        · intro b hb
-          rcases hpe _ hb with h3 | h3 | h3
-          · have hbx : b = x := by
-              rcases Sym2.eq_iff.mp h3 with ⟨-, h4⟩ | ⟨h4, -⟩
-              · exact h4
-              · exact absurd h4 h.ne
-            subst hbx
-            constructor
-            · intro hwb
-              rw [← hax1 hwb, Sym2.eq_swap]
-              exact hc2
-            · intro hwb
-              rw [← hax2 hwb, Sym2.eq_swap]
-              exact hc2
-          · have hby : b = y := by
-              rcases Sym2.eq_iff.mp h3 with ⟨-, h4⟩ | ⟨h4, -⟩
-              · exact h4
-              · exact absurd h4 h'.ne
-            subst hby
-            constructor
-            · intro hwb
-              rw [← hay1 hwb]
-              exact hc1
-            · intro hwb
-              rw [← hay2 hwb]
-              exact hc1
-          · exact absurd (Walk.fst_mem_support_of_mem_edges r h3) hvr
-  · have hpG : ∀ e ∈ p.edges, e ∈ G.edgeSet := by
-      intro e he
-      induction e using Sym2.ind with
-      | h a b =>
-        have ha : a ≠ v := fun e => hv (e ▸ Walk.fst_mem_support_of_mem_edges p he)
-        have hb : b ≠ v := fun e => hv (e ▸ Walk.snd_mem_support_of_mem_edges p he)
-        exact F2 a b (p.adj_of_mem_edges he) ha hb
-    refine ⟨u, p.transfer G hpG, hp.transfer hpG, ?_, ?_⟩
-    · intro e he _
-      rw [Walk.edges_transfer]
-      exact he
-    · intro b hb
-      exact absurd (Walk.fst_mem_support_of_mem_edges p hb) hv
-
-/-- An edge of the contracted graph lifts to an edge of `G`. -/
-lemma lift_edge
-    (hG' : ∀ a b : V, G'.Adj a b ↔
-      a ≠ b ∧ a ≠ w ∧ b ≠ w ∧ (G.Adj a b ∨ (a = v ∧ G.Adj w b) ∨ (b = v ∧ G.Adj w a)))
-    (e : Sym2 V) (he : e ∈ G'.edgeSet) :
-    ∃ e' ∈ G.edgeSet, (v ∉ e → e = e') ∧
-      (∀ b, e = s(v, b) → (G.Adj w b → e' = s(w, b)) ∧ (¬ G.Adj w b → e' = s(v, b))) := by
-  have key : ∀ b, G'.Adj v b → ∃ e' ∈ G.edgeSet, (v ∉ s(v, b) → s(v, b) = e') ∧
-      (∀ b', s(v, b) = s(v, b') →
-        (G.Adj w b' → e' = s(w, b')) ∧ (¬ G.Adj w b' → e' = s(v, b'))) := by
-    intro b h
-    have hvb : v ≠ b := ((hG' v b).mp h).1
-    have hbb : ∀ b', s(v, b) = s(v, b') → b = b' := by
-      intro b' h3
-      rcases Sym2.eq_iff.mp h3 with ⟨-, h4⟩ | ⟨-, h4⟩
-      · exact h4
-      · exact absurd h4.symm hvb
-    by_cases hwb : G.Adj w b
-    · refine ⟨s(w, b), hwb, fun h' => absurd (Sym2.mem_mk_left v b) h', ?_⟩
-      intro b' h3
-      obtain rfl := hbb b' h3
-      exact ⟨fun _ => rfl, fun h' => absurd hwb h'⟩
-    · have hvb' : G.Adj v b := by
-        rcases ((hG' v b).mp h).2.2.2 with h' | ⟨-, h'⟩ | ⟨h', -⟩
-        · exact h'
-        · exact absurd h' hwb
-        · exact absurd h'.symm hvb
-      refine ⟨s(v, b), hvb', fun _ => rfl, ?_⟩
-      intro b' h3
-      obtain rfl := hbb b' h3
-      exact ⟨fun h' => absurd h' hwb, fun _ => rfl⟩
-  induction e using Sym2.ind with
-  | h a b =>
-    have hab : G'.Adj a b := he
-    by_cases ha : a = v
-    · subst ha
-      exact key b hab
-    · by_cases hb : b = v
-      · subst hb
-        rw [Sym2.eq_swap]
-        exact key a hab.symm
-      · have hG : G.Adj a b := by
-          rcases ((hG' a b).mp hab).2.2.2 with h | ⟨h, -⟩ | ⟨h, -⟩
-          · exact h
-          · exact absurd h ha
-          · exact absurd h hb
-        refine ⟨s(a, b), hG, fun _ => rfl, ?_⟩
-        intro b' h3
-        have hmem : v ∈ s(a, b) := h3 ▸ Sym2.mem_mk_left v b'
-        rcases Sym2.mem_iff.mp hmem with h4 | h4
-        · exact absurd h4.symm ha
-        · exact absurd h4.symm hb
-
-end Lift
-
-lemma card_components_lt {G G' : SimpleGraph V} [Finite V] {v w : V}
-    (hreach : ∀ a b, G'.Adj a b → G.Reachable a b)
-    (hvw : G.Reachable v w) (hnot : ¬ G'.Reachable v w) :
-    Nat.card G.ConnectedComponent < Nat.card G'.ConnectedComponent := by
+theorem OMA.solution : OMA.R_Erdos184_erdos_184_variants_covering_R1.H1 :=
+  by
   classical
-  have hR : ∀ a b, G'.Reachable a b → G.Reachable a b := by
-    rintro a b ⟨p⟩
-    induction p with
-    | nil => exact Reachable.refl _
-    | cons h p ih => exact (hreach _ _ h).trans ih
-  have hfin : Finite G.ConnectedComponent :=
-    Finite.of_surjective G.connectedComponentMk (fun c => Quot.exists_rep c)
-  have hfin' : Finite G'.ConnectedComponent :=
-    Finite.of_surjective G'.connectedComponentMk (fun c => Quot.exists_rep c)
-  have := Fintype.ofFinite G.ConnectedComponent
-  have := Fintype.ofFinite G'.ConnectedComponent
-  rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card]
-  refine Fintype.card_lt_of_surjective_not_injective
-    (ConnectedComponent.lift (fun a => G.connectedComponentMk a)
-      (fun a b p _ => ConnectedComponent.sound (hR a b ⟨p⟩))) ?_ ?_
-  · intro c
-    obtain ⟨a, rfl⟩ := Quot.exists_rep c
-    exact ⟨G'.connectedComponentMk a, rfl⟩
-  · intro hinj
-    have h : G'.connectedComponentMk v = G'.connectedComponentMk w :=
-      hinj (ConnectedComponent.sound hvw)
-    exact hnot (ConnectedComponent.exact h)
-
-theorem contraction_step :
-  ∀ (V : Type) [Fintype V] [DecidableEq V] (G G' : SimpleGraph V) (v w : V),
-    G.Adj v w →
-    (∀ x y : V, G.Adj v x → G.Adj w x → G.Adj v y → G.Adj w y → x = y) →
-    (∀ a b : V, G'.Adj a b ↔
-      a ≠ b ∧ a ≠ w ∧ b ≠ w ∧ (G.Adj a b ∨ (a = v ∧ G.Adj w b) ∨ (b = v ∧ G.Adj w a))) →
-    (∃ S : Finset (Finset (Sym2 V)),
-      (∀ s ∈ S, (∃ e ∈ G'.edgeSet, s = {e}) ∨
-        ∃ (u : V) (p : G'.Walk u u), p.IsCycle ∧ s = p.edges.toFinset) ∧
-      (∀ e ∈ G'.edgeSet, ∃ s ∈ S, e ∈ s) ∧
-      S.card + Nat.card G'.ConnectedComponent ≤ Fintype.card V) →
-    ∃ S : Finset (Finset (Sym2 V)),
-      (∀ s ∈ S, (∃ e ∈ G.edgeSet, s = {e}) ∨
-        ∃ (u : V) (p : G.Walk u u), p.IsCycle ∧ s = p.edges.toFinset) ∧
-      (∀ e ∈ G.edgeSet, ∃ s ∈ S, e ∈ s) ∧
-      S.card + Nat.card G.ConnectedComponent ≤ Fintype.card V := by
-  intro V _ _ G G' v w hvw hcom hG'
-  rintro ⟨S', hS', hcov', hcard'⟩
-  -- every piece of the cover of `G'` lifts to a piece of `G`
-  have hitem : ∀ s ∈ S', ∃ s' : Finset (Sym2 V),
+  intro V _ _ G G' v w hvw hcom hG' ⟨S', hS', hcov', hcard'⟩
+  have hw : ∀ a b, G'.Adj a b → a ≠ w := fun a b h => ((hG' a b).mp h).2.1
+  let t b := if G.Adj w b then w else v
+  have hatt : ∀ b, G'.Adj v b → G.Adj (t b) b := fun b h => by
+    have := (hG' v b).mp h
+    simp only [t]
+    split_ifs <;> grind
+  have hf : ∀ e : Sym2 V, ∃ e', (e ∈ G'.edgeSet → e' ∈ G.edgeSet) ∧ (v ∉ e → e' = e) ∧
+      ∀ b, e = s(v, b) → e' = s(t b, b) := fun e => by
+    by_cases hv : v ∈ e
+    · obtain ⟨c, rfl⟩ := hv
+      exact ⟨s(t c, c), hatt c, fun h => absurd (Sym2.mem_mk_left v c) h,
+        fun d h => by rw [Sym2.congr_right.mp h]⟩
+    refine ⟨e, fun h => ?_, fun _ => rfl, fun c h => absurd (h ▸ Sym2.mem_mk_left v c) hv⟩
+    induction e using Sym2.ind with
+    | h a b =>
+      have := (hG' a b).mp h
+      simp at hv ⊢
+      grind
+  choose f hf1 hf2 hf3 using hf
+  have hg : ∀ s ∈ S', ∃ s' : Finset (Sym2 V),
       ((∃ e ∈ G.edgeSet, s' = {e}) ∨
         ∃ (u : V) (p : G.Walk u u), p.IsCycle ∧ s' = p.edges.toFinset) ∧
-      (∀ e ∈ s, v ∉ e → e ∈ s') ∧
-      (∀ b, s(v, b) ∈ s → (G.Adj w b → s(w, b) ∈ s') ∧ (¬ G.Adj w b → s(v, b) ∈ s')) := by
+      ∀ e ∈ s, f e ∈ s' := by
     intro s hs
     rcases hS' s hs with ⟨e, he, rfl⟩ | ⟨u, p, hp, rfl⟩
-    · obtain ⟨e', he', h1, h2⟩ := lift_edge hG' e he
-      refine ⟨{e'}, Or.inl ⟨e', he', rfl⟩, ?_, ?_⟩
-      · intro e₁ he₁ hv
-        rw [Finset.mem_singleton] at he₁ ⊢
-        subst he₁
-        exact h1 hv
-      · intro b hb
-        rw [Finset.mem_singleton] at hb
-        obtain ⟨h3, h4⟩ := h2 b hb.symm
-        exact ⟨fun hwb => Finset.mem_singleton.mpr (h3 hwb).symm,
-          fun hwb => Finset.mem_singleton.mpr (h4 hwb).symm⟩
-    · obtain ⟨u', p', hp', h1, h2⟩ := lift_cycle hvw hG' p hp
-      refine ⟨p'.edges.toFinset, Or.inr ⟨u', p', hp', rfl⟩, ?_, ?_⟩
-      · intro e he hv
-        exact List.mem_toFinset.mpr (h1 e (List.mem_toFinset.mp he) hv)
-      · intro b hb
-        obtain ⟨h3, h4⟩ := h2 b (List.mem_toFinset.mp hb)
-        exact ⟨fun hwb => List.mem_toFinset.mpr (h3 hwb),
-          fun hwb => List.mem_toFinset.mpr (h4 hwb)⟩
-  choose! g hg using hitem
-  -- one more piece: the triangle on `v`, `w` and their common neighbour, or the edge `vw`
+    · exact ⟨{f e}, .inl ⟨_, hf1 e he, rfl⟩, by simp⟩
+    suffices ∃ (u' : V) (p' : G.Walk u' u'), p'.IsCycle ∧ ∀ e ∈ p.edges, f e ∈ p'.edges by
+      obtain ⟨u', p', hp', h⟩ := this
+      exact ⟨_, .inr ⟨u', p', hp', rfl⟩, by simpa⟩
+    have htr : ∀ {a b} (q : G'.Walk a b), v ∉ q.support → ∀ e ∈ q.edges, e ∈ G.edgeSet :=
+      fun q h e he => hf2 e (fun hv => h (Walk.mem_support_of_mem_edges he hv)) ▸
+        hf1 e (q.edges_subset_edgeSet he)
+    by_cases hv : v ∈ p.support
+    swap
+    · exact ⟨u, _, hp.transfer (htr p hv), fun e he => by
+        rwa [hf2 e fun h => hv (Walk.mem_support_of_mem_edges he h), Walk.edges_transfer]⟩
+    have hc := hp.rotate hv
+    have hce : ∀ e ∈ p.edges, e ∈ (p.rotate v hv).edges := fun e =>
+      (p.rotate_edges v hv).mem_iff.mpr
+    generalize p.rotate v hv = c at hc hce
+    obtain - | @⟨_, x, _, h, q⟩ := c
+    · exact (hc.ne_nil rfl).elim
+    rw [Walk.cons_isCycle_iff] at hc
+    obtain ⟨y, h', r, hq⟩ := Walk.exists_eq_cons_of_ne h.ne q.reverse
+    have hqr := hc.1.reverse
+    rw [hq, Walk.cons_isPath_iff] at hqr
+    have hqe : ∀ e, e ∈ q.edges ↔ e = s(v, y) ∨ e ∈ r.edges := fun e => by
+      rw [← List.mem_reverse, ← Walk.edges_reverse, hq, Walk.edges_cons, List.mem_cons]
+    have hxy : x ≠ y := fun e => hc.2 ((hqe _).mpr (.inl (e ▸ rfl)))
+    have hxw : x ≠ w := hw x v h.symm
+    have hsup : ∀ b, t b ∉ r.support := fun b => by
+      simp only [t]
+      split_ifs
+      · exact fun h => hw _ _ ((r.dropUntil w h).adj_snd (Walk.not_nil_of_ne hxw.symm)) rfl
+      · exact hqr.2
+    obtain ⟨c, hc', hsub⟩ := close_path (a := t y) (b := t x) (r.transfer G (htr r hqr.2))
+      (hqr.1.transfer _) hxy (by simpa using hsup y) (by simpa using hsup x) (hatt y h')
+      (hatt x h).symm (by simp only [t]; split_ifs <;> simp [hvw, hvw.symm])
+    refine ⟨_, c, hc', fun e he => hsub _ ?_⟩
+    rw [Walk.edges_transfer]
+    rcases List.mem_cons.mp (Walk.edges_cons h q ▸ hce e he) with rfl | he'
+    · rw [hf3 _ x rfl, Sym2.eq_swap]
+      exact .inr (.inl rfl)
+    rcases (hqe e).mp he' with rfl | hr
+    · exact .inl (hf3 _ y rfl)
+    · rw [hf2 e fun h => hqr.2 (Walk.mem_support_of_mem_edges hr h)]
+      exact .inr (.inr hr)
+  choose! g hg using hg
   obtain ⟨X, hX, hXvw, hXz⟩ : ∃ X : Finset (Sym2 V),
       ((∃ e ∈ G.edgeSet, X = {e}) ∨
         ∃ (u : V) (p : G.Walk u u), p.IsCycle ∧ X = p.edges.toFinset) ∧
       s(v, w) ∈ X ∧ ∀ z, G.Adj v z → G.Adj w z → s(v, z) ∈ X := by
     by_cases hz : ∃ z, G.Adj v z ∧ G.Adj w z
     · obtain ⟨z, hvz, hwz⟩ := hz
-      have hcyc : (Walk.cons hvw (Walk.cons hwz (Walk.cons hvz.symm Walk.nil))).IsCycle := by
-        rw [Walk.cons_isCycle_iff]
-        constructor
-        · rw [Walk.cons_isPath_iff, Walk.cons_isPath_iff]
-          refine ⟨⟨Walk.IsPath.nil, ?_⟩, ?_⟩
-          · rw [Walk.support_nil, List.mem_singleton]
-            exact hvz.ne.symm
-          · rw [Walk.support_cons, Walk.support_nil, List.mem_cons, List.mem_singleton, not_or]
-            exact ⟨hwz.ne, hvw.ne.symm⟩
-        · rw [Walk.edges_cons, Walk.edges_cons, Walk.edges_nil, List.mem_cons, List.mem_singleton,
-            not_or]
-          constructor
-          · intro h
-            rcases Sym2.eq_iff.mp h with ⟨h1, -⟩ | ⟨h1, -⟩
-            · exact hvw.ne h1
-            · exact hvz.ne h1
-          · intro h
-            rcases Sym2.eq_iff.mp h with ⟨h1, -⟩ | ⟨-, h1⟩
-            · exact hvz.ne h1
-            · exact hwz.ne h1
-      refine ⟨_, Or.inr ⟨v, _, hcyc, rfl⟩, ?_, ?_⟩
-      · rw [List.mem_toFinset, Walk.edges_cons]
-        exact List.mem_cons.mpr (Or.inl rfl)
-      · intro z' hvz' hwz'
-        obtain rfl := hcom z' z hvz' hwz' hvz hwz
-        rw [List.mem_toFinset, Walk.edges_cons, Walk.edges_cons, Walk.edges_cons]
-        exact List.mem_cons_of_mem _
-          (List.mem_cons_of_mem _ (List.mem_cons.mpr (Or.inl Sym2.eq_swap)))
-    · refine ⟨{s(v, w)}, Or.inl ⟨s(v, w), hvw, rfl⟩, Finset.mem_singleton.mpr rfl, ?_⟩
-      intro z hvz hwz
-      exact absurd ⟨z, hvz, hwz⟩ hz
-  have hvw' : v ≠ w := hvw.ne
-  -- coverage of the three kinds of edges of `G`
-  have C1 : ∀ b, G.Adj w b → b ≠ v → ∃ s ∈ insert X (S'.image g), s(w, b) ∈ s := by
-    intro b hwb hbv
-    have hG'b : G'.Adj v b :=
-      (hG' v b).mpr ⟨fun e => hbv e.symm, hvw', hwb.ne.symm, Or.inr (Or.inl ⟨rfl, hwb⟩)⟩
-    obtain ⟨s, hs, hes⟩ := hcov' s(v, b) hG'b
+      have hc : (Walk.cons hvw (.cons hwz (.cons hvz.symm .nil))).IsCycle := by
+        simp [Walk.cons_isCycle_iff, hvw.ne, hvz.ne, hwz.ne, hvw.ne', hvz.ne']
+      refine ⟨_, .inr ⟨v, _, hc, rfl⟩, by simp, fun z' h1 h2 => ?_⟩
+      obtain rfl := hcom z' z h1 h2 hvz hwz
+      simp [Sym2.eq_swap]
+    · exact ⟨_, .inl ⟨s(v, w), hvw, rfl⟩, by simp, fun z h1 h2 => absurd ⟨z, h1, h2⟩ hz⟩
+  have C : ∀ a b, a = v ∨ a = w → G.Adj a b → ¬(b = v ∨ b = w) →
+      ∃ s ∈ insert X (S'.image g), s(a, b) ∈ s := fun a b ha hab hb => by
+    by_cases h : a = v ∧ G.Adj w b
+    · exact ⟨X, Finset.mem_insert_self _ _, h.1 ▸ hXz b (h.1 ▸ hab) h.2⟩
+    have hta : t b = a := by
+      simp only [t]
+      split_ifs <;> grind
+    obtain ⟨s, hs, hes⟩ := hcov' s(v, b) ((hG' v b).mpr ⟨fun e => hb (.inl e.symm), hvw.ne,
+      fun e => hb (.inr e), by rcases ha with rfl | rfl <;> simp [hab]⟩)
     exact ⟨g s, Finset.mem_insert_of_mem (Finset.mem_image_of_mem g hs),
-      ((hg s hs).2.2 b hes).1 hwb⟩
-  have C2 : ∀ b, G.Adj v b → b ≠ w → ∃ s ∈ insert X (S'.image g), s(v, b) ∈ s := by
-    intro b hvb hbw
-    by_cases hwb : G.Adj w b
-    · exact ⟨X, Finset.mem_insert_self _ _, hXz b hvb hwb⟩
-    · have hG'b : G'.Adj v b := (hG' v b).mpr ⟨hvb.ne, hvw', hbw, Or.inl hvb⟩
-      obtain ⟨s, hs, hes⟩ := hcov' s(v, b) hG'b
-      exact ⟨g s, Finset.mem_insert_of_mem (Finset.mem_image_of_mem g hs),
-        ((hg s hs).2.2 b hes).2 hwb⟩
-  have hreach : ∀ a b, G'.Adj a b → G.Reachable a b := by
-    intro a b h
-    rcases ((hG' a b).mp h).2.2.2 with h' | ⟨rfl, h'⟩ | ⟨rfl, h'⟩
-    · exact h'.reachable
-    · exact hvw.reachable.trans h'.reachable
-    · exact h'.symm.reachable.trans hvw.symm.reachable
-  have hnot : ¬ G'.Reachable v w := by
-    rintro ⟨p⟩
-    have q := p.reverse
-    cases q with
-    | nil => exact hvw' rfl
-    | cons h _ => exact ((hG' _ _).mp h).2.1 rfl
-  have hcomp := card_components_lt hreach hvw.reachable hnot
-  refine ⟨insert X (S'.image g), ?_, ?_, ?_⟩
-  · intro s hs
-    rcases Finset.mem_insert.mp hs with rfl | hs
-    · exact hX
-    · obtain ⟨s₀, hs₀, rfl⟩ := Finset.mem_image.mp hs
-      exact (hg s₀ hs₀).1
-  · intro e he
-    induction e using Sym2.ind with
-    | h a b =>
-      have hab : G.Adj a b := he
-      by_cases haw : a = w
-      · subst haw
-        by_cases hbv : b = v
-        · subst hbv
-          exact ⟨X, Finset.mem_insert_self _ _, by rw [Sym2.eq_swap]; exact hXvw⟩
-        · exact C1 b hab hbv
-      · by_cases hbw : b = w
-        · subst hbw
-          by_cases hav : a = v
-          · subst hav
-            exact ⟨X, Finset.mem_insert_self _ _, hXvw⟩
-          · rw [Sym2.eq_swap]
-            exact C1 a hab.symm hav
-        · by_cases hav : a = v
-          · subst hav
-            exact C2 b hab hbw
-          · by_cases hbv : b = v
-            · subst hbv
-              rw [Sym2.eq_swap]
-              exact C2 a hab.symm haw
-            · have hG'ab : G'.Adj a b := (hG' a b).mpr ⟨hab.ne, haw, hbw, Or.inl hab⟩
-              obtain ⟨s, hs, hes⟩ := hcov' s(a, b) hG'ab
-              refine ⟨g s, Finset.mem_insert_of_mem (Finset.mem_image_of_mem g hs),
-                (hg s hs).2.1 _ hes ?_⟩
-              intro hmem
-              rcases Sym2.mem_iff.mp hmem with h4 | h4
-              · exact hav h4.symm
-              · exact hbv h4.symm
-  · have h1 : (insert X (S'.image g)).card ≤ S'.card + 1 :=
-      (Finset.card_insert_le _ _).trans (Nat.succ_le_succ Finset.card_image_le)
+      hta ▸ hf3 _ b rfl ▸ (hg s hs).2 _ hes⟩
+  refine ⟨insert X (S'.image g), Finset.forall_mem_insert .. |>.mpr
+    ⟨hX, Finset.forall_mem_image.mpr fun s hs => (hg s hs).1⟩, ?_, ?_⟩
+  · refine Sym2.ind fun a b (hab : G.Adj a b) => ?_
+    by_cases ha : a = v ∨ a = w
+    · by_cases hb : b = v ∨ b = w
+      · refine ⟨X, Finset.mem_insert_self _ _, ?_⟩
+        have := hab.ne
+        rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp_all [Sym2.eq_swap]
+      · exact C a b ha hab hb
+    by_cases hb : b = v ∨ b = w
+    · rw [Sym2.eq_swap]
+      exact C b a hb hab.symm ha
+    obtain ⟨s, hs, hes⟩ := hcov' s(a, b) ((hG' a b).mpr
+      ⟨hab.ne, fun h => ha (.inr h), fun h => hb (.inr h), .inl hab⟩)
+    refine ⟨g s, Finset.mem_insert_of_mem (Finset.mem_image_of_mem g hs), ?_⟩
+    rw [← hf2 s(a, b) (by rw [Sym2.mem_iff]; grind)]
+    exact (hg s hs).2 _ hes
+  · have hR : ∀ a b, G'.Reachable a b → G.Reachable a b := by
+      rintro a b ⟨p⟩
+      induction p with
+      | nil => rfl
+      | cons h _ ih =>
+        refine .trans ?_ ih
+        rcases ((hG' _ _).mp h).2.2.2 with h | ⟨rfl, h⟩ | ⟨rfl, h⟩
+        · exact h.reachable
+        · exact hvw.reachable.trans h.reachable
+        · exact h.symm.reachable.trans hvw.symm.reachable
+    have : Nat.card G.ConnectedComponent < Nat.card G'.ConnectedComponent := by
+      simp only [Nat.card_eq_fintype_card]
+      refine Fintype.card_lt_of_surjective_not_injective (Quot.map id hR)
+        (Quot.ind fun a => ⟨Quot.mk _ a, rfl⟩) fun hi => ?_
+      obtain ⟨p⟩ := (ConnectedComponent.exact (hi (a₁ := G'.connectedComponentMk v)
+        (a₂ := G'.connectedComponentMk w) (Quot.sound hvw.reachable))).symm
+      exact hw _ _ (p.adj_snd (Walk.not_nil_of_ne hvw.ne')) rfl
+    have := Finset.card_insert_le X (S'.image g)
+    have := Finset.card_image_le (s := S') (f := g)
     omega
 
-end Erdos184CoveringStep
-
-theorem OMA.solution : OMA.R_Erdos184_erdos_184_variants_covering_R1.H1 :=
-  Erdos184CoveringStep.contraction_step
+end
