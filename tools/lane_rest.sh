@@ -5,6 +5,9 @@
 # refused read of missing files held a shard for 20 minutes each time. So each read is made with Git, and at a refusal
 # from GitHub's REST API (tools/api_commits.py), which then goes first for LANE_GIT_PAUSE (300) s. No read waits for a refusal
 # to pass, and what neither gives is unknown, as before: the batch is left for later, never rejected or landed on it.
+# 2 Jan: nor for an answer that does not come. Two loop runs, 25 shards: 54 batch reads held 290 to 300 s by a Git read that
+# gave nothing, then REST in seconds. Git has LANE_GIT_FIRST (75) s where REST can follow, LANE_GIT_SECONDS (300) once REST
+# gave nothing either or cannot be asked, and a read cut for time counts as a refusal: REST first for LANE_GIT_PAUSE s.
 #
 # Off: LANES_REST=0, or the file .github/lanes-rest-off on main (any content): from the lanes' next read of main on, with Git
 # or over REST. Once it is off, only Git reads main, so the file's removal is seen when Git next answers. A job that started
@@ -43,13 +46,19 @@ lane_git_refused() {  # Git was refused less than LANE_GIT_PAUSE s ago
   read -r at 2>/dev/null < "$LANE_NOTES/git-refused" || return 1
   [[ $at =~ ^[0-9]{9,11}$ ]] && (( $(date +%s) - at < 10#$p ))
 }
-lane_git() {  # $1 seconds, then git's arguments: one read; a refusal is noted
+lane_first() {  # the seconds of a Git read that REST can follow: LANE_GIT_FIRST (75), never over LANE_GIT_SECONDS
+  local f=${LANE_GIT_FIRST:-75} s=${LANE_GIT_SECONDS:-300}
+  [[ $f =~ ^[1-9][0-9]{0,3}$ ]] || f=75
+  if [[ $s =~ ^[1-9][0-9]{0,3}$ ]] && (( s < f )); then f=$s; fi
+  echo "$f"
+}
+lane_git() {  # $1 seconds, then git's arguments: one read; a refusal, or no answer in that time (124, 137), is noted
   local s=$1 err rc=0; shift
   err=$(mktemp "$LANE_NOTES/err.XXXXXX") || return 1
-  timeout -k 5 "$s" git -C "$WS" "$@" 2> "$err" || rc=$?
+  git_read timeout -k 5 "$s" git -C "$WS" "$@" 2> "$err" || rc=$?
   if (( rc )); then
     grep -v '^[[:space:]]*$' "$err" | head -n 4 >&2
-    if grep -qE 'error: 429|HTTP 429|rate-limited' "$err"; then date +%s > "$LANE_NOTES/git-refused"; fi
+    if (( rc == 124 || rc == 137 )) || grep -qE 'error: 429|HTTP 429|rate-limited' "$err"; then date +%s > "$LANE_NOTES/git-refused"; fi
   fi
   rm -f -- "$err"; return "$rc"
 }
@@ -67,7 +76,7 @@ lane_api() {  # $1 seconds in all, then the arguments of tools/api_commits.py af
 # its parent the last main that Git gave, and refs/batch/main stays that one. Everything else that reads main here (the open
 # batches' map, a landing, the credit, the site's claims) so finds what Git gave, whole (tools/api_commits.py says why).
 lane_take() {
-  local pr=$1 head=$2 said skipped=0 specs=("+refs/heads/main:refs/batch/main" "+refs/pull/$1/head:refs/batch/head") tips=() here=0
+  local pr=$1 head=$2 said skipped=0 r=0 specs=("+refs/heads/main:refs/batch/main" "+refs/pull/$1/head:refs/batch/head") tips=() here=0
   LANE_START="" LANE_MAIN=""
   _lane_took() {
     LANE_START=$(git -C "$WS" rev-parse -q --verify "refs/batch/main^{commit}") && LANE_MAIN=$LANE_START || return 1
@@ -92,9 +101,13 @@ lane_take() {
       specs=("+refs/heads/main:refs/batch/main") here=1   # (refs/batch/head set to it once main is read, _lane_took)
     fi
   fi
-  if ! lane_rest_on || ! lane_notes; then git -C "$WS" fetch -q --no-tags "${tips[@]}" origin "${specs[@]}" && _lane_took; return; fi
+  if ! lane_rest_on || ! lane_notes; then git_read git -C "$WS" fetch -q --no-tags "${tips[@]}" origin "${specs[@]}" && _lane_took; return; fi
   if lane_git_refused; then skipped=1
-  elif lane_git "${LANE_GIT_SECONDS:-300}" fetch -q --no-tags "${tips[@]}" origin "${specs[@]}"; then _lane_took; return; fi
+  else
+    lane_git "$(lane_first)" fetch -q --no-tags "${tips[@]}" origin "${specs[@]}" || r=$?
+    (( r )) || { _lane_took; return; }
+    if (( r == 124 || r == 137 )); then skipped=1; fi   # (cut early: Git has its whole time below, when REST gives nothing)
+  fi
   if said=$(lane_mains | lane_api "${LANE_API_SECONDS:-120}" take "$pr" "$head") && _lane_made "$said" "$head"; then
     if lane_rest_on; then echo "$(date -u +%H:%M:%S) #$pr: main ${LANE_MAIN:0:12} and the head read over REST" >&2; return 0; fi
     LANE_START="" LANE_MAIN=""; echo "$(date -u +%H:%M:%S) #$pr: main has .github/lanes-rest-off: Git alone" >&2
@@ -124,7 +137,7 @@ lane_mains() {  # the mains here, for a REST read to start from
 
 # lane_blobs < "<blob>\t<commit>\t<path>": those files here, asked for in one read. 1: one of them is not.
 lane_blobs() {
-  local rows ids skipped=0 n
+  local rows ids skipped=0 n r=0 s=${LANE_GIT_SECONDS:-300}
   rows=$(cat)
   _lane_absent() {  # rows: only those whose blob is not here
     [[ -n $rows ]] || return 0
@@ -133,20 +146,25 @@ lane_blobs() {
     ids=$(awk '$2 == "missing" { print $1 }' <<< "$got")
     rows=$(awk -F'\t' 'FILENAME == ARGV[1] { if (NF) m[$1] = 1; next } ($1 in m) && !s[$1]++' <(printf '%s\n' "$ids") <(printf '%s\n' "$rows"))
   }
-  _lane_ask() {
-    lane_git "${LANE_GIT_SECONDS:-300}" -c fetch.negotiationAlgorithm=noop fetch -q --no-tags --no-write-fetch-head \
+  _lane_ask() {  # $1 seconds
+    lane_git "$1" -c fetch.negotiationAlgorithm=noop fetch -q --no-tags --no-write-fetch-head \
       --recurse-submodules=no --filter=blob:none --stdin origin <<< "$ids"
   }
   _lane_absent; [[ -n $rows ]] || return 0
   lane_rest_on && lane_notes || return 1
-  if lane_git_refused; then skipped=1; elif _lane_ask; then _lane_absent; fi
+  (( $(grep -c . <<< "$rows") > ${LANE_BLOBS_MAX:-500} )) || s=$(lane_first)
+  if lane_git_refused; then skipped=1
+  else
+    _lane_ask "$s" || r=$?
+    if (( ! r )); then _lane_absent; elif (( (r == 124 || r == 137) && s < ${LANE_GIT_SECONDS:-300} )); then skipped=1; fi
+  fi
   [[ -n $rows ]] || return 0
   n=$(grep -c . <<< "$rows")
   if (( n <= ${LANE_BLOBS_MAX:-500} )); then
     lane_api "${LANE_API_SECONDS:-120}" blobs <<< "$rows" > /dev/null || true; _lane_absent
     [[ -n $rows ]] || { echo "$(date -u +%H:%M:%S) $n files read over REST" >&2; return 0; }
   fi
-  if (( skipped )) && _lane_ask; then _lane_absent; fi
+  if (( skipped )) && _lane_ask "${LANE_GIT_SECONDS:-300}"; then _lane_absent; fi
   [[ -z $rows ]]
 }
 
@@ -154,7 +172,7 @@ lane_blobs() {
 # here are asked for first, in one read, with main's own version of <paths> (a shorter proof is compared with it).
 # The checkout itself reads nothing; only when that fails does it ask Git.
 lane_checkout() {
-  local to=$1 main=$2 dirs at; shift 2
+  local to=$1 main=$2 dirs at all=1; shift 2
   at=$main; [[ $main != "${LANE_START:-}" ]] || at=${LANE_MAIN:-$main}   # (the commit that GitHub has)
   if lane_rest_on; then
     dirs=$(git -C "$WS" sparse-checkout list 2>/dev/null) || dirs=""
@@ -166,8 +184,14 @@ lane_checkout() {
         BEGIN { k = split(dirs, d, "\n"); for (i = 1; i <= k; i++) if (d[i] != "") { in_[d[i]] = 1; some = 1 } }
         { split($1, m, " "); top = $2; if (!sub(/\/.*/, "", top)) top = ""
           if (m[4] !~ /^0+$/ && (!some || top == "" || (top in in_))) print m[4] "\t" main "\t" $2 }'
-    } | lane_blobs || true
-    GIT_NO_LAZY_FETCH=1 git -C "$WS" checkout -q -f --detach "$to" 2>/dev/null && return 0
+    } | lane_blobs || all=0
+    # (29 Dec: a file still not here, GitHub refusing it, and the checkout that asks for nothing does not fail at once: git
+    # first looks whether the missing file is one it was promised, through every pack of main's history. 35 to 46 minutes
+    # each time, with no word, six times in ten shard logs of 28 Dec. So then the checkout below at once, with its time limit.
+    # LANE_CHECKOUT_DIRECT=0: as before)
+    if (( all )) || [[ ${LANE_CHECKOUT_DIRECT:-1} == 0 ]]; then
+      GIT_NO_LAZY_FETCH=1 git -C "$WS" checkout -q -f --detach "$to" 2>/dev/null && return 0
+    fi
     timeout -k 5 "${LANE_GIT_SECONDS:-300}" git -C "$WS" checkout -q -f --detach "$to"; return
   fi
   git -C "$WS" checkout -q -f --detach "$to"
@@ -180,7 +204,7 @@ lane_tree() {
   local at rows dirs left
   at=$(git -C "$WS" rev-parse -q --verify "$1^{commit}") || return 1
   mapfile -t dirs < <(git -C "$WS" sparse-checkout list 2>/dev/null)
-  if ! BATCH_MAIN_REF=$1 lane_rest_on || ! lane_notes || (( ${#dirs[@]} == 0 )) || [[ ! -r $ROOT/.github/read_tree.sh ]]; then git -C "$WS" checkout -q "$1"; return; fi
+  if ! BATCH_MAIN_REF=$1 lane_rest_on || ! lane_notes || (( ${#dirs[@]} == 0 )) || [[ ! -r $ROOT/.github/read_tree.sh ]]; then git_read git -C "$WS" checkout -q "$1"; return; fi
   # (the files at the top as well: a sparse checkout writes them too)
   rows=$( { GIT_NO_LAZY_FETCH=1 git -C "$WS" -c core.quotePath=false ls-tree "$at"
             GIT_NO_LAZY_FETCH=1 git -C "$WS" -c core.quotePath=false ls-tree -r "$at" -- "${dirs[@]/%//}"; } |

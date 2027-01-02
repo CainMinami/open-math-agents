@@ -152,67 +152,23 @@ private lemma PPoly_func_eq (N : ℕ) (hN : 1 ≤ N) :
       (PPoly N).comp (Polynomial.C Polynomial.X * Polynomial.X) =
     Polynomial.C ((X : ℤ[X]) ^ (N - 1)) *
       (1 + Polynomial.C ((X : ℤ[X]) ^ (N + 1)) * Polynomial.X) * PPoly N := by
-  set q : Polynomial (Polynomial ℤ) := Polynomial.C Polynomial.X
-  set z : Polynomial (Polynomial ℤ) := Polynomial.X
-  have hcomp_prod :
-      (PPoly N).comp (q * z) =
-      (∏ k ∈ range N, (1 + q ^ (k + 2) * z)) *
-      (∏ k ∈ range N, (q * z + q ^ k)) := by
-    unfold PPoly
-    rw [prod_mul_distrib, mul_comp, comp_finset_prod, comp_finset_prod]
-    refine congrArg₂ (· * ·) (prod_congr rfl ?_) (prod_congr rfl ?_)
-    · intro k _
-      simp only [add_comp, one_comp, mul_comp, Polynomial.C_comp,
-        Polynomial.X_comp]
-      simp only [q, z, map_pow]
-      ring
-    · intro k _
-      simp only [add_comp, Polynomial.C_comp, Polynomial.X_comp]
-      simp only [q, z, map_pow]
-  have hP_split :
-      PPoly N =
-      (∏ k ∈ range N, (1 + q ^ (k + 1) * z)) *
-      (∏ k ∈ range N, (z + q ^ k)) := by
-    unfold PPoly
-    rw [prod_mul_distrib]
-    exact congrArg₂ (· * ·)
-      (prod_congr rfl (fun k _ => by simp only [q, z, map_pow]))
-      (prod_congr rfl (fun k _ => by simp only [q, z, map_pow]))
   obtain ⟨M, rfl⟩ := Nat.exists_eq_add_of_le hN
-  rw [show 1 + M = M + 1 by omega] at hcomp_prod hP_split ⊢
-  simp only [Nat.add_sub_cancel]
-  have hA : (1 + q * z) * (∏ k ∈ range (M + 1), (1 + q ^ (k + 2) * z)) =
-      (1 + q ^ (M + 2) * z) * (∏ k ∈ range (M + 1), (1 + q ^ (k + 1) * z)) := by
-    rw [prod_range_succ, prod_range_succ']
-    simp only [zero_add, pow_one]
-    ring
-  have hB : ∏ k ∈ range (M + 1), (q * z + q ^ k) =
-      (1 + q * z) * q ^ M * (∏ k ∈ range M, (z + q ^ k)) := by
-    rw [prod_range_succ']
-    have hfactor : ∏ k ∈ range M, (q * z + q ^ (k + 1)) =
-        q ^ M * ∏ k ∈ range M, (z + q ^ k) := by
-      have : ∀ k, q * z + q ^ (k + 1) = q * (z + q ^ k) := fun k => by ring
-      simp_rw [this, prod_mul_distrib, prod_const, card_range]
-    rw [hfactor]
-    simp only [pow_zero]
-    ring
-  have hC : (z + q ^ M) * (∏ k ∈ range M, (z + q ^ k)) =
-      ∏ k ∈ range (M + 1), (z + q ^ k) := by
-    rw [prod_range_succ]; ring
-  have hqM : Polynomial.C ((X : ℤ[X]) ^ M) = q ^ M := map_pow _ _ _
-  have hqM2 : Polynomial.C ((X : ℤ[X]) ^ (M + 2)) = q ^ (M + 2) := map_pow _ _ _
-  rw [hqM, hqM2]
-  change (z + q ^ M) * (PPoly (M + 1)).comp (q * z) = q ^ M * (1 + q ^ (M + 2) * z) * PPoly (M + 1)
-  rw [hcomp_prod, hP_split, hB]
-  calc (z + q ^ M) * ((∏ k ∈ range (M + 1), (1 + q ^ (k + 2) * z)) *
-        ((1 + q * z) * q ^ M * ∏ k ∈ range M, (z + q ^ k)))
-      = q ^ M * ((1 + q * z) * ∏ k ∈ range (M + 1), (1 + q ^ (k + 2) * z)) *
-        ((z + q ^ M) * ∏ k ∈ range M, (z + q ^ k)) := by ring
-    _ = q ^ M * ((1 + q ^ (M + 2) * z) * ∏ k ∈ range (M + 1), (1 + q ^ (k + 1) * z)) *
-        ∏ k ∈ range (M + 1), (z + q ^ k) := by rw [hA, hC]
-    _ = q ^ M * (1 + q ^ (M + 2) * z) *
-        ((∏ k ∈ range (M + 1), (1 + q ^ (k + 1) * z)) *
-        ∏ k ∈ range (M + 1), (z + q ^ k)) := by ring
+  clear hN
+  rw [show 1 + M = M + 1 by omega]
+  induction M with
+  | zero =>
+    rw [PPoly, comp_finset_prod]
+    simp [add_comp, mul_comp, map_pow, pow_add] ; ring
+  | succ M ih =>
+    rw [PPoly, prod_range_succ]
+    simp only [PPoly] at ih
+    rw [mul_comp]
+    simp only [add_comp, one_comp, mul_comp, Polynomial.C_comp,
+      Polynomial.X_comp]
+    simp only [map_mul, map_pow, Nat.add_sub_cancel, pow_add, pow_one] at ih ⊢
+    linear_combination (Polynomial.C Polynomial.X *
+      (1 + (Polynomial.C Polynomial.X) ^ M * (Polynomial.C Polynomial.X) ^ 3 * Polynomial.X) *
+      (Polynomial.X + (Polynomial.C Polynomial.X) ^ M * Polynomial.C Polynomial.X)) * ih
 
 private lemma PPoly_coeff_rec (N j : ℕ) (hN : 1 ≤ N) (hj : 1 ≤ j) (hj2 : j ≤ 2 * N) :
     (X : ℤ[X]) ^ (N - 1) * (1 - Polynomial.X ^ j) * (PPoly N).coeff j =

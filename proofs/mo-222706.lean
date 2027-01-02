@@ -1,78 +1,81 @@
 import OMAStatements.S_mo_222706
+
 open OMA.S_mo_222706
-universe u
-namespace OMAAux_S_mo_222706
 
-theorem main_aux : ∀ (R : Type u) [Ring R],
-    (AllFiniteCyclic R ↔
-      ∃ (p : R →ₗ[R] R × R) (s : R × R →ₗ[R] R), p.comp s = LinearMap.id) ∧
-    (AllFiniteCyclic R ↔ AllFiniteCyclic Rᵐᵒᵖ)  := by
-  intro R _
-  have key : ∀ (R : Type u) [Ring R], AllFiniteCyclic R ↔
-      ∃ a b c d : R, c * a = 1 ∧ c * b = 0 ∧ d * a = 0 ∧ d * b = 1 := by
-    intro R _
-    constructor
-    · intro h
-      obtain ⟨m, hm⟩ := h (R × R)
-      have h1 : ∀ x : R × R, ∃ r : R, r • m = x := fun x =>
-        Submodule.mem_span_singleton.mp (hm ▸ Submodule.mem_top)
-      obtain ⟨c, hc⟩ := h1 (1, 0)
-      obtain ⟨d, hd⟩ := h1 (0, 1)
-      exact ⟨m.1, m.2, c, d, congrArg Prod.fst hc, congrArg Prod.snd hc, congrArg Prod.fst hd,
-        congrArg Prod.snd hd⟩
-    · rintro ⟨a, b, c, d, h1, h2, h3, h4⟩ M _ _ _
-      have two : ∀ x y : M, ∃ z : M, x ∈ Submodule.span R {z} ∧ y ∈ Submodule.span R {z} := by
-        intro x y
-        refine ⟨a • x + b • y, Submodule.mem_span_singleton.mpr ⟨c, ?_⟩,
-          Submodule.mem_span_singleton.mpr ⟨d, ?_⟩⟩
-        · rw [smul_add, smul_smul, smul_smul, h1, h2, one_smul, zero_smul, add_zero]
-        · rw [smul_add, smul_smul, smul_smul, h3, h4, one_smul, zero_smul, zero_add]
-      have many : ∀ s : Finset M, ∃ z : M, ∀ x ∈ s, x ∈ Submodule.span R {z} := by
-        classical
-        intro s
-        induction s using Finset.induction with
-        | empty => exact ⟨0, by simp⟩
-        | insert x s _ ih =>
-          obtain ⟨z, hz⟩ := ih
-          obtain ⟨w, hx, hzw⟩ := two x z
-          refine ⟨w, fun y hy => ?_⟩
-          rcases Finset.mem_insert.mp hy with rfl | hy
-          · exact hx
-          · exact (Submodule.span_singleton_le_iff_mem _ _).mpr hzw (hz y hy)
-      obtain ⟨s, hs⟩ := Module.Finite.fg_top (R := R) (M := M)
-      obtain ⟨z, hz⟩ := many s
-      refine ⟨z, top_le_iff.mp ?_⟩
-      rw [← hs, Submodule.span_le]
-      exact hz
-  have hsplit : AllFiniteCyclic R ↔
-      ∃ (p : R →ₗ[R] R × R) (s : R × R →ₗ[R] R), p.comp s = LinearMap.id := by
-    rw [key R]
-    constructor
-    · rintro ⟨a, b, c, d, h1, h2, h3, h4⟩
-      refine ⟨(LinearMap.toSpanSingleton R R a).prod (LinearMap.toSpanSingleton R R b),
-        (LinearMap.toSpanSingleton R R c).coprod (LinearMap.toSpanSingleton R R d), ?_⟩
-      refine LinearMap.ext (fun x => Prod.ext ?_ ?_)
-      · show (x.1 * c + x.2 * d) * a = x.1
-        rw [add_mul, mul_assoc, mul_assoc, h1, h3, mul_one, mul_zero, add_zero]
-      · show (x.1 * c + x.2 * d) * b = x.2
-        rw [add_mul, mul_assoc, mul_assoc, h2, h4, mul_zero, mul_one, zero_add]
-    · rintro ⟨p, s, h⟩
-      have h1 : ∀ r : R, p r = r • p 1 := fun r => by rw [← map_smul, smul_eq_mul, mul_one]
-      have e1 : p (s (1, 0)) = (1, 0) := LinearMap.congr_fun h (1, 0)
-      have e2 : p (s (0, 1)) = (0, 1) := LinearMap.congr_fun h (0, 1)
-      rw [h1] at e1 e2
-      exact ⟨(p 1).1, (p 1).2, s (1,0), s (0,1), congrArg Prod.fst e1, congrArg Prod.snd e1,
-        congrArg Prod.fst e2, congrArg Prod.snd e2⟩
-  refine ⟨hsplit, ?_⟩
-  rw [key R, key Rᵐᵒᵖ]
+private def PairCyclic (R : Type*) [Ring R] : Prop :=
+  ∃ a b : R, ∀ x y : R, ∃ r : R, r * a = x ∧ r * b = y
+
+private lemma pair_criterion (R : Type*) [Ring R] :
+    AllFiniteCyclic R ↔ PairCyclic R := by
   constructor
-  · rintro ⟨a, b, c, d, h1, h2, h3, h4⟩
-    exact ⟨MulOpposite.op c, MulOpposite.op d, MulOpposite.op a, MulOpposite.op b,
-      congrArg MulOpposite.op h1, congrArg MulOpposite.op h3, congrArg MulOpposite.op h2,
-      congrArg MulOpposite.op h4⟩
-  · rintro ⟨a, b, c, d, h1, h2, h3, h4⟩
-    exact ⟨c.unop, d.unop, a.unop, b.unop, congrArg MulOpposite.unop h1, congrArg MulOpposite.unop h3,
-      congrArg MulOpposite.unop h2, congrArg MulOpposite.unop h4⟩
-end OMAAux_S_mo_222706
+  · intro h
+    obtain ⟨⟨a, b⟩, hab⟩ := h (R × R)
+    refine ⟨a, b, fun x y => ?_⟩
+    obtain ⟨r, hr⟩ := (Submodule.span_singleton_eq_top_iff R (a, b)).mp hab (x, y)
+    exact ⟨r, congrArg Prod.fst hr, congrArg Prod.snd hr⟩
+  · rintro ⟨a, b, hab⟩ M _ _ _
+    have freeCyclic (n : ℕ) : ∃ w : Fin n → R, ∀ x : Fin n → R, ∃ r : R, r • w = x := by
+      induction n with
+      | zero =>
+        exact ⟨0, fun _ => ⟨0, Subsingleton.elim _ _⟩⟩
+      | succ n ih =>
+        obtain ⟨w, hw⟩ := ih
+        refine ⟨Fin.cons a (b • w), fun x => ?_⟩
+        obtain ⟨y, hy⟩ := hw (fun i => x i.succ)
+        obtain ⟨r, ha, hb⟩ := hab (x 0) y
+        refine ⟨r, funext fun i => Fin.cases ?_ (fun j => ?_) i⟩
+        · simpa using ha
+        · simpa only [Pi.smul_apply, Fin.cons_succ, smul_eq_mul, ← mul_assoc, hb]
+            using congrFun hy j
+    obtain ⟨n, f, hf⟩ := (Submodule.fg_iff_exists_fin_linearMap R M).mp Module.Finite.fg_top
+    obtain ⟨w, hw⟩ := freeCyclic n
+    refine ⟨f w, (Submodule.span_singleton_eq_top_iff R (f w)).mpr fun m => ?_⟩
+    obtain ⟨x, rfl⟩ := (LinearMap.range_eq_top.mp hf) m
+    obtain ⟨r, hr⟩ := hw x
+    exact ⟨r, by rw [← map_smul, hr]⟩
 
-theorem OMA.solution : type_of% @OMA.S_mo_222706.main := by exact @OMAAux_S_mo_222706.main_aux
+private lemma pair_split (R : Type*) [Ring R] :
+    PairCyclic R ↔ ∃ (p : R →ₗ[R] R × R) (s : R × R →ₗ[R] R),
+      p.comp s = LinearMap.id := by
+  constructor
+  · rintro ⟨a, b, hab⟩
+    obtain ⟨c, hc₁, hc₂⟩ := hab 1 0
+    obtain ⟨d, hd₁, hd₂⟩ := hab 0 1
+    let p := (LinearMap.id : R →ₗ[R] R).smulRight (a, b)
+    let s := ((LinearMap.id : R →ₗ[R] R).smulRight c).coprod
+      ((LinearMap.id : R →ₗ[R] R).smulRight d)
+    refine ⟨p, s, LinearMap.ext fun x => ?_⟩
+    apply Prod.ext
+    · change (x.1 * c + x.2 * d) * a = x.1
+      simp [add_mul, mul_assoc, hc₁, hd₁]
+    · change (x.1 * c + x.2 * d) * b = x.2
+      simp [add_mul, mul_assoc, hc₂, hd₂]
+  · rintro ⟨p, s, hs⟩
+    refine ⟨(p 1).1, (p 1).2, fun x y => ?_⟩
+    have hmap : s (x, y) • p 1 = (x, y) := by
+      rw [← map_smul, smul_eq_mul, mul_one]
+      exact LinearMap.congr_fun hs (x, y)
+    exact ⟨s (x, y), congrArg Prod.fst hmap, congrArg Prod.snd hmap⟩
+
+private lemma pair_relations (R : Type*) [Ring R] :
+    PairCyclic R ↔ ∃ a b c d : R, c * a = 1 ∧ c * b = 0 ∧ d * a = 0 ∧ d * b = 1 := by
+  constructor
+  · rintro ⟨a, b, h⟩
+    obtain ⟨c, hc₁, hc₂⟩ := h 1 0
+    obtain ⟨d, hd₁, hd₂⟩ := h 0 1
+    exact ⟨a, b, c, d, hc₁, hc₂, hd₁, hd₂⟩
+  · rintro ⟨a, b, c, d, hc₁, hc₂, hd₁, hd₂⟩
+    exact ⟨a, b, fun x y => ⟨x * c + y * d, by simp [add_mul, mul_assoc, *],
+      by simp [add_mul, mul_assoc, *]⟩⟩
+
+theorem OMA.solution : type_of% @OMA.S_mo_222706.main := by
+  intro R _
+  refine ⟨(pair_criterion R).trans (pair_split R), ?_⟩
+  rw [pair_criterion R, pair_criterion Rᵐᵒᵖ, pair_relations R, pair_relations Rᵐᵒᵖ]
+  constructor
+  · rintro ⟨a, b, c, d, hc₁, hc₂, hd₁, hd₂⟩
+    exact ⟨.op c, .op d, .op a, .op b, congrArg MulOpposite.op hc₁,
+      congrArg MulOpposite.op hd₁, congrArg MulOpposite.op hc₂, congrArg MulOpposite.op hd₂⟩
+  · rintro ⟨a, b, c, d, hc₁, hc₂, hd₁, hd₂⟩
+    exact ⟨c.unop, d.unop, a.unop, b.unop, congrArg MulOpposite.unop hc₁,
+      congrArg MulOpposite.unop hd₁, congrArg MulOpposite.unop hc₂, congrArg MulOpposite.unop hd₂⟩

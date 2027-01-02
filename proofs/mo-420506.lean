@@ -7,500 +7,251 @@ Gian-Carlo Rota, similarity theorem, 1960. The unital C*-algebra version is stat
 -- Problem: mo-420506 (statement written in this run, statements/mo-420506.lean)
 -- Credit: @julianibarz
 
-open Filter Topology
-open scoped ENNReal
+open scoped ContinuousMap
 
 namespace OMA.MO420506
 
-variable {A : Type} [CStarAlgebra A]
+variable {A : Type} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
 
-section
-
-variable [PartialOrder A] [StarOrderedRing A]
-
-private lemma spectrum_ge_one {b : A} (hb : (1 : A) ≤ b) :
-    ∀ x ∈ spectrum ℝ b, 1 ≤ x := by
-  have hsa : IsSelfAdjoint b := .of_nonneg (zero_le_one.trans hb)
-  have h : cfc (fun _ : ℝ => (1 : ℝ)) b ≤ cfc (id : ℝ → ℝ) b := by
-    simpa only [cfc_const_one ℝ b hsa, cfc_id ℝ b hsa] using hb
-  exact (cfc_le_iff (fun _ : ℝ => (1 : ℝ)) (id : ℝ → ℝ) b (ha := hsa)).1 h
-
-private lemma star_self_le (z : A) {r : ℝ} (hr : 0 ≤ r) (hz : ‖z‖ ≤ r) :
-    star z * z ≤ algebraMap ℝ A (r ^ 2) := by
-  apply (CStarAlgebra.norm_le_iff_le_algebraMap _ (sq_nonneg r) (star_mul_self_nonneg z)).1
-  rw [CStarRing.norm_star_mul_self]
-  nlinarith [norm_nonneg z]
-
-private lemma norm_le_of_star_self (z : A) {r : ℝ} (hr : 0 ≤ r)
-    (hz : star z * z ≤ algebraMap ℝ A (r ^ 2)) : ‖z‖ ≤ r := by
-  have h := (CStarAlgebra.norm_le_iff_le_algebraMap _ (sq_nonneg r) (star_mul_self_nonneg z)).2 hz
-  rw [CStarRing.norm_star_mul_self] at h
-  nlinarith [norm_nonneg z]
-
-end
-
-private lemma exists_small_power (a : A) (ha : spectralRadius ℂ a = 0) {t : ℝ} (ht : 0 < t) :
-    ∃ k : ℕ, ‖a ^ (k + 1)‖ ≤ t ^ (k + 1) := by
-  have H := spectrum.pow_norm_pow_one_div_tendsto_nhds_spectralRadius a
-  rw [ha] at H
-  obtain ⟨n, hn, hn₀⟩ := ((H.eventually (gt_mem_nhds (ENNReal.ofReal_pos.mpr ht))).and
-    (eventually_gt_atTop (0 : ℕ))).exists
-  have hn' : ‖a ^ n‖ ^ (1 / (n : ℝ)) < t := (ENNReal.ofReal_lt_ofReal_iff ht).1 hn
-  have hh := Real.rpow_le_rpow (Real.rpow_nonneg (norm_nonneg _) _) hn'.le
-    (Nat.cast_nonneg (α := ℝ) n)
-  simp only [Real.rpow_natCast, one_div, Real.rpow_inv_natCast_pow (norm_nonneg _) hn₀.ne'] at hh
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn₀.ne'
-  exact ⟨k, hh⟩
-
-variable [PartialOrder A] [StarOrderedRing A]
-
--- The finite sum of squares shifts by one term under conjugation by x.
-private lemma exists_lyapunov (x : A) (k : ℕ) (hx : ‖x ^ (k + 1)‖ ≤ 1) :
-    ∃ P : A, 1 ≤ P ∧ star x * P * x ≤ P := by
-  let F (j : ℕ) := star (x ^ j) * x ^ j
-  let P := ∑ j ∈ Finset.range (k + 1), F j
-  have hF0 : F 0 = 1 := by simp [F]
-  have hF (j : ℕ) : star x * F j * x = F (j + 1) := by
-    simp only [F, pow_succ x j, star_mul, mul_assoc]
-  have hFP : 1 ≤ P := by
-    dsimp only [P]
-    rw [Finset.sum_range_succ', hF0]
-    simpa [F] using Finset.sum_nonneg (fun j (_ : j ∈ Finset.range k) => star_mul_self_nonneg (x ^ (j + 1)))
-  have hsum : star x * P * x + 1 = P + F (k + 1) := by
-    simp only [P, Finset.mul_sum, Finset.sum_mul, hF, ← hF0]
-    rw [← Finset.sum_range_succ' F (k + 1), Finset.sum_range_succ]
-  have hlast : F (k + 1) ≤ 1 := by simpa [F] using star_self_le (x ^ (k + 1)) zero_le_one hx
-  refine ⟨P, hFP, (add_le_add_iff_right (1 : A)).1 ?_⟩
-  rw [hsum]
-  exact add_le_add_right hlast P
-
+-- Conjugate by the square root of the finite sum of squares of the powers of t⁻¹ • a.
 private lemma positive_similarity (a : A) (ha : spectralRadius ℂ a = 0) {t : ℝ} (ht : 0 < t) :
-    ∃ b r : A, 1 ≤ b ∧ b * r = 1 ∧ r * b = 1 ∧ ‖b * a * r‖ ≤ t := by
-  obtain ⟨k, hk⟩ := exists_small_power a ha ht
+    ∃ b r : A, 1 ≤ b ∧ r * b = 1 ∧ ‖b * a * r‖ ≤ t := by
+  have H := (spectrum.pow_norm_pow_one_div_tendsto_nhds_spectralRadius a).comp
+    (Filter.tendsto_add_atTop_nat 1)
+  rw [ha] at H
+  obtain ⟨k, hk⟩ := (H.eventually_lt_const (ENNReal.ofReal_pos.2 ht)).exists
+  replace hk := pow_le_pow_left₀ (by positivity) ((ENNReal.ofReal_lt_ofReal_iff ht).1 hk).le (k + 1)
+  rw [one_div, Real.rpow_inv_natCast_pow (norm_nonneg _) k.succ_ne_zero] at hk
   let x := t⁻¹ • a
   have hx : ‖x ^ (k + 1)‖ ≤ 1 := by
-    dsimp only [x]
-    rw [smul_pow, norm_smul, Real.norm_of_nonneg (pow_nonneg (inv_nonneg.mpr ht.le) _), inv_pow]
-    calc
-      (t ^ (k + 1))⁻¹ * ‖a ^ (k + 1)‖ ≤ (t ^ (k + 1))⁻¹ * t ^ (k + 1) := by gcongr
-      _ = 1 := inv_mul_cancel₀ (pow_ne_zero _ ht.ne')
-  obtain ⟨P, hP, hPx⟩ := exists_lyapunov x k hx
-  have hPsa : IsSelfAdjoint P := .of_nonneg (zero_le_one.trans hP)
-  have hspec := spectrum_ge_one hP
-  let b := cfc Real.sqrt P
-  let r := cfc (fun y : ℝ => (√(max 1 y))⁻¹) P
-  have hcr : Continuous (fun y : ℝ => (√(max 1 y))⁻¹) := by
-    apply (Real.continuous_sqrt.comp (continuous_const.max continuous_id)).inv₀
-    intro y
-    exact (Real.sqrt_pos.2 (zero_lt_one.trans_le (le_max_left _ _))).ne'
-  have hb : 1 ≤ b := by
-    dsimp only [b]
-    rw [← cfc_const_one ℝ P hPsa]
-    refine (cfc_le_iff _ _ _ (ha := hPsa)).2 fun y hy => ?_
-    simpa using Real.sqrt_le_sqrt (hspec y hy)
-  have hbb : b * b = P := by
-    dsimp only [b]
-    rw [← cfc_mul Real.sqrt Real.sqrt P]
-    calc
-      _ = cfc (id : ℝ → ℝ) P :=
-        cfc_congr fun y hy => Real.mul_self_sqrt (zero_le_one.trans (hspec y hy))
-      _ = P := cfc_id ℝ P hPsa
-  have hbr : b * r = 1 := by
-    dsimp only [b, r]
-    rw [← cfc_mul _ _ P Real.continuous_sqrt.continuousOn hcr.continuousOn,
-      ← cfc_const_one ℝ P hPsa]
-    apply cfc_congr
-    intro y hy
-    dsimp only
-    rw [max_eq_right (hspec y hy), mul_inv_cancel₀ (Real.sqrt_pos.2 (zero_lt_one.trans_le (hspec y hy))).ne']
-  have hrb : r * b = 1 := by
-    dsimp only [r, b]
-    rw [← cfc_mul _ _ P hcr.continuousOn Real.continuous_sqrt.continuousOn,
-      ← cfc_const_one ℝ P hPsa]
-    apply cfc_congr
-    intro y hy
-    dsimp only
-    rw [max_eq_right (hspec y hy), inv_mul_cancel₀ (Real.sqrt_pos.2 (zero_lt_one.trans_le (hspec y hy))).ne']
-  have hbs : star b = b := (cfc_predicate Real.sqrt P).star_eq
-  have hrs : star r = r := (cfc_predicate (fun y : ℝ => (√(max 1 y))⁻¹) P).star_eq
-  have hy : ‖b * x * r‖ ≤ 1 := by
-    apply norm_le_of_star_self _ zero_le_one
-    simp only [one_pow, map_one, star_mul, hbs, hrs]
-    have h := star_left_conjugate_le_conjugate hPx r
-    rw [hrs, ← hbb] at h
-    calc
-      r * (star x * b) * (b * x * r) = r * (star x * (b * b) * x) * r := by noncomm_ring
-      _ ≤ r * (b * b) * r := h
-      _ = 1 := by rw [← mul_assoc, hrb, one_mul, hbr]
-  have hax : a = t • x := by
-    dsimp only [x]
-    rw [smul_smul, mul_inv_cancel₀ ht.ne', one_smul]
-  refine ⟨b, r, hb, hbr, hrb, ?_⟩
-  rw [hax, mul_smul_comm, smul_mul_assoc, norm_smul, Real.norm_of_nonneg ht.le]
-  simpa using mul_le_mul_of_nonneg_left hy ht.le
+    rw [smul_pow, norm_smul, Real.norm_of_nonneg (by positivity), inv_pow]
+    exact inv_mul_le_one_of_le₀ hk (by positivity)
+  let F (j : ℕ) := star (x ^ j) * x ^ j
+  set P := ∑ j ∈ Finset.range (k + 1), F j with hPdef
+  have hF : F 0 = 1 := by simp [F]
+  have hP : 1 ≤ P := hF.symm.le.trans (Finset.single_le_sum (f := F)
+    (fun j _ => star_mul_self_nonneg (x ^ j)) (Finset.mem_range.2 k.succ_pos))
+  have hPx : star x * P * x ≤ P := by
+    have h : star x * P * x = ∑ j ∈ Finset.range (k + 1), F (j + 1) := by
+      simp only [P, F, Finset.mul_sum, Finset.sum_mul, pow_succ, star_mul, mul_assoc]
+    have hlast : F (k + 1) ≤ 1 :=
+      (CStarAlgebra.norm_le_one_iff_of_nonneg _ (star_mul_self_nonneg _)).1
+        (by rw [CStarRing.norm_star_mul_self]; exact mul_le_one₀ hx (norm_nonneg _) hx)
+    have e := Finset.sum_range_succ' F (k + 1)
+    rw [Finset.sum_range_succ, ← hPdef, ← h, hF] at e
+    exact (add_le_add_iff_right 1).1 (e.symm.trans_le (add_le_add_right hlast P))
+  obtain ⟨c, hc⟩ := (CFC.isUnit_sqrt_iff P (zero_le_one.trans hP)).2 (CStarAlgebra.isUnit_of_le 1 hP)
+  have hcs : star (c : A) = c := hc ▸ (IsSelfAdjoint.of_nonneg (CFC.sqrt_nonneg P)).star_eq
+  have hcc : (c : A) * c = P := hc ▸ CFC.sqrt_mul_sqrt_self P (zero_le_one.trans hP)
+  have hy : ‖c * x * ↑c⁻¹‖ ≤ 1 := by
+    have h := star_left_conjugate_le_conjugate hPx ↑c⁻¹
+    rw [← hcc] at h
+    have h1 : star (c * x * ↑c⁻¹) * (c * x * ↑c⁻¹) ≤ 1 := by
+      refine (le_of_eq ?_).trans (h.trans_eq ?_)
+      · simp only [star_mul, hcs, mul_assoc]
+      · rw [mul_assoc, mul_assoc, c.mul_inv, mul_one, ← hcs, ← star_mul, c.mul_inv, star_one]
+    rw [← CStarAlgebra.norm_le_one_iff_of_nonneg _ (star_mul_self_nonneg _),
+      CStarRing.norm_star_mul_self] at h1
+    nlinarith [norm_nonneg (c * x * ↑c⁻¹)]
+  refine ⟨c, ↑c⁻¹, ?_, c.inv_mul, ?_⟩
+  · rw [hc, ← CFC.sqrt_one (A := A)]
+    exact CFC.sqrt_le_sqrt 1 P hP
+  rw [← smul_inv_smul₀ ht.ne' a, mul_smul_comm, smul_mul_assoc, norm_smul, Real.norm_of_nonneg ht.le]
+  exact mul_le_of_le_one_right ht.le hy
 
-end OMA.MO420506
-
-namespace OMA.MO420506
-
--- Each band is the difference of consecutive cutoffs on dyadic scales.
-private noncomputable def ramp (i : ℕ) (x : ℝ) : ℝ := min 1 (max 0 (2 * (x / (2 : ℝ) ^ i) - 1))
-
-private noncomputable def band (i : ℕ) (x : ℝ) : ℝ := ramp i x - ramp (i + 1) x
-
-private noncomputable def weight (i : ℕ) (x : ℝ) : ℝ := √(band i x)
-
-private noncomputable def leftWeight (i : ℕ) (x : ℝ) : ℝ := weight i x * 2 ^ i / max 1 x
-
-private noncomputable def rightWeight (i : ℕ) (x : ℝ) : ℝ := x * (1 - ramp (i + 2) x) / 2 ^ i
-
-private noncomputable def energy (i : ℕ) (x : ℝ) : ℝ := min 1 ((x / (2 : ℝ) ^ i) ^ 2)
-
-private lemma continuous_ramp (i : ℕ) : Continuous (ramp i) := by
-  unfold ramp
-  fun_prop
-
-private lemma continuous_band (i : ℕ) : Continuous (band i) :=
-  (continuous_ramp i).sub (continuous_ramp (i + 1))
-
-private lemma continuous_weight (i : ℕ) : Continuous (weight i) :=
-  Real.continuous_sqrt.comp (continuous_band i)
-
-private lemma continuous_leftWeight (i : ℕ) : Continuous (leftWeight i) := by
-  refine ((continuous_weight i).mul continuous_const).div (continuous_const.max continuous_id) ?_
-  intro x
-  exact (zero_lt_one.trans_le (le_max_left 1 x)).ne'
-
-private lemma continuous_rightWeight (i : ℕ) : Continuous (rightWeight i) := by
-  exact (continuous_id.mul (continuous_const.sub (continuous_ramp (i + 2)))).div_const _
-
-private lemma ramp_nonneg (i : ℕ) (x : ℝ) : 0 ≤ ramp i x := by
-  unfold ramp
-  exact le_min zero_le_one (le_max_left ..)
-
-private lemma ramp_le_one (i : ℕ) (x : ℝ) : ramp i x ≤ 1 := by
-  unfold ramp
-  exact min_le_left ..
+private noncomputable def ramp (i : ℕ) (x : ℝ) : ℝ := min 1 (max 0 (2 * (x / 2 ^ i) - 1))
 
 private lemma ramp_zero (i : ℕ) {x : ℝ} (hx : x ≤ 2 ^ i / 2) : ramp i x = 0 := by
-  have h : x / (2 : ℝ) ^ i ≤ 1 / 2 := (div_le_iff₀ (by positivity)).2 (by linarith)
-  simp [ramp, max_eq_left (show 2 * (x / (2 : ℝ) ^ i) - 1 ≤ 0 by linarith)]
+  have h : x / 2 ^ i ≤ 1 / 2 := (div_le_iff₀ (by positivity)).2 (by linarith)
+  simp [ramp, max_eq_left (show 2 * (x / 2 ^ i) - 1 ≤ 0 by linarith)]
 
 private lemma ramp_one (i : ℕ) {x : ℝ} (hx : 2 ^ i ≤ x) : ramp i x = 1 := by
-  have h : 1 ≤ x / (2 : ℝ) ^ i := (le_div_iff₀ (by positivity)).2 (by simpa using hx)
-  exact min_eq_left (le_max_of_le_right (by linarith : 1 ≤ 2 * (x / 2 ^ i) - 1))
+  have h := (one_le_div (pow_pos (two_pos (α := ℝ)) i)).2 hx
+  exact min_eq_left (le_max_of_le_right (by linarith))
 
-private lemma quot_antitone {i j : ℕ} (hij : i ≤ j) {x : ℝ} (hx : 0 ≤ x) :
-    x / (2 : ℝ) ^ j ≤ x / 2 ^ i :=
-  div_le_div_of_nonneg_left hx (by positivity) (pow_le_pow_right₀ (by norm_num) hij)
-
-private lemma ramp_antitone {i j : ℕ} (hij : i ≤ j) {x : ℝ} (hx : 0 ≤ x) :
-    ramp j x ≤ ramp i x := by
+private lemma ramp_succ_le (i : ℕ) {x : ℝ} (hx : 0 ≤ x) : ramp (i + 1) x ≤ ramp i x := by
   unfold ramp
-  exact min_le_min_left _ (max_le_max_left _ (by linarith [quot_antitone hij hx]))
-
-private lemma band_nonneg (i : ℕ) {x : ℝ} (hx : 0 ≤ x) : 0 ≤ band i x :=
-  sub_nonneg.mpr (ramp_antitone (Nat.le_succ i) hx)
-
-private lemma weight_sq (i : ℕ) {x : ℝ} (hx : 0 ≤ x) : weight i x ^ 2 = band i x :=
-  Real.sq_sqrt (band_nonneg i hx)
-
-private lemma weight_le_one (i : ℕ) (x : ℝ) : weight i x ≤ 1 := by
-  have h : band i x ≤ 1 := by unfold band; linarith [ramp_le_one i x, ramp_nonneg (i + 1) x]
-  simpa only [weight, Real.sqrt_one] using Real.sqrt_le_sqrt h
-
-private lemma leftWeight_bound (i : ℕ) {x : ℝ} (hx : 1 ≤ x) : ‖leftWeight i x‖ ≤ 2 := by
-  rw [leftWeight, max_eq_right hx, Real.norm_of_nonneg (by unfold weight; positivity)]
-  by_cases h : x ≤ (2 : ℝ) ^ i / 2
-  · have h0 : ramp (i + 1) x = 0 := by
-      apply ramp_zero
-      rw [pow_succ]
-      linarith [show 0 ≤ (2 : ℝ) ^ i by positivity]
-    simp [weight, band, ramp_zero i h, h0]
-  · apply (div_le_iff₀ (zero_lt_one.trans_le hx)).2
-    calc
-      weight i x * 2 ^ i ≤ 1 * 2 ^ i := mul_le_mul_of_nonneg_right (weight_le_one i x) (by positivity)
-      _ ≤ 2 * x := by linarith
+  gcongr <;> norm_num
 
 private lemma ramp_mul_band_eq_zero {i j : ℕ} (hji : j ≤ i) (x : ℝ) :
-    ramp (i + 2) x * band j x = 0 := by
-  by_cases hx : x ≤ (2 : ℝ) ^ (i + 2) / 2
+    ramp (i + 2) x * (ramp j x - ramp (j + 1) x) = 0 := by
+  by_cases hx : x ≤ 2 ^ (i + 2) / 2
   · simp [ramp_zero _ hx]
   · have h : (2 : ℝ) ^ (j + 1) ≤ x := by
-      calc
-        (2 : ℝ) ^ (j + 1) ≤ 2 ^ (i + 1) := pow_le_pow_right₀ (by norm_num) (by omega)
-        _ ≤ x := by rw [pow_succ' _ (i + 1)] at hx; linarith
-    have h' : (2 : ℝ) ^ j ≤ x := (pow_le_pow_right₀ (by norm_num) (Nat.le_succ j)).trans h
-    simp [band, ramp_one _ h, ramp_one _ h']
+      rw [pow_succ _ (i + 1)] at hx
+      exact (pow_le_pow_right₀ one_le_two (by omega : j + 1 ≤ i + 1)).trans (by linarith)
+    rw [ramp_one _ h, ramp_one _ ((pow_le_pow_right₀ one_le_two j.le_succ).trans h), sub_self,
+      mul_zero]
 
-private lemma band_sum (n : ℕ) {x : ℝ} (hx : 1 ≤ x) (hxn : x ≤ 2 ^ n / 2) :
-    ∑ i ∈ Finset.range n, band i x = 1 := by
-  unfold band
-  rw [Finset.sum_range_sub', ramp_zero n hxn, ramp_one 0 (by simpa using hx), sub_zero]
+private lemma leftWeight_bound (i : ℕ) {x : ℝ} (hx : 1 ≤ x) :
+    ‖√(ramp i x - ramp (i + 1) x) * 2 ^ i / x‖ ≤ 2 := by
+  have hp := pow_pos (two_pos (α := ℝ)) i
+  rw [Real.norm_of_nonneg (by positivity), div_le_iff₀ (by positivity)]
+  by_cases h : x ≤ 2 ^ i / 2
+  · rw [ramp_zero i h, ramp_zero (i + 1) (by rw [pow_succ]; linarith)]
+    simp; linarith
+  · have : √(ramp i x - ramp (i + 1) x) ≤ 1 := Real.sqrt_le_one.2 (by
+      linarith [show ramp i x ≤ 1 from min_le_left ..,
+        show 0 ≤ ramp (i + 1) x from le_min zero_le_one (le_max_left ..)])
+    nlinarith
 
-private lemma energy_antitone {i j : ℕ} (hij : i ≤ j) {x : ℝ} (hx : 0 ≤ x) :
-    energy j x ≤ energy i x := by
-  unfold energy
-  exact min_le_min_left _ (pow_le_pow_left₀ (by positivity) (quot_antitone hij hx) _)
-
--- Bound the square by a telescoping difference to make the estimate uniform in the number of bands.
-private lemma rightWeight_sq_le (i : ℕ) {x : ℝ} (hx : 0 ≤ x) :
-    rightWeight i x ^ 2 ≤ 32 * (energy (i + 2) x - energy (i + 3) x) := by
-  by_cases h : (2 : ℝ) ^ (i + 2) ≤ x
-  · rw [rightWeight, ramp_one (i + 2) h, sub_self, mul_zero, zero_div, zero_pow (by decide)]
-    linarith [energy_antitone (i := i + 2) (j := i + 3) (by omega) hx]
-  · have hp : 0 < (2 : ℝ) ^ i := by positivity
-    have hx' : x / (2 : ℝ) ^ i ≤ 4 := by
-      apply (div_le_iff₀ hp).2
-      have hlt := lt_of_not_ge h
-      rw [pow_add] at hlt
-      norm_num at hlt
-      linarith
-    have hxa : x / (2 : ℝ) ^ (i + 2) = (x / (2 : ℝ) ^ i) / 4 := by
-      rw [pow_add, div_div]; norm_num
-    have hxb : x / (2 : ℝ) ^ (i + 3) = (x / (2 : ℝ) ^ i) / 8 := by
-      rw [pow_add, div_div]; norm_num
-    have hq : 0 ≤ x / (2 : ℝ) ^ i := by positivity
-    have ha : (x / (2 : ℝ) ^ i / 4) ^ 2 ≤ 1 := by nlinarith
-    have hb : (x / (2 : ℝ) ^ i / 8) ^ 2 ≤ 1 := by nlinarith
-    have hw₀ : 0 ≤ rightWeight i x := by
-      unfold rightWeight
-      exact div_nonneg (mul_nonneg hx (sub_nonneg.2 (ramp_le_one ..))) hp.le
-    have hw : rightWeight i x ≤ x / 2 ^ i := by
-      unfold rightWeight
-      exact div_le_div_of_nonneg_right (mul_le_of_le_one_right hx
-        (by linarith [ramp_nonneg (i + 2) x])) hp.le
-    have hw' : rightWeight i x ^ 2 ≤ (x / 2 ^ i) ^ 2 := by gcongr
-    rw [energy, energy, hxa, hxb, min_eq_right ha, min_eq_right hb]
-    nlinarith [sq_nonneg (x / (2 : ℝ) ^ i)]
-
+-- Bound each square by a telescoping difference to make the estimate uniform in n.
 private lemma rightWeight_sum_sq (n : ℕ) {x : ℝ} (hx : 0 ≤ x) :
-    ∑ i ∈ Finset.range n, rightWeight i x ^ 2 ≤ 32 := by
+    ∑ i ∈ Finset.range n, ((2 ^ i)⁻¹ * (x * (1 - ramp (i + 2) x))) ^ 2 ≤ 32 := by
+  let E (i : ℕ) := min 16 ((x / 2 ^ i) ^ 2)
+  have h (i : ℕ) : ((2 ^ i)⁻¹ * (x * (1 - ramp (i + 2) x))) ^ 2 ≤ 2 * (E i - E (i + 1)) := by
+    have hq : 0 ≤ x / 2 ^ i := by positivity
+    have e : x / 2 ^ (i + 1) = x / 2 ^ i / 2 := by rw [pow_succ, div_div]
+    rw [inv_mul_eq_div, mul_div_right_comm]
+    simp only [E, e]
+    by_cases h4 : 4 ≤ x / 2 ^ i
+    · rw [ramp_one (i + 2), sub_self, mul_zero]
+      · linarith [min_le_min_left (16 : ℝ)
+          (show (x / 2 ^ i / 2) ^ 2 ≤ (x / 2 ^ i) ^ 2 by nlinarith)]
+      · rw [le_div_iff₀ (by positivity)] at h4; rw [pow_add]; linarith
+    · have h0 : 0 ≤ ramp (i + 2) x := le_min zero_le_one (le_max_left ..)
+      have h1 : ramp (i + 2) x ≤ 1 := min_le_left ..
+      rw [min_eq_right (show (x / 2 ^ i) ^ 2 ≤ 16 by nlinarith),
+        min_eq_right (show (x / 2 ^ i / 2) ^ 2 ≤ 16 by nlinarith)]
+      nlinarith [pow_le_pow_left₀ (mul_nonneg hq (sub_nonneg.2 h1))
+        (mul_le_of_le_one_right hq (by linarith : 1 - ramp (i + 2) x ≤ 1)) 2]
   calc
-    _ ≤ ∑ i ∈ Finset.range n, 32 * (energy (i + 2) x - energy (i + 3) x) :=
-      Finset.sum_le_sum (fun i _ => rightWeight_sq_le i hx)
-    _ = 32 * (energy 2 x - energy (n + 2) x) := by
-      rw [← Finset.mul_sum]
-      congr 1
-      simpa only [Nat.add_right_comm, Nat.zero_add] using
-        (Finset.sum_range_sub' (fun i => energy (i + 2) x) n)
+    _ ≤ ∑ i ∈ Finset.range n, 2 * (E i - E (i + 1)) := Finset.sum_le_sum fun i _ => h i
+    _ = 2 * (E 0 - E n) := by rw [← Finset.mul_sum, Finset.sum_range_sub']
     _ ≤ 32 := by
-      have h₁ : energy 2 x ≤ 1 := min_le_left _ _
-      have h₂ : 0 ≤ energy (n + 2) x := le_min zero_le_one (sq_nonneg _)
-      linarith
+      have : 0 ≤ E n := le_min (by norm_num) (sq_nonneg _)
+      linarith [show E 0 ≤ 16 from min_le_left ..]
 
-end OMA.MO420506
-
-namespace OMA.MO420506
-
-variable {A : Type} [CStarAlgebra A]
-
-section
-
-variable [PartialOrder A] [StarOrderedRing A]
-
--- Expand the sum of squares of w i - l i * e, where e is the row sum.
-private lemma sum_rows_le (n : ℕ) (l w : ℕ → A)
-    (hl : ∀ i, star (l i) = l i) (hpart : ∑ i ∈ Finset.range n, l i * l i = 1) :
-    star (∑ i ∈ Finset.range n, l i * w i) * (∑ i ∈ Finset.range n, l i * w i) ≤
-      ∑ i ∈ Finset.range n, star (w i) * w i := by
-  let e := ∑ i ∈ Finset.range n, l i * w i
-  change star e * e ≤ _
-  have h₁ : ∑ i ∈ Finset.range n, star (w i) * (l i * e) = star e * e := by
-    have term (i : ℕ) : star (w i) * (l i * e) = star (l i * w i) * e := by
-      simp only [star_mul, hl, mul_assoc]
-    simp_rw [term]
-    rw [← Finset.sum_mul, ← star_sum]
-  have h₂ : ∑ i ∈ Finset.range n, star e * l i * w i = star e * e := by
-    simp_rw [mul_assoc]
-    rw [← Finset.mul_sum]
-  have h₃ : ∑ i ∈ Finset.range n, star e * l i * (l i * e) = star e * e := by
-    calc
-      _ = ∑ i ∈ Finset.range n, star e * ((l i * l i) * e) := by simp only [mul_assoc]
-      _ = star e * e := by rw [← Finset.mul_sum, ← Finset.sum_mul, hpart, one_mul]
-  have hp := Finset.sum_nonneg (s := Finset.range n)
-    (fun i _ => star_mul_self_nonneg (w i - l i * e))
-  simp only [star_sub, star_mul, hl, sub_mul, mul_sub, Finset.sum_sub_distrib, h₁, h₂, h₃] at hp
-  have hdiff : 0 ≤ (∑ i ∈ Finset.range n, star (w i) * w i) - star e * e := by
-    convert hp using 1
-    abel
-  exact sub_nonneg.mp hdiff
-
+-- Cauchy-Schwarz in the Hilbert C*-module A^n.
 private lemma approx_error_bound (n : ℕ) (l u v : ℕ → A) (s : A) {t : ℝ}
     (ht : 0 ≤ t) (hs : ‖s‖ ≤ t) (hl : ∀ i, star (l i) = l i)
     (hpart : ∑ i ∈ Finset.range n, l i * l i = 1)
     (hu : ∀ i, ‖u i‖ ≤ 2)
     (hv : ∑ i ∈ Finset.range n, star (v i) * v i ≤ algebraMap ℝ A 32) :
     ‖∑ i ∈ Finset.range n, l i * (u i * s * v i)‖ ≤ 16 * t := by
-  let e := ∑ i ∈ Finset.range n, l i * (u i * s * v i)
-  change ‖e‖ ≤ _
   have hterm (i : ℕ) : star (u i * s * v i) * (u i * s * v i) ≤
       ((2 * t) ^ 2) • (star (v i) * v i) := by
     have h : ‖u i * s‖ ≤ 2 * t := (norm_mul_le _ _).trans (by gcongr; exact hu i)
-    have h' := star_left_conjugate_le_conjugate
-      (star_self_le _ (by positivity) h) (v i)
-    simpa only [Algebra.algebraMap_eq_smul_one, mul_smul_comm, mul_one, smul_mul_assoc,
-      star_mul, mul_assoc] using h'
-  have horder : star e * e ≤ algebraMap ℝ A ((2 * t) ^ 2 * 32) := by
     calc
-      _ ≤ ∑ i ∈ Finset.range n, star (u i * s * v i) * (u i * s * v i) :=
-        sum_rows_le n l _ hl hpart
-      _ ≤ ∑ i ∈ Finset.range n, ((2 * t) ^ 2) • (star (v i) * v i) :=
-        Finset.sum_le_sum fun i _ => hterm i
-      _ ≤ algebraMap ℝ A ((2 * t) ^ 2 * 32) := by
-        rw [← Finset.smul_sum, map_mul, Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul]
-        exact smul_le_smul_of_nonneg_left hv (sq_nonneg _)
-  have hnorm := (CStarAlgebra.norm_le_iff_le_algebraMap _ (by positivity) (star_mul_self_nonneg e)).2 horder
-  rw [CStarRing.norm_star_mul_self] at hnorm
-  nlinarith [norm_nonneg e, sq_nonneg t]
-
-end
+      _ = star (v i) * (star (u i * s) * (u i * s)) * v i := by simp only [star_mul, mul_assoc]
+      _ ≤ ‖star (u i * s) * (u i * s)‖ • (star (v i) * v i) :=
+        CStarAlgebra.star_left_conjugate_le_norm_smul (.star_mul_self _)
+      _ ≤ _ := smul_le_smul_of_nonneg_right
+        (by rw [CStarRing.norm_star_mul_self, ← pow_two]; gcongr) (star_mul_self_nonneg _)
+  simp only [← Fin.sum_univ_eq_sum_range] at hpart hv ⊢
+  let X : WithCStarModule A (Fin n → A) :=
+    (WithCStarModule.equiv _ _).symm fun i => star (u i * s * v i)
+  let Y : WithCStarModule A (Fin n → A) := (WithCStarModule.equiv _ _).symm fun i => l i
+  have hX : ‖X‖ ≤ 16 * t := by
+    refine le_of_sq_le_sq ?_ (by linarith)
+    rw [WithCStarModule.pi_norm_sq]
+    refine (CStarAlgebra.norm_le_iff_le_algebraMap _ (sq_nonneg _)
+      (Finset.sum_nonneg fun i _ => CStarModule.inner_self_nonneg)).2 ?_
+    change ∑ i : Fin n, star (u i * s * v i) * star (star (u i * s * v i)) ≤ _
+    simp only [star_star]
+    refine (Finset.sum_le_sum fun (i : Fin n) _ => hterm i).trans ?_
+    rw [← Finset.smul_sum]
+    refine (smul_le_smul_of_nonneg_left hv (sq_nonneg _)).trans ?_
+    rw [Algebra.smul_def, ← map_mul]
+    exact algebraMap_mono A (by nlinarith)
+  have hY : ‖Y‖ ≤ 1 := by
+    rw [WithCStarModule.pi_norm, Real.sqrt_le_one]
+    change ‖∑ i : Fin n, l i * star (l i)‖ ≤ 1
+    simp only [hl, hpart]
+    exact (CStarAlgebra.norm_le_one_iff_of_nonneg (1 : A) zero_le_one).2 le_rfl
+  have h := CStarModule.norm_inner_le (A := A) _ (x := X) (y := Y)
+  change ‖∑ i : Fin n, l i * star (star (u i * s * v i))‖ ≤ ‖X‖ * ‖Y‖ at h
+  simp only [star_star] at h
+  exact h.trans (by simpa using mul_le_mul hX hY (norm_nonneg _) (by linarith))
 
 -- Every nonzero product of consecutive summands has strictly increasing band indices.
 private lemma triangular_nilpotent (n : ℕ) (f g : ℕ → A) (a : A)
     (hfg : ∀ i j, j ≤ i → g i * f j = 0) :
     IsNilpotent (∑ i ∈ Finset.range n, f i * a * g i) := by
-  let N := ∑ i ∈ Finset.range n, f i * a * g i
-  change IsNilpotent N
-  have hann : ∀ k j : ℕ, j < k → N ^ k * f j = 0 := by
+  set N := ∑ i ∈ Finset.range n, f i * a * g i with hN
+  have h : ∀ k, ∀ j < k, N ^ k * f j = 0 := by
     intro k
     induction k with
-    | zero => omega
+    | zero => simp
     | succ k ih =>
       intro j hj
-      rw [pow_succ]
-      change (N ^ k * ∑ i ∈ Finset.range n, f i * a * g i) * f j = 0
-      simp only [Finset.mul_sum, Finset.sum_mul]
-      apply Finset.sum_eq_zero
-      intro i hi
+      rw [pow_succ, mul_assoc, hN, Finset.sum_mul, ← hN, Finset.mul_sum]
+      refine Finset.sum_eq_zero fun i _ => ?_
       by_cases hji : j ≤ i
-      · simp only [mul_assoc, hfg i j hji, mul_zero]
-      · have hik : i < k := by omega
-        simp only [← mul_assoc, ih i hik, zero_mul]
+      · simp [mul_assoc, hfg i j hji]
+      · simp [← mul_assoc, ih i (by omega)]
   refine ⟨n + 1, ?_⟩
   rw [pow_succ]
-  change N ^ n * (∑ i ∈ Finset.range n, f i * a * g i) = 0
+  nth_rw 2 [hN]
   rw [Finset.mul_sum]
-  apply Finset.sum_eq_zero
-  intro i hi
-  simp only [← mul_assoc, hann n i (Finset.mem_range.mp hi), zero_mul]
+  exact Finset.sum_eq_zero fun i hi => by simp [← mul_assoc, h n i (Finset.mem_range.1 hi)]
 
-end OMA.MO420506
-
-namespace OMA.MO420506
-
-variable {A : Type} [CStarAlgebra A]
-
-private lemma cfc_sum_apply (b : A) (n : ℕ) (f : ℕ → ℝ → ℝ)
-    (hf : ∀ i, Continuous (f i)) :
-    cfc (fun x => ∑ i ∈ Finset.range n, f i x) b = ∑ i ∈ Finset.range n, cfc (f i) b := by
-  have h : (fun x => ∑ i ∈ Finset.range n, f i x) = ∑ i ∈ Finset.range n, f i := by
-    funext x
-    simp only [Finset.sum_apply]
-  rw [h]
-  exact cfc_sum f b _ (fun i _ => (hf i).continuousOn)
-
-variable [PartialOrder A] [StarOrderedRing A] [Nontrivial A]
-
+-- Keep the part that maps from a higher spectral band into a lower band.
 private lemma approx_of_small_similarity (a b r : A) (hb : 1 ≤ b) (hrb : r * b = 1)
     {t : ℝ} (ht : 0 ≤ t) (hs : ‖b * a * r‖ ≤ t) :
     ∃ N : A, IsNilpotent N ∧ ‖a - N‖ ≤ 16 * t := by
   have hbs : IsSelfAdjoint b := .of_nonneg (zero_le_one.trans hb)
-  have hid : cfc (fun y : ℝ => y) b = b := cfc_id ℝ b hbs
-  have hlower := spectrum_ge_one hb
-  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt (2 * ‖b‖) (by norm_num : (1 : ℝ) < 2)
-  have hupper (y : ℝ) (hy : y ∈ spectrum ℝ b) : y ≤ 2 ^ n / 2 := by
-    have hh := spectrum.norm_le_norm_of_mem hy
-    rw [Real.norm_of_nonneg (zero_le_one.trans (hlower y hy))] at hh
-    linarith
-  let F (i : ℕ) := cfc (band i) b
-  let G (i : ℕ) := cfc (ramp (i + 2)) b
-  let L (i : ℕ) := cfc (weight i) b
-  let U (i : ℕ) := cfc (leftWeight i) b
-  let V (i : ℕ) := cfc (rightWeight i) b
-  have hF (i : ℕ) : L i * L i = F i := by
-    change cfc (weight i) b * cfc (weight i) b = cfc (band i) b
-    rw [← cfc_mul _ _ b (continuous_weight i).continuousOn (continuous_weight i).continuousOn]
-    apply cfc_congr
-    intro y hy
-    simpa only [pow_two] using weight_sq i (zero_le_one.trans (hlower y hy))
-  have hsumF : ∑ i ∈ Finset.range n, F i = 1 := by
-    change ∑ i ∈ Finset.range n, cfc (band i) b = 1
-    rw [← cfc_sum_apply b n band continuous_band, ← cfc_const_one ℝ b hbs]
-    exact cfc_congr fun y hy => band_sum n (hlower y hy) (hupper y hy)
+  have h1 (y : spectrum ℝ b) : 1 ≤ (y : ℝ) := (CFC.one_le_iff (R := ℝ) b).1 hb y y.2
+  have h0 (y : spectrum ℝ b) : 0 < (y : ℝ) := zero_lt_one.trans_le (h1 y)
+  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt (2 * ‖b‖) (one_lt_two (α := ℝ))
+  have h2 (y : spectrum ℝ b) : (y : ℝ) ≤ 2 ^ n / 2 := by
+    linarith [(le_algebraMap_iff_spectrum_le (r := ‖b‖) hbs).1 hbs.le_algebraMap_norm_self y y.2]
+  let φ := cfcHom (R := ℝ) hbs
+  have hsa (f : C(spectrum ℝ b, ℝ)) : star (φ f) = φ f := (cfcHom_predicate hbs f).star_eq
+  let x : C(spectrum ℝ b, ℝ) := (ContinuousMap.id ℝ).restrict _
+  have hx : φ x = b := cfcHom_id hbs
+  let ψ (i : ℕ) : C(spectrum ℝ b, ℝ) := ⟨fun y => ramp i y, by unfold ramp; fun_prop⟩
+  let l (i : ℕ) : C(spectrum ℝ b, ℝ) := ⟨fun y => √(ψ i y - ψ (i + 1) y), by fun_prop⟩
+  let u (i : ℕ) : C(spectrum ℝ b, ℝ) := ⟨fun y => l i y * 2 ^ i / y, by
+    exact Continuous.div (by fun_prop) (by fun_prop) fun y => (h0 y).ne'⟩
+  let v (i : ℕ) : C(spectrum ℝ b, ℝ) := (2 ^ i : ℝ)⁻¹ • (x * (1 - ψ (i + 2)))
+  let F (i : ℕ) := φ (ψ i - ψ (i + 1))
+  let G (i : ℕ) := φ (ψ (i + 2))
+  have hl (i : ℕ) : l i * l i = ψ i - ψ (i + 1) := by
+    ext y
+    exact Real.mul_self_sqrt (sub_nonneg.2 (ramp_succ_le i (h0 y).le))
+  have hsum : ∑ i ∈ Finset.range n, (ψ i - ψ (i + 1)) = 1 := by
+    rw [Finset.sum_range_sub']
+    ext y
+    change ramp 0 y - ramp n y = 1
+    rw [ramp_zero n (h2 y), ramp_one 0 (by simpa using h1 y), sub_zero]
   have hGF (i j : ℕ) (hji : j ≤ i) : G i * F j = 0 := by
-    change cfc (ramp (i + 2)) b * cfc (band j) b = 0
-    rw [← cfc_mul _ _ b (continuous_ramp (i + 2)).continuousOn (continuous_band j).continuousOn,
-      ← cfc_zero ℝ b]
-    exact cfc_congr fun y _ => ramp_mul_band_eq_zero hji y
-  have hLs (i : ℕ) : star (L i) = L i := (cfc_predicate (weight i) b).star_eq
-  have hVs (i : ℕ) : star (V i) = V i := (cfc_predicate (rightWeight i) b).star_eq
-  have hU (i : ℕ) : ‖U i‖ ≤ 2 :=
-    norm_cfc_le (by norm_num) fun y hy => leftWeight_bound i (hlower y hy)
-  have hV : ∑ i ∈ Finset.range n, star (V i) * V i ≤ algebraMap ℝ A 32 := by
-    simp only [hVs, ← pow_two]
-    change ∑ i ∈ Finset.range n, cfc (rightWeight i) b ^ 2 ≤ _
-    simp_rw [← cfc_pow _ _ _ (continuous_rightWeight _).continuousOn hbs]
-    rw [← cfc_sum_apply b n (fun i y => rightWeight i y ^ 2) (fun i => (continuous_rightWeight i).pow _),
-      ← cfc_const 32 b hbs]
-    refine (cfc_le_iff _ _ _ (ha := hbs) (hf := (continuous_finsetSum _ fun i _ =>
-      (continuous_rightWeight i).pow 2).continuousOn)).2 fun y hy => ?_
-    exact rightWeight_sum_sq n (zero_le_one.trans (hlower y hy))
-  have hLU (i : ℕ) : L i * U i * b = ((2 : ℝ) ^ i) • F i := by
+    rw [← map_mul, ← map_zero φ]
+    congr 1
+    ext y
+    exact ramp_mul_band_eq_zero hji y
+  refine ⟨∑ i ∈ Finset.range n, F i * a * G i, triangular_nilpotent n F G a hGF, ?_⟩
+  have hdiff : a - ∑ i ∈ Finset.range n, F i * a * G i =
+      ∑ i ∈ Finset.range n, φ (l i) * (φ (u i) * (b * a * r) * φ (v i)) := by
+    have hF : ∑ i ∈ Finset.range n, F i = 1 := by rw [← map_sum, hsum, map_one]
     calc
-      _ = cfc (fun y : ℝ => weight i y * leftWeight i y * y) b := by
-        rw [cfc_mul (fun y : ℝ => weight i y * leftWeight i y) (fun y : ℝ => y) b
-          ((continuous_weight i).mul (continuous_leftWeight i)).continuousOn,
-          cfc_mul (weight i) (leftWeight i) b (continuous_weight i).continuousOn (continuous_leftWeight i).continuousOn,
-          hid]
-      _ = cfc (fun y : ℝ => (2 : ℝ) ^ i * band i y) b := by
-        apply cfc_congr
-        intro y hy
-        have hy₁ := hlower y hy
-        dsimp only
-        rw [leftWeight, max_eq_right hy₁, ← weight_sq i (zero_le_one.trans hy₁)]
-        field_simp [show y ≠ 0 by linarith]
-      _ = _ := by
-        rw [cfc_mul _ _ b continuousOn_const (continuous_band i).continuousOn,
-          cfc_const _ b hbs, Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul]
-  have hRV (i : ℕ) : r * V i = ((2 : ℝ) ^ i)⁻¹ • (1 - G i) := by
-    have hc : Continuous (fun y : ℝ => 1 - ramp (i + 2) y) :=
-      continuous_const.sub (continuous_ramp (i + 2))
-    have hv : V i = ((2 : ℝ) ^ i)⁻¹ • (b * (1 - G i)) := by
-      calc
-        _ = cfc (fun y : ℝ => ((2 : ℝ) ^ i)⁻¹ * (y * (1 - ramp (i + 2) y))) b := by
-          apply cfc_congr
-          intro y _
-          simp only [rightWeight, div_eq_mul_inv]
-          ring
-        _ = _ := by
-          rw [cfc_mul (fun _ : ℝ => ((2 : ℝ) ^ i)⁻¹) (fun y => y * (1 - ramp (i + 2) y)) b
-              continuousOn_const (continuous_id.mul hc).continuousOn,
-            cfc_const _ b hbs, Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul,
-            cfc_mul (fun y : ℝ => y) (fun y => 1 - ramp (i + 2) y) b continuous_id.continuousOn hc.continuousOn, hid,
-            cfc_sub (fun _ : ℝ => 1) (ramp (i + 2)) b
-              continuousOn_const (continuous_ramp (i + 2)).continuousOn,
-            cfc_const_one ℝ b hbs]
-    rw [hv, mul_smul_comm, ← mul_assoc r, hrb, one_mul]
-  -- Keep the part that maps from a higher spectral band into a lower band.
-  let N := ∑ i ∈ Finset.range n, F i * a * G i
-  refine ⟨N, triangular_nilpotent n F G a hGF, ?_⟩
-  let s := b * a * r
-  have hdiff : a - N = ∑ i ∈ Finset.range n, L i * (U i * s * V i) := by
-    calc
-      _ = (∑ i ∈ Finset.range n, F i) * a - N := by rw [hsumF, one_mul]
       _ = ∑ i ∈ Finset.range n, F i * a * (1 - G i) := by
-        change (∑ i ∈ Finset.range n, F i) * a - (∑ i ∈ Finset.range n, F i * a * G i) = _
-        simp only [Finset.sum_mul, ← Finset.sum_sub_distrib, mul_sub, mul_one]
-      _ = _ := by
-        apply Finset.sum_congr rfl
-        intro i _
-        have hfac : L i * (U i * s * V i) = (L i * U i * b) * a * (r * V i) := by
-          simp only [s, mul_assoc]
-        rw [hfac, hLU, hRV, smul_mul_assoc, smul_mul_smul_comm,
-          mul_inv_cancel₀ (show (2 : ℝ) ^ i ≠ 0 by positivity), one_smul]
+        simp only [mul_sub, mul_one, Finset.sum_sub_distrib, ← Finset.sum_mul, hF, one_mul]
+      _ = _ := Finset.sum_congr rfl fun i _ => by
+        have hLU : φ (l i) * φ (u i) * b = (2 ^ i : ℝ) • F i := by
+          rw [show φ (l i) * φ (u i) * b = φ (l i * u i * x) by simp only [map_mul, hx],
+            show (2 ^ i : ℝ) • F i = φ ((2 ^ i : ℝ) • (l i * l i)) by rw [map_smul, hl]]
+          congr 1
+          ext y
+          have := (h0 y).ne'
+          simp [u, x]
+          field_simp
+        have hRV : r * φ (v i) = (2 ^ i : ℝ)⁻¹ • (1 - G i) := by
+          simp only [v, G, map_smul, map_mul, map_sub, map_one, hx, mul_smul_comm, ← mul_assoc,
+            hrb, one_mul]
+        rw [show φ (l i) * (φ (u i) * (b * a * r) * φ (v i)) =
+            φ (l i) * φ (u i) * b * a * (r * φ (v i)) by simp only [mul_assoc], hLU, hRV,
+          smul_mul_assoc, smul_mul_smul_comm, mul_inv_cancel₀ (by positivity : (2 ^ i : ℝ) ≠ 0),
+          one_smul]
   rw [hdiff]
-  exact approx_error_bound n L U V s ht hs hLs (by simpa only [hF] using hsumF) hU hV
+  refine approx_error_bound n _ _ _ _ ht hs (fun i => hsa (l i)) ?_ (fun i => ?_) ?_
+  · simp only [← map_mul, hl, ← map_sum, hsum, map_one]
+  · exact (norm_cfcHom b (u i) hbs).le.trans
+      ((ContinuousMap.norm_le _ two_pos.le).2 fun y => leftWeight_bound i (h1 y))
+  · simp only [hsa, ← map_mul, ← map_sum]
+    rw [← AlgHomClass.commutes φ]
+    refine OrderHomClass.mono φ (ContinuousMap.le_def.2 fun y => ?_)
+    simpa [v, x, ψ, pow_two, mul_assoc, mul_left_comm] using rightWeight_sum_sq n (h0 y).le
 
 end OMA.MO420506
 
@@ -508,16 +259,9 @@ open OMA.MO420506
 
 theorem OMA.solution : type_of% @OMA.S_mo_420506.main := by
   intro A _ a ha
-  cases subsingleton_or_nontrivial A with
-  | inl h =>
-    rw [Subsingleton.elim a 0]
-    exact subset_closure IsNilpotent.zero
-  | inr h =>
-    let _ : PartialOrder A := CStarAlgebra.spectralOrder A
-    let _ : StarOrderedRing A := CStarAlgebra.spectralOrderedRing A
-    rw [Metric.mem_closure_iff]
-    intro ε hε
-    have ht : 0 < ε / 32 := by positivity
-    obtain ⟨b, r, hb, _, hrb, hs⟩ := positive_similarity a ha ht
-    obtain ⟨N, hN, hdist⟩ := approx_of_small_similarity a b r hb hrb ht.le hs
-    exact ⟨N, hN, by rw [dist_eq_norm]; linarith⟩
+  let _ : PartialOrder A := CStarAlgebra.spectralOrder A
+  let _ : StarOrderedRing A := CStarAlgebra.spectralOrderedRing A
+  refine Metric.mem_closure_iff.2 fun ε hε => ?_
+  obtain ⟨b, r, hb, hrb, hs⟩ := positive_similarity a ha (show 0 < ε / 32 by positivity)
+  obtain ⟨N, hN, hd⟩ := approx_of_small_similarity a b r hb hrb (by positivity) hs
+  exact ⟨N, hN, by rw [dist_eq_norm]; linarith⟩

@@ -42,7 +42,7 @@ function worker(sourceText, { cached }) {
 }
 
 test("certificate documents skip stale human and crawler cache entries before any lookup or write", async () => {
-  const previous = source.replace("api|c|_next", "api|_next");
+  const previous = source.replace("|c|_next", "|_next");
   assert.notEqual(previous, source, "control must restore the pre-fix certificate eligibility");
   for (const userAgent of ["Mozilla/5.0", "Googlebot/2.1"]) {
     const request = new Request("https://lefttosolve.com" + path, { headers: { "User-Agent": userAgent } });

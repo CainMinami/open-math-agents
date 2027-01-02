@@ -19,6 +19,8 @@
 #   alone.tsv       heads that a round's job had no time left to check alone, and when it handed them on, oldest first (from
 #                   the shards' artifacts and the previous census, for a week): .github/batch_round.py takes them first
 #   cursor          the last covered scan boundary
+#   feed-paths.tsv, feed.tsv, main-seen.tsv  the feeder's memory (.github/batch_feed.py): paths of heads earlier rounds
+#                   took, heads fed and when, when each prerequisite file was first seen on main
 #   rejection-gaps.tsv  unreadable intervals (status, start, end). When present, the positive history is stored
 #                   in rej-partial.tsv so workers that require a complete rej.tsv cannot use it.
 # Only artifacts of runs of this workflow on main started by a schedule, a dispatch or a push are read: an artifact of
@@ -66,7 +68,9 @@ newest() {  # $1 artifact name, $2 directory: 0 read, 1 failed, 2 no trusted art
       if (( $(date -u +%s) >= ARTIFACT_DEADLINE )); then
         echo "census: warning: artifact budget spent, $1 not read" >&2; return 1
       fi
-      A=$(timeout 30 gh api "repos/$REPO/actions/artifacts?name=$1&per_page=10&page=$page" --jq '.artifacts[] | [.id, .workflow_run.id, .expired] | @tsv') && break
+      # A later upload can have a smaller ID. Order each page by creation time, using ID only to break ties.
+      A=$(timeout 30 gh api "repos/$REPO/actions/artifacts?name=$1&per_page=10&page=$page" \
+        --jq '.artifacts | sort_by([.created_at, .id]) | reverse[] | [.id, .workflow_run.id, .expired] | @tsv') && break
       if (( TRY == 3 )); then echo "census: warning: cannot list artifacts named $1, skipped" >&2; return 1; fi
       sleep $(( ${CENSUS_RETRY_PAUSE:-10} * TRY ))
     done
@@ -150,6 +154,10 @@ if newest bcensus "$T/prev"; then
   cat "$T/prev/done.tsv" >> "$T/done.tsv" 2>/dev/null || prev_ok=0
   cat "$T/prev/verdicts.jsonl" >> "$T/verdicts.jsonl" 2>/dev/null || prev_ok=0
   for F in tried.tsv round-at memory.tsv; do [[ ! -f "$T/prev/$F" ]] || cp "$T/prev/$F" "$OUT/$F" || prev_ok=0; done
+  # (empty merges a round read, .github/batch_round.py empty.tsv: losing it only means reading them again)
+  [[ ! -f "$T/prev/empty.tsv" ]] || cp "$T/prev/empty.tsv" "$OUT/empty.tsv" || true
+  # the feeder's own files (.github/batch_feed.py), carried whether it is on or not; losing them only loses its memory
+  for F in feed-paths.tsv feed.tsv main-seen.tsv; do [[ ! -f "$T/prev/$F" ]] || cp "$T/prev/$F" "$OUT/$F" || true; done
   if [[ $STRICT == 1 ]]; then
     rm -f "$OUT/round-next"
     [[ ! -e "$T/prev/round-next" ]] || cp "$T/prev/round-next" "$OUT/round-next" || prev_ok=0
@@ -380,7 +388,12 @@ read_git_checkpoint() {
   fi
   echo "census: read merger checkpoint $revision through git"
 }
-rm -f "$T/merger-done" "$T/merger-queue" "$T/merger-holds"
+# The merger saves its state about every 20 minutes, and recent_checkpoint takes one of under 20 minutes: a census that
+# comes just before a save finds none, and a strict round then ended with no work for half an hour (2 Jan, 05:24).
+# A strict census looks again every minute, and starts no new look after 10 minutes; the 20 minutes stay as they are.
+read_checkpoint() {
+  rm -f "$T/merger-done" "$T/merger-queue" "$T/merger-holds"
+  STATE_SHA=""; CHECKPOINT_SAVED=0
 if read_api_checkpoint || read_git_checkpoint; then
   # A stale or partial checkpoint cannot establish what is still waiting for the merger.
   if recent_checkpoint && [[ -f "$T/merger-done" && -f "$T/merger-queue" ]] &&
@@ -403,6 +416,16 @@ PY
     then echo ok > "$T/checkpoint-ok"; fi
   fi
 fi
+}
+read_checkpoint
+# (by the clock: a read GitHub leaves without an answer takes minutes by itself; the last read may end up to 3 minutes later)
+CHECKPOINT_UNTIL=$(( SECONDS + ${BATCH_CHECKPOINT_SECONDS:-600} ))
+while [[ $STRICT == 1 && ! -f "$T/checkpoint-ok" ]] && (( SECONDS + ${BATCH_CHECKPOINT_WAIT:-60} <= CHECKPOINT_UNTIL )); do
+  echo "census: no state of the merger that can be used yet (saved at ${CHECKPOINT_SAVED:-0}; 0: not read), read again in ${BATCH_CHECKPOINT_WAIT:-60} s"
+  rm -rf "$T/checkpoint.git"
+  sleep "${BATCH_CHECKPOINT_WAIT:-60}"
+  read_checkpoint
+done
 if [[ -f "$T/merger-done" ]]; then
   LC_ALL=C sed -nE 's/^pr\.([0-9]+)\.([0-9a-f]{40})$/\1\t\2/p' "$T/merger-done" > "$OUT/reviewed.tsv" || exit 1
 else
@@ -545,6 +568,21 @@ def active_holds():
         if not os.path.getsize(path):
             return {}
         rev = git("rev-parse", "--verify", "HEAD^{commit}").decode().strip()
+        # The owner's release list (.github/merger-flag-release, tools/flagged_hold.sh): a pull request and head it
+        # releases at this same commit is no longer held by the merger, so its accept is a lost verdict like any other
+        # and is listed for its recheck. Asked of the merger's own parser (flaghold_released_set: the one reader of the
+        # list); any failure, no REPO or no list means nothing is released: every hold stays skipped as before.
+        released = set()
+        try:
+            listed = subprocess.run(
+                ["bash", "-c", 'source "$1" && flaghold_released_set "$2" "$3" "$4"', "census",
+                 os.path.join(sys.argv[4], "flagged_hold.sh"), os.environ["GITHUB_WORKSPACE"], rev, os.environ.get("REPO", "")],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+            if listed.returncode == 0:
+                released = {m.groups() for m in (re.fullmatch(r"([1-9][0-9]{0,8}) ([0-9a-f]{40}) ([A-Za-z0-9_.'-]+)", line)
+                                                  for line in listed.stdout.decode("ascii").split("\n")) if m}
+        except (OSError, subprocess.SubprocessError, ValueError):
+            released = set()
         proofs = set(git("ls-tree", "-z", "--name-only", rev + ":proofs").split(b"\0"))
         flagged = set()
         for name in ("open_review", "community_review"):
@@ -607,7 +645,7 @@ def active_holds():
                             raise
                         continue
                 if (problem in flagged and f"{problem}.lean".encode() not in proofs
-                        and not current_fault_receipt(key, stamp)):
+                        and (pr, head, problem) not in released and not current_fault_receipt(key, stamp)):
                     held[key] = stamp
         return held
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError):

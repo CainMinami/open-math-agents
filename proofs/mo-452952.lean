@@ -1,1056 +1,481 @@
 import OMAStatements.S_mo_452952
-
-namespace Sol
-
+import Mathlib
+-- Credit: @pankajarm
+-- Disproof: no closed necklace of nicely intersecting prisms exists for any n.
+-- Normalising frames by the gluing faces, each step multiplies the linear frame by
+-- R_c * G0 * D with c in {1,2}; tracking one row of the relative frame over Z[sqrt 3]
+-- shows its 2-adic denominator grows by exactly one per step, so the frame never closes.
 open OMA.S_mo_452952
 open scoped RealInnerProductSpace
 
-/-! # Refutation of `OMA.S_mo_452952.main`
+namespace X220N
 
-Plan (see `blueprint.md`):
-* Geometry: two prisms glued along a face with perpendicular axes are determined by the face
-  (`glue_image`), so in a chain `a, b, c` with `a '' prism ≠ c '' prism` the axes of `a` and `c`
-  make an angle of 60° or 120° (`KG`).
-* Algebra: a closed sequence of unit vectors with consecutive ones orthogonal and
-  `⟪v k, v (k+2)⟫ = ±1/2` cannot exist (`no_cycle`), by a 2-adic argument in `ℤ[√3]`.
--/
+noncomputable def vv (a b c : ℝ) : E3 := !₂[a, b, c]
 
-/-! ## Section 1. Concrete frame data for the three square faces -/
+@[simp] lemma vv0 (a b c : ℝ) : vv a b c 0 = a := by simp [vv]
+@[simp] lemma vv1 (a b c : ℝ) : vv a b c 1 = b := by simp [vv]
+@[simp] lemma vv2 (a b c : ℝ) : vv a b c 2 = c := by simp [vv]
 
-/-- Start corner of the triangle edge under face `i`. -/
-noncomputable def pvec : Fin 3 → E3
-  | 0 => !₂[0, 0, 0]
-  | 1 => !₂[1, 0, 0]
-  | 2 => !₂[1/2, √3/2, 0]
+lemma ext3 {x y : E3} (h0 : x 0 = y 0) (h1 : x 1 = y 1) (h2 : x 2 = y 2) : x = y := by
+  ext i; fin_cases i <;> simp [h0, h1, h2]
 
-/-- Unit direction of the triangle edge under face `i`. -/
-noncomputable def dvec : Fin 3 → E3
-  | 0 => !₂[1, 0, 0]
-  | 1 => !₂[-1/2, √3/2, 0]
-  | 2 => !₂[-1/2, -√3/2, 0]
+lemma nsq (x : E3) : ‖x‖ ^ 2 = x 0 ^ 2 + x 1 ^ 2 + x 2 ^ 2 := by
+  rw [EuclideanSpace.norm_sq_eq]; simp [Fin.sum_univ_three]
 
-/-- Unit inward normal of face `i` (pointing into the prism). -/
-noncomputable def nvec : Fin 3 → E3
-  | 0 => !₂[0, 1, 0]
-  | 1 => !₂[-√3/2, -1/2, 0]
-  | 2 => !₂[√3/2, -1/2, 0]
+lemma inn (x y : E3) : ⟪x, y⟫ = x 0 * y 0 + x 1 * y 1 + x 2 * y 2 := by
+  simp [PiLp.inner_apply, Fin.sum_univ_three]; ring
 
-/-- Coordinate of `x` along the edge of face `i`. -/
-noncomputable def ca (i : Fin 3) (x : E3) : ℝ := ⟪x - pvec i, dvec i⟫
+lemma s3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
+lemma s3p : 0 < √3 := by positivity
 
-/-- Coordinate of `x` along the inward normal of face `i`. -/
-noncomputable def cn (i : Fin 3) (x : E3) : ℝ := ⟪x - pvec i, nvec i⟫
+noncomputable def mkL (f : E3 → E3) (hl : ∀ x y, f (x + y) = f x + f y)
+    (hs : ∀ (c : ℝ) x, f (c • x) = c • f x) (hn : ∀ x, ‖f x‖ ^ 2 = ‖x‖ ^ 2) : E3 ≃ₗᵢ[ℝ] E3 :=
+  LinearIsometry.toLinearIsometryEquiv
+    ⟨⟨⟨f, hl⟩, hs⟩, fun x => by
+      have := hn x
+      exact (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).1 this⟩ rfl
 
-/-- The prism glued on the outside of face `m` with axis along `dvec m`. -/
-def nbr (m : Fin 3) : Set E3 :=
-  {y | 0 ≤ ca m y ∧ ca m y ≤ 1 ∧ 0 ≤ -cn m y ∧ -cn m y ≤ √3 * y 2 ∧
-    -cn m y ≤ √3 * (1 - y 2)}
+lemma mkL_apply (f : E3 → E3) hl hs hn x : mkL f hl hs hn x = f x := rfl
 
-theorem inner_axisDir (x : E3) : ⟪x, axisDir⟫ = x 2 := by
-  rw [axisDir, EuclideanSpace.inner_single_right]
-  simp
+noncomputable def mkA (L : E3 ≃ₗᵢ[ℝ] E3) (b : E3) : E3 ≃ᵃⁱ[ℝ] E3 :=
+  L.toAffineIsometryEquiv.trans (AffineIsometryEquiv.constVAdd ℝ E3 b)
 
-theorem pvec_two (i : Fin 3) : (pvec i) 2 = 0 := by
-  fin_cases i <;> simp [pvec]
+lemma mkA_apply (L : E3 ≃ₗᵢ[ℝ] E3) (b x : E3) : mkA L b x = b + L x := rfl
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+noncomputable def R1f (x : E3) : E3 := vv (-x 0 / 2 - √3 / 2 * x 1) (√3 / 2 * x 0 - x 1 / 2) (x 2)
+noncomputable def R2f (x : E3) : E3 := vv (-x 0 / 2 + √3 / 2 * x 1) (-(√3 / 2) * x 0 - x 1 / 2) (x 2)
+noncomputable def Gf (x : E3) : E3 := vv (x 2) (-x 1) (x 0)
+noncomputable def sgn (b : Bool) : ℝ := if b then -1 else 1
+noncomputable def Df (s t : Bool) (x : E3) : E3 := vv (sgn s * x 0) (x 1) (sgn t * x 2)
 
-theorem frame_inner (i : Fin 3) :
-    ⟪dvec i, dvec i⟫ = 1 ∧ ⟪nvec i, nvec i⟫ = 1 ∧ ⟪dvec i, nvec i⟫ = 0 ∧
-      (dvec i) 2 = 0 ∧ (nvec i) 2 = 0 := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  fin_cases i <;> refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-  simp only [dvec, nvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.head_cons, Matrix.tail_cons, RCLike.inner_apply, conj_trivial, Fin.zero_eta,
-    Fin.mk_one, Fin.reduceFinMk, Fin.isValue] <;>
-  linarith [h3]
-end
+lemma sgn_sq (b : Bool) : sgn b * sgn b = 1 := by cases b <;> simp [sgn]
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+noncomputable def R1 : E3 ≃ₗᵢ[ℝ] E3 := mkL R1f
+  (fun x y => ext3 (by simp [R1f]; ring) (by simp [R1f]; ring) (by simp [R1f]))
+  (fun c x => ext3 (by simp [R1f]; ring) (by simp [R1f]; ring) (by simp [R1f]))
+  (fun x => by rw [nsq, nsq]; simp [R1f]; ring_nf; rw [Real.sq_sqrt (by norm_num)]; ring)
+noncomputable def R2 : E3 ≃ₗᵢ[ℝ] E3 := mkL R2f
+  (fun x y => ext3 (by simp [R2f]; ring) (by simp [R2f]; ring) (by simp [R2f]))
+  (fun c x => ext3 (by simp [R2f]; ring) (by simp [R2f]; ring) (by simp [R2f]))
+  (fun x => by rw [nsq, nsq]; simp [R2f]; ring_nf; rw [Real.sq_sqrt (by norm_num)]; ring)
+noncomputable def Gl : E3 ≃ₗᵢ[ℝ] E3 := mkL Gf
+  (fun x y => ext3 (by simp [Gf]) (by simp [Gf]; ring) (by simp [Gf]))
+  (fun c x => ext3 (by simp [Gf]) (by simp [Gf]) (by simp [Gf]))
+  (fun x => by rw [nsq, nsq]; simp [Gf]; ring)
+noncomputable def Dl (s t : Bool) : E3 ≃ₗᵢ[ℝ] E3 := mkL (Df s t)
+  (fun x y => ext3 (by simp [Df]; ring) (by simp [Df]) (by simp [Df]; ring))
+  (fun c x => ext3 (by simp [Df]; ring) (by simp [Df]) (by simp [Df]; ring))
+  (fun x => by
+    rw [nsq, nsq]; simp [Df]
+    have h1 := sgn_sq s; have h2 := sgn_sq t
+    linear_combination (x 0 ^ 2) * h1 + (x 2 ^ 2) * h2)
 
-theorem frame_expand (i : Fin 3) (y : E3) :
-    y = ⟪y, dvec i⟫ • dvec i + y 2 • axisDir + ⟪y, nvec i⟫ • nvec i := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  ext j
-  fin_cases i <;> fin_cases j <;>
-  simp only [dvec, nvec, axisDir, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    EuclideanSpace.single_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, RCLike.inner_apply,
-    conj_trivial, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Fin.isValue, Fin.reduceEq,
-    ↓reduceIte] <;>
-  first
-  | ring1
-  | linear_combination (-(y 0) / 4) * h3
-  | linear_combination (-(y 1) / 4) * h3
-end
+noncomputable def Rl : Fin 3 → E3 ≃ₗᵢ[ℝ] E3
+  | 0 => LinearIsometryEquiv.refl ℝ E3
+  | 1 => R1
+  | 2 => R2
 
-theorem inner_frame (i : Fin 3) (y z : E3) :
-    ⟪y, z⟫ = ⟪y, dvec i⟫ * ⟪z, dvec i⟫ + y 2 * z 2 + ⟪y, nvec i⟫ * ⟪z, nvec i⟫ := by
-  obtain ⟨hdd, hnn, hdn, hd2, hn2⟩ := frame_inner i
-  have hz := frame_expand i z
-  conv_lhs => rw [hz]
-  simp only [inner_add_right, real_inner_smul_right, inner_axisDir]
-  ring
+noncomputable def tr : Fin 3 → E3
+  | 0 => vv 0 0 0
+  | 1 => vv 1 0 0
+  | 2 => vv (1 / 2) (√3 / 2) 0
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+noncomputable def rho (k : Fin 3) : E3 ≃ᵃⁱ[ℝ] E3 := mkA (Rl k) (tr k)
+noncomputable def dlt (s t : Bool) : E3 ≃ᵃⁱ[ℝ] E3 :=
+  mkA (Dl s t) (vv (if s then 1 else 0) 0 (if t then 1 else 0))
 
-theorem dvec_inner_ne (i k : Fin 3) (h : i ≠ k) : ⟪dvec i, dvec k⟫ = -1/2 := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  fin_cases i <;> fin_cases k <;>
-  first
-  | exact absurd rfl h
-  | (simp only [dvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-      PiLp.toLp_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons, RCLike.inner_apply, conj_trivial, Fin.zero_eta,
-      Fin.mk_one, Fin.reduceFinMk, Fin.isValue]
-     linarith [h3])
-end
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma img_eq (e : E3 ≃ᵃⁱ[ℝ] E3) (S T : Set E3) (h : ∀ x, e x ∈ T ↔ x ∈ S) : e '' S = T := by
+  ext y; constructor
+  · rintro ⟨x, hx, rfl⟩; exact (h x).2 hx
+  · intro hy; exact ⟨e.symm y, (h _).1 (by simpa using hy), by simp⟩
 
-theorem mem_prism_iff_c0 (x : E3) : ca 0 x = x 0 ∧ cn 0 x = x 1 := by
-  simp only [ca, cn, dvec, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  constructor <;> ring
+lemma rho1_c (x : E3) : rho 1 x = vv (1 - x 0 / 2 - √3 / 2 * x 1) (√3 / 2 * x 0 - x 1 / 2) (x 2) := by
+  apply ext3 <;> simp [rho, mkA_apply, Rl, R1, mkL_apply, R1f, tr] <;> ring
+lemma rho2_c (x : E3) : rho 2 x = vv (1/2 - x 0 / 2 + √3 / 2 * x 1) (√3/2 - √3 / 2 * x 0 - x 1 / 2) (x 2) := by
+  apply ext3 <;> simp [rho, mkA_apply, Rl, R2, mkL_apply, R2f, tr] <;> ring
+lemma rho0_c (x : E3) : rho 0 x = x := by
+  apply ext3 <;> simp [rho, mkA_apply, Rl, tr]
 
-theorem mem_prism_iff_c1 (x : E3) :
-    ca 1 x = (1 - x 0) / 2 + √3 / 2 * x 1 ∧ cn 1 x = (√3 * (1 - x 0) - x 1) / 2 := by
-  simp only [ca, cn, dvec, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  constructor <;> ring
+lemma mem_prism (x : E3) : x ∈ prism ↔
+    0 ≤ x 1 ∧ x 1 ≤ √3 * x 0 ∧ x 1 ≤ √3 * (1 - x 0) ∧ 0 ≤ x 2 ∧ x 2 ≤ 1 := Iff.rfl
 
-theorem mem_prism_iff_c2 (x : E3) :
-    ca 2 x = 1 - x 0 / 2 - √3 / 2 * x 1 ∧ cn 2 x = (√3 * x 0 - x 1) / 2 := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  simp only [ca, cn, dvec, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
+lemma k3 (y : ℝ) : √3 * (√3 * y) = 3 * y := by rw [← mul_assoc, s3]
+
+lemma rho1_prism (x : E3) : rho 1 x ∈ prism ↔ x ∈ prism := by
+  rw [rho1_c, mem_prism, mem_prism]; simp only [vv0, vv1, vv2]
+  have := k3 (x 0); have := k3 (x 1); have := s3p
   constructor
-  · linear_combination (1/4 : ℝ) * h3
-  · ring
+  · rintro ⟨a, b, c, d, e⟩
+    exact ⟨by nlinarith, by nlinarith, by nlinarith, d, e⟩
+  · rintro ⟨a, b, c, d, e⟩
+    exact ⟨by nlinarith, by nlinarith, by nlinarith, d, e⟩
 
-theorem mem_prism_iff (i : Fin 3) (x : E3) :
-    x ∈ prism ↔ (0 ≤ x 2 ∧ x 2 ≤ 1 ∧ 0 ≤ cn i x ∧ cn i x ≤ √3 * ca i x ∧
-      cn i x ≤ √3 * (1 - ca i x)) := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  show (0 ≤ x 1 ∧ x 1 ≤ √3 * x 0 ∧ x 1 ≤ √3 * (1 - x 0) ∧ 0 ≤ x 2 ∧ x 2 ≤ 1) ↔ _
-  match i with
-  | 0 =>
-    obtain ⟨ha, hc⟩ := mem_prism_iff_c0 x
-    rw [ha, hc]
-    constructor
-    · rintro ⟨h1, h2, h3, h4, h5⟩; exact ⟨h4, h5, h1, h2, h3⟩
-    · rintro ⟨h1, h2, h3, h4, h5⟩; exact ⟨h3, h4, h5, h1, h2⟩
-  | 1 =>
-    obtain ⟨ha, hc⟩ := mem_prism_iff_c1 x
-    have e1 : √3 * ca 1 x - cn 1 x = 2 * x 1 := by
-      rw [ha, hc]; linear_combination (x 1 / 2) * h3
-    have e2 : √3 * (1 - ca 1 x) - cn 1 x = √3 * x 0 - x 1 := by
-      rw [ha, hc]; linear_combination (-(x 1) / 2) * h3
-    constructor
-    · rintro ⟨h1, h2, h4, h5, h6⟩
-      refine ⟨h5, h6, ?_, ?_, ?_⟩ <;> nlinarith
-    · rintro ⟨h1, h2, h4, h5, h6⟩
-      refine ⟨?_, ?_, ?_, h1, h2⟩ <;> nlinarith
-  | 2 =>
-    obtain ⟨ha, hc⟩ := mem_prism_iff_c2 x
-    have e1 : √3 * ca 2 x - cn 2 x = √3 * (1 - x 0) - x 1 := by
-      rw [ha, hc]; linear_combination (-(x 1) / 2) * h3
-    have e2 : √3 * (1 - ca 2 x) - cn 2 x = 2 * x 1 := by
-      rw [ha, hc]; linear_combination (x 1 / 2) * h3
-    constructor
-    · rintro ⟨h1, h2, h4, h5, h6⟩
-      refine ⟨h5, h6, ?_, ?_, ?_⟩ <;> nlinarith
-    · rintro ⟨h1, h2, h4, h5, h6⟩
-      refine ⟨?_, ?_, ?_, h1, h2⟩ <;> nlinarith
-end
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem mem_squareFace_iff_cn_c0 (x : E3) : cn 0 x = x 1 := by
-  simp only [cn, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem mem_squareFace_iff_cn_c1 (x : E3) : cn 1 x = (√3 * (1 - x 0) - x 1) / 2 := by
-  simp only [cn, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem mem_squareFace_iff_cn_c2 (x : E3) : cn 2 x = (√3 * x 0 - x 1) / 2 := by
-  simp only [cn, nvec, pvec, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp,
-    PiLp.toLp_apply, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem mem_squareFace_iff_cn (i : Fin 3) (x : E3) :
-    x ∈ squareFace i ↔ (x ∈ prism ∧ cn i x = 0) := by
-  match i with
-  | 0 =>
-    simp only [squareFace, Set.mem_setOf_eq]
-    rw [mem_squareFace_iff_cn_c0]
-  | 1 =>
-    simp only [squareFace, Set.mem_setOf_eq]
-    rw [mem_squareFace_iff_cn_c1]
-    constructor
-    · rintro ⟨h, h'⟩
-      exact ⟨h, by rw [h']; ring⟩
-    · rintro ⟨h, h'⟩
-      exact ⟨h, by linarith⟩
-  | 2 =>
-    simp only [squareFace, Set.mem_setOf_eq]
-    rw [mem_squareFace_iff_cn_c2]
-    constructor
-    · rintro ⟨h, h'⟩
-      exact ⟨h, by rw [h']; ring⟩
-    · rintro ⟨h, h'⟩
-      exact ⟨h, by linarith⟩
-end
-
-theorem mem_squareFace_iff (i : Fin 3) (x : E3) :
-    x ∈ squareFace i ↔ (0 ≤ x 2 ∧ x 2 ≤ 1 ∧ 0 ≤ ca i x ∧ ca i x ≤ 1 ∧ cn i x = 0) := by
-  have h3 : (0 : ℝ) < √3 := by positivity
-  rw [mem_squareFace_iff_cn, mem_prism_iff i x]
+lemma rho2_prism (x : E3) : rho 2 x ∈ prism ↔ x ∈ prism := by
+  rw [rho2_c, mem_prism, mem_prism]; simp only [vv0, vv1, vv2]
+  have := k3 (x 0); have := k3 (x 1); have := s3p
   constructor
-  · rintro ⟨⟨h1, h2, -, h4, h5⟩, h6⟩
-    rw [h6] at h4 h5
-    exact ⟨h1, h2, nonneg_of_mul_nonneg_right (by linarith) h3,
-      by nlinarith [mul_nonneg h3.le (sub_nonneg.2 (le_refl (1:ℝ)))], h6⟩
-  · rintro ⟨h1, h2, h4, h5, h6⟩
-    rw [h6]
-    exact ⟨⟨h1, h2, le_refl 0, mul_nonneg h3.le h4, mul_nonneg h3.le (by linarith)⟩, rfl⟩
+  · rintro ⟨a, b, c, d, e⟩
+    exact ⟨by nlinarith, by nlinarith, by nlinarith, d, e⟩
+  · rintro ⟨a, b, c, d, e⟩
+    exact ⟨by nlinarith, by nlinarith, by nlinarith, d, e⟩
 
-/-! ## Section 2. Affine isometries -/
+lemma rho_prism (k : Fin 3) (x : E3) : rho k x ∈ prism ↔ x ∈ prism := by
+  fin_cases k
+  · simp [rho0_c]
+  · exact rho1_prism x
+  · exact rho2_prism x
 
-theorem norm_axis (g : E3 ≃ᵃⁱ[ℝ] E3) : ‖g.linear axisDir‖ = 1 := by
-  simp [axisDir]
+lemma mem_F0 (x : E3) : x ∈ squareFace 0 ↔ x ∈ prism ∧ x 1 = 0 := Iff.rfl
+lemma mem_F1 (x : E3) : x ∈ squareFace 1 ↔ x ∈ prism ∧ x 1 = √3 * (1 - x 0) := Iff.rfl
+lemma mem_F2 (x : E3) : x ∈ squareFace 2 ↔ x ∈ prism ∧ x 1 = √3 * x 0 := Iff.rfl
 
-theorem map_add_linear (κ : E3 ≃ᵃⁱ[ℝ] E3) (p v : E3) : κ (p + v) = κ p + κ.linear v := by
-  have h := κ.map_vadd p v
-  rw [vadd_eq_add, vadd_eq_add] at h
-  rw [add_comm p v, h, add_comm]
-  simp
+lemma rho_face (k : Fin 3) (x : E3) : rho k x ∈ squareFace k ↔ x ∈ squareFace 0 := by
+  have := k3 (x 0); have := k3 (x 1); have := s3p
+  fin_cases k
+  · simp [rho0_c]
+  · simp only [Fin.mk_one, Fin.isValue]
+    rw [mem_F1, mem_F0, rho1_prism, rho1_c]; simp only [vv0, vv1]
+    constructor
+    · rintro ⟨a, b⟩; exact ⟨a, by nlinarith⟩
+    · rintro ⟨a, b⟩; exact ⟨a, by nlinarith⟩
+  · simp only [Fin.reduceFinMk, Fin.isValue]
+    rw [mem_F2, mem_F0, rho2_prism, rho2_c]; simp only [vv0, vv1]
+    constructor
+    · rintro ⟨a, b⟩; exact ⟨a, by nlinarith⟩
+    · rintro ⟨a, b⟩; exact ⟨a, by nlinarith⟩
 
-theorem inner_linear (κ : E3 ≃ᵃⁱ[ℝ] E3) (x y : E3) : ⟪κ.linear x, κ.linear y⟫ = ⟪x, y⟫ := by
-  simp
+lemma dlt_c (s t : Bool) (x : E3) : dlt s t x =
+    vv ((if s then 1 else 0) + sgn s * x 0) (x 1) ((if t then 1 else 0) + sgn t * x 2) := by
+  apply ext3 <;> simp [dlt, mkA_apply, Dl, mkL_apply, Df]
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma dlt_prism (s t : Bool) (x : E3) : dlt s t x ∈ prism ↔ x ∈ prism := by
+  rw [dlt_c, mem_prism, mem_prism]; simp only [vv0, vv1, vv2]
+  cases s <;> cases t <;> simp only [sgn, Bool.false_eq_true, if_false, if_true] <;>
+    constructor <;> rintro ⟨a, b, c, d, e⟩ <;> refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> linarith
 
-theorem affine_expand (κ : E3 ≃ᵃⁱ[ℝ] E3) (i : Fin 3) (x : E3) :
-    κ x = κ (pvec i) + (ca i x • κ.linear (dvec i) + x 2 • κ.linear axisDir +
-      cn i x • κ.linear (nvec i)) := by
-  have h1 : x = pvec i + (x - pvec i) := by abel
-  have h2 := frame_expand i (x - pvec i)
-  have h3 : (x - pvec i) 2 = x 2 := by
-    rw [PiLp.sub_apply, pvec_two, sub_zero]
-  have h4 : κ x = κ (pvec i) + κ.linear (x - pvec i) := by
-    conv_lhs => rw [h1]
-    exact map_add_linear κ (pvec i) (x - pvec i)
-  rw [h4]
-  conv_lhs => rw [h2]
-  rw [map_add, map_add, map_smul, map_smul, map_smul, h3]
-  try rfl
-end
+lemma Gl_c (x : E3) : Gl x = vv (x 2) (-x 1) (x 0) := rfl
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma aff (Y : E3 ≃ᵃⁱ[ℝ] E3) (x : E3) : Y x = Y.linearIsometryEquiv x + Y 0 := by
+  have := Y.map_vadd 0 x
+  simpa using this
 
-theorem image_coords_ca (m : Fin 3) (y v : E3) : ca m (y + v) = ca m y + ⟪v, dvec m⟫ := by
-  show ⟪y + v - pvec m, dvec m⟫ = ⟪y - pvec m, dvec m⟫ + ⟪v, dvec m⟫
-  rw [add_sub_right_comm, inner_add_left]
+lemma lin3 (L : E3 ≃ₗᵢ[ℝ] E3) (x : E3) :
+    L x = x 0 • L (vv 1 0 0) + x 1 • L (vv 0 1 0) + x 2 • L (vv 0 0 1) := by
+  have : x = x 0 • vv 1 0 0 + x 1 • vv 0 1 0 + x 2 • vv 0 0 1 := by
+    apply ext3 <;> simp
+  conv_lhs => rw [this]
+  simp only [map_add, map_smul]
 
-theorem image_coords_cn (m : Fin 3) (y v : E3) : cn m (y + v) = cn m y + ⟪v, nvec m⟫ := by
-  show ⟪y + v - pvec m, nvec m⟫ = ⟪y - pvec m, nvec m⟫ + ⟪v, nvec m⟫
-  rw [add_sub_right_comm, inner_add_left]
+lemma F0_bd (x : E3) (h : x ∈ squareFace 0) : x 1 = 0 ∧ 0 ≤ x 0 ∧ x 0 ≤ 1 ∧ 0 ≤ x 2 ∧ x 2 ≤ 1 := by
+  obtain ⟨⟨a, b, c, d, e⟩, f⟩ := h
+  have := s3p
+  refine ⟨f, ?_, ?_, d, e⟩
+  · rw [f] at b; by_contra h; push Not at h; nlinarith
+  · rw [f] at c; by_contra h; push Not at h; nlinarith
 
-theorem image_coords (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (x : E3) :
-    ca m (κ x) = ca m (κ (pvec i)) + ca i x * ⟪κ.linear (dvec i), dvec m⟫ +
-        x 2 * ⟪κ.linear axisDir, dvec m⟫ + cn i x * ⟪κ.linear (nvec i), dvec m⟫ ∧
-      (κ x) 2 = (κ (pvec i)) 2 + ca i x * (κ.linear (dvec i)) 2 +
-        x 2 * (κ.linear axisDir) 2 + cn i x * (κ.linear (nvec i)) 2 ∧
-      cn m (κ x) = cn m (κ (pvec i)) + ca i x * ⟪κ.linear (dvec i), nvec m⟫ +
-        x 2 * ⟪κ.linear axisDir, nvec m⟫ + cn i x * ⟪κ.linear (nvec i), nvec m⟫ := by
-  rw [affine_expand κ i x]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [image_coords_ca]
-    simp only [inner_add_left, real_inner_smul_left]
-    ring
-  · simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul]
-    ring
-  · rw [image_coords_cn]
-    simp only [inner_add_left, real_inner_smul_left]
-    ring
-end
-
-theorem image_trans_symm (a b : E3 ≃ᵃⁱ[ℝ] E3) (S : Set E3) :
-    b '' ((a.trans b.symm) '' S) = a '' S := by
-  rw [Set.image_image]
-  congr 1
-  funext x
-  simp [AffineIsometryEquiv.coe_trans]
-
-theorem trans_symm_linear (a b : E3 ≃ᵃⁱ[ℝ] E3) (v : E3) :
-    b.linear ((a.trans b.symm).linear v) = a.linear v := by
-  show b.linear (b.linear.symm (a.linear v)) = a.linear v
-  exact b.linear.apply_symm_apply _
-
-/-! ## Section 3. Gluing two prisms along a face -/
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem glue_real (s t r a₁ a₂ a₃ b₁ b₂ b₃ : ℝ)
-    (h0 : 0 ≤ s ∧ s ≤ 1 ∧ 0 ≤ t ∧ t ≤ 1 ∧ r = 0)
-    (hA : 0 ≤ s + a₁ ∧ s + a₁ ≤ 1 ∧ 0 ≤ t + a₂ ∧ t + a₂ ≤ 1 ∧ r + a₃ = 0)
-    (hB : 0 ≤ s + b₁ ∧ s + b₁ ≤ 1 ∧ 0 ≤ t + b₂ ∧ t + b₂ ≤ 1 ∧ r + b₃ = 0)
-    (hAn : a₁ * a₁ + a₂ * a₂ + a₃ * a₃ = 1) (hBn : b₁ * b₁ + b₂ * b₂ + b₃ * b₃ = 1)
-    (hAB : a₁ * b₁ + a₂ * b₂ + a₃ * b₃ = 0) (hb₂ : b₂ = 0) :
-    a₁ = 0 ∧ a₃ = 0 ∧ b₃ = 0 ∧ ((b₁ = 1 ∧ s = 0) ∨ (b₁ = -1 ∧ s = 1)) ∧
-      ((a₂ = 1 ∧ t = 0) ∨ (a₂ = -1 ∧ t = 1)) := by
-  obtain ⟨hs0, hs1, ht0, ht1, hr⟩ := h0
-  obtain ⟨-, -, hA3, hA4, hA5⟩ := hA
-  obtain ⟨hB1, hB2, -, -, hB5⟩ := hB
-  subst hr
-  have ha3 : a₃ = 0 := by linarith
-  have hb3 : b₃ = 0 := by linarith
-  subst ha3 hb3 hb₂
-  have ha1 : a₁ = 0 := by linear_combination b₁ * hAB - a₁ * hBn
-  subst ha1
-  have hb : (b₁ - 1) * (b₁ + 1) = 0 := by linear_combination hBn
-  have ha : (a₂ - 1) * (a₂ + 1) = 0 := by linear_combination hAn
-  refine ⟨rfl, rfl, rfl, ?_, ?_⟩
-  · rcases mul_eq_zero.1 hb with h | h
+lemma core0 (Y : E3 ≃ᵃⁱ[ℝ] E3) (ha : ∀ x ∈ squareFace 0, Y x ∈ squareFace 0)
+    (hb : ∀ x ∈ prism, Y x ∈ prism → Y x ∈ squareFace 0)
+    (hc : ⟪vv 0 0 1, Y.linearIsometryEquiv (vv 0 0 1)⟫ = 0) :
+    ∃ s t : Bool, ∀ x, Y x = Gl (dlt s t x) := by
+  set L := Y.linearIsometryEquiv with hL
+  have hY : ∀ x, Y x = x 0 • L (vv 1 0 0) + x 1 • L (vv 0 1 0) + x 2 • L (vv 0 0 1) + Y 0 := by
+    intro x; rw [aff Y x, lin3]
+  set u := L (vv 1 0 0) with hu
+  set w := L (vv 0 1 0) with hw
+  set z := L (vv 0 0 1) with hz
+  set o := Y 0 with ho
+  have ip : ∀ a b : E3, ⟪L a, L b⟫ = ⟪a, b⟫ := fun a b => L.inner_map_map a b
+  have uu := ip (vv 1 0 0) (vv 1 0 0); have ww := ip (vv 0 1 0) (vv 0 1 0)
+  have zz := ip (vv 0 0 1) (vv 0 0 1); have uw := ip (vv 1 0 0) (vv 0 1 0)
+  have uz := ip (vv 1 0 0) (vv 0 0 1); have wz := ip (vv 0 1 0) (vv 0 0 1)
+  rw [← hu, ← hw, ← hz] at *
+  simp only [inn, vv0, vv1, vv2] at uu ww zz uw uz wz hc
+  have mem0 : ∀ x : E3, x ∈ squareFace 0 → x ∈ squareFace 0 := fun x h => h
+  have pO := F0_bd _ (ha (vv 0 0 0) ⟨by rw [mem_prism]; simp, by simp⟩)
+  have pA := F0_bd _ (ha (vv 1 0 0) ⟨by rw [mem_prism]; simp, by simp⟩)
+  have pB := F0_bd _ (ha (vv 0 0 1) ⟨by rw [mem_prism]; simp, by simp⟩)
+  have pC := F0_bd _ (ha (vv 1 0 1) ⟨by rw [mem_prism]; simp, by simp⟩)
+  rw [hY] at pO pA pB pC
+  simp only [vv0, vv1, vv2, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul] at pO pA pB pC
+  norm_num at pO pA pB pC uu ww zz uw uz wz hc
+  clear_value u w z o
+  clear ip hu hw hz ho hL
+  obtain ⟨o1, o0a, o0b, o2a, o2b⟩ := pO
+  obtain ⟨u1, -, -, u2a, u2b⟩ := pA
+  obtain ⟨z1, z0a, z0b, -, -⟩ := pB
+  have u1' : u 1 = 0 := by linarith
+  have z1' : z 1 = 0 := by linarith
+  have zsq : z 0 * z 0 = 1 := by rw [z1', hc] at zz; linarith
+  have u0 : u 0 = 0 := by
+    have h' : u 0 * z 0 = 0 := by rw [u1', z1', hc] at uz; linarith
+    calc u 0 = u 0 * (z 0 * z 0) := by rw [zsq, mul_one]
+      _ = (u 0 * z 0) * z 0 := by ring
+      _ = 0 := by rw [h', zero_mul]
+  have w0 : w 0 = 0 := by
+    have h' : w 0 * z 0 = 0 := by rw [z1', hc] at wz; linarith
+    calc w 0 = w 0 * (z 0 * z 0) := by rw [zsq, mul_one]
+      _ = (w 0 * z 0) * z 0 := by ring
+      _ = 0 := by rw [h', zero_mul]
+  have usq : u 2 * u 2 = 1 := by rw [u0, u1'] at uu; linarith
+  have w2 : w 2 = 0 := by
+    have : w 2 * u 2 = 0 := by rw [u0, u1'] at uw; linarith
+    calc w 2 = w 2 * (u 2 * u 2) := by rw [usq, mul_one]
+      _ = (w 2 * u 2) * u 2 := by ring
+      _ = 0 := by rw [this, zero_mul]
+  have wsq : w 1 * w 1 = 1 := by rw [w0, w2] at ww; linarith
+  have hz0 : (z 0 = 1 ∧ o 0 = 0) ∨ (z 0 = -1 ∧ o 0 = 1) := by
+    have : (z 0 - 1) * (z 0 + 1) = 0 := by ring_nf; linarith
+    rcases mul_eq_zero.1 this with h | h
     · left; constructor <;> linarith
     · right; constructor <;> linarith
-  · rcases mul_eq_zero.1 ha with h | h
+  have hu2 : (u 2 = 1 ∧ o 2 = 0) ∨ (u 2 = -1 ∧ o 2 = 1) := by
+    have : (u 2 - 1) * (u 2 + 1) = 0 := by ring_nf; linarith
+    rcases mul_eq_zero.1 this with h | h
     · left; constructor <;> linarith
     · right; constructor <;> linarith
-end
+  have hw1 : w 1 = -1 := by
+    have : (w 1 - 1) * (w 1 + 1) = 0 := by ring_nf; linarith
+    rcases mul_eq_zero.1 this with h | h
+    · exfalso
+      have hp : vv (1/2) (1/4) (1/2) ∈ prism := by
+        rw [mem_prism]; simp only [vv0, vv1, vv2]
+        have : (1:ℝ) < √3 := by
+          rw [show (1:ℝ) = √1 by simp]; exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
+        refine ⟨by norm_num, by linarith, by linarith, by norm_num, by norm_num⟩
+      have hYp : Y (vv (1/2) (1/4) (1/2)) = vv (1/2) (1/4) (1/2) := by
+        have hw1 : w 1 = 1 := by linarith
+        rw [hY]
+        rcases hz0 with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rcases hu2 with ⟨h3, h4⟩ | ⟨h3, h4⟩ <;>
+          apply ext3 <;> simp [h1, h2, h3, h4, hw1, u0, w0, w2, u1', z1', hc, o1] <;> norm_num
+      have := hb _ hp (by rw [hYp]; exact hp)
+      rw [hYp] at this
+      have := this.2; simp at this
+    · linarith
+  refine ⟨decide (o 2 = 1), decide (o 0 = 1), fun x => ?_⟩
+  rw [hY, Gl_c, dlt_c]
+  rcases hz0 with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rcases hu2 with ⟨h3, h4⟩ | ⟨h3, h4⟩ <;>
+    apply ext3 <;> simp [h1, h2, h3, h4, hw1, u0, w0, w2, u1', z1', hc, o1, sgn] <;> ring
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma rho_2 (k : Fin 3) (x : E3) : rho k x 2 = x 2 := by
+  fin_cases k
+  · simp [rho0_c]
+  · simp [rho1_c]
+  · simp [rho2_c]
 
-theorem glue_real_c (a₂ b₁ c₁ c₂ c₃ : ℝ) (ha : a₂ = 1 ∨ a₂ = -1) (hb : b₁ = 1 ∨ b₁ = -1)
-    (hcA : c₂ * a₂ = 0) (hcB : c₁ * b₁ = 0) (hcn : c₁ * c₁ + c₂ * c₂ + c₃ * c₃ = 1) :
-    c₁ = 0 ∧ c₂ = 0 ∧ (c₃ = 1 ∨ c₃ = -1) := by
-  have h1 : c₁ = 0 := by
-    rcases hb with h | h <;> subst h <;> linarith
-  have h2 : c₂ = 0 := by
-    rcases ha with h | h <;> subst h <;> linarith
-  subst h1 h2
-  refine ⟨rfl, rfl, ?_⟩
-  have h : (c₃ - 1) * (c₃ + 1) = 0 := by linear_combination hcn
-  rcases mul_eq_zero.1 h with h | h
-  · left; linarith
-  · right; linarith
-end
+lemma rho_e2 (k : Fin 3) : rho k (vv 0 0 1) - rho k 0 = vv 0 0 1 := by
+  fin_cases k
+  · simp [rho0_c]
+  · apply ext3 <;> simp [rho1_c]
+  · apply ext3 <;> simp [rho2_c]
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma axis_eq : axisDir = vv 0 0 1 := by
+  apply ext3 <;> simp [axisDir]
 
-theorem glue_pts_ca (m : Fin 3) (X A : E3) : ca m (X + A) = ca m X + ⟪A, dvec m⟫ := by
-  unfold ca
-  rw [add_sub_right_comm, inner_add_left]
+lemma coreG (g h : E3 ≃ᵃⁱ[ℝ] E3) (i i' : Fin 3)
+    (H1 : g '' prism ∩ h '' prism ⊆ g '' squareFace i)
+    (H2 : h '' squareFace i' ⊆ g '' squareFace i)
+    (H3 : ⟪g.linearIsometryEquiv axisDir, h.linearIsometryEquiv axisDir⟫ = 0) :
+    ∃ s t : Bool, ∀ x, h (rho i' x) = g (rho i (Gl (dlt s t x))) := by
+  set Y : E3 ≃ᵃⁱ[ℝ] E3 := ((rho i').trans h).trans (g.symm.trans (rho i).symm) with hYd
+  have hYx : ∀ x, Y x = (rho i).symm (g.symm (h (rho i' x))) := fun x => rfl
+  have back : ∀ y, y ∈ squareFace i → (rho i).symm y ∈ squareFace 0 := by
+    intro y hy; rw [← rho_face i]; simpa using hy
+  have ha : ∀ x ∈ squareFace 0, Y x ∈ squareFace 0 := by
+    intro x hx
+    rw [hYx]; apply back
+    have h1 : h (rho i' x) ∈ g '' squareFace i := H2 ⟨_, (rho_face i' x).2 hx, rfl⟩
+    obtain ⟨z, hz, hz'⟩ := h1
+    rw [← hz']; simpa using hz
+  have hb : ∀ x ∈ prism, Y x ∈ prism → Y x ∈ squareFace 0 := by
+    intro x hx hYp
+    rw [hYx] at hYp ⊢; apply back
+    have hy : g.symm (h (rho i' x)) ∈ prism := by
+      have := (rho_prism i ((rho i).symm (g.symm (h (rho i' x))))).2 hYp
+      simpa using this
+    have h1 : h (rho i' x) ∈ g '' squareFace i :=
+      H1 ⟨⟨_, hy, by simp⟩, ⟨_, (rho_prism i' x).2 hx, rfl⟩⟩
+    obtain ⟨z, hz, hz'⟩ := h1
+    rw [← hz']; simpa using hz
+  have hc : ⟪vv 0 0 1, Y.linearIsometryEquiv (vv 0 0 1)⟫ = 0 := by
+    have e1 : Y.linearIsometryEquiv (vv 0 0 1) = Y (vv 0 0 1) - Y 0 := by
+      have := Y.map_vsub (vv 0 0 1) 0; simpa using this
+    have e2 : h (rho i' (vv 0 0 1)) - h (rho i' 0) = h.linearIsometryEquiv (vv 0 0 1) := by
+      have := h.map_vsub (rho i' (vv 0 0 1)) (rho i' 0)
+      rw [vsub_eq_sub, rho_e2] at this; simpa using this.symm
+    set a := h (rho i' (vv 0 0 1))
+    set b := h (rho i' 0)
+    have e3 : g.linearIsometryEquiv (g.symm a - g.symm b) = a - b := by
+      have := g.map_vsub (g.symm a) (g.symm b); simpa using this
+    have e4 : ⟪g.linearIsometryEquiv (vv 0 0 1), g.linearIsometryEquiv (g.symm a - g.symm b)⟫ = 0 := by
+      rw [e3, e2, ← axis_eq]; exact H3
+    rw [LinearIsometryEquiv.inner_map_map] at e4
+    rw [e1, hYx, hYx, inn]; rw [inn] at e4
+    have r1 : ∀ y, ((rho i).symm y) 2 = y 2 := by
+      intro y; have := rho_2 i ((rho i).symm y); simp at this; exact this.symm
+    simp only [vv0, vv1, vv2, PiLp.sub_apply] at e4 ⊢
+    rw [r1, r1]; linarith
+  obtain ⟨s, t, hst⟩ := core0 Y ha hb hc
+  refine ⟨s, t, fun x => ?_⟩
+  have := hst x
+  rw [hYx] at this
+  have := congrArg (fun y => g (rho i y)) this
+  simpa using this
 
-theorem glue_pts_cn (m : Fin 3) (X A : E3) : cn m (X + A) = cn m X + ⟪A, nvec m⟫ := by
-  unfold cn
-  rw [add_sub_right_comm, inner_add_left]
+lemma Rl_comp (a c : Fin 3) (w : E3) : Rl a (Rl c w) = Rl (a + c) w := by
+  have := k3 (w 0); have := k3 (w 1)
+  fin_cases a <;> fin_cases c <;>
+    apply ext3 <;> simp [Rl, R1, R2, mkL_apply, R1f, R2f] <;> linarith
 
-theorem glue_pts_mem (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (x : E3) (hx : x ∈ squareFace i) :
-    0 ≤ ca m (κ x) ∧ ca m (κ x) ≤ 1 ∧ 0 ≤ (κ x) 2 ∧ (κ x) 2 ≤ 1 ∧ cn m (κ x) = 0 := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := (mem_squareFace_iff m (κ x)).1 (hF ⟨x, hx, rfl⟩)
-  exact ⟨h3, h4, h1, h2, h5⟩
+lemma rho_sub (k : Fin 3) (a b : E3) : rho k a - rho k b = Rl k (a - b) := by
+  simp only [rho, mkA_apply, map_sub]; abel
 
-theorem glue_pts (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m) :
-    (0 ≤ ca m (κ (pvec i)) ∧ ca m (κ (pvec i)) ≤ 1 ∧ 0 ≤ (κ (pvec i)) 2 ∧
-        (κ (pvec i)) 2 ≤ 1 ∧ cn m (κ (pvec i)) = 0) ∧
-      (0 ≤ ca m (κ (pvec i)) + ⟪κ.linear (dvec i), dvec m⟫ ∧
-        ca m (κ (pvec i)) + ⟪κ.linear (dvec i), dvec m⟫ ≤ 1 ∧
-        0 ≤ (κ (pvec i)) 2 + (κ.linear (dvec i)) 2 ∧
-        (κ (pvec i)) 2 + (κ.linear (dvec i)) 2 ≤ 1 ∧
-        cn m (κ (pvec i)) + ⟪κ.linear (dvec i), nvec m⟫ = 0) ∧
-      (0 ≤ ca m (κ (pvec i)) + ⟪κ.linear axisDir, dvec m⟫ ∧
-        ca m (κ (pvec i)) + ⟪κ.linear axisDir, dvec m⟫ ≤ 1 ∧
-        0 ≤ (κ (pvec i)) 2 + (κ.linear axisDir) 2 ∧
-        (κ (pvec i)) 2 + (κ.linear axisDir) 2 ≤ 1 ∧
-        cn m (κ (pvec i)) + ⟪κ.linear axisDir, nvec m⟫ = 0) := by
-  obtain ⟨hdd, hnn, hdn, hd2, hn2⟩ := frame_inner i
-  have hez2 : axisDir 2 = 1 := by simp [axisDir]
-  have hp0 : pvec i ∈ squareFace i := by
-    have e1 : ca i (pvec i) = 0 := by unfold ca; rw [sub_self, inner_zero_left]
-    have e2 : cn i (pvec i) = 0 := by unfold cn; rw [sub_self, inner_zero_left]
-    rw [mem_squareFace_iff, pvec_two, e1, e2]
-    norm_num
-  have hp1 : pvec i + dvec i ∈ squareFace i := by
-    have e0 : (pvec i + dvec i) 2 = 0 := by rw [PiLp.add_apply, pvec_two, hd2, add_zero]
-    have e1 : ca i (pvec i + dvec i) = 1 := by unfold ca; rw [add_sub_cancel_left, hdd]
-    have e2 : cn i (pvec i + dvec i) = 0 := by unfold cn; rw [add_sub_cancel_left, hdn]
-    rw [mem_squareFace_iff, e0, e1, e2]
-    norm_num
-  have hp2 : pvec i + axisDir ∈ squareFace i := by
-    have e0 : (pvec i + axisDir) 2 = 1 := by rw [PiLp.add_apply, pvec_two, hez2, zero_add]
-    have e1 : ca i (pvec i + axisDir) = 0 := by
-      unfold ca; rw [add_sub_cancel_left, real_inner_comm, inner_axisDir, hd2]
-    have e2 : cn i (pvec i + axisDir) = 0 := by
-      unfold cn; rw [add_sub_cancel_left, real_inner_comm, inner_axisDir, hn2]
-    rw [mem_squareFace_iff, e0, e1, e2]
-    norm_num
-  have g0 := glue_pts_mem κ i m hF _ hp0
-  have g1 := glue_pts_mem κ i m hF _ hp1
-  have g2 := glue_pts_mem κ i m hF _ hp2
-  rw [map_add_linear, glue_pts_ca, glue_pts_cn, PiLp.add_apply] at g1 g2
-  exact ⟨g0, g1, g2⟩
-end
+lemma dlt_sub (s t : Bool) (a b : E3) : dlt s t a - dlt s t b = Dl s t (a - b) := by
+  simp only [dlt, mkA_apply, map_sub]; abel
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma aff_sub (g : E3 ≃ᵃⁱ[ℝ] E3) (a b : E3) : g a - g b = g.linearIsometryEquiv (a - b) := by
+  have := g.map_vsub a b; simpa using this.symm
 
-theorem glue_frame (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    cn m (κ (pvec i)) = 0 ∧
-      ((κ.linear axisDir = dvec m ∧ ca m (κ (pvec i)) = 0) ∨
-        (κ.linear axisDir = -dvec m ∧ ca m (κ (pvec i)) = 1)) ∧
-      ((κ.linear (dvec i) = axisDir ∧ (κ (pvec i)) 2 = 0) ∨
-        (κ.linear (dvec i) = -axisDir ∧ (κ (pvec i)) 2 = 1)) := by
-  obtain ⟨h0, hA, hB⟩ := glue_pts κ i m hF
-  obtain ⟨hddi, -, -, hd2i, -⟩ := frame_inner i
-  have hez2 : axisDir 2 = 1 := by simp [axisDir]
-  have eAA := inner_frame m (κ.linear (dvec i)) (κ.linear (dvec i))
-  have eBB := inner_frame m (κ.linear axisDir) (κ.linear axisDir)
-  have eAB := inner_frame m (κ.linear (dvec i)) (κ.linear axisDir)
-  have lAA := inner_linear κ (dvec i) (dvec i)
-  have lBB := inner_linear κ axisDir axisDir
-  have lAB := inner_linear κ (dvec i) axisDir
-  have zBB := inner_axisDir axisDir
-  have zAB := inner_axisDir (dvec i)
-  have hAn : ⟪κ.linear (dvec i), dvec m⟫ * ⟪κ.linear (dvec i), dvec m⟫ +
-      (κ.linear (dvec i)) 2 * (κ.linear (dvec i)) 2 +
-      ⟪κ.linear (dvec i), nvec m⟫ * ⟪κ.linear (dvec i), nvec m⟫ = 1 := by
-    rw [← eAA, lAA, hddi]
-  have hBn : ⟪κ.linear axisDir, dvec m⟫ * ⟪κ.linear axisDir, dvec m⟫ +
-      (κ.linear axisDir) 2 * (κ.linear axisDir) 2 +
-      ⟪κ.linear axisDir, nvec m⟫ * ⟪κ.linear axisDir, nvec m⟫ = 1 := by
-    rw [← eBB, lBB, zBB, hez2]
-  have hAB : ⟪κ.linear (dvec i), dvec m⟫ * ⟪κ.linear axisDir, dvec m⟫ +
-      (κ.linear (dvec i)) 2 * (κ.linear axisDir) 2 +
-      ⟪κ.linear (dvec i), nvec m⟫ * ⟪κ.linear axisDir, nvec m⟫ = 0 := by
-    rw [← eAB, lAB, zAB, hd2i]
-  have hb₂ : (κ.linear axisDir) 2 = 0 := (inner_axisDir _).symm.trans hperp
-  obtain ⟨ha1, ha3, hb3, hs, ht⟩ := glue_real _ _ _ _ _ _ _ _ _ h0 hA hB hAn hBn hAB hb₂
-  have hBe := frame_expand m (κ.linear axisDir)
-  have hAe := frame_expand m (κ.linear (dvec i))
-  refine ⟨h0.2.2.2.2, ?_, ?_⟩
-  · rcases hs with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · left
-      refine ⟨?_, h2⟩
-      rw [h1, hb₂, hb3] at hBe
-      simp only [one_smul, zero_smul, add_zero] at hBe
-      exact hBe
-    · right
-      refine ⟨?_, h2⟩
-      rw [h1, hb₂, hb3] at hBe
-      simp only [neg_smul, one_smul, zero_smul, add_zero] at hBe
-      exact hBe
-  · rcases ht with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · left
-      refine ⟨?_, h2⟩
-      rw [ha1, h1, ha3] at hAe
-      simp only [one_smul, zero_smul, add_zero, zero_add] at hAe
-      exact hAe
-    · right
-      refine ⟨?_, h2⟩
-      rw [ha1, h1, ha3] at hAe
-      simp only [neg_smul, one_smul, zero_smul, add_zero, zero_add] at hAe
-      exact hAe
-end
+lemma linrel (g h : E3 ≃ᵃⁱ[ℝ] E3) (i i' : Fin 3) (s t : Bool)
+    (H : ∀ x, h (rho i' x) = g (rho i (Gl (dlt s t x)))) (v : E3) :
+    h.linearIsometryEquiv (Rl i' v) = g.linearIsometryEquiv (Rl i (Gl (Dl s t v))) := by
+  have e1 : Rl i' v = rho i' v - rho i' 0 := by rw [rho_sub, sub_zero]
+  have e2 : Rl i (Gl (Dl s t v)) = rho i (Gl (dlt s t v)) - rho i (Gl (dlt s t 0)) := by
+    rw [rho_sub, ← map_sub, dlt_sub, sub_zero]
+  rw [e1, e2, ← aff_sub, ← aff_sub, H, H]
 
-theorem glue_axis (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    κ.linear axisDir = dvec m ∨ κ.linear axisDir = -dvec m := by
-  rcases (glue_frame κ i m hF hperp).2.1 with h | h
-  · exact Or.inl h.1
-  · exact Or.inr h.1
+lemma img_form (g h : E3 ≃ᵃⁱ[ℝ] E3) (i i' : Fin 3) (s t : Bool)
+    (H : ∀ x, h (rho i' x) = g (rho i (Gl (dlt s t x)))) :
+    h '' prism = g '' (rho i '' (Gl '' prism)) := by
+  have e1 : rho i' '' prism = prism := img_eq _ _ _ (rho_prism i')
+  have e2 : dlt s t '' prism = prism := img_eq _ _ _ (dlt_prism s t)
+  calc h '' prism = h '' (rho i' '' prism) := by rw [e1]
+    _ = (fun x => h (rho i' x)) '' prism := Set.image_image _ _ _
+    _ = (fun x => g (rho i (Gl (dlt s t x)))) '' prism := by simp_rw [H]
+    _ = g '' (rho i '' (Gl '' (dlt s t '' prism))) := by simp only [Set.image_image]
+    _ = g '' (rho i '' (Gl '' prism)) := by rw [e2]
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+def Good (k : ℕ) (A B C : ℝ) : Prop :=
+  ∃ p0 q0 p1 q1 p2 q2 : ℤ, 2 ^ k * A = p0 + q0 * √3 ∧ 2 ^ k * B = p1 + q1 * √3 ∧
+    2 ^ k * C = p2 + q2 * √3 ∧ Odd (p0 + q0 + p1 + q1)
 
-theorem glue_normal (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    κ.linear (nvec i) = nvec m ∨ κ.linear (nvec i) = -nvec m := by
-  obtain ⟨-, hB, hA⟩ := glue_frame κ i m hF hperp
-  obtain ⟨-, hnn, hdn, -, hn2⟩ := frame_inner i
-  have hCB : ⟪κ.linear (nvec i), κ.linear axisDir⟫ = 0 := by
-    rw [inner_linear, inner_axisDir, hn2]
-  have hCA : ⟪κ.linear (nvec i), κ.linear (dvec i)⟫ = 0 := by
-    rw [inner_linear, real_inner_comm, hdn]
-  have hCC : ⟪κ.linear (nvec i), κ.linear (nvec i)⟫ = 1 := by
-    rw [inner_linear, hnn]
-  have hc1 : ⟪κ.linear (nvec i), dvec m⟫ = 0 := by
-    rcases hB with ⟨h, -⟩ | ⟨h, -⟩
-    · rw [h] at hCB; exact hCB
-    · rw [h, inner_neg_right, neg_eq_zero] at hCB; exact hCB
-  have hc2 : (κ.linear (nvec i)) 2 = 0 := by
-    rcases hA with ⟨h, -⟩ | ⟨h, -⟩
-    · rw [h, inner_axisDir] at hCA; exact hCA
-    · rw [h, inner_neg_right, inner_axisDir, neg_eq_zero] at hCA; exact hCA
-  have hfr := inner_frame m (κ.linear (nvec i)) (κ.linear (nvec i))
-  rw [hCC, hc1, hc2] at hfr
-  have hc3 : ⟪κ.linear (nvec i), nvec m⟫ * ⟪κ.linear (nvec i), nvec m⟫ = 1 := by linarith
-  have hexp := frame_expand m (κ.linear (nvec i))
-  rw [hc1, hc2] at hexp
-  simp only [zero_smul, zero_add] at hexp
-  rcases mul_self_eq_one_iff.1 hc3 with h | h
-  · left; rw [hexp, h, one_smul]
-  · right; rw [hexp, h, neg_one_smul]
-end
+lemma good_step (k : ℕ) (A B C A' B' C' : ℝ) (e0 e2 σ : ℤ) (hσ : σ = 1 ∨ σ = -1)
+    (hg : Good k A B C) (hA : A' = e0 * C) (hB : B' = σ * √3 / 2 * A + B / 2)
+    (hC : C' = e2 * (-A / 2 + σ * √3 / 2 * B)) : Good (k + 1) A' B' C' := by
+  obtain ⟨p0, q0, p1, q1, p2, q2, h0, h1, h2, ho⟩ := hg
+  refine ⟨2 * e0 * p2, 2 * e0 * q2, p1 + 3 * σ * q0, σ * p0 + q1, e2 * (-p0 + 3 * σ * q1),
+    e2 * (-q0 + σ * p1), ?_, ?_, ?_, ?_⟩
+  · rw [hA, pow_succ]; push_cast
+    linear_combination (2 * (e0 : ℝ)) * h2
+  · rw [hB, pow_succ]; push_cast
+    linear_combination (σ * √3 : ℝ) * h0 + h1 + (σ * q0 : ℝ) * s3
+  · rw [hC, pow_succ]; push_cast
+    linear_combination (-(e2 : ℝ)) * h0 + (e2 * σ * √3 : ℝ) * h1 + (e2 * σ * q1 : ℝ) * s3
+  · rcases hσ with rfl | rfl
+    · have : p0 + q0 + p1 + q1 + 2 * (e0 * p2 + e0 * q2 + q0) =
+          2 * e0 * p2 + 2 * e0 * q2 + (p1 + 3 * 1 * q0) + (1 * p0 + q1) := by ring
+      rw [← this]; exact ho.add_even (even_two_mul _)
+    · have : p0 + q0 + p1 + q1 + 2 * (e0 * p2 + e0 * q2 - 2 * q0 - p0) =
+          2 * e0 * p2 + 2 * e0 * q2 + (p1 + 3 * -1 * q0) + (-1 * p0 + q1) := by ring
+      rw [← this]; exact ho.add_even (even_two_mul _)
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma irr3 (a b : ℤ) (h : (a : ℝ) + b * √3 = 0) : Even (a + b) := by
+  have h2 : (a : ℝ) ^ 2 = 3 * (b : ℝ) ^ 2 := by
+    have : (a : ℝ) = -(b * √3) := by linarith
+    rw [this]; ring_nf; rw [Real.sq_sqrt (by norm_num)]
+  have h3 : a ^ 2 = 3 * b ^ 2 := by exact_mod_cast h2
+  have h4 : (Even a ↔ Even b) := by
+    have := congrArg Even h3
+    simp only [Int.even_pow, Int.even_mul, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,
+      and_true, eq_iff_iff] at this
+    rw [this]; constructor
+    · rintro (h | h)
+      · exact absurd h (by decide)
+      · exact h
+    · intro h; exact Or.inr h
+  rw [Int.even_add]; exact h4
 
-theorem glue_inward (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (hP : κ '' prism ∩ prism ⊆ squareFace m) (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    κ.linear (nvec i) = -nvec m := by
-  rcases glue_normal κ i m hF hperp with hC | hC
-  · exfalso
-    obtain ⟨hr, hB, hA⟩ := glue_frame κ i m hF hperp
-    obtain ⟨hdd, hnn, hdn, hd2, hn2⟩ := frame_inner m
-    obtain ⟨hdd', hnn', hdn', hd2', hn2'⟩ := frame_inner i
-    have hez_d : ⟪axisDir, dvec m⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hd2]
-    have hez_n : ⟪axisDir, nvec m⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hn2]
-    have hnd : ⟪nvec m, dvec m⟫ = 0 := by rw [real_inner_comm, hdn]
-    have hez_d' : ⟪axisDir, dvec i⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hd2']
-    have hez_n' : ⟪axisDir, nvec i⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hn2']
-    have hnd' : ⟪nvec i, dvec i⟫ = 0 := by rw [real_inner_comm, hdn']
-    have hez2 : axisDir 2 = 1 := by simp [axisDir]
-    obtain ⟨x, hx⟩ : ∃ x : E3, x = pvec i + ((1/2 : ℝ) • dvec i + (1/2 : ℝ) • axisDir +
-        (1/10 : ℝ) • nvec i) := ⟨_, rfl⟩
-    have hsub : x - pvec i = (1/2 : ℝ) • dvec i + (1/2 : ℝ) • axisDir + (1/10 : ℝ) • nvec i := by
-      rw [hx, add_sub_cancel_left]
-    have hca : ca i x = 1/2 := by
-      rw [ca, hsub]
-      simp only [inner_add_left, real_inner_smul_left, hdd', hez_d', hnd']
-      norm_num
-    have hx2 : x 2 = 1/2 := by
-      rw [hx]
-      simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, pvec_two, hd2', hez2, hn2']
-      norm_num
-    have hcn : cn i x = 1/10 := by
-      rw [cn, hsub]
-      simp only [inner_add_left, real_inner_smul_left, hdn', hez_n', hnn']
-      norm_num
-    have h3 : (1 : ℝ) ≤ √3 := by
-      nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ 3 by norm_num), Real.sqrt_nonneg 3]
-    have hxP : x ∈ prism := by
-      rw [mem_prism_iff i x, hca, hx2, hcn]
-      refine ⟨by norm_num, by norm_num, by norm_num, by linarith, by linarith⟩
-    obtain ⟨e1, e2, e3⟩ := image_coords κ i m x
-    rw [hca, hx2, hcn, hC] at e1 e2 e3
-    have key : ca m (κ x) = 1/2 ∧ (κ x) 2 = 1/2 ∧ cn m (κ x) = 1/10 := by
-      rcases hA with ⟨hA1, hA2⟩ | ⟨hA1, hA2⟩ <;> rcases hB with ⟨hB1, hB2⟩ | ⟨hB1, hB2⟩ <;>
-        rw [hA1, hB1] at e1 e2 e3 <;> rw [hA2] at e2 <;> rw [hB2] at e1 <;> rw [hr] at e3 <;>
-        simp only [inner_neg_left, PiLp.neg_apply, hez_d, hdd, hnd, hez2, hd2, hn2, hez_n, hdn,
-          hnn] at e1 e2 e3 <;>
-        exact ⟨by linarith, by linarith, by linarith⟩
-    have hkP : κ x ∈ prism := by
-      rw [mem_prism_iff m (κ x), key.1, key.2.1, key.2.2]
-      refine ⟨by norm_num, by norm_num, by norm_num, by linarith, by linarith⟩
-    have hF' : κ x ∈ squareFace m := hP (Set.mem_inter (Set.mem_image_of_mem κ hxP) hkP)
-    have h0 := ((mem_squareFace_iff_cn m (κ x)).1 hF').2
-    rw [key.2.2] at h0
-    norm_num at h0
-  · exact hC
-end
+lemma good_final (n : ℕ) (hn : 0 < n) (hg : Good n 1 0 0) : False := by
+  obtain ⟨p0, q0, p1, q1, p2, q2, h0, h1, -, ho⟩ := hg
+  have e1 := irr3 p1 q1 (by linarith)
+  have e0 := irr3 (p0 - 2 ^ n) q0 (by push_cast; linarith)
+  have e2 : Even ((2 : ℤ) ^ n) := (Int.even_pow.2 ⟨even_two, hn.ne'⟩)
+  have : p0 + q0 + p1 + q1 = (p0 - 2 ^ n + q0) + (p1 + q1) + 2 ^ n := by ring
+  rw [this] at ho
+  exact (Int.not_odd_iff_even.2 ((e0.add e1).add e2)) ho
 
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
+lemma rowexp (φ : E3) (L : E3 ≃ₗᵢ[ℝ] E3) (w : E3) : ⟪φ, L w⟫ =
+    w 0 * ⟪φ, L (vv 1 0 0)⟫ + w 1 * ⟪φ, L (vv 0 1 0)⟫ + w 2 * ⟪φ, L (vv 0 0 1)⟫ := by
+  rw [lin3 L w]; simp only [inner_add_right, real_inner_smul_right]
 
-theorem nbr_real (s t a b g ε₁ ε₂ : ℝ) (hs : (ε₁ = 1 ∧ s = 0) ∨ (ε₁ = -1 ∧ s = 1))
-    (ht : (ε₂ = 1 ∧ t = 0) ∨ (ε₂ = -1 ∧ t = 1)) :
-    (0 ≤ s + b * ε₁ ∧ s + b * ε₁ ≤ 1 ∧ 0 ≤ g ∧ g ≤ √3 * (t + a * ε₂) ∧
-        g ≤ √3 * (1 - (t + a * ε₂))) ↔
-      (0 ≤ b ∧ b ≤ 1 ∧ 0 ≤ g ∧ g ≤ √3 * a ∧ g ≤ √3 * (1 - a)) := by
-  rcases hs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    constructor <;> rintro ⟨h1, h2, h3, h4, h5⟩ <;>
-    exact ⟨by linarith, by linarith, h3, by linarith, by linarith⟩
-end
+lemma nolace (n : ℕ) (hn : 0 < n) (g : ZMod n → E3 ≃ᵃⁱ[ℝ] E3)
+    (hN : ∀ j, IntersectNicely (g j) (g (j + 1)))
+    (hNe : ∀ j, g (j - 1) '' prism ≠ g (j + 1) '' prism) : False := by
+  choose ii ii' hA hB using fun j => (hN j).1
+  have hC : ∀ j, ⟪(g j).linearIsometryEquiv axisDir, (g (j + 1)).linearIsometryEquiv axisDir⟫ = 0 :=
+    fun j => (hN j).2
+  have fw : ∀ j, ∃ s t : Bool, ∀ x,
+      g (j + 1) (rho (ii' j) x) = g j (rho (ii j) (Gl (dlt s t x))) :=
+    fun j => coreG _ _ _ _ (by rw [hA j]) (by rw [hB j]) (hC j)
+  choose ss tt hF using fw
+  have bw : ∀ j, ∃ s t : Bool, ∀ x,
+      g (j - 1) (rho (ii (j - 1)) x) = g j (rho (ii' (j - 1)) (Gl (dlt s t x))) := by
+    intro j
+    have hA' := hA (j - 1); have hB' := hB (j - 1); have hC' := hC (j - 1)
+    rw [sub_add_cancel] at hA' hB' hC'
+    apply coreG
+    · intro x hx; rw [Set.inter_comm, hA'] at hx; rw [hB']; exact hx
+    · rw [hB']
+    · rw [real_inner_comm]; exact hC'
+  have neq : ∀ j, ii j ≠ ii' (j - 1) := by
+    intro j heq
+    obtain ⟨s, t, hb⟩ := bw j
+    apply hNe j
+    rw [img_form _ _ _ _ _ _ hb, img_form _ _ _ _ _ _ (hF j), heq]
+  set u : ZMod n → E3 ≃ₗᵢ[ℝ] E3 := fun j => (Rl (ii' (j - 1))).trans (g j).linearIsometryEquiv
+    with hu_def
+  have hu : ∀ j v, u (j + 1) v = u j (Rl (ii j - ii' (j - 1)) (Gl (Dl (ss j) (tt j) v))) := by
+    intro j v
+    simp only [hu_def, LinearIsometryEquiv.trans_apply, add_sub_cancel_right]
+    rw [linrel _ _ _ _ _ _ (hF j), Rl_comp, add_sub_cancel]
+  set φ := u 1 (vv 1 0 0) with hφ
+  have key : ∀ m : ℕ, Good m (⟪φ, u (1 + m) (vv 1 0 0)⟫) (⟪φ, u (1 + m) (vv 0 1 0)⟫)
+      (⟪φ, u (1 + m) (vv 0 0 1)⟫) := by
+    intro m
+    induction m with
+    | zero =>
+      simp only [Nat.cast_zero, add_zero]
+      refine ⟨1, 0, 0, 0, 0, 0, ?_, ?_, ?_, by decide⟩ <;>
+        rw [hφ, LinearIsometryEquiv.inner_map_map, inn] <;> simp
+    | succ m ih =>
+      have hj : (1 : ZMod n) + ((m + 1 : ℕ) : ZMod n) = (1 + m) + 1 := by push_cast; ring
+      rw [hj]; simp only [hu]
+      generalize (1 : ZMod n) + m = j at ih ⊢
+      have hc : ii j - ii' (j - 1) = 1 ∨ ii j - ii' (j - 1) = 2 := by
+        have := sub_ne_zero.2 (neq j); revert this
+        generalize ii j - ii' (j - 1) = c; fin_cases c <;> simp
+      generalize ss j = s; generalize tt j = t
+      rcases hc with hc | hc <;> rw [hc] <;>
+        rw [rowexp φ (u j) (Rl _ (Gl (Dl s t (vv 1 0 0)))), rowexp φ (u j) (Rl _ (Gl (Dl s t (vv 0 1 0)))),
+          rowexp φ (u j) (Rl _ (Gl (Dl s t (vv 0 0 1))))]
+      · apply good_step m _ _ _ _ _ _ (if s then -1 else 1) (if t then -1 else 1) 1 (Or.inl rfl) ih <;>
+          cases s <;> cases t <;> simp [Rl, R1, mkL_apply, R1f, Gl_c, Dl, Df, sgn] <;> ring
+      · apply good_step m _ _ _ _ _ _ (if s then -1 else 1) (if t then -1 else 1) (-1) (Or.inr rfl)
+          ih <;> cases s <;> cases t <;> simp [Rl, R2, mkL_apply, R2f, Gl_c, Dl, Df, sgn] <;> ring
+  have hk := key n
+  have h1 : (1 : ZMod n) + ((n : ℕ) : ZMod n) = 1 := by simp
+  rw [h1] at hk
+  apply good_final n hn
+  have a1 : ⟪φ, u 1 (vv 1 0 0)⟫ = 1 := by
+    rw [hφ, LinearIsometryEquiv.inner_map_map, inn]; simp
+  have a2 : ⟪φ, u 1 (vv 0 1 0)⟫ = 0 := by
+    rw [hφ, LinearIsometryEquiv.inner_map_map, inn]; simp
+  have a3 : ⟪φ, u 1 (vv 0 0 1)⟫ = 0 := by
+    rw [hφ, LinearIsometryEquiv.inner_map_map, inn]; simp
+  rw [a1, a2, a3] at hk; exact hk
 
-theorem glue_image_coords (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3)
-    (hF : κ '' squareFace i ⊆ squareFace m) (hP : κ '' prism ∩ prism ⊆ squareFace m)
-    (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    ∃ s t ε₁ ε₂ : ℝ, ((ε₁ = 1 ∧ s = 0) ∨ (ε₁ = -1 ∧ s = 1)) ∧
-      ((ε₂ = 1 ∧ t = 0) ∨ (ε₂ = -1 ∧ t = 1)) ∧
-      ∀ x : E3, ca m (κ x) = s + x 2 * ε₁ ∧ (κ x) 2 = t + ca i x * ε₂ ∧
-        -cn m (κ x) = cn i x := by
-  obtain ⟨hr, hB, hA⟩ := glue_frame κ i m hF hperp
-  have hC := glue_inward κ i m hF hP hperp
-  obtain ⟨hdd, hnn, hdn, hd2, hn2⟩ := frame_inner m
-  have hez_d : ⟪axisDir, dvec m⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hd2]
-  have hez_n : ⟪axisDir, nvec m⟫ = 0 := by rw [real_inner_comm, inner_axisDir, hn2]
-  have hnd : ⟪nvec m, dvec m⟫ = 0 := by rw [real_inner_comm, hdn]
-  have hez2 : axisDir 2 = 1 := by simp [axisDir]
-  refine ⟨ca m (κ (pvec i)), (κ (pvec i)) 2, ⟪κ.linear axisDir, dvec m⟫,
-    (κ.linear (dvec i)) 2, ?_, ?_, ?_⟩
-  · rcases hB with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · left; rw [h1, hdd, h2]; exact ⟨rfl, rfl⟩
-    · right; rw [h1, inner_neg_left, hdd, h2]; exact ⟨rfl, rfl⟩
-  · rcases hA with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · left; rw [h1, hez2, h2]; exact ⟨rfl, rfl⟩
-    · right; rw [h1, PiLp.neg_apply, hez2, h2]; exact ⟨rfl, rfl⟩
-  · intro x
-    obtain ⟨e1, e2, e3⟩ := image_coords κ i m x
-    have hA' : ⟪κ.linear (dvec i), dvec m⟫ = 0 ∧ ⟪κ.linear (dvec i), nvec m⟫ = 0 := by
-      rcases hA with ⟨h1, _⟩ | ⟨h1, _⟩ <;> rw [h1] <;> simp [inner_neg_left, hez_d, hez_n]
-    have hB' : (κ.linear axisDir) 2 = 0 ∧ ⟪κ.linear axisDir, nvec m⟫ = 0 := by
-      rcases hB with ⟨h1, _⟩ | ⟨h1, _⟩ <;> rw [h1] <;> simp [hd2, hdn]
-    have hC' : ⟪κ.linear (nvec i), dvec m⟫ = 0 ∧ (κ.linear (nvec i)) 2 = 0 ∧
-        ⟪κ.linear (nvec i), nvec m⟫ = -1 := by
-      rw [hC]
-      exact ⟨by rw [inner_neg_left, hnd, neg_zero], by rw [PiLp.neg_apply, hn2, neg_zero],
-        by rw [inner_neg_left, hnn]⟩
-    refine ⟨?_, ?_, ?_⟩
-    · rw [e1, hA'.1, hC'.1]; ring
-    · rw [e2, hB'.1, hC'.2.1]; ring
-    · rw [e3, hr, hA'.2, hB'.2, hC'.2.2]; ring
-
-theorem glue_image (κ : E3 ≃ᵃⁱ[ℝ] E3) (i m : Fin 3) (hF : κ '' squareFace i ⊆ squareFace m)
-    (hP : κ '' prism ∩ prism ⊆ squareFace m) (hperp : ⟪κ.linear axisDir, axisDir⟫ = 0) :
-    κ '' prism = nbr m := by
-  obtain ⟨s, t, ε₁, ε₂, hs, ht, hx⟩ := glue_image_coords κ i m hF hP hperp
-  have key : ∀ x, κ x ∈ nbr m ↔ x ∈ prism := by
-    intro x
-    obtain ⟨h1, h2, h3⟩ := hx x
-    rw [mem_prism_iff i x, ← nbr_real s t (ca i x) (x 2) (cn i x) ε₁ ε₂ hs ht]
-    show (0 ≤ ca m (κ x) ∧ ca m (κ x) ≤ 1 ∧ 0 ≤ -cn m (κ x) ∧ -cn m (κ x) ≤ √3 * (κ x) 2 ∧
-      -cn m (κ x) ≤ √3 * (1 - (κ x) 2)) ↔ _
-    rw [h1, h2, h3]
-  ext y
-  constructor
-  · rintro ⟨x, hx', rfl⟩
-    exact (key x).2 hx'
-  · intro hy
-    refine ⟨κ.symm y, (key _).1 ?_, κ.apply_symm_apply y⟩
-    rwa [κ.apply_symm_apply]
-
-theorem KG_local (κ μ : E3 ≃ᵃⁱ[ℝ] E3) (i i' k k' : Fin 3)
-    (hκP : κ '' prism ∩ prism = κ '' squareFace i) (hκF : κ '' squareFace i = squareFace i')
-    (hκ : ⟪κ.linear axisDir, axisDir⟫ = 0)
-    (hμP : μ '' prism ∩ prism = squareFace k) (hμF : μ '' squareFace k' = squareFace k)
-    (hμ : ⟪μ.linear axisDir, axisDir⟫ = 0) (hne : κ '' prism ≠ μ '' prism) :
-    ⟪κ.linear axisDir, μ.linear axisDir⟫ = 1/2 ∨
-      ⟪κ.linear axisDir, μ.linear axisDir⟫ = -1/2 := by
-  have hκF' : κ '' squareFace i ⊆ squareFace i' := hκF.subset
-  have hκP' : κ '' prism ∩ prism ⊆ squareFace i' := (hκP.trans hκF).subset
-  have hμF' : μ '' squareFace k' ⊆ squareFace k := hμF.subset
-  have hμP' : μ '' prism ∩ prism ⊆ squareFace k := hμP.subset
-  by_cases hik : i' = k
-  · subst hik
-    exact absurd ((glue_image κ i i' hκF' hκP' hκ).trans
-      (glue_image μ k' i' hμF' hμP' hμ).symm) hne
-  · have hd := dvec_inner_ne i' k hik
-    rcases glue_axis κ i i' hκF' hκ with h | h <;>
-      rcases glue_axis μ k' k hμF' hμ with h' | h' <;>
-      rw [h, h'] <;> simp only [inner_neg_left, inner_neg_right, neg_neg, hd] <;> norm_num
-
-theorem KG (a b c : E3 ≃ᵃⁱ[ℝ] E3) (hab : IntersectNicely a b) (hbc : IntersectNicely b c)
-    (hne : a '' prism ≠ c '' prism) :
-    ⟪a.linear axisDir, c.linear axisDir⟫ = 1/2 ∨
-      ⟪a.linear axisDir, c.linear axisDir⟫ = -1/2 := by
-  obtain ⟨⟨i, i', h1, h2⟩, h3⟩ := hab
-  obtain ⟨⟨k, k', h4, h5⟩, h6⟩ := hbc
-  have inj : Function.Injective (Set.image b) := Set.image_injective.2 b.injective
-  have hA : ∀ S, b '' ((a.trans b.symm) '' S) = a '' S := image_trans_symm a b
-  have hC : ∀ S, b '' ((c.trans b.symm) '' S) = c '' S := image_trans_symm c b
-  have hLa : ∀ v, b.linear ((a.trans b.symm).linear v) = a.linear v := trans_symm_linear a b
-  have hLc : ∀ v, b.linear ((c.trans b.symm).linear v) = c.linear v := trans_symm_linear c b
-  have hκF : (a.trans b.symm) '' squareFace i = squareFace i' :=
-    inj (show b '' ((a.trans b.symm) '' squareFace i) = b '' squareFace i' by rw [hA, h2])
-  have hκP : (a.trans b.symm) '' prism ∩ prism = (a.trans b.symm) '' squareFace i :=
-    inj (show b '' ((a.trans b.symm) '' prism ∩ prism) = b '' ((a.trans b.symm) '' squareFace i) by
-      rw [Set.image_inter b.injective, hA, hA, h1])
-  have hκ : ⟪(a.trans b.symm).linear axisDir, axisDir⟫ = 0 := by
-    rw [← inner_linear b, hLa]
-    exact h3
-  have hμF : (c.trans b.symm) '' squareFace k' = squareFace k :=
-    inj (show b '' ((c.trans b.symm) '' squareFace k') = b '' squareFace k by rw [hC, h5])
-  have hμP : (c.trans b.symm) '' prism ∩ prism = squareFace k :=
-    inj (show b '' ((c.trans b.symm) '' prism ∩ prism) = b '' squareFace k by
-      rw [Set.image_inter b.injective, hC, Set.inter_comm, h4])
-  have hμ : ⟪(c.trans b.symm).linear axisDir, axisDir⟫ = 0 := by
-    rw [← inner_linear b, hLc, real_inner_comm]
-    exact h6
-  have hne' : (a.trans b.symm) '' prism ≠ (c.trans b.symm) '' prism := by
-    intro h
-    apply hne
-    rw [← hA, ← hC, h]
-  have key := KG_local (a.trans b.symm) (c.trans b.symm) i i' k k' hκP hκF hκ hμP hμF hμ hne'
-  rw [← hLa, ← hLc, inner_linear]
-  exact key
-
-/-! ## Section 4. Cross product and the moving frame -/
-
-/-- Coordinate cross product. -/
-noncomputable def cross (x y : E3) : E3 :=
-  !₂[x 1 * y 2 - x 2 * y 1, x 2 * y 0 - x 0 * y 2, x 0 * y 1 - x 1 * y 0]
-
-theorem inner_cross (x y : E3) : ⟪cross x y, x⟫ = 0 ∧ ⟪cross x y, y⟫ = 0 := by
-  simp only [cross, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp, PiLp.toLp_apply,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  constructor <;> ring
-
-theorem inner_cross_cross (x y z w : E3) :
-    ⟪cross x y, cross z w⟫ = ⟪x, z⟫ * ⟪y, w⟫ - ⟪x, w⟫ * ⟪y, z⟫ := by
-  simp only [cross, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp, PiLp.toLp_apply,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem inner_cross_cyclic (x y z : E3) : ⟪x, cross y z⟫ = ⟪cross x y, z⟫ := by
-  simp only [cross, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp, PiLp.toLp_apply,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem triple_sq (x y z : E3) :
-    ⟪cross x y, z⟫ ^ 2 = ⟪x, x⟫ * ⟪y, y⟫ * ⟪z, z⟫ + 2 * (⟪x, y⟫ * ⟪y, z⟫ * ⟪x, z⟫) -
-      ⟪x, x⟫ * ⟪y, z⟫ ^ 2 - ⟪y, y⟫ * ⟪x, z⟫ ^ 2 - ⟪z, z⟫ * ⟪x, y⟫ ^ 2 := by
-  simp only [cross, PiLp.inner_apply, Fin.sum_univ_three, WithLp.ofLp_toLp, PiLp.toLp_apply,
-    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, RCLike.inner_apply, conj_trivial]
-  ring
-
-theorem parseval3 (e : Fin 3 → E3) (he : Orthonormal ℝ e) (x y : E3) :
-    ⟪x, y⟫ = ∑ a, ⟪x, e a⟫ * ⟪e a, y⟫ := by
-  have hcard : Fintype.card (Fin 3) = Module.finrank ℝ E3 := by simp
-  let b := basisOfOrthonormalOfCardEqFinrank he hcard
-  have hsp : ⊤ ≤ Submodule.span ℝ (Set.range e) := by
-    rw [← coe_basisOfOrthonormalOfCardEqFinrank he hcard, b.span_eq]
-  have := (OrthonormalBasis.mk he hsp).sum_inner_mul_inner x y
-  simp only [OrthonormalBasis.coe_mk] at this
-  exact this.symm
-
-/-- The moving frame `(v k, v (k+1), v k × v (k+1))`. -/
-noncomputable def frame (v : ℕ → E3) (k : ℕ) : Fin 3 → E3 :=
-  ![v k, v (k + 1), cross (v k) (v (k + 1))]
-
-/-- Gram matrix between the frame at `0` and the frame at `k`. -/
-noncomputable def Psi (v : ℕ → E3) (k : ℕ) : Matrix (Fin 3) (Fin 3) ℝ :=
-  Matrix.of fun a b => ⟪frame v 0 a, frame v k b⟫
-
-/-- Transition matrix between consecutive frames. -/
-noncomputable def Mk (v : ℕ → E3) (k : ℕ) : Matrix (Fin 3) (Fin 3) ℝ :=
-  Matrix.of fun a b => ⟪frame v k a, frame v (k + 1) b⟫
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem frame_orthonormal (v : ℕ → E3) (k : ℕ) (h0 : ‖v k‖ = 1) (h1 : ‖v (k + 1)‖ = 1)
-    (h01 : ⟪v k, v (k + 1)⟫ = 0) : Orthonormal ℝ (frame v k) := by
-  have e0 : ⟪v k, v k⟫ = 1 := by rw [real_inner_self_eq_norm_sq, h0]; norm_num
-  have e1 : ⟪v (k + 1), v (k + 1)⟫ = 1 := by rw [real_inner_self_eq_norm_sq, h1]; norm_num
-  have e10 : ⟪v (k + 1), v k⟫ = 0 := by rw [real_inner_comm, h01]
-  obtain ⟨c0, c1⟩ := inner_cross (v k) (v (k + 1))
-  have c0' : ⟪v k, cross (v k) (v (k + 1))⟫ = 0 := by rw [real_inner_comm, c0]
-  have c1' : ⟪v (k + 1), cross (v k) (v (k + 1))⟫ = 0 := by rw [real_inner_comm, c1]
-  have cc : ⟪cross (v k) (v (k + 1)), cross (v k) (v (k + 1))⟫ = 1 := by
-    rw [inner_cross_cross, e0, e1, h01, e10]; norm_num
-  rw [orthonormal_iff_ite]
-  intro a b
-  fin_cases a <;> fin_cases b <;>
-    simp only [frame, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Fin.isValue, Matrix.cons_val,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-      Matrix.tail_cons, e0, e1, h01, e10, c0, c1, c0', c1', cc] <;> simp
-end
-
-theorem Psi_succ (v : ℕ → E3) (k : ℕ) (hon : Orthonormal ℝ (frame v k)) :
-    Psi v (k + 1) = Psi v k * Mk v k := by
-  ext a b
-  simp only [Psi, Mk, Matrix.mul_apply, Matrix.of_apply]
-  exact parseval3 (frame v k) hon _ _
-
-theorem Psi_zero (v : ℕ → E3) (hon : Orthonormal ℝ (frame v 0)) : Psi v 0 = 1 := by
-  ext a b
-  rw [Psi, Matrix.of_apply, Matrix.one_apply]
-  exact orthonormal_iff_ite.1 hon a b
-
-theorem Psi_period (v : ℕ → E3) (n : ℕ) (hper : ∀ k, v (k + n) = v k) :
-    Psi v n = Psi v 0 := by
-  have h0 : v n = v 0 := by simpa using hper 0
-  have h1 : v (n + 1) = v (0 + 1) := by rw [add_comm n 1, hper 1]
-  simp only [Psi, frame, h0, h1]
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem Mk_form (v : ℕ → E3) (k : ℕ) (h0 : ‖v k‖ = 1) (h1 : ‖v (k + 1)‖ = 1)
-    (h2 : ‖v (k + 2)‖ = 1) (h01 : ⟪v k, v (k + 1)⟫ = 0) (h12 : ⟪v (k + 1), v (k + 2)⟫ = 0)
-    (h02 : ⟪v k, v (k + 2)⟫ = 1/2 ∨ ⟪v k, v (k + 2)⟫ = -1/2) :
-    ∃ s D : ℝ, (s = 1 ∨ s = -1) ∧ (D = √3/2 ∨ D = -√3/2) ∧
-      Mk v k = !![0, s/2, D; 1, 0, 0; 0, D, -s/2] := by
-  have haa : ⟪v k, v k⟫ = 1 := by rw [real_inner_self_eq_norm_sq, h0]; norm_num
-  have hbb : ⟪v (k + 1), v (k + 1)⟫ = 1 := by rw [real_inner_self_eq_norm_sq, h1]; norm_num
-  have hcc : ⟪v (k + 2), v (k + 2)⟫ = 1 := by rw [real_inner_self_eq_norm_sq, h2]; norm_num
-  have hσ2 : ⟪v k, v (k + 2)⟫ ^ 2 = 1/4 := by
-    rcases h02 with h | h <;> rw [h] <;> norm_num
-  have hDsq : ⟪cross (v k) (v (k + 1)), v (k + 2)⟫ ^ 2 = 3/4 := by
-    have ht := triple_sq (v k) (v (k + 1)) (v (k + 2))
-    rw [haa, hbb, hcc, h01, h12, hσ2] at ht
-    linear_combination ht
-  have hDc : ⟪cross (v k) (v (k + 1)), v (k + 2)⟫ = √3/2 ∨
-      ⟪cross (v k) (v (k + 1)), v (k + 2)⟫ = -√3/2 := by
-    have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-    have hm : (⟪cross (v k) (v (k + 1)), v (k + 2)⟫ - √3/2) *
-        (⟪cross (v k) (v (k + 1)), v (k + 2)⟫ + √3/2) = 0 := by
-      linear_combination hDsq - h3 / 4
-    rcases mul_eq_zero.1 hm with h | h
-    · left; linarith
-    · right; linarith
-  have e02 : ⟪v k, cross (v (k + 1)) (v (k + 2))⟫ = ⟪cross (v k) (v (k + 1)), v (k + 2)⟫ :=
-    inner_cross_cyclic _ _ _
-  have e12 : ⟪v (k + 1), cross (v (k + 1)) (v (k + 2))⟫ = 0 := by
-    rw [real_inner_comm]; exact (inner_cross _ _).1
-  have e20 : ⟪cross (v k) (v (k + 1)), v (k + 1)⟫ = 0 := (inner_cross _ _).2
-  have e22 : ⟪cross (v k) (v (k + 1)), cross (v (k + 1)) (v (k + 2))⟫ = -⟪v k, v (k + 2)⟫ := by
-    rw [inner_cross_cross, h01, h12, hbb]; ring
-  have eM : Mk v k = Matrix.of fun a b =>
-      ⟪(![v k, v (k + 1), cross (v k) (v (k + 1))] : Fin 3 → E3) a,
-        (![v (k + 1), v (k + 2), cross (v (k + 1)) (v (k + 2))] : Fin 3 → E3) b⟫ := rfl
-  rcases h02 with h | h
-  · refine ⟨1, ⟪cross (v k) (v (k + 1)), v (k + 2)⟫, Or.inl rfl, hDc, ?_⟩
-    rw [eM]
-    ext a b
-    fin_cases a <;> fin_cases b <;>
-      simp only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, Matrix.empty_val',
-        Matrix.cons_val_fin_one, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Matrix.cons_val, Fin.isValue,
-        e02, e12, e20, e22, h01, h12, hbb, h] <;> norm_num
-  · refine ⟨-1, ⟪cross (v k) (v (k + 1)), v (k + 2)⟫, Or.inr rfl, hDc, ?_⟩
-    rw [eM]
-    ext a b
-    fin_cases a <;> fin_cases b <;>
-      simp only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, Matrix.empty_val',
-        Matrix.cons_val_fin_one, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Matrix.cons_val, Fin.isValue,
-        e02, e12, e20, e22, h01, h12, hbb, h] <;> norm_num
-end
-
-/-! ## Section 5. The 2-adic argument in `ℤ[√3]` -/
-
-/-- `r ∈ ℤ[√3]`. -/
-def Z3 (r : ℝ) : Prop := ∃ a b : ℤ, r = a + b * √3
-
-/-- The common reduction mod 2 of all matrices `2 • Mk v k`. -/
-noncomputable def Bm : Matrix (Fin 3) (Fin 3) ℝ := !![0, 1, √3; 0, 0, 0; 0, √3, 1]
-
-/-- `X ≡ Bm (mod 2 ℤ[√3])` entrywise. -/
-def Good (X : Matrix (Fin 3) (Fin 3) ℝ) : Prop := ∀ i j, Z3 ((X i j - Bm i j) / 2)
-
-theorem Z3_add {r s : ℝ} (hr : Z3 r) (hs : Z3 s) : Z3 (r + s) := by
-  obtain ⟨a, b, rfl⟩ := hr
-  obtain ⟨c, d, rfl⟩ := hs
-  exact ⟨a + c, b + d, by push_cast; ring⟩
-
-theorem Z3_mul {r s : ℝ} (hr : Z3 r) (hs : Z3 s) : Z3 (r * s) := by
-  obtain ⟨a, b, rfl⟩ := hr
-  obtain ⟨c, d, rfl⟩ := hs
-  refine ⟨a * c + 3 * b * d, a * d + b * c, ?_⟩
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  push_cast
-  linear_combination (b * d : ℝ) * h3
-
-theorem Z3_intCast (a : ℤ) : Z3 a := ⟨a, 0, by simp⟩
-
-theorem Z3_sqrt3 : Z3 √3 := ⟨0, 1, by simp⟩
-
-theorem not_Z3_neg_half : ¬ Z3 (-1/2) := by
-  rintro ⟨a, b, h⟩
-  by_cases hb : b = 0
-  · subst hb
-    simp at h
-    have : (2 * a : ℝ) = -1 := by linarith
-    have h2 : (2 * a : ℤ) = -1 := by exact_mod_cast this
-    omega
-  · have hirr : Irrational √3 := by
-      simpa using Nat.Prime.irrational_sqrt (p := 3) (by norm_num)
-    apply hirr
-    refine ⟨((-1/2 - a) / b : ℚ), ?_⟩
-    have hb' : (b : ℝ) ≠ 0 := by exact_mod_cast hb
-    push_cast
-    field_simp
-    linarith
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem Z3_Bm (i j : Fin 3) : Z3 (Bm i j) := by
-  have z0 : Z3 0 := ⟨0, 0, by simp⟩
-  have z1 : Z3 1 := ⟨1, 0, by simp⟩
-  have zs : Z3 √3 := ⟨0, 1, by simp⟩
-  fin_cases i <;> fin_cases j <;> simp [Bm] <;> first | exact z0 | exact z1 | exact zs
-end
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem Z3_Bm_sq_val (i j : Fin 3) :
-    ((Bm * Bm) i j - Bm i j) / 2 = ((if i = 0 ∧ j = 1 then 1 else 0 : ℤ) : ℝ) := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  fin_cases i <;> fin_cases j <;>
-    simp [Bm, Matrix.mul_apply, Fin.sum_univ_three] <;> linarith
-
-theorem Z3_Bm_sq (i j : Fin 3) : Z3 (((Bm * Bm) i j - Bm i j) / 2) := by
-  rw [Z3_Bm_sq_val]
-  exact Z3_intCast _
-end
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem good_mul {X Y : Matrix (Fin 3) (Fin 3) ℝ} (hX : Good X) (hY : Good Y) :
-    Good (X * Y) := by
-  intro i j
-  have key : ((X * Y) i j - Bm i j) / 2 = ((Bm * Bm) i j - Bm i j) / 2 +
-      ∑ c : Fin 3, ((X i c - Bm i c) / 2 * Bm c j + Bm i c * ((Y c j - Bm c j) / 2) +
-        2 * ((X i c - Bm i c) / 2) * ((Y c j - Bm c j) / 2)) := by
-    simp only [Matrix.mul_apply, Fin.sum_univ_three]
-    ring
-  rw [key]
-  refine Z3_add (Z3_Bm_sq i j) ?_
-  have h2 : Z3 2 := ⟨2, 0, by norm_num⟩
-  have t : ∀ c, Z3 ((X i c - Bm i c) / 2 * Bm c j + Bm i c * ((Y c j - Bm c j) / 2) +
-        2 * ((X i c - Bm i c) / 2) * ((Y c j - Bm c j) / 2)) := fun c =>
-    Z3_add (Z3_add (Z3_mul (hX i c) (Z3_Bm c j)) (Z3_mul (Z3_Bm i c) (hY c j)))
-      (Z3_mul (Z3_mul h2 (hX i c)) (hY c j))
-  rw [Fin.sum_univ_three]
-  exact Z3_add (Z3_add (t 0) (t 1)) (t 2)
-end
-
-section
-open OMA.S_mo_452952
-open scoped RealInnerProductSpace
-
-theorem good_two_M (s D : ℝ) (hs : s = 1 ∨ s = -1) (hD : D = √3/2 ∨ D = -√3/2) :
-    Good ((2:ℝ) • !![0, s/2, D; 1, 0, 0; 0, D, -s/2]) := by
-  have h3 : √3 * √3 = 3 := Real.mul_self_sqrt (by norm_num)
-  intro i j
-  rcases hs with rfl | rfl <;> rcases hD with rfl | rfl <;>
-    fin_cases i <;> fin_cases j <;> simp [Bm] <;>
-    first
-    | (refine ⟨0, 0, ?_⟩; push_cast; ring1)
-    | (refine ⟨1, 0, ?_⟩; push_cast; ring1)
-    | (refine ⟨-1, 0, ?_⟩; push_cast; ring1)
-    | (refine ⟨0, 1, ?_⟩; push_cast; ring1)
-    | (refine ⟨0, -1, ?_⟩; push_cast; ring1)
-    | (refine ⟨1, 0, ?_⟩; push_cast; linear_combination (1/2:ℝ) * h3)
-    | (refine ⟨0, 0, ?_⟩; push_cast; linear_combination (1/2:ℝ) * h3)
-end
-
-theorem not_good_pow (n : ℕ) : ¬ Good ((2:ℝ) ^ n • (1 : Matrix (Fin 3) (Fin 3) ℝ)) := by
-  intro h
-  have h01 := h 0 1
-  have e : (((2:ℝ) ^ n • (1 : Matrix (Fin 3) (Fin 3) ℝ)) 0 1 - Bm 0 1) / 2 = -1/2 := by
-    norm_num [Bm, Matrix.one_apply]
-  rw [e] at h01
-  exact not_Z3_neg_half h01
-
-theorem good_Psi (v : ℕ → E3) (hnorm : ∀ k, ‖v k‖ = 1) (horth : ∀ k, ⟪v k, v (k + 1)⟫ = 0)
-    (hsixty : ∀ k, ⟪v k, v (k + 2)⟫ = 1/2 ∨ ⟪v k, v (k + 2)⟫ = -1/2) (k : ℕ) :
-    Good ((2:ℝ) ^ (k + 1) • Psi v (k + 1)) := by
-  have hon : ∀ k, Orthonormal ℝ (frame v k) := fun k =>
-    frame_orthonormal v k (hnorm k) (hnorm (k + 1)) (horth k)
-  have hM : ∀ k, Good ((2:ℝ) • Mk v k) := by
-    intro k
-    obtain ⟨s, D, hs, hD, hMk⟩ := Mk_form v k (hnorm k) (hnorm (k + 1)) (hnorm (k + 2))
-      (horth k) (horth (k + 1)) (hsixty k)
-    rw [hMk]
-    exact good_two_M s D hs hD
-  induction k with
-  | zero =>
-    rw [Psi_succ v 0 (hon 0), Psi_zero v (hon 0), Matrix.one_mul, zero_add, pow_one]
-    exact hM 0
-  | succ k ih =>
-    rw [Psi_succ v (k + 1) (hon (k + 1))]
-    have e : (2:ℝ) ^ (k + 1 + 1) • (Psi v (k + 1) * Mk v (k + 1)) =
-        ((2:ℝ) ^ (k + 1) • Psi v (k + 1)) * ((2:ℝ) • Mk v (k + 1)) := by
-      rw [Matrix.smul_mul, Matrix.mul_smul, smul_smul, pow_succ (2:ℝ) (k + 1)]
-    rw [e]
-    exact good_mul ih (hM (k + 1))
-
-theorem no_cycle (n : ℕ) (hn : 0 < n) (v : ℕ → E3) (hper : ∀ k, v (k + n) = v k)
-    (hnorm : ∀ k, ‖v k‖ = 1) (horth : ∀ k, ⟪v k, v (k + 1)⟫ = 0)
-    (hsixty : ∀ k, ⟪v k, v (k + 2)⟫ = 1/2 ∨ ⟪v k, v (k + 2)⟫ = -1/2) : False := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  have h1 := good_Psi v hnorm horth hsixty m
-  rw [Psi_period v (m + 1) hper, Psi_zero v (frame_orthonormal v 0 (hnorm 0) (hnorm 1) (horth 0))]
-    at h1
-  exact not_good_pow (m + 1) h1
-
-end Sol
+end X220N
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_452952.main) := by
-  rintro ⟨n, hn, g, ha, -, hc⟩
-  refine Sol.no_cycle n hn (fun k => (g (k : ZMod n)).linear OMA.S_mo_452952.axisDir)
-    ?_ ?_ ?_ ?_
-  · intro k
-    show (g ((k + n : ℕ) : ZMod n)).linear OMA.S_mo_452952.axisDir =
-      (g (k : ZMod n)).linear OMA.S_mo_452952.axisDir
-    rw [Nat.cast_add, ZMod.natCast_self, add_zero]
-  · intro k
-    exact Sol.norm_axis _
-  · intro k
-    show inner ℝ ((g (k : ZMod n)).linear OMA.S_mo_452952.axisDir)
-      ((g ((k + 1 : ℕ) : ZMod n)).linear OMA.S_mo_452952.axisDir) = 0
-    rw [Nat.cast_add, Nat.cast_one]
-    exact (ha (k : ZMod n)).2
-  · intro k
-    have h3 : g (k : ZMod n) '' OMA.S_mo_452952.prism ≠
-        g ((k : ZMod n) + 1 + 1) '' OMA.S_mo_452952.prism := by
-      have := hc ((k : ZMod n) + 1)
-      rwa [add_sub_cancel_right] at this
-    have hK := Sol.KG (g (k : ZMod n)) (g ((k : ZMod n) + 1)) (g ((k : ZMod n) + 1 + 1))
-      (ha _) (ha _) h3
-    have e : ((k + 2 : ℕ) : ZMod n) = (k : ZMod n) + 1 + 1 := by push_cast; ring
-    show inner ℝ ((g (k : ZMod n)).linear OMA.S_mo_452952.axisDir)
-        ((g ((k + 2 : ℕ) : ZMod n)).linear OMA.S_mo_452952.axisDir) = 1/2 ∨
-      inner ℝ ((g (k : ZMod n)).linear OMA.S_mo_452952.axisDir)
-        ((g ((k + 2 : ℕ) : ZMod n)).linear OMA.S_mo_452952.axisDir) = -1/2
-    rw [e]
-    exact hK
+  rintro ⟨n, hn, g, hN, -, hNe⟩
+  exact X220N.nolace n hn g hN hNe

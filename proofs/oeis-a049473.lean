@@ -13,22 +13,16 @@ private lemma lowerStep (m : ℕ) : lo m - lo (m+1) < cubeTerm m 0 := by
   unfold lo cubeTerm
   push_cast
   simp only [add_zero]
-  have h₁ : 0 < 2*(m:ℝ)*(m+1)+1 := by positivity
-  have h₂ : 0 < 2*((m:ℝ)+1)*(m+1+1)+1 := by positivity
-  have h₃ : 0 < ((m:ℝ)+1)^3 := by positivity
   field_simp
-  <;> nlinarith
+  nlinarith
 
 private lemma upperStep (m : ℕ) (hm : 0 < m) : cubeTerm m 0 < hi m - hi (m+1) := by
   have hmp : (0:ℝ) < m := by exact_mod_cast hm
   unfold hi cubeTerm
   push_cast
   simp only [add_zero]
-  have h₁ : 0 < 2*(m:ℝ)*(m+1) := by positivity
-  have h₂ : 0 < 2*((m:ℝ)+1)*(m+1+1) := by positivity
-  have h₃ : 0 < ((m:ℝ)+1)^3 := by positivity
   field_simp
-  <;> nlinarith [sq_nonneg (m:ℝ)]
+  nlinarith [sq_nonneg (m:ℝ)]
 
 private lemma sumTerm (m : ℕ) : Summable (cubeTerm m) := by
   have h := (summable_nat_add_iff (f:=fun k : ℕ => 1/(k:ℝ)^3) (m+1)).mpr
@@ -36,65 +30,40 @@ private lemma sumTerm (m : ℕ) : Summable (cubeTerm m) := by
   change Summable (fun j : ℕ => 1/((m:ℝ)+j+1)^3)
   simpa [add_assoc,add_comm,add_left_comm] using h
 
-private lemma splitTail (m : ℕ) : tail m = cubeTerm m 0 + tail (m+1) := by
-  simpa [tail,cubeTerm,add_assoc,add_comm,add_left_comm] using (sumTerm m).tsum_eq_zero_add
+private lemma telescope (f : ℕ → ℝ) (anti : Antitone f)
+    (lim : Tendsto f atTop (𝓝 0)) :
+    HasSum (fun j => f j - f (j+1)) (f 0) := by
+  apply (hasSum_iff_tendsto_nat_of_nonneg (fun j => sub_nonneg.mpr (anti j.le_succ)) _).mpr
+  simp only [sum_range_sub']
+  simpa using (tendsto_const_nhds (x := f 0)).sub lim
 
-private lemma vanish (m : ℕ) :
-    Tendsto (fun N : ℕ => lo (m+N)) atTop (𝓝 0) ∧
-    Tendsto (fun N : ℕ => hi (m+N)) atTop (𝓝 0) := by
-  have inv : Tendsto (fun k : ℕ => 1/(k:ℝ)) atTop (𝓝 0) := tendsto_one_div_atTop_nhds_zero_nat
-  have h (N : ℕ) (hN : 0<N) : hi (m+N) ≤ 1/(N:ℝ) := by
-    have hP : (0:ℝ)<N := by exact_mod_cast hN
-    apply one_div_le_one_div_of_le hP
-    push_cast
-    nlinarith only [Nat.cast_nonneg (α:=ℝ) m,hP.le,sq_nonneg ((m:ℝ)+N)]
-  have hl (j : ℕ) (hj : 0<j) : lo j ≤ hi j := by
-    have p : (0:ℝ)<j := by exact_mod_cast hj
-    unfold lo hi
-    exact one_div_le_one_div_of_le (by positivity) (by linarith)
-  constructor
-  · apply squeeze_zero' (Eventually.of_forall (fun N => by unfold lo; positivity)) _ inv
-    filter_upwards [eventually_gt_atTop 0] with N hN
-    exact (hl _ (by omega)).trans (h N hN)
-  · apply squeeze_zero' (Eventually.of_forall (fun N => by unfold hi; positivity)) _ inv
-    filter_upwards [eventually_gt_atTop 0] with N hN
-    exact h N hN
-
-private lemma weakLower (m : ℕ) : lo m ≤ tail m := by
-  have part (N : ℕ) : lo m-lo (m+N) ≤ ∑ j ∈ range N, cubeTerm m j := by
-    induction N with
-    | zero => simp
-    | succ N ih =>
-      rw [sum_range_succ]
-      have st := (lowerStep (m+N)).le
-      have eqv : cubeTerm (m+N) 0 = cubeTerm m N := by simp [cubeTerm]
-      rw [eqv] at st
-      change lo m - lo (m+N+1) ≤ _
-      linarith
-  have limit := (tendsto_const_nhds (x:=lo m)).sub (vanish m).1
-  simpa [tail,cubeTerm] using le_of_tendsto_of_tendsto' limit (sumTerm m).hasSum.tendsto_sum_nat part
-
-private lemma weakUpper (m : ℕ) (hm : 0 < m) : tail m ≤ hi m := by
-  have part (N : ℕ) : (∑ j ∈ range N, cubeTerm m j) ≤ hi m-hi (m+N) := by
-    induction N with
-    | zero => simp
-    | succ N ih =>
-      rw [sum_range_succ]
-      have st := (upperStep (m+N) (by omega)).le
-      have eqv : cubeTerm (m+N) 0 = cubeTerm m N := by simp [cubeTerm]
-      rw [eqv] at st
-      change _ ≤ hi m-hi (m+N+1)
-      linarith
-  have limit := (tendsto_const_nhds (x:=hi m)).sub (vanish m).2
-  simpa [tail,cubeTerm] using le_of_tendsto_of_tendsto' (sumTerm m).hasSum.tendsto_sum_nat limit part
+private lemma denominator (m : ℕ) :
+    Tendsto (fun j : ℕ => 2*((m+j:ℕ):ℝ)*(((m+j:ℕ):ℝ)+1)) atTop atTop := by
+  apply tendsto_atTop_mono _ (tendsto_natCast_atTop_atTop (R := ℝ))
+  intro j
+  push_cast
+  nlinarith [Nat.cast_nonneg (α:=ℝ) m, Nat.cast_nonneg (α:=ℝ) j]
 
 private lemma lower (m : ℕ) : lo m < tail m := by
-  rw [splitTail]
-  linarith [lowerStep m,weakLower (m+1)]
+  have st (j : ℕ) : lo (m+j) - lo (m+(j+1)) < cubeTerm m j := by
+    simpa [cubeTerm, Nat.add_assoc] using lowerStep (m+j)
+  apply hasSum_lt (fun j => (st j).le) (st 0) _ (sumTerm m).hasSum
+  refine telescope (fun j => lo (m+j)) ?_
+    ((tendsto_atTop_add_const_right _ 1 (denominator m)).const_div_atTop 1)
+  intro i j hij
+  unfold lo
+  apply one_div_le_one_div_of_le (by positivity)
+  gcongr
 
 private lemma upper (m : ℕ) (hm : 0 < m) : tail m < hi m := by
-  rw [splitTail]
-  linarith [upperStep m hm,weakUpper (m+1) (by omega)]
+  have st (j : ℕ) : cubeTerm m j < hi (m+j) - hi (m+(j+1)) := by
+    simpa [cubeTerm, Nat.add_assoc] using upperStep (m+j) (by omega)
+  apply hasSum_lt (fun j => (st j).le) (st 0) (sumTerm m).hasSum
+  refine telescope (fun j => hi (m+j)) ?_ ((denominator m).const_div_atTop 1)
+  intro i j hij
+  unfold hi
+  apply one_div_le_one_div_of_le (by positivity)
+  gcongr
 
 private noncomputable def rounded (s : ℝ) (n : ℕ) : ℕ := ⌊(n:ℝ)/s+1/2⌋₊
 

@@ -20,51 +20,29 @@ lemma Q8 (v : ℕ) : val (v^2) = v^3 := by
   unfold val
   rw [show (v^2)^3 = (v^3)^2 by ring, Nat.sqrt_eq']
 
-lemma Q3 (n : ℕ) :
-    (val n : ℝ) ≤ (Real.sqrt n)^3 ∧ (Real.sqrt n)^3 < (val n : ℝ) + 1 := by
-  have h : ((Real.sqrt (n : ℝ))^3)^2 = (n : ℝ)^3 := by
-    rw [show ((Real.sqrt (n : ℝ))^3)^2 = ((Real.sqrt (n : ℝ))^2)^3 by ring,
-      Real.sq_sqrt (by positivity)]
-  have lo := Nat.sqrt_le' (n^3)
-  have hi := Nat.lt_succ_sqrt' (n^3)
-  constructor
-  · apply (sq_le_sq₀ (by positivity) (by positivity)).mp
-    rw [h]
-    exact_mod_cast lo
-  · apply (sq_lt_sq₀ (by positivity) (by positivity)).mp
-    rw [h]
-    exact_mod_cast hi
-
+-- Bound the cross terms by squaring in ℕ. In the upper estimate
+-- the extra n compensates for the gap between 9*n/4 and 3*n.
 lemma Q5 (n m M : ℕ) (hl : 4*m^2 ≤ 9*n) (hu : 9*(n+1) ≤ 4*M^2) :
     val n + m ≤ val (n+1) ∧ val (n+1) ≤ val n + M := by
-  let a := Real.sqrt (n : ℝ)
-  let b := Real.sqrt ((n+1 : ℕ) : ℝ)
-  have ha : 0 ≤ a := Real.sqrt_nonneg _
-  have hb : 0 ≤ b := Real.sqrt_nonneg _
-  have ha2 : a^2 = n := Real.sq_sqrt (by positivity)
-  have hb2 : b^2 = (n:ℝ)+1 := by simpa [b] using Real.sq_sqrt (show 0 ≤ ((n+1:ℕ):ℝ) by positivity)
-  have v0 : b^2-a^2 = 1 := by linarith
-  have lowerSq : (2*(m:ℝ))^2 ≤ (3*a)^2 := by
-    have h' : 4*(m:ℝ)^2 ≤ 9*n := by exact_mod_cast hl
-    nlinarith only [h',ha2]
-  have upperSq : (3*b)^2 ≤ (2*(M:ℝ))^2 := by
-    have h' : 9*((n:ℝ)+1) ≤ 4*(M:ℝ)^2 := by exact_mod_cast hu
-    nlinarith only [h',hb2]
-  have lo := (sq_le_sq₀ (by positivity) (by positivity)).mp lowerSq
-  have hi := (sq_le_sq₀ (by positivity) (by positivity)).mp upperSq
-  have lowId : 2*(b^3-a^3)-3*a = (b-a)^2*(2*b+a) := by linear_combination 3*a*v0
-  have v1 : 3*b-2*(b^3-a^3) = (b-a)^2*(b+2*a) := by linear_combination -3*b*v0
-  obtain ⟨h1,h2⟩ := Q3 n
-  obtain ⟨h3,h4⟩ := Q3 (n+1)
-  change (val n : ℝ) ≤ a^3 at h1
-  change a^3 < (val n : ℝ)+1 at h2
-  change (val (n+1) : ℝ) ≤ b^3 at h3
-  change b^3 < (val (n+1) : ℝ)+1 at h4
-  have l : (val n : ℝ)+m < val (n+1)+1 := by
-    linarith only [h1,h4,lo,lowId, mul_nonneg (sq_nonneg (b-a)) (show 0≤2*b+a by linarith)]
-  have u : (val (n+1):ℝ) < (val n:ℝ)+M+1 := by
-    linarith only [h2,h3,hi,v1, mul_nonneg (sq_nonneg (b-a)) (show 0≤b+2*a by linarith)]
-  exact ⟨Nat.le_of_lt_succ (by exact_mod_cast l), Nat.le_of_lt_succ (by exact_mod_cast u)⟩
+  have a : (val n)^2 ≤ n^3 := Nat.sqrt_le' _
+  have b : n^3 < (val n+1)^2 := Nat.lt_succ_sqrt' _
+  constructor
+  · have h : 2*m*val n ≤ 3*n^2 := by
+      apply (Nat.pow_le_pow_iff_left (by decide : 2 ≠ 0)).mp
+      linarith only [Nat.mul_le_mul hl a]
+    apply Nat.le_sqrt'.mpr
+    linarith only [a,h,hl,Nat.zero_le n]
+  · have h : 3*n^2+n ≤ 2*M*(val n+1) := by
+      apply (Nat.pow_le_pow_iff_left (by decide : 2 ≠ 0)).mp
+      have e : n^2 ≤ n^3 := by
+        cases n with
+        | zero => simp
+        | succ k => exact Nat.pow_le_pow_right (by omega) (by decide)
+      linarith only [Nat.mul_le_mul hu b.le,e,Nat.zero_le (n^3)]
+    by_contra! bad
+    have d : (val (n+1))^2 ≤ (n+1)^3 := Nat.sqrt_le' _
+    have c := Nat.pow_le_pow_left (show val n + M + 1 ≤ val (n+1) from bad) 2
+    linarith only [b,d,c,h,hu,Nat.zero_le n]
 
 lemma Q4 (R t : ℕ) (hR : R < t^3) :
     ∃ c, val c ≤ R ∧ R < val c + 2*t := by
@@ -253,3 +231,4 @@ end N0
 
 theorem OMA.solution : type_of% @OMA.S_mo_191547.main := by
   exact N0.Q10
+

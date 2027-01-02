@@ -31,7 +31,10 @@ async function save(lang: Lang): Promise<void> {
   } catch { /* the next page tries again */ }
 }
 
+// An older account read must not undo an explicit choice, even a choice of the current language.
+let choices = 0;
 async function choose(lang: Lang) {
+  choices++;
   write(ASKED, "1");
   const other = keepLang(lang);
   if (signedIn()) await save(lang);
@@ -43,6 +46,7 @@ const OFFER: Record<Exclude<Lang, "en">, [say: string, yes: string, no: string]>
   fr: ["Ce site existe en français.", "Lire en français", "Non merci"],
   es: ["Este sitio también está en español.", "Leer en español", "No, gracias"],
   pt: ["Este site também está em português.", "Ler em português", "Não, obrigado"],
+  it: ["Questo sito è disponibile anche in italiano.", "Leggi in italiano", "No, grazie"],
   zh: ["本站也有中文版。", "切换到中文", "不用了"],
   hi: ["यह साइट हिन्दी में भी है।", "हिन्दी में पढ़ें", "नहीं, धन्यवाद"],
 };
@@ -74,9 +78,10 @@ export default function LangSync() {
     }
     if (location.pathname === "/account/work") return; // (LangKept brings it there, and reads the page again)
     if (Date.now() - Number(read(AT)) < DAY || !write(AT, String(Date.now()))) return;
+    const before = choices;
     void fetch("/api/account/lang").then(async (r) => {
       const lang = r.ok ? ((await r.json()) as { lang?: unknown }).lang : null;
-      if (isLang(lang)) keepLang(lang);
+      if (before === choices && isLang(lang)) keepLang(lang);
     }).catch(() => undefined);
   }, []);
   useEffect(() => {

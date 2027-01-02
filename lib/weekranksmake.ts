@@ -5,6 +5,12 @@ import { COMPENSATION_PREFIX, CS_PREFIX, isCompensation, mergeSolved, PHYSICS_PR
 import type { Solved } from "@/lib/db";
 import type { RankCredit } from "@/lib/weekrank";
 
+/** The live counts need only the outcome. Reject malformed compact rows as infoReader does, so the last copy stays. */
+export function liveInfo(id: string): { outcome: Outcome } {
+  if (typeof id !== "string") throw new TypeError("Invalid live copy problem id");
+  return { outcome: outcomeOf(getProblem(id)?.kind, id) };
+}
+
 /** What the rankings of lib/weekrank.ts are made of. lib/tablesmake.ts makes them, in the cron. */
 
 const STEP_TAIL = /(?:\.R\d{1,2}\.H[1-4])+$/;
@@ -84,7 +90,7 @@ export function* personCredits(rows: { s: Solved; later: boolean }[], merged: It
     const at = m !== undefined && Date.parse(m) < Date.parse(s.created_at) ? m : s.created_at;
     const result = !counted.has(s.problem_id);
     counted.add(s.problem_id);
-    yield { id: s.problem_id, handle: s.handle, model: s.model, points: s.points, at, result, later, disproof: s.polarity === "disproof", reduction: s.agent === "reduction" };
+    yield { id: s.problem_id, handle: s.handle, model: s.model, points: s.points, at, result, later, disproof: s.polarity === "disproof", reduction: s.agent === "reduction", agent: s.agent, recorded: s.created_at };
   }
 }
 
@@ -98,6 +104,6 @@ export function* pointCredits(extra: Credit[]): Generator<RankCredit> {
     // (the compensation of a physics problem names it without the prefix)
     const id = points ? c.problem_id.slice(COMPENSATION_PREFIX.length) : c.problem_id;
     yield { id: points && physics.has(PHYSICS_PREFIX + id) ? PHYSICS_PREFIX + id : id, handle: c.handle, model: c.model, points: c.points,
-      at: c.created_at, result: !points, later: false, disproof: false, reduction: false };
+      at: c.created_at, result: !points, later: false, disproof: false, reduction: false, agent: points ? null : c.agent, recorded: c.created_at };
   }
 }

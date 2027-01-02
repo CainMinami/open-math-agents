@@ -15,20 +15,7 @@ abbrev R := (ZMod 2)[X]
 
 lemma fib_add_succ (a b : ℕ) :
     Nat.fib (a + b + 1) = Nat.fib (a + 1) * Nat.fib (b + 1) + Nat.fib a * Nat.fib b := by
-  induction b using Nat.twoStepInduction generalizing a with
-  | zero =>
-    simp
-  | one =>
-    simp [Nat.fib_add_two]
-    ring
-  | more b ih0 ih1 =>
-    have h1 : a + (b + 2) + 1 = (a + b + 1) + 2 := by omega
-    have h2 : a + b + 1 + 1 = a + (b + 1) + 1 := by omega
-    have h3 : Nat.fib (b + 3) = Nat.fib (b + 1) + Nat.fib (b + 2) := Nat.fib_add_two
-    have h4 : Nat.fib (b + 2) = Nat.fib b + Nat.fib (b + 1) := Nat.fib_add_two
-    rw [h1, Nat.fib_add_two, h2, ih0, ih1,
-      show b + 2 + 1 = b + 3 by omega, show b + 1 + 1 = b + 2 by omega, h3, h4]
-    ring
+  simpa only [add_comm] using Nat.fib_add a b
 
 lemma fib_pow2_cong : ∀ n : ℕ, 2 ≤ n →
     2 ^ (n + 1) ∣ Nat.fib (3 * 2 ^ (n - 1)) ∧
@@ -62,13 +49,8 @@ lemma fib_pow2_cong : ∀ n : ℕ, 2 ≤ n →
           rw [hL2, Nat.fib_add_two, Nat.sub_add_cancel hLpos]
         have h2dvdL : 2 ∣ Nat.fib L := dvd_trans (dvd_pow_self 2 (by omega : m + 1 ≠ 0)) hdvd
         have heven : 2 ∣ Nat.fib (L + 1) + Nat.fib (L - 1) := by omega
-        obtain ⟨q, hq⟩ := hdvd
-        obtain ⟨s, hs⟩ := heven
-        refine ⟨q * s, ?_⟩
-        rw [hq, hs]
-        have hpow : 2 ^ (m + 1 + 1) = 2 ^ (m + 1) * 2 := by rw [pow_succ]
-        rw [hpow]
-        ring
+        rw [pow_succ]
+        exact mul_dvd_mul hdvd heven
       · -- fib (2 * L + 1) % 2 ^ (m + 2) = 1 + 2 ^ (m + 1)
         have heq : 2 * L + 1 = L + L + 1 := by omega
         rw [heq, fib_add_succ]
@@ -319,11 +301,8 @@ lemma case_ge_two {n : ℕ} (hn : 2 ≤ n) :
     unfold OMA.S_oeis_a036284.factor
     exact pow_ne_zero _ X_cube_add_one_ne_zero
   have hdiv_eq : OMA.S_oeis_a036284.column n / OMA.S_oeis_a036284.factor n = Q := by
-    apply mul_left_cancel₀ hfac_ne
-    have hmod : OMA.S_oeis_a036284.column n % OMA.S_oeis_a036284.factor n = 0 :=
-      EuclideanDomain.mod_eq_zero.mpr ⟨Q, hcol_eq⟩
-    have hdm := EuclideanDomain.div_add_mod (OMA.S_oeis_a036284.column n) (OMA.S_oeis_a036284.factor n)
-    grind
+    rw [hcol_eq]
+    exact mul_div_cancel_left₀ Q hfac_ne
   refine ⟨⟨Q, hcol_eq⟩, ?_, ?_⟩
   · rw [hdiv_eq, hcol_eq]
   · rw [hdiv_eq]

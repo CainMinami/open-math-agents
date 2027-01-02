@@ -1,0 +1,4 @@
+import OMAReductions.R_SkewesNumber_skewes_number_variants_no_crossover_below_known_region_R1_H2_R1
+
+theorem OMA.solution : OMA.R_SkewesNumber_skewes_number_variants_no_crossover_below_known_region_R1_H2_R1.H1 := by
+  exact OMA.R_SkewesNumber_skewes_number_variants_no_crossover_below_known_region_R1_H2_R1.moments

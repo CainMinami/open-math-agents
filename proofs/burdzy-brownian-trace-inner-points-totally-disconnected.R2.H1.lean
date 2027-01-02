@@ -1,0 +1,4 @@
+import OMAReductions.R_burdzy_brownian_trace_inner_points_totally_disconnected_R2
+
+theorem OMA.solution : OMA.R_burdzy_brownian_trace_inner_points_totally_disconnected_R2.H1 := by
+  exact OMA.R_burdzy_brownian_trace_inner_points_totally_disconnected_R2.reconstruct

@@ -2,7 +2,7 @@ import OMAStatements.S_mo_345027
 namespace OMA.S_mo_345027
 open Matrix Finset
 open scoped Matrix
-lemma d {n m : ℕ} {A : Fin m → Mat n} {u : Vec n} (h : admissible A u) (j : Fin m) :
+lemma normalized_col {n m : ℕ} {A : Fin m → Mat n} {u : Vec n} (h : admissible A u) (j : Fin m) :
     0 < weight A u j ∧ A j *ᵥ u = weight A u j • ((cols A u)ᵀ j) ∧
       ((cols A u)ᵀ j) ⬝ᵥ u = weight A u j := by
   have h0 := Real.sqrt_pos.mpr (h.2.2 j)
@@ -14,31 +14,27 @@ lemma d {n m : ℕ} {A : Fin m → Mat n} {u : Vec n} (h : admissible A u) (j : 
     rw [div_eq_iff h0.ne',←sq,weight,Real.sq_sqrt (h.2.2 j).le,dotProduct]
     exact sum_congr rfl fun i _ => mul_comm _ _
 
-lemma k {n : ℕ} (A : Mat n) (h : A.PosSemidef) (u v : Vec n) (w : ℝ)
+lemma rank_one_bound {n : ℕ} (A : Mat n) (h : A.PosSemidef) (u v : Vec n) (w : ℝ)
     (hw : 0<w) (hv : A*ᵥu=w•v) (hu : v ⬝ᵥ u=w) : (A-vecMulVec v v).PosSemidef := by
   have ho : (vecMulVec v v).PosSemidef := by simpa using posSemidef_vecMulVec_self_star v
   apply PosSemidef.of_dotProduct_mulVec_nonneg (h.isHermitian.sub ho.isHermitian)
   intro y
   simp only [star_trivial,sub_mulVec,dotProduct_sub,vecMulVec_mulVec,op_smul_eq_smul,dotProduct_smul,smul_eq_mul]
-  have sym : u ⬝ᵥ (A*ᵥy) = (A*ᵥu) ⬝ᵥ y := by
-    rw [dotProduct_mulVec,←mulVec_transpose]
-    have es : Aᵀ=A := by ext i j;exact h.isHermitian.apply i j
-    rw [es]
   let c := (v ⬝ᵥ y)/w
+  have sym : u ⬝ᵥ (A*ᵥy) = w * (v ⬝ᵥ y) := by
+    rw [dotProduct_mulVec,←mulVec_transpose,show Aᵀ=A from h.isHermitian.eq,hv,smul_dotProduct,smul_eq_mul]
   have test := h.dotProduct_mulVec_nonneg (y-c•u)
-  simp only [star_trivial,mulVec_sub,mulVec_smul,sub_dotProduct,dotProduct_sub,dotProduct_smul,
-    smul_dotProduct,smul_eq_mul,sym,hv] at test
-  simp only [show y ⬝ᵥ v=v ⬝ᵥ y from dotProduct_comm _ _,
-    show u ⬝ᵥ v=w from (dotProduct_comm u v).trans hu] at test
-  rw [show y ⬝ᵥ v=v ⬝ᵥ y from dotProduct_comm _ _]
-  have ec : c*w=v ⬝ᵥ y := by dsimp [c];field_simp
-  nlinarith only [test,congrArg (fun z:ℝ => z*(v ⬝ᵥ y)) ec,congrArg (fun z:ℝ => z^2) ec]
+  rw [star_trivial, mulVec_sub, mulVec_smul, hv, smul_smul,
+    show c*w=v ⬝ᵥ y from div_mul_cancel₀ _ hw.ne', sub_dotProduct,
+    smul_dotProduct, dotProduct_sub, dotProduct_sub, sym, dotProduct_smul, dotProduct_smul,
+    dotProduct_comm u v, hu] at test
+  simpa [mul_comm w] using test
 
-lemma e {n m : ℕ} (V : Matrix (Fin n) (Fin m) ℝ) :
+lemma column_sum {n m : ℕ} (V : Matrix (Fin n) (Fin m) ℝ) :
     (∑ j,vecMulVec (Vᵀ j) (Vᵀ j)) = V*Vᵀ := by
   ext a b;simp [Matrix.sum_apply,Matrix.mul_apply,vecMulVec_apply]
 
-lemma g {n m : ℕ} (A : Fin m → Mat n) (u : Vec n) (h : admissible A u) :
+lemma gram_eligible {n m : ℕ} (A : Fin m → Mat n) (u : Vec n) (h : admissible A u) :
     eligible (output A u) := by
   classical
   let V := cols A u
@@ -48,40 +44,37 @@ lemma g {n m : ℕ} (A : Fin m → Mat n) (u : Vec n) (h : admissible A u) :
   let : Invertible (1:Mat m) := invertibleOne
   let : Invertible P := hP.isUnit.invertible
   have l : (P-V*Vᵀ).PosSemidef := by
-    rw [←e]
+    rw [←column_sum]
     change ((∑ j,A j) - ∑ j,vecMulVec (Vᵀ j) (Vᵀ j)).PosSemidef
     rw [←sum_sub_distrib]
     apply Matrix.posSemidef_sum
     intro j _
-    exact k (A j) (h.1 j) u (Vᵀ j) (w j) (d h j).1 (d h j).2.1 (d h j).2.2
+    exact rank_one_bound (A j) (h.1 j) u (Vᵀ j) (w j) (normalized_col h j).1 (normalized_col h j).2.1 (normalized_col h j).2.2
   have s : (1 - Vᵀ*P⁻¹*V).PosSemidef := by
     have H := (PosDef.fromBlocks₂₂ P V (D:=1) (by simpa using (PosDef.one : (1:Mat m).PosDef))).2 (by simpa using l)
     simpa using (PosDef.fromBlocks₁₁ V (1:Mat m) hP).1 H
   have p : V*ᵥw = P*ᵥu := by
-    rw [show P*ᵥu = ∑ j, A j *ᵥ u by simp [P,Matrix.sum_mulVec]]
+    simp only [P, Matrix.sum_mulVec]
     funext i
-    simp only [Matrix.mulVec, dotProduct,Finset.sum_apply]
+    rw [Finset.sum_apply,Matrix.mulVec,dotProduct]
     exact sum_congr rfl fun j _ => by
-      have H := congrFun (d h j).2.1 i
-      simpa [V,w,Matrix.mulVec,dotProduct,mul_comm] using H.symm
+      simpa [V,w,mul_comm] using (congrFun (normalized_col h j).2.1 i).symm
   have q : P⁻¹*P=1 := Matrix.nonsing_inv_mul _ (Matrix.isUnit_det_of_invertible P)
-  refine ⟨?_,s,w,fun j => (d h j).1,?_⟩
+  refine ⟨?_,s,w,fun j => (normalized_col h j).1,?_⟩
   · simpa [output,V,P] using hP.inv.posSemidef.conjTranspose_mul_mul_same V
   · change (Vᵀ*P⁻¹*V)*ᵥw=w
     rw [←mulVec_mulVec,p,←mulVec_mulVec (P*ᵥu) Vᵀ P⁻¹,mulVec_mulVec u P⁻¹ P,q,one_mulVec]
-    funext j;exact (d h j).2.2
+    funext j;exact (normalized_col h j).2.2
 open scoped MatrixOrder Matrix.Norms.L2Operator
-lemma o {m : ℕ} (hm : 0 < m) (B : Mat m) (h : eligible B) :
+lemma realize {m : ℕ} (hm : 0 < m) (B : Mat m) (h : eligible B) :
     ∃ (A : Fin m → Mat m) (u : Vec m), admissible A u ∧ (∑ j,A j)=1 ∧ output A u=B := by
   classical
   obtain ⟨hB,h1,w,hw,E⟩ := h
-  obtain ⟨V,hV⟩ := CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hB.nonneg
-  have hv : B=Vᵀ*V := hV
-  let : Invertible (1:Mat m) := invertibleOne
+  let V := CFC.sqrt B
+  have ht : Vᵀ = V := (CFC.sqrt_nonneg B).isSelfAdjoint.star_eq
+  have hv : B = Vᵀ*V := by rw [ht]; exact (CFC.sqrt_mul_sqrt_self B hB.nonneg).symm
   let R := 1-V*Vᵀ
-  have hr : R.PosSemidef := by
-    have H := (PosDef.fromBlocks₁₁ V (1:Mat m) (PosDef.one : (1:Mat m).PosDef)).2 (by simpa [hv] using h1)
-    simpa [R] using (PosDef.fromBlocks₂₂ (1:Mat m) V (PosDef.one : (1:Mat m).PosDef)).1 H
+  have hr : R.PosSemidef := by simpa [R, ht] using (show (1-Vᵀ*V).PosSemidef by rw [←hv]; exact h1)
   let u := V*ᵥw
   have p : Vᵀ*ᵥu=w := by rw [show u=V*ᵥw from rfl,mulVec_mulVec,←hv,E]
   have F : R*ᵥu=0 := by
@@ -90,7 +83,7 @@ lemma o {m : ℕ} (hm : 0 < m) (B : Mat m) (h : eligible B) :
   let j₀ : Fin m := ⟨0,hm⟩
   let A (j : Fin m) : Mat m := vecMulVec (Vᵀ j) (Vᵀ j) + if j=j₀ then R else 0
   have l : ∑ j,A j=1 := by
-    simp [A,sum_add_distrib,e,R]
+    simp [A,sum_add_distrib,column_sum,R]
   have r (j) : (A j).PosSemidef := by
     apply PosSemidef.add
     · simpa using posSemidef_vecMulVec_self_star (Vᵀ j)
@@ -112,7 +105,7 @@ lemma o {m : ℕ} (hm : 0 < m) (B : Mat m) (h : eligible B) :
   refine ⟨A,u,⟨r,l ▸ PosDef.one,fun j => (quad j).symm ▸ sq_pos_of_pos (hw j)⟩,l,?_⟩
   rw [output,hc,l]
   simpa using hv.symm
-lemma f {m : ℕ} {B : Mat m} (hm : 0 < m) (h : eligible B) :
+lemma spectrum_bounds {m : ℕ} {B : Mat m} (hm : 0 < m) (h : eligible B) :
     IsGreatest (eigs B) 1 ∧ ∀ t∈eigs B,0 ≤ t := by
   obtain ⟨hB,hD,w,hw,he⟩ := h
   have w0 : w ≠ 0 := by
@@ -132,8 +125,9 @@ open OMA.S_mo_345027
 theorem OMA.solution : type_of% @OMA.S_mo_345027.main := by
   constructor
   · intro m n A u hm h
-    exact ⟨g A u h,f hm (g A u h)⟩
+    exact ⟨gram_eligible A u h,spectrum_bounds hm (gram_eligible A u h)⟩
   · intro m B hm
-    refine ⟨o hm B,?_⟩
+    refine ⟨realize hm B,?_⟩
     rintro ⟨A,u,ha,_,rfl⟩
-    exact g A u ha
+    exact gram_eligible A u ha
+

@@ -3,69 +3,29 @@ import Mathlib
 
 
 
-namespace E142W
-
-lemma free_of_no {V : Set ℕ} {k : ℕ} (hno : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ V) :
-    V.IsAPOfLengthFree (k : ℕ∞) := by
-  intro T hT hAP
-  obtain ⟨a, d, hcard, hset⟩ := hAP
-  by_contra hk1
-  have hk1' : 1 < k := by
-    have : (1 : ℕ∞) < (k : ℕ∞) := not_le.mp hk1
-    exact_mod_cast this
-  rcases Nat.eq_zero_or_pos d with hd | hd
-  · subst hd
-    have hT1 : T = {a} := by
-      rw [hset]; ext x; constructor
-      · rintro ⟨n, hn, rfl⟩; simp
-      · rintro rfl; exact ⟨0, by exact_mod_cast (by omega : 0 < k), by simp⟩
-    rw [hT1] at hcard
-    change ({a} : Set ℕ).encard = _ at hcard
-    rw [Set.encard_singleton] at hcard
-    have : k = 1 := by exact_mod_cast hcard.symm
-    omega
-  · apply hno
-    refine ⟨a, d, hd, fun i hi => hT ?_⟩
-    rw [hset]
-    exact ⟨i, by exact_mod_cast hi, by simp⟩
-
-lemma cyclic_le (k p : ℕ) (hk : 2 ≤ k) (hp : 0 < p) (E : Finset (ZMod p))
-    (hE : ¬ ∃ a d : ZMod p, d ≠ 0 ∧ ∀ i : ℕ, i < k → a + (i : ZMod p) * d ∈ E) :
-    E.card ≤ Erdos142.r k p := by
-  have : NeZero p := ⟨hp.ne'⟩
-  have hS : E.image (fun x : ZMod p => x.val + 1) ⊆ Finset.Icc 1 p := by
-    intro x hx
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
-    have := ZMod.val_lt y
-    simp only [Finset.mem_Icc]; omega
-  have hcard : (E.image (fun x : ZMod p => x.val + 1)).card = E.card :=
-    Finset.card_image_of_injective _
-      (fun x y h => ZMod.val_injective p (Nat.add_right_cancel h))
-  have hfree : ((E.image (fun x : ZMod p => x.val + 1) : Finset ℕ) : Set ℕ).IsAPOfLengthFree k := by
-    apply free_of_no
-    rintro ⟨a, d, hd, hmem⟩
-    apply hE
-    have ha := Finset.mem_Icc.mp (hS (Finset.mem_coe.mp (hmem 0 (by omega))))
-    have ha1 := Finset.mem_Icc.mp (hS (Finset.mem_coe.mp (hmem 1 (by omega))))
-    refine ⟨((a - 1 : ℕ) : ZMod p), (d : ZMod p), ?_, ?_⟩
-    · intro h0
-      have hdvd := (ZMod.natCast_eq_zero_iff d p).mp h0
-      have := Nat.le_of_dvd hd hdvd
-      omega
-    · intro i hi
-      obtain ⟨y, hy, hyv⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (hmem i hi))
-      have hv : y.val = (a - 1) + i * d := by
-        have hyv' : y.val + 1 = a + i * d := hyv
-        omega
-      have hy2 : y = ((a - 1 : ℕ) : ZMod p) + (i : ZMod p) * (d : ZMod p) := by
-        rw [← ZMod.natCast_zmod_val y, hv, Nat.cast_add, Nat.cast_mul]
-      rw [← hy2]; exact hy
-  have := OMA.R_Erdos142_erdos_142_variants_lower_R2.card_le_maxCard hS hfree
-  rw [hcard] at this
-  exact this
-
-end E142W
-
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R3_H2_R2.H1 := by
-  intro k p hk hp E hE
-  exact E142W.cyclic_le k p (by omega) hp.pos E hE
+  intro k p _ hp E hE
+  have : NeZero p := ⟨by rintro rfl; simp at hp⟩
+  let S := (Finset.Icc 1 p).filter fun n : ℕ => (n : ZMod p) ∈ E
+  refine (Finset.card_le_card_of_surjOn (s := S) (Nat.cast : ℕ → ZMod p) fun x hx => ?_).trans
+    (le_csSup ⟨p, ?_⟩ ⟨S, Finset.filter_subset _ _, fun T hT ⟨a, d, hc, h⟩ => ?_, rfl⟩)
+  · have e : (((x - 1).val + 1 : ℕ) : ZMod p) = x := by simp
+    refine ⟨_, Finset.mem_filter.2 ⟨Finset.mem_Icc.2 ⟨Nat.le_add_left 1 _, ZMod.val_lt (x - 1)⟩, ?_⟩, e⟩
+    rwa [e]
+  · rintro _ ⟨U, hU, -, rfl⟩
+    simpa using Finset.card_le_card hU
+  · by_contra hk
+    have mem : ∀ i < k, a + i * d ∈ S := fun i hi => hT (h ▸ ⟨i, mod_cast hi, by simp⟩)
+    have hk1 : 1 < k := by have := not_le.1 hk; exact_mod_cast this
+    have h0 := Finset.mem_Icc.1 (Finset.mem_filter.1 (mem 0 (by omega))).1
+    have h1 := Finset.mem_Icc.1 (Finset.mem_filter.1 (mem 1 hk1)).1
+    have hd : d ≠ 0 := by
+      rintro rfl
+      refine hk (hc ▸ (ENat.card_le_one_iff_subsingleton _).2 ⟨fun ⟨x, hx⟩ ⟨y, hy⟩ => Subtype.ext ?_⟩)
+      rw [h] at hx hy
+      obtain ⟨i, _, rfl⟩ := hx
+      obtain ⟨j, _, rfl⟩ := hy
+      simp
+    refine hE ⟨a, d, fun h => hd (Nat.eq_zero_of_dvd_of_lt ((ZMod.natCast_eq_zero_iff _ _).1 h) (by omega)),
+      fun i hi => ?_⟩
+    simpa using (Finset.mem_filter.1 (mem i hi)).2

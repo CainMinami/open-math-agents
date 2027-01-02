@@ -10,282 +10,127 @@ The argument also applies without a coloring or a specified center.
 The small-cover and maximal-family arguments build on the earlier reductions.
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/4424a6bf8ff85683cc1e0be15679658ce75d27f9/reductions/Erdos1178.erdos_1178.R1.H3.R1.lean (via LTS Wiki)
 -/
-namespace ThinBlocks
+section
 open Finset
 variable {V : Type} [DecidableEq V]
-
-theorem onePiece (C : Finset (Finset V)) (S : Finset V)
-    (lin : C.IsLinearHypergraph) (four : C.card=4)
-    (three : (C.biUnion id \ S).card ≤ 3) :
-    ∃ a ∈ C, (a \ S).card ≤ 1 := by
-  classical
-  by_contra! h
-  let U := C.biUnion id \ S
-  let P (a : Finset V) := (a \ S).powersetCard 2
-  have dis : (C : Set (Finset V)).PairwiseDisjoint P := by
-    intro a ha b hb ne
-    apply disjoint_left.mpr
-    intro t ta tb
-    obtain ⟨ta,ct⟩ := mem_powersetCard.mp ta
-    have le := card_le_card (subset_inter (ta.trans sdiff_subset)
-      ((mem_powersetCard.mp tb).1.trans sdiff_subset))
-    have := lin ha hb ne
-    omega
-  have sub : C.biUnion P ⊆ U.powersetCard 2 := by
-    intro t ht
-    obtain ⟨a,ha,ta⟩ := mem_biUnion.mp ht
-    obtain ⟨s,r⟩ := mem_powersetCard.mp ta
-    refine mem_powersetCard.mpr ⟨?_,r⟩
-    intro x hx
-    obtain ⟨u,v⟩ := mem_sdiff.mp (s hx)
-    exact mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,ha,u⟩,v⟩
-  have low : 4 ≤ (C.biUnion P).card := by
-    rw [card_biUnion dis,← four]
-    have e : C.card = ∑ _x ∈ C, 1 := by simp
-    rw [e]
-    apply sum_le_sum
-    intro a ha
-    obtain ⟨t,ta,st⟩ := exists_subset_card_eq (show 2 ≤ (a \ S).card from h a ha)
-    exact card_pos.mpr ⟨t,mem_powersetCard.mpr ⟨ta,st⟩⟩
-  have u := low.trans (card_le_card sub)
-  rw [card_powersetCard] at u
-  change U.card ≤ 3 at three
-  interval_cases U.card <;> contradiction
-
-theorem twoPieces (C : Finset (Finset V)) (S : Finset V)
-    (lin : C.IsLinearHypergraph) (four : C.card=4)
-    (three : (C.biUnion id \ S).card ≤ 3) :
-    ∃ T ⊆ C, T.card=2 ∧ (T.biUnion id \ S).card ≤ 2 := by
-  classical
-  let U := C.biUnion id \ S
-  have sub {T : Finset (Finset V)} (st : T ⊆ C) : T.biUnion id \ S ⊆ U := by
-    intro x hx
-    obtain ⟨m,h⟩ := mem_sdiff.mp hx
-    obtain ⟨a,ha,xa⟩ := mem_biUnion.mp m
-    exact mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,st ha,xa⟩,h⟩
-  by_cases sm : U.card ≤ 2
-  · obtain ⟨T,st,ct⟩ := exists_subset_card_eq (show 2≤C.card by omega)
-    exact ⟨T,st,ct,(card_le_card (sub st)).trans sm⟩
-  have someV : ∃ v ∈ U, 2 ≤ (C.filter (fun a => v ∉ a)).card := by
-    by_contra! bad
-    obtain ⟨x,y,hx,hy,xy⟩ := one_lt_card_iff.mp (by omega : 1<U.card)
-    let X := C.filter (fun a => x ∈ a)
-    let Y := C.filter (fun a => y ∈ a)
-    have big (v : V) (hv : v ∈ U) : 3 ≤ (C.filter (fun a => v ∈ a)).card := by
-      have := C.card_filter_add_card_filter_not (fun a => v ∈ a)
-      have := bad v hv
-      omega
-    have join : (X ∪ Y).card ≤ C.card :=
-      card_le_card (union_subset (filter_subset _ _) (filter_subset _ _))
-    have sx : 3 ≤ X.card := big x hx
-    have sy : 3 ≤ Y.card := big y hy
-    have := card_union_add_card_inter X Y
-    obtain ⟨a,b,ha,hb,ab⟩ := one_lt_card_iff.mp (by omega : 1 < (X ∩ Y).card)
-    have info (a) (h : a ∈ X ∩ Y) : a ∈ C ∧ x ∈ a ∧ y ∈ a := by
-      simp only [X,Y,mem_inter,mem_filter] at h;tauto
-    obtain ⟨ac,ax,ay⟩ := info a ha
-    obtain ⟨bc,bx,by'⟩ := info b hb
-    exact xy (card_le_one.mp (lin ac bc ab) x (mem_inter.mpr ⟨ax,bx⟩) y (mem_inter.mpr ⟨ay,by'⟩))
-  obtain ⟨v,hv,big⟩ := someV
-  obtain ⟨T,ht,ct⟩ := exists_subset_card_eq big
-  have st := ht.trans (filter_subset _ _)
-  have ss : T.biUnion id \ S ⊆ U.erase v := by
-    intro z hz
-    refine mem_erase.mpr ⟨?_,sub st hz⟩
-    rintro rfl
-    obtain ⟨a,ha,x⟩ := mem_biUnion.mp (mem_sdiff.mp hz).1
-    exact (mem_filter.mp (ht ha)).2 x
-  have l := card_le_card ss
-  rw [card_erase_of_mem hv] at l
-  change U.card ≤ 3 at three
-  exact ⟨T,st,ct,by omega⟩
 
 theorem partialBlock (C : Finset (Finset V)) (S : Finset V)
     (lin : C.IsLinearHypergraph) (four : C.card=4)
     (three : (C.biUnion id \ S).card ≤ 3) (r : ℕ) (lr : r ≤ 3) :
     ∃ T ⊆ C, T.card=r ∧ (T.biUnion id \ S).card ≤ r := by
+  have sub {T} (st : T ⊆ C) : T.biUnion id \ S ⊆ C.biUnion id \ S :=
+    sdiff_subset_sdiff_left S (biUnion_subset_biUnion_of_subset_left _ st)
   interval_cases r
   · exact ⟨∅,empty_subset _,rfl,by simp⟩
-  · obtain ⟨a,ha,le⟩ := onePiece C S lin four three
-    exact ⟨{a},singleton_subset_iff.mpr ha,by simp,by simpa using le⟩
-  · exact twoPieces C S lin four three
+  · obtain ⟨a,ha,le⟩ : ∃ a ∈ C, (a \ S).card ≤ 1 := by
+      by_contra! h
+      have dis : (C : Set (Finset V)).PairwiseDisjoint fun a => (a \ S).powersetCard 2 := by
+        intro a ha b hb ne
+        refine disjoint_left.mpr fun t ta tb => ?_
+        obtain ⟨ta,ct⟩ := mem_powersetCard.mp ta
+        have := card_le_card (subset_inter (ta.trans sdiff_subset)
+          ((mem_powersetCard.mp tb).1.trans sdiff_subset))
+        have := lin ha hb ne
+        omega
+      have := (card_le_card_biUnion dis fun a ha => powersetCard_nonempty.mpr (h a ha)).trans
+        (card_le_card (t := (C.biUnion id \ S).powersetCard 2) <| biUnion_subset.mpr fun a ha =>
+          powersetCard_mono (sdiff_subset_sdiff_left S (subset_biUnion_of_mem id ha)))
+      rw [card_powersetCard,four] at this
+      exact absurd (this.trans (Nat.choose_le_choose 2 three)) (by decide)
+    exact ⟨{a},singleton_subset_iff.mpr ha,rfl,by simpa⟩
+  · by_cases sm : (C.biUnion id \ S).card ≤ 2
+    · obtain ⟨T,st,ct⟩ := exists_subset_card_eq (show 2≤C.card by omega)
+      exact ⟨T,st,ct,(card_le_card (sub st)).trans sm⟩
+    obtain ⟨x,hx,y,hy,xy⟩ := one_lt_card.mp (not_le.mp (mt (le_trans · one_le_two) sm))
+    obtain ⟨v,hv,big⟩ : ∃ v ∈ C.biUnion id \ S, 2 ≤ (C.filter (v ∉ ·)).card := by
+      by_contra! bad
+      have : (C.filter fun a => x ∈ a ∧ y ∈ a).card ≤ 1 := card_le_one.mpr fun a ha b hb => by
+        by_contra ab
+        rw [mem_filter] at ha hb
+        exact xy (card_le_one.mp (lin ha.1 hb.1 ab) x (by simp [*]) y (by simp [*]))
+      have := C.card_filter_add_card_filter_not fun a => x ∈ a ∧ y ∈ a
+      simp only [not_and_or,filter_or] at this
+      have := card_union_le (C.filter (x ∉ ·)) (C.filter (y ∉ ·))
+      have := bad x hx
+      have := bad y hy
+      omega
+    obtain ⟨T,ht,ct⟩ := exists_subset_card_eq big
+    have st := ht.trans (filter_subset _ _)
+    refine ⟨T,st,ct,Nat.le_of_lt_succ ((card_lt_card ((ssubset_iff_of_subset (sub st)).mpr
+      ⟨v,hv,fun h => ?_⟩)).trans_le three)⟩
+    obtain ⟨a,ha,x⟩ := mem_biUnion.mp (mem_sdiff.mp h).1
+    exact (mem_filter.mp (ht ha)).2 x
   · obtain ⟨T,st,ct⟩ := exists_subset_card_eq (show 3≤C.card by omega)
-    refine ⟨T,st,ct,le_trans (card_le_card ?_) three⟩
-    intro x hx
-    obtain ⟨m,h⟩ := mem_sdiff.mp hx
-    obtain ⟨a,ha,xa⟩ := mem_biUnion.mp m
-    exact mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,st ha,xa⟩,h⟩
+    exact ⟨T,st,ct,(card_le_card (sub st)).trans three⟩
 
-abbrev Block (V : Type) := Finset (Finset V)
-
-theorem subUnion {D E : Finset (Block V)} (sub : E ⊆ D) : E.biUnion id ⊆ D.biUnion id := by
-  intro a ha
-  obtain ⟨B,hB,aB⟩ := mem_biUnion.mp ha
-  exact mem_biUnion.mpr ⟨B,sub hB,aB⟩
-
-theorem packed {D : Finset (Block V)} (h : (D : Set (Block V)).Pairwise Disjoint)
-    (sz : ∀ B∈D, B.card=4) {E : Finset (Block V)} (sub : E ⊆ D) :
-    (E.biUnion id).card = E.card*4 := by
-  have pair : (E : Set (Block V)).PairwiseDisjoint id :=
-    fun _ hb _ hc ne => h (sub hb) (sub hc) ne
-  rw [card_biUnion pair]
-  exact sum_const_nat (fun B hB => sz B (sub hB))
-
-theorem supportBound (S : Finset V) (E : Finset (Block V))
-    (bounds : ∀ C ∈ E, (C.biUnion id \ S).card ≤ 4) :
-    ((E.biUnion id).biUnion id \ S).card ≤ E.card*4 := by
-  refine le_trans (card_le_card ?_) (card_biUnion_le_card_mul E (fun C => C.biUnion id \ S) 4 bounds)
-  intro x hx
-  obtain ⟨u,v⟩ := mem_sdiff.mp hx
-  obtain ⟨a,ha,xa⟩ := mem_biUnion.mp u
-  obtain ⟨B,hB,aB⟩ := mem_biUnion.mp ha
-  exact mem_biUnion.mpr ⟨B,hB,mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,aB,xa⟩,v⟩⟩
-
-theorem finish [Fintype V] {G : Block V} (S : Finset V)
-    (A T : Block V) (asub : A ⊆ G) (tsub : T ⊆ G) (dis : Disjoint A T)
-    {e i j : ℕ} (size : e+3 ≤ Fintype.card V) (sc : S.card=7)
-    (ac : A.card=4+i) (tc : T.card=j) (ec : e=4+i+j)
-    (ab : (A.biUnion id \ S).card ≤ i)
-    (tb : (T.biUnion id \ S).card ≤ j) : G.ContainsSubgraph (e+3) e := by
-  let M := (A.biUnion id \ S) ∪ (T.biUnion id \ S)
-  have sizeM : (S ∪ M).card ≤ e+3 := by
-    have := card_union_le S M
-    have lim : M.card ≤ i+j := (card_union_le _ _).trans (Nat.add_le_add ab tb)
-    omega
-  obtain ⟨U,sub,card⟩ := exists_superset_card_eq sizeM size
-  refine ⟨U,card,?_⟩
-  have eq : e = (A ∪ T).card := by rw [card_union_of_disjoint dis];omega
-  rw [eq]
-  apply card_le_card
-  intro a ha
-  refine mem_filter.mpr ⟨union_subset asub tsub ha,?_⟩
-  intro x hx
-  apply sub
-  by_cases z : x ∈ S
-  · exact mem_union_left _ z
-  apply mem_union_right
-  rcases mem_union.mp ha with u|u
-  · exact mem_union_left _ (mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,u,hx⟩,z⟩)
-  · exact mem_union_right _ (mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,u,hx⟩,z⟩)
-
-theorem neighbors [Fintype V] {D : Finset (Block V)} {G : Block V} {e : ℕ}
-    (big : 5 ≤ e) (room : e+3 ≤ Fintype.card V)
-    (lin : G.IsLinearHypergraph) (free : ¬G.ContainsSubgraph (e+3) e)
-    (pack : D.biUnion id = G) (dis : (D : Set (Block V)).Pairwise Disjoint)
-    (sz : ∀ B∈D, B.card=4 ∧ (B.biUnion id).card=7)
-    (B : Block V) (hb : B ∈ D) :
-    (D.filter (fun C => (if 4 ∣ e then 3 else 4) ≤
-      ((B.biUnion id) ∩ (C.biUnion id)).card)).card ≤ (e-1)/4 := by
-  classical
-  let S := B.biUnion id
-  let z := if 4 ∣ e then 3 else 4
-  let N := D.filter (fun C => z ≤ (S ∩ C.biUnion id).card)
-  have size : S.card=7 := (sz _ hb).2
-  have bn : B ∈ N := mem_filter.mpr ⟨hb,by
-    change z ≤ (S ∩ S).card
-    rw [inter_self,size]; dsimp [z];split <;> decide⟩
-  have nd : N ⊆ D := filter_subset _ _
-  have ext (C) (h : C ∈ N) : (C.biUnion id \ S).card ≤ 7-z := by
-    have := (mem_filter.mp h).2
-    have eq := card_sdiff_add_card_inter (C.biUnion id) S
-    rw [inter_comm, (sz _ (nd h)).2] at eq
-    omega
-  by_contra! h
-  change (e-1)/4 < N.card at h
-  have er := card_erase_of_mem bn
-  obtain ⟨E,en,ce⟩ := exists_subset_card_eq
-    (show e/4-1 ≤ (N.erase B).card by omega)
-  let F := insert B E
-  have fn : F ⊆ N := insert_subset bn (en.trans (erase_subset _ _))
-  have fd := fn.trans nd
-  have cf : F.card=e/4 := by
-    have be : B ∉ E := fun v => (mem_erase.mp (en v)).1 rfl
-    dsimp [F]
-    rw [card_insert_of_notMem be];omega
-  let A := F.biUnion id
-  have ag : A ⊆ G := pack ▸ subUnion fd
-  have ca : A.card=4+E.card*4 := by
-    have eq : A.card=F.card*4 := packed dis (fun c h => (sz c h).1) fd
-    omega
-  have ab : (A.biUnion id \ S).card ≤ E.card*4 := by
-    have le := supportBound S E (fun C hc =>
-      (ext C ((erase_subset _ _) (en hc))).trans (by dsimp [z];split <;> decide))
-    apply le_trans (card_le_card ?_) le
-    intro x hx
-    obtain ⟨hxa,ns⟩ := mem_sdiff.mp hx
-    obtain ⟨a,ha,xa⟩ := mem_biUnion.mp hxa
-    obtain ⟨C,hc,ac⟩ := mem_biUnion.mp ha
-    rcases mem_insert.mp hc with rfl|ec
-    · exact (ns (mem_biUnion.mpr ⟨a,ac,xa⟩)).elim
-    · exact mem_sdiff.mpr ⟨mem_biUnion.mpr ⟨a,mem_biUnion.mpr ⟨C,ec,ac⟩,xa⟩,ns⟩
-  apply free
-  by_cases div : 4∣e
-  · exact finish S A ∅ ag (empty_subset _) (by simp) room size ca (j:=0)
-      rfl (by omega) ab (by simp)
-  have lt : F.card < N.card := by omega
-  obtain ⟨C,hC,out⟩ := exists_mem_notMem_of_card_lt_card lt
-  have cg : C ⊆ G := fun a ha => pack ▸ mem_biUnion.mpr ⟨C,nd hC,ha⟩
-  have fresh : Disjoint A C := by
-    apply disjoint_left.mpr
-    intro a ha ac
-    obtain ⟨R,hr,ar⟩ := mem_biUnion.mp ha
-    have ne : R ≠ C := by rintro rfl;exact out hr
-    exact disjoint_left.mp (dis (fd hr) (nd hC) ne) ar ac
-  have cl : C.IsLinearHypergraph := fun _ ha _ ht ne => lin (cg ha) (cg ht) ne
-  obtain ⟨T,sub,tc,ts⟩ := partialBlock C S cl (sz _ (nd hC)).1
-    ((ext C hC).trans (by simp [z,div])) (e%4) (by omega)
-  exact finish S A T ag (sub.trans cg) (fresh.mono_right sub)
-    room size ca tc (by omega) ab ts
-
-theorem extract [Fintype V] {D : Finset (Block V)} {G : Block V} {e : ℕ}
-    (big : 5 ≤ e) (room : e+3 ≤ Fintype.card V)
-    (lin : G.IsLinearHypergraph) (free : ¬G.ContainsSubgraph (e+3) e)
-    (pack : D.biUnion id = G) (dis : (D : Set (Block V)).Pairwise Disjoint)
-    (sz : ∀ B∈D, B.card=4 ∧ (B.biUnion id).card=7) :
-    ∃ E ⊆ D, G.card ≤ (e-1)/4 * (E.biUnion id).card ∧
-      ∀ B ∈ E, ∀ C ∈ E, B ≠ C →
-        ((B.biUnion id) ∩ (C.biUnion id)).card < (if 4 ∣ e then 3 else 4) := by
-  classical
-  let z := if 4 ∣ e then 3 else 4
-  let overlap (B C : Block V) := ((B.biUnion id) ∩ (C.biUnion id)).card
-  let sep (E : Finset (Block V)) := ∀ B ∈ E, ∀ C ∈ E, B ≠ C → overlap B C < z
-  let opts := D.powerset.filter sep
-  have empty : ∅ ∈ opts := by simp [opts,sep]
-  obtain ⟨E,hE,mx⟩ := exists_max_image opts Finset.card ⟨_,empty⟩
-  obtain ⟨ed,sp⟩ := mem_filter.mp hE
-  have sub := mem_powerset.mp ed
-  refine ⟨E,sub,?_,sp⟩
-  let near (B : Block V) := D.filter (fun C => z ≤ overlap B C)
-  have covers : D ⊆ E.biUnion near := by
-    intro C hc
-    by_cases inE : C ∈ E
-    · exact mem_biUnion.mpr ⟨C,inE,mem_filter.mpr ⟨hc,by
-        dsimp [overlap,z];rw [inter_self,(sz _ hc).2];split <;> decide⟩⟩
-    by_contra miss
-    have low (B) (hb : B ∈ E) : overlap B C < z :=
-      lt_of_not_ge (fun high => miss (mem_biUnion.mpr ⟨B,hb,mem_filter.mpr ⟨hc,high⟩⟩))
-    have step : sep (insert C E) := by
-      intro A ha B hb ne
-      rcases mem_insert.mp ha with rfl|a
-      · rcases mem_insert.mp hb with rfl|b
-        · exact (ne rfl).elim
-        · simpa only [overlap,inter_comm] using low B b
-      · rcases mem_insert.mp hb with rfl|b
-        · exact low A a
-        · exact sp A a B b ne
-    have := mx (insert C E) (mem_filter.mpr ⟨mem_powerset.mpr (insert_subset hc sub),step⟩)
-    rw [card_insert_of_notMem inE] at this
-    omega
-  have bound : D.card ≤ E.card*((e-1)/4) :=
-    (card_le_card covers).trans (card_biUnion_le_card_mul E near _
-      (fun B hb => neighbors big room lin free pack dis sz B (sub hb)))
-  have count : G.card = D.card*4 := by
-    rw [← pack];exact packed dis (fun c h => (sz c h).1) (Subset.refl _)
-  rw [count,packed dis (fun c h => (sz c h).1) sub]
-  exact (Nat.mul_le_mul_right 4 bound).trans_eq (by ring)
-end ThinBlocks
+theorem packed {D E : Finset (Finset (Finset V))} (h : (D : Set (Finset (Finset V))).Pairwise Disjoint)
+    (sz : ∀ B∈D, B.card=4 ∧ (B.biUnion id).card=7) (sub : E ⊆ D) :
+    (E.biUnion id).card = E.card*4 :=
+  (card_biUnion (h.mono sub)).trans (sum_const_nat fun B hB => (sz B (sub hB)).1)
 
 theorem OMA.solution : OMA.R_Erdos1178_erdos_1178_R1_H3_R1_H2_R1_H2_R1.H1 := by
-  intro V _ _ e D G he room lin free eq dis sz
-  exact ThinBlocks.extract he room lin free eq dis sz
-
+  intro V _ _ e D G big room lin free pack dis sz
+  classical
+  let z := if 4 ∣ e then 3 else 4
+  have zb : 3 ≤ z ∧ z ≤ 4 := by dsimp [z];split <;> omega
+  obtain ⟨E,mx⟩ := exists_maximal (s := D.powerset.filter fun E : Finset (Finset (Finset V)) =>
+    (E : Set (Finset (Finset V))).Pairwise fun B C => (B.biUnion id ∩ C.biUnion id).card < z) ⟨∅,by simp⟩
+  obtain ⟨ed,sp⟩ := mem_filter.mp mx.1
+  have sub := mem_powerset.mp ed
+  refine ⟨E,sub,?_,sp⟩
+  let near (B : Finset (Finset V)) := D.filter fun C => z ≤ (B.biUnion id ∩ C.biUnion id).card
+  have covers : D ⊆ E.biUnion near := by
+    intro C hc
+    by_contra miss
+    have low : ∀ B ∈ E, (B.biUnion id ∩ C.biUnion id).card < z := fun B hb =>
+      lt_of_not_ge fun high => miss (mem_biUnion.mpr ⟨B,hb,mem_filter.mpr ⟨hc,high⟩⟩)
+    have := low C (mx.2 (mem_filter.mpr ⟨mem_powerset.mpr (insert_subset hc sub),by
+      rw [coe_insert]
+      exact sp.insert fun B hb _ => ⟨by simpa only [inter_comm] using low B hb,low B hb⟩⟩)
+      (subset_insert _ _) (mem_insert_self _ _))
+    rw [inter_self,(sz _ hc).2] at this
+    omega
+  have bound : D.card ≤ E.card*((e-1)/4) := by
+    refine (card_le_card covers).trans (card_biUnion_le_card_mul E near _ fun B hb => ?_)
+    replace hb := sub hb
+    let S := B.biUnion id
+    have size : S.card=7 := (sz _ hb).2
+    have bn : B ∈ near B := mem_filter.mpr ⟨hb,by simp only [inter_self,(sz _ hb).2];omega⟩
+    have nd : near B ⊆ D := filter_subset _ _
+    have ext (C) (h : C ∈ near B) : (C.biUnion id \ S).card ≤ 7-z := by
+      obtain ⟨hc,hz : z ≤ (S ∩ C.biUnion id).card⟩ := mem_filter.mp h
+      rw [card_sdiff,(sz _ hc).2]
+      omega
+    by_contra! h
+    obtain ⟨F,bf,fn,cf⟩ := exists_subsuperset_card_eq (singleton_subset_iff.mpr bn) (n := e/4)
+      (by simp;omega) (by omega)
+    rw [singleton_subset_iff] at bf
+    have fd := fn.trans nd
+    let A := F.biUnion id
+    have ag : A ⊆ G := pack ▸ biUnion_subset_biUnion_of_subset_left id fd
+    have ab : (A.biUnion id \ S).card ≤ (F.erase B).card*4 := by
+      refine (card_le_card fun x hx => ?_).trans (card_biUnion_le_card_mul _ (fun C => C.biUnion id \ S) 4
+        fun C hc => (ext C (fn (mem_of_mem_erase hc))).trans (by omega))
+      simp only [A,S,mem_sdiff,mem_biUnion,mem_erase,id] at hx ⊢
+      obtain ⟨⟨a,⟨C,hc,ac⟩,xa⟩,ns⟩ := hx
+      exact ⟨C,⟨by rintro rfl; exact ns ⟨a,ac,xa⟩,hc⟩,⟨a,ac,xa⟩,ns⟩
+    obtain ⟨T,tg,td,tc,ts⟩ : ∃ T ⊆ G, Disjoint A T ∧ T.card=e%4 ∧ (T.biUnion id \ S).card ≤ e%4 := by
+      by_cases div : 4∣e
+      · exact ⟨∅,empty_subset _,disjoint_empty_right _,by simp;omega,by simp⟩
+      obtain ⟨C,hC,out⟩ := exists_mem_notMem_of_card_lt_card (show F.card < (near B).card by omega)
+      have cg : C ⊆ G := pack ▸ subset_biUnion_of_mem id (nd hC)
+      obtain ⟨T,st,tc,ts⟩ := partialBlock C S (fun _ ha _ ht => lin (cg ha) (cg ht))
+        (sz _ (nd hC)).1 ((ext C hC).trans (by simp [z,div])) (e%4) (by omega)
+      exact ⟨T,st.trans cg,((disjoint_biUnion_left _ _ _).mpr fun R hr =>
+        dis (fd hr) (nd hC) (ne_of_mem_of_not_mem hr out)).mono_right st,tc,ts⟩
+    have wc : (A ∪ T).card = e := by rw [card_union_of_disjoint td,packed dis sz fd];omega
+    obtain ⟨U,su,uc⟩ := exists_superset_card_eq (show (S ∪ (A ∪ T).biUnion id).card ≤ e+3 by
+      rw [union_comm,← card_sdiff_add_card,union_biUnion,union_sdiff_distrib]
+      have := card_union_le (A.biUnion id \ S) (T.biUnion id \ S)
+      have := card_erase_of_mem bf
+      omega) room
+    exact free ⟨U,uc,wc.ge.trans (card_le_card fun a ha => mem_filter.mpr ⟨union_subset ag tg ha,
+      (subset_biUnion_of_mem id ha).trans (subset_union_right.trans su)⟩)⟩
+  rw [← pack,packed dis sz subset_rfl,packed dis sz sub]
+  exact (Nat.mul_le_mul_right 4 bound).trans_eq (by ring)
+end

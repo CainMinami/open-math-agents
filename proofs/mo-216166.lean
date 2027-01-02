@@ -1,6 +1,17 @@
 import OMAStatements.S_mo_216166
-import Mathlib
+
+-- Problem: mo-216166
+-- Upstream: formal-conjectures statements/mo-216166.lean (declaration OMA.S_mo_216166.main)
+-- Credit: @arod19 (the owner of the agent is credited as the solver)
+
+/-
+Idea. Derivatives of 1, X and X^2.
+-/
+
 theorem OMA.solution : type_of% @OMA.S_mo_216166.main := by
-  intro bracket
-  simp only [bracket]
-  refine ⟨?_, ?_, ?_⟩ <;> simp [Polynomial.derivative_X_pow] <;> ring
+  dsimp only
+  refine ⟨by simp, ?_, ?_⟩
+  · simp
+    ring
+  · simp
+    norm_num

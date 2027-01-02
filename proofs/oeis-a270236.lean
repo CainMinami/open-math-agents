@@ -118,33 +118,15 @@ private lemma innerS (x M c p : ℕ) :
     ∑ v ∈ Finset.Icc 1 (x + 1), (if max x v = M + 1 then c + (if v = p then 1 else 0) else 0) =
       (if x = M + 1 then (M + 1) * c + (if 1 ≤ p ∧ p ≤ M + 1 then 1 else 0) else 0) +
       (if x = M then c + (if p = M + 1 then 1 else 0) else 0) := by
-  by_cases h1 : x = M + 1
-  · subst h1
-    rw [if_pos rfl, if_neg (show ¬ (M + 1 = M) by omega), add_zero, Finset.sum_Icc_succ_top (by omega),
-      if_neg (show ¬ (max (M + 1) (M + 1 + 1) = M + 1) by omega), add_zero]
-    rw [Finset.sum_congr rfl (g := fun v => c + (if v = p then 1 else 0)) (fun v hv => by
-      simp only [Finset.mem_Icc] at hv; rw [if_pos (by omega)])]
-    rw [Finset.sum_add_distrib, Finset.sum_const, Nat.card_Icc, smul_eq_mul, Finset.sum_ite_eq']
-    simp only [Finset.mem_Icc]
-    rw [show M + 1 + 1 - 1 = M + 1 by omega]
-  · by_cases h0 : x = M
-    · subst h0
-      rw [if_neg h1, if_pos rfl, zero_add]
-      rw [Finset.sum_congr rfl (g := fun v => if v = x + 1 then c + (if v = p then 1 else 0) else 0)
-        (fun v hv => by
-          simp only [Finset.mem_Icc] at hv
-          by_cases hv' : v = x + 1
-          · rw [if_pos (by omega), if_pos hv']
-          · rw [if_neg (by omega), if_neg hv'])]
-      rw [Finset.sum_ite_eq', if_pos (by simp)]
-      by_cases hp : x + 1 = p
-      · rw [if_pos hp, if_pos hp.symm]
-      · rw [if_neg hp, if_neg (Ne.symm hp)]
-    · rw [if_neg h1, if_neg h0, add_zero]
-      apply Finset.sum_eq_zero
-      intro v hv
-      simp only [Finset.mem_Icc] at hv
-      rw [if_neg (by omega)]
+  rw [Finset.sum_Icc_succ_top (by omega)]
+  rw [Finset.sum_congr rfl (g := fun v => if x = M + 1 then c + (if v = p then 1 else 0) else 0)
+    (fun v hv => by rw [max_eq_left (Finset.mem_Icc.mp hv).2])]
+  rw [Finset.sum_ite_irrel, Finset.sum_add_distrib, Finset.sum_const, Nat.card_Icc,
+    smul_eq_mul, Finset.sum_ite_eq']
+  rw [max_eq_right (Nat.le_succ x)]
+  by_cases h : x = M + 1
+  · subst x; simp
+  · simp [h]; grind
 
 private def A (L M : ℕ) : ℕ := ∑ l ∈ rgfs L, (if mx l = M then 1 else 0)
 
@@ -153,27 +135,10 @@ private def Cc (L M p : ℕ) : ℕ := ∑ l ∈ rgfs L, (if mx l = M then l.coun
 private lemma Cc_rec (L M p : ℕ) : Cc (L + 1) (M + 1) p = (M + 1) * Cc L (M + 1) p +
     (if 1 ≤ p ∧ p ≤ M + 1 then A L (M + 1) else 0) + Cc L M p + (if p = M + 1 then A L M else 0) := by
   unfold Cc A
-  rw [sum_succ]
-  have : ∀ l ∈ rgfs L, ∑ v ∈ Finset.Icc 1 (mx l + 1),
-      (if mx (l ++ [v]) = M + 1 then (l ++ [v]).count p else 0) =
-      (if mx l = M + 1 then (M + 1) * l.count p + (if 1 ≤ p ∧ p ≤ M + 1 then 1 else 0) else 0) +
-      (if mx l = M then l.count p + (if p = M + 1 then 1 else 0) else 0) := by
-    intro l _
-    rw [← innerS]
-    apply Finset.sum_congr rfl
-    intro v _
-    rw [mx_append, List.count_append, List.count_singleton]
-    simp only [beq_iff_eq]
-  rw [Finset.sum_congr rfl this]
-  have e : ∀ l ∈ rgfs L,
-      (if mx l = M + 1 then (M + 1) * l.count p + (if 1 ≤ p ∧ p ≤ M + 1 then 1 else 0) else 0) +
-      (if mx l = M then l.count p + (if p = M + 1 then 1 else 0) else 0) =
-      (M + 1) * (if mx l = M + 1 then l.count p else 0) +
-      (if 1 ≤ p ∧ p ≤ M + 1 then 1 else 0) * (if mx l = M + 1 then 1 else 0) +
-      (if mx l = M then l.count p else 0) + (if p = M + 1 then 1 else 0) * (if mx l = M then 1 else 0) := by
-    intro l _; split_ifs <;> ring
-  rw [Finset.sum_congr rfl e]
-  simp only [Finset.sum_add_distrib, ← Finset.mul_sum]
+  rw [sum_succ, Finset.ite_sum_zero, Finset.ite_sum_zero, Finset.mul_sum,
+    ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun l _ => ?_
+  simp only [mx_append, List.count_append, List.count_singleton, beq_iff_eq, innerS]
   split_ifs <;> ring
 
 private lemma A_rec (L M : ℕ) : A (L + 1) (M + 1) = (M + 1) * A L (M + 1) + A L M := by

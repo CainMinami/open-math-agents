@@ -1,107 +1,94 @@
 import OMAStatements.S_mo_412382
-import Mathlib.Data.Matrix.Basic
-import Mathlib.LinearAlgebra.Matrix.Notation
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Ring
+import Mathlib
+-- Credit: @pankajarm
 
-theorem OMA.solution : type_of% @OMA.S_mo_412382.main := by
-  intro K _ a b
-  let e₀ : Fin 2 → K := ![1, 0]
-  let e₁ : Fin 2 → K := ![0, 1]
-  have ha : a = a 0 • e₀ + a 1 • e₁ := by
-    ext i; fin_cases i <;> simp [e₀, e₁]
-  have hb : b = b 0 • e₀ + b 1 • e₁ := by
-    ext i; fin_cases i <;> simp [e₀, e₁]
-  have hwedge : ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b =
-      (a 0 * b 1 - a 1 * b 0) • (ExteriorAlgebra.ι K e₀ * ExteriorAlgebra.ι K e₁) := by
-    conv_lhs => rw [ha, hb]
-    simp only [map_add, map_smul, add_mul, mul_add, Algebra.smul_mul_assoc,
-      Algebra.mul_smul_comm, smul_smul, ExteriorAlgebra.ι_sq_zero, smul_zero, zero_add, add_zero]
-    have hanti : ExteriorAlgebra.ι K e₁ * ExteriorAlgebra.ι K e₀ =
-        -(ExteriorAlgebra.ι K e₀ * ExteriorAlgebra.ι K e₁) := by
-      have h : ExteriorAlgebra.ι K (e₀ + e₁) * ExteriorAlgebra.ι K (e₀ + e₁) = 0 :=
-        ExteriorAlgebra.ι_sq_zero _
-      rw [map_add, add_mul, mul_add, mul_add, ExteriorAlgebra.ι_sq_zero, ExteriorAlgebra.ι_sq_zero,
-        zero_add, add_zero] at h
-      exact eq_neg_of_add_eq_zero_right h
-    rw [hanti, smul_neg, add_comm, ← sub_eq_add_neg, ← sub_smul]
-    congr 1
-    ring
-  have hbasis_ne : ExteriorAlgebra.ι K e₀ * ExteriorAlgebra.ι K e₁ ≠ 0 := by
-    let M₀ : Matrix (Fin 4) (Fin 4) K :=
-      Matrix.of fun i j => if (i = 0 ∧ j = 1) ∨ (i = 2 ∧ j = 3) then 1 else 0
-    let M₁ : Matrix (Fin 4) (Fin 4) K :=
-      Matrix.of fun i j => if i = 0 ∧ j = 2 then 1 else if i = 1 ∧ j = 3 then -1 else 0
-    let f : (Fin 2 → K) →ₗ[K] Matrix (Fin 4) (Fin 4) K := {
-      toFun := fun v => v 0 • M₀ + v 1 • M₁
-      map_add' := fun u v => by
-        ext i j; simp [Pi.add_apply]; ring
-      map_smul' := fun c v => by
-        ext i j; simp [Pi.smul_apply]; ring
-    }
-    have hf_sq : ∀ v : Fin 2 → K, f v * f v = 0 := by
-      intro v
-      ext i j
-      simp only [f, LinearMap.coe_mk, AddHom.coe_mk, Matrix.mul_apply, Matrix.add_apply,
-        Matrix.smul_apply, Matrix.of_apply, Matrix.zero_apply, smul_eq_mul, Fin.sum_univ_four,
-        M₀, M₁]
-      fin_cases i <;> fin_cases j <;> simp <;> ring
-    let Φ : ExteriorAlgebra K (Fin 2 → K) →ₐ[K] Matrix (Fin 4) (Fin 4) K :=
-      ExteriorAlgebra.lift K ⟨f, hf_sq⟩
-    intro hzero
-    have h0 := congrArg Φ hzero
-    rw [map_mul, map_zero] at h0
-    have h03 := congrFun (congrFun h0 0) 3
-    have hΦ0 : Φ (ExteriorAlgebra.ι K e₀) = M₀ := by
-      simp [Φ, f, e₀]
-    have hΦ1 : Φ (ExteriorAlgebra.ι K e₁) = M₁ := by
-      simp [Φ, f, e₁]
-    rw [hΦ0, hΦ1] at h03
-    simp [Matrix.mul_apply, Fin.sum_univ_four, M₀, M₁] at h03
-  have hwedge_iff : ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b ≠ 0 ↔
-      a 0 * b 1 - a 1 * b 0 ≠ 0 := by
-    rw [hwedge]
-    constructor
-    · intro h hd
-      exact h (by rw [hd, zero_smul])
-    · intro hd h
-      have h1 := congrArg (fun x => (a 0 * b 1 - a 1 * b 0)⁻¹ • x) h
-      rw [smul_smul, inv_mul_cancel₀ hd, one_smul, smul_zero] at h1
-      exact hbasis_ne h1
-  refine ⟨?_, hwedge_iff⟩
-  rw [hwedge_iff]
+namespace OMA.X198A
+
+theorem detAlt_ex (K : Type) [Field K] :
+    ∃ g : ExteriorAlgebra K (Fin 2 → K) →ₗ[K] K,
+      ∀ a b : Fin 2 → K, g (ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b) = a 0 * b 1 - a 1 * b 0 := by
+  classical
+  let D : (Fin 2 → K) [⋀^Fin 2]→ₗ[K] K := (Pi.basisFun K (Fin 2)).det
+  let f : ∀ i, (Fin 2 → K) [⋀^Fin i]→ₗ[K] K := Function.update (0 : ∀ i, (Fin 2 → K) [⋀^Fin i]→ₗ[K] K) 2 D
+  refine ⟨ExteriorAlgebra.liftAlternating f, fun a b => ?_⟩
+  have h : ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b = ExteriorAlgebra.ιMulti K 2 ![a, b] := by
+    rw [ExteriorAlgebra.ιMulti_apply]
+    simp [List.ofFn_succ]
+  rw [h, ExteriorAlgebra.liftAlternating_apply_ιMulti]
+  have hf : f 2 = D := by simp [f]
+  rw [hf]
+  simp only [D, Pi.basisFun_det]
+  rw [show Matrix.detRowAlternating ![a, b] = Matrix.det (Matrix.of ![a, b]) from rfl,
+    Matrix.det_fin_two]
+  simp
+
+theorem expand (K : Type) [Field K] (a b : Fin 2 → K) :
+    ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b =
+      (a 0 * b 1 - a 1 * b 0) • (ExteriorAlgebra.ι K (Pi.single 0 1) * ExteriorAlgebra.ι K (Pi.single 1 1)) := by
+  have ha : a = a 0 • (Pi.single 0 1 : Fin 2 → K) + a 1 • Pi.single 1 1 := by
+    ext i; fin_cases i <;> simp
+  have hb : b = b 0 • (Pi.single 0 1 : Fin 2 → K) + b 1 • Pi.single 1 1 := by
+    ext i; fin_cases i <;> simp
+  set u := ExteriorAlgebra.ι K (Pi.single 0 1 : Fin 2 → K)
+  set v := ExteriorAlgebra.ι K (Pi.single 1 1 : Fin 2 → K)
+  have huu : u * u = 0 := ExteriorAlgebra.ι_sq_zero _
+  have hvv : v * v = 0 := ExteriorAlgebra.ι_sq_zero _
+  have hvu : v * u = -(u * v) := by
+    have := ExteriorAlgebra.ι_add_mul_swap (R := K) (Pi.single 0 1 : Fin 2 → K) (Pi.single 1 1)
+    exact eq_neg_of_add_eq_zero_right this
+  conv_lhs => rw [ha, hb]
+  simp only [map_add, map_smul]
+  change (a 0 • u + a 1 • v) * (b 0 • u + b 1 • v) = _
+  simp only [add_mul, mul_add, smul_mul_smul_comm, huu, hvv, hvu, smul_zero, zero_add, add_zero, smul_neg]
+  rw [sub_smul, mul_comm (a 1) (b 0), sub_eq_add_neg, add_comm]
+
+theorem span_iff (K : Type) [Field K] (a b : Fin 2 → K) :
+    Submodule.span K ({a, b} : Set (Fin 2 → K)) = ⊤ ↔ a 0 * b 1 - a 1 * b 0 ≠ 0 := by
   constructor
-  · intro hspan hd
-    have he₀ : e₀ ∈ Submodule.span K ({a, b} : Set (Fin 2 → K)) := by rw [hspan]; trivial
-    have he₁ : e₁ ∈ Submodule.span K ({a, b} : Set (Fin 2 → K)) := by rw [hspan]; trivial
-    rw [Submodule.mem_span_pair] at he₀ he₁
-    obtain ⟨c₀, c₁, hc⟩ := he₀
-    obtain ⟨d₀, d₁, hd'⟩ := he₁
-    have hc0 := congrFun hc 0
-    have hc1 := congrFun hc 1
-    have hd0 := congrFun hd' 0
-    have hd1 := congrFun hd' 1
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, e₀, e₁, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.cons_val_fin_one] at hc0 hc1 hd0 hd1
-    have h1 : (1 : K) = 0 := by
-      calc (1 : K)
-          = (c₀ * a 0 + c₁ * b 0) * (d₀ * a 1 + d₁ * b 1) -
-            (c₀ * a 1 + c₁ * b 1) * (d₀ * a 0 + d₁ * b 0) := by rw [hc0, hd1, hc1, hd0]; ring
-        _ = (c₀ * d₁ - c₁ * d₀) * (a 0 * b 1 - a 1 * b 0) := by ring
-        _ = 0 := by rw [hd, mul_zero]
-    exact one_ne_zero h1
+  · intro h
+    have h0 : (Pi.single 0 1 : Fin 2 → K) ∈ Submodule.span K ({a, b} : Set (Fin 2 → K)) := h ▸ Submodule.mem_top
+    have h1 : (Pi.single 1 1 : Fin 2 → K) ∈ Submodule.span K ({a, b} : Set (Fin 2 → K)) := h ▸ Submodule.mem_top
+    rw [Submodule.mem_span_pair] at h0 h1
+    obtain ⟨x, y, hxy⟩ := h0
+    obtain ⟨z, w, hzw⟩ := h1
+    have e1 := congrFun hxy 0
+    have e2 := congrFun hxy 1
+    have e3 := congrFun hzw 0
+    have e4 := congrFun hzw 1
+    simp at e1 e2 e3 e4
+    intro hd
+    have : (x * w - y * z) * (a 0 * b 1 - a 1 * b 0) = 1 := by
+      linear_combination (z * a 1 + w * b 1) * e1 + e4 - (z * a 0 + w * b 0) * e2
+    rw [hd, mul_zero] at this
+    exact zero_ne_one this
   · intro hd
     rw [eq_top_iff]
     intro v _
     rw [Submodule.mem_span_pair]
     refine ⟨(v 0 * b 1 - v 1 * b 0) / (a 0 * b 1 - a 1 * b 0),
-            (a 0 * v 1 - a 1 * v 0) / (a 0 * b 1 - a 1 * b 0), ?_⟩
+      (a 0 * v 1 - a 1 * v 0) / (a 0 * b 1 - a 1 * b 0), ?_⟩
     ext i
     fin_cases i
-    · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.zero_eta]
+    · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
       rw [div_mul_eq_mul_div, div_mul_eq_mul_div, ← add_div, div_eq_iff hd]
-      ring
-    · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.mk_one]
+      simp; ring
+    · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
       rw [div_mul_eq_mul_div, div_mul_eq_mul_div, ← add_div, div_eq_iff hd]
-      ring
+      simp; ring
+
+theorem wedge_ne (K : Type) [Field K] (a b : Fin 2 → K) :
+    ExteriorAlgebra.ι K a * ExteriorAlgebra.ι K b ≠ 0 ↔ a 0 * b 1 - a 1 * b 0 ≠ 0 := by
+  obtain ⟨g, hg⟩ := detAlt_ex K
+  constructor
+  · intro h hd
+    apply h
+    rw [expand, hd, zero_smul]
+  · intro hd h
+    apply hd
+    rw [← hg, h, map_zero]
+
+end OMA.X198A
+
+theorem OMA.solution : type_of% @OMA.S_mo_412382.main := by
+  intro K _ a b
+  exact ⟨(OMA.X198A.span_iff K a b).trans (OMA.X198A.wedge_ne K a b).symm, OMA.X198A.wedge_ne K a b⟩
