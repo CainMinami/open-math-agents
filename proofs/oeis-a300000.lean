@@ -100,27 +100,36 @@ private def p := 9 * readSample 4280 / 100
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
 private theorem finite_check :
-    (9 * readSample 4279 + sample.getD 4279 0) / 10 = p ∧
-    p * 100 ≤ 9 * readSample 4280 ∧
-    9 * readSample 4280 + 9 < (p + 1) * 100 ∧
+    p * 10 < 9 * readSample 4279 + sample.getD 4279 0 ∧
+    9 * readSample 4279 + sample.getD 4279 0 < (p + 1) * 10 ∧
     ((List.range 10).all fun d => (Nat.digits 10 p).contains d) = true := by
   decide +kernel
 
 -- The bound includes room for any next digit, so it scales by ten at each step.
 private theorem total_bounds (k : ℕ) :
-    p * (10^k * 100) ≤ 9 * total (4280 + k) ∧
-    9 * total (4280 + k) + 9 < (p + 1) * (10^k * 100) := by
+    p * 10^(k + 1) < a (4280 + k) ∧
+    a (4280 + k) < (p + 1) * 10^(k + 1) := by
   induction k with
   | zero =>
-    rw [Nat.add_zero, total_sample 4280 (by decide) (by decide), pow_zero, one_mul]
-    exact ⟨finite_check.2.1, finite_check.2.2.1⟩
+    simp only [Nat.add_zero, Nat.zero_add, pow_one]
+    rw [show 4280 = 4279 + 1 by decide, a_step _ (by decide),
+      total_sample 4279 (by decide) (by decide),
+      sample_digit 4279 (by decide) (by decide)]
+    exact ⟨finite_check.1, finite_check.2.1⟩
   | succ k ih =>
-    have scale (x : ℕ) : x * (10^(k + 1) * 100) = 10 * (x * (10^k * 100)) := by
+    have h₁ := a_step (4280 + k) (by omega)
+    have h₂ := total_step (4279 + k) (by omega)
+    have h₃ := a_step (4279 + k) (by omega)
+    have hindex : 4279 + k + 1 = 4280 + k := by omega
+    rw [hindex] at h₂ h₃
+    have hd := digit_lt (4280 + k)
+    have he := digit_lt (4279 + k)
+    obtain ⟨hlo, hhi⟩ := ih
+    rw [show 4280 + (k + 1) = (4280 + k) + 1 by omega]
+    have scale (x : ℕ) : x * 10^(k + 1 + 1) = 10 * (x * 10^(k + 1)) := by
       rw [pow_succ]
       ring
-    rw [show 4280 + (k + 1) = (4280 + k) + 1 by omega, total_step _ (by omega)]
     simp only [scale]
-    have hd := digit_lt (4280 + k)
     omega
 
 private theorem mem_digits_of_div_pow {x k d : ℕ}
@@ -137,30 +146,15 @@ private theorem mem_digits_of_div_pow {x k d : ℕ}
 
 private theorem mem_p (d : ℕ) (hd : d < 10) : d ∈ Nat.digits 10 p := by
 
-  simpa using List.all_eq_true.mp finite_check.2.2.2 d (List.mem_range.mpr hd)
+  simpa using List.all_eq_true.mp finite_check.2.2 d (List.mem_range.mpr hd)
 
 private theorem solution (n : ℕ) (hn : 4280 ≤ n) (d : ℕ) (hd : d < 10) :
     d ∈ Nat.digits 10 (a n) := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hn
   have hp := mem_p d hd
-  by_cases h : n = 4280
-  · subst n
-    have heq : a 4280 / 10^1 = p := by
-      rw [pow_one, show 4280 = 4279 + 1 by decide, a_step _ (by decide),
-        total_sample 4279 (by decide) (by decide), sample_digit 4279 (by decide) (by decide)]
-      exact finite_check.1
-    exact mem_digits_of_div_pow (k := 1) (heq.symm ▸ hp)
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (show 4281 ≤ n by omega)
-    have hindex : 4281 + k = (4280 + k) + 1 := by omega
-    have heq : a (4281 + k) / 10^(k + 2) = p := by
-      rw [hindex, a_step _ (by omega), pow_add, Nat.div_eq_iff (by positivity)]
-      change p * (10^k * 100) ≤ 9 * total (4280 + k) + digit (4280 + k) ∧
-        9 * total (4280 + k) + digit (4280 + k) ≤
-          p * (10^k * 100) + 10^k * 100 - 1
-      obtain ⟨hlo, hhi⟩ := total_bounds k
-      rw [Nat.add_mul, one_mul] at hhi
-      have hdig := digit_lt (4280 + k)
-      omega
-    exact mem_digits_of_div_pow (k := k + 2) (heq.symm ▸ hp)
+  have heq : a (4280 + k) / 10^(k + 1) = p :=
+    Nat.div_eq_of_lt_le (total_bounds k).1.le (total_bounds k).2
+  exact mem_digits_of_div_pow (k := k + 1) (heq.symm ▸ hp)
 
 end OMA.A300000Proof
 
