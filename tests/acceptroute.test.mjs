@@ -215,7 +215,7 @@ test("pr_ledger_put (Julian's contract 9, pr-ingest r9; contract 11's shape, r12
   assert.deepEqual(await post(ch(6, 0, 1, false, 4)), [409, { error: "base_gen" }]);
   assert.deepEqual(await post(ch(6, 0, 1, false, 5, ISO(-30_000))), [200, { ok: true, contract: 12, applied: 1, throughAt: ISO(-30_000), seeded: true, gen: 6, doneGen: 6, mainSha: null, epoch: E1 }]);
   SB = 6;
-  assert.deepEqual({ ...db.prepare("SELECT path, filing_at, pr, merged, blob, gen FROM pr_ledger_c9_rows").get() }, { path: "proofs/a.lean", filing_at: ISO(-7200_000), pr: 12, merged: 0, blob: null, gen: 6 });
+  assert.deepEqual({ ...db.prepare("SELECT path, filing_at, pr, merged, blob, gen FROM pr_ledger_c9_rows").get() }, { path: "proofs/a.lean", filing_at: ISO(-7200_000), pr: 12, merged: 0, blob: null, gen: 5 }, "the same row again is not written again (gen: the put that wrote it)");
   assert.equal((await post({ ...ch(7, 0, 1, false, 6), rows: [{ path: "proofs/a.lean", filing_at: "soon", pr: 1, merged: false, blob: null }] }))[0], 400);
   assert.equal((await post({ ...ch(7, 0, 1, false, 6), rows: [{ path: "proofs/a.lean", filing_at: ISO(-7200_000), pr: 12 }] }))[0], 400, "a row without merged and blob (r8's)");
   // a delta while a seed is in flight: gen_in_flight (contract 9)

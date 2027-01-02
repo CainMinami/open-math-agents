@@ -1,130 +1,106 @@
 import OMAStatements.S_mo_445640_c2
-import Mathlib
 
-open CategoryTheory TopologicalSpace Opposite OMA.S_mo_445640_c2
+open CategoryTheory TopologicalSpace Opposite
+open OMA.S_mo_445640_c2
 
-namespace W2C445640
+namespace FiniteOpenGluing
 
 variable {X : Type} [TopologicalSpace X] (F : (Opens X)ᵒᵖ ⥤ Type)
 
-/-- restriction -/
-def R {A B : Opens X} (h : A ≤ B) : F.obj (op B) → F.obj (op A) :=
-  F.map (homOfLE h).op
+private lemma restrict_twice {A B C : Opens X} (i : A ≤ B) (j : B ≤ C) (x : F.obj (op C)) :
+    F.map (homOfLE i).op (F.map (homOfLE j).op x) =
+      F.map (homOfLE (i.trans j)).op x :=
+  (F.map_comp_apply (homOfLE j).op (homOfLE i).op x).symm
 
-theorem RR {A B C : Opens X} (h1 : A ≤ B) (h2 : B ≤ C) (x : F.obj (op C)) :
-    R F h1 (R F h2 x) = R F (h1.trans h2) x := by
-  unfold R
-  rw [← Functor.map_comp_apply]
-  rfl
+private lemma necessary (h : FiniteSheaf F) :
+    (∃ x : F.obj (op ⊥), ∀ y, y = x) ∧ BinaryGluing F := by
+  constructor
+  · obtain ⟨x, _, uniq⟩ := h ⊥ 0 Fin.elim0 (fun i => i.elim0) bot_le
+      (fun i => i.elim0) (fun i => i.elim0)
+    exact ⟨x, fun y => uniq y (fun i => i.elim0)⟩
+  intro U V s t agree
+  -- 将开集与截面配对，避免在两个不同的纤维间作类型转换。
+  let P : Fin 2 → Σ W : Opens X, F.obj (op W) := ![⟨U, s⟩, ⟨V, t⟩]
+  let A (i : Fin 2) := (P i).1
+  have sub (i : Fin 2) : A i ≤ U ⊔ V := by
+    fin_cases i
+    · exact le_sup_left
+    · exact le_sup_right
+  have cov : U ⊔ V ≤ iSup A :=
+    sup_le (le_iSup A 0) (le_iSup A 1)
+  have rev := congrArg (fun z => F.map (homOfLE (inf_comm V U).le).op z) agree.symm
+  rw [restrict_twice, restrict_twice] at rev
+  obtain ⟨u, hu, uniq⟩ := h (U ⊔ V) 2 A sub cov (fun i => (P i).2) (by
+    intro i j
+    fin_cases i <;> fin_cases j
+    · rfl
+    · exact agree
+    · exact rev
+    · rfl)
+  refine ⟨u, ⟨hu 0, hu 1⟩, ?_⟩
+  intro v hv
+  apply uniq
+  intro i
+  fin_cases i
+  · exact hv.1
+  · exact hv.2
 
-theorem Rid {A : Opens X} (h : A ≤ A) (x : F.obj (op A)) : R F h x = x := by
-  unfold R
-  rw [show (homOfLE h).op = 𝟙 (op A) from rfl, Functor.map_id_apply]
-
-theorem compat_sub {n : ℕ} {U : Fin n → Opens X} {s : ∀ i, F.obj (op (U i))}
-    (hs : ∀ i j, R F (inf_le_left : U i ⊓ U j ≤ U i) (s i) = R F (inf_le_right : U i ⊓ U j ≤ U j) (s j))
-    (i j : Fin n) {A : Opens X} (hi : A ≤ U i) (hj : A ≤ U j) :
-    R F hi (s i) = R F hj (s j) := by
-  have hA : A ≤ U i ⊓ U j := le_inf hi hj
-  have e1 := RR F hA (inf_le_left : U i ⊓ U j ≤ U i) (s i)
-  have e2 := RR F hA (inf_le_right : U i ⊓ U j ≤ U j) (s j)
-  rw [← e1, ← e2, hs i j]
-
-theorem forward (hbot : ∃ x : F.obj (op ⊥), ∀ y, y = x) (hbin : BinaryGluing F) :
-    FiniteSheaf F := by
+private lemma sufficient (empty : ∃ x : F.obj (op ⊥), ∀ y, y = x)
+    (binary : BinaryGluing F) : FiniteSheaf F := by
   intro W n
   induction n generalizing W with
   | zero =>
-    intro U hU hW s _
-    have hW0 : W = ⊥ := le_bot_iff.mp (hW.trans (by simp))
-    subst hW0
-    obtain ⟨x, hx⟩ := hbot
+    intro U _ cov s _
+    have e : W = ⊥ := le_bot_iff.mp (cov.trans (iSup_le fun i => i.elim0))
+    subst W
+    obtain ⟨x, hx⟩ := empty
     exact ⟨x, fun i => i.elim0, fun y _ => hx y⟩
   | succ n ih =>
-    intro U hU hW s hs
-    set U' : Opens X := ⨆ i : Fin n, U i.castSucc with hU'
-    set V : Opens X := U (Fin.last n) with hV
-    have hU'le : ∀ i : Fin n, U i.castSucc ≤ U' := fun i => le_iSup (fun i => U i.castSucc) i
-    have hsplit : (⨆ i, U i) = U' ⊔ V := by
-      apply le_antisymm
-      · exact iSup_le fun i => Fin.lastCases le_sup_right (fun j => le_sup_of_le_left (hU'le j)) i
-      · exact sup_le (iSup_le fun j => le_iSup U _) (le_iSup U _)
-    have hWeq : W = U' ⊔ V := le_antisymm (hW.trans hsplit.le)
-      (sup_le (iSup_le fun i => hU _) (hU _))
-    subst hWeq
-    -- glue the first `n` sections on `U'`
-    obtain ⟨u', hu', hu'u⟩ := ih U' (fun i => U i.castSucc) hU'le le_rfl
-      (fun i => s i.castSucc) (fun i j => hs _ _)
-    replace hu' : ∀ i : Fin n, R F (hU'le i) u' = s i.castSucc := hu'
-    -- the two sections on `U' ⊓ V` agree
-    have key : R F (inf_le_left : U' ⊓ V ≤ U') u' = R F (inf_le_right : U' ⊓ V ≤ V) (s (Fin.last n)) := by
-      have hc : ∀ i : Fin n, U i.castSucc ⊓ V ≤ U' ⊓ V := fun i => inf_le_inf_right _ (hU'le i)
-      have hcov : U' ⊓ V ≤ ⨆ i : Fin n, U i.castSucc ⊓ V := by
-        rw [hU', iSup_inf_eq]
-      obtain ⟨w, _, hw⟩ := ih (U' ⊓ V) (fun i => U i.castSucc ⊓ V) hc hcov
-        (fun i => R F (inf_le_left : U i.castSucc ⊓ V ≤ U i.castSucc) (s i.castSucc))
-        (fun i j => by
-          show R F _ (R F _ _) = R F _ (R F _ _)
-          rw [RR, RR]
-          exact compat_sub F hs _ _ _ _)
-      have ha : ∀ i, R F (hc i) (R F (inf_le_left : U' ⊓ V ≤ U') u') =
-          R F (inf_le_left : U i.castSucc ⊓ V ≤ U i.castSucc) (s i.castSucc) := by
-        intro i
-        rw [RR, ← hu' i, RR]
-      have hb : ∀ i, R F (hc i) (R F (inf_le_right : U' ⊓ V ≤ V) (s (Fin.last n))) =
-          R F (inf_le_left : U i.castSucc ⊓ V ≤ U i.castSucc) (s i.castSucc) := by
-        intro i
-        rw [RR]
-        exact compat_sub F hs _ _ _ _
-      rw [hw _ ha, hw _ hb]
-    obtain ⟨u, ⟨hu1, hu2⟩, huu⟩ := hbin U' V u' (s (Fin.last n)) key
-    refine ⟨u, fun i => ?_, fun y hy => ?_⟩
-    · induction i using Fin.lastCases with
-      | last => exact hu2
-      | cast j =>
-        have hu1' : R F (le_sup_left : U' ≤ U' ⊔ V) u = u' := hu1
-        show R F _ u = _
-        rw [← hu' j, ← hu1', RR]
-    · apply huu
-      constructor
-      · apply hu'u
-        intro i
-        show R F _ (R F _ y) = _
-        rw [RR]
-        exact hy _
-      · exact hy _
+    intro U hU cov s compat
+    let V := ⨆ i : Fin n, U i.succ
+    have sub (i : Fin n) : U i.succ ≤ V := le_iSup (fun j : Fin n => U j.succ) i
+    have e : W = U 0 ⊔ V := by
+      refine le_antisymm (cov.trans (iSup_le ?_)) (sup_le (hU 0) (iSup_le fun i => hU i.succ))
+      intro i
+      cases i using Fin.cases with
+      | zero => exact le_sup_left
+      | succ i => exact (sub i).trans le_sup_right
+    subst W
+    obtain ⟨u, hu, uniq⟩ := ih V (fun i => U i.succ) sub le_rfl
+      (fun i => s i.succ) (fun i j => compat i.succ j.succ)
+    -- 在交集覆盖上，两侧的限制都粘合相同的局部截面。
+    let D (i : Fin n) := U 0 ⊓ U i.succ
+    have inc (i : Fin n) : D i ≤ U 0 ⊓ V := inf_le_inf_left _ (sub i)
+    have coverD : U 0 ⊓ V ≤ iSup D := (inf_iSup_eq (U 0) (fun i : Fin n => U i.succ)).le
+    let a := F.map (homOfLE (inf_le_left : U 0 ⊓ V ≤ U 0)).op (s 0)
+    let b := F.map (homOfLE (inf_le_right : U 0 ⊓ V ≤ V)).op u
+    have agree : a = b := by
+      have glueD := ih (U 0 ⊓ V) D inc coverD
+        (fun i => F.map (homOfLE (inc i)).op a) (by
+          intro i j
+          rw [restrict_twice F _ (inc i) a, restrict_twice F _ (inc j) a])
+      refine glueD.unique (fun _ => rfl) ?_
+      intro i
+      dsimp only [a, b]
+      rw [restrict_twice, restrict_twice]
+      refine Eq.trans ?_ (compat 0 i.succ).symm
+      rw [← hu i, restrict_twice]
+    obtain ⟨x, hx, only⟩ := binary (U 0) V (s 0) u agree
+    refine ⟨x, ?_, ?_⟩
+    · intro i
+      cases i using Fin.cases with
+      | zero => exact hx.1
+      | succ i =>
+        rw [← restrict_twice F (sub i) (le_sup_right : V ≤ U 0 ⊔ V), hx.2]
+        exact hu i
+    · intro y hy
+      refine only y ⟨hy 0, uniq _ ?_⟩
+      intro i
+      rw [restrict_twice]
+      exact hy i.succ
 
-end W2C445640
+end FiniteOpenGluing
 
-open W2C445640 in
 theorem OMA.solution : type_of% @OMA.S_mo_445640_c2.main := by
-  intro X _ F
-  refine ⟨fun h => ⟨?_, ?_⟩, fun ⟨h1, h2⟩ => forward F h1 h2⟩
-  · obtain ⟨x, hx, hxu⟩ := h ⊥ 0 Fin.elim0 (fun i => i.elim0) bot_le (fun i => i.elim0)
-      (fun i => i.elim0)
-    exact ⟨x, fun y => hxu y (fun i => i.elim0)⟩
-  · intro U V s t hst
-    replace hst : R F (inf_le_left : U ⊓ V ≤ U) s = R F (inf_le_right : U ⊓ V ≤ V) t := hst
-    let U2 : Fin 2 → Opens X := ![U, V]
-    let s2 : ∀ i, F.obj (op (U2 i)) := Fin.cases s (Fin.cases t (fun i => i.elim0))
-    have hU2 : ∀ i, U2 i ≤ U ⊔ V := by
-      intro i; fin_cases i
-      · exact le_sup_left
-      · exact le_sup_right
-    have hcov : U ⊔ V ≤ ⨆ i, U2 i := sup_le (le_iSup U2 0) (le_iSup U2 1)
-    have hcompat : ∀ i j, R F (inf_le_left : U2 i ⊓ U2 j ≤ U2 i) (s2 i) =
-        R F (inf_le_right : U2 i ⊓ U2 j ≤ U2 j) (s2 j) := by
-      intro i j
-      fin_cases i <;> fin_cases j
-      · rfl
-      · exact hst
-      · have e := RR F (inf_comm V U).le (inf_le_left : U ⊓ V ≤ U) s
-        have e' := RR F (inf_comm V U).le (inf_le_right : U ⊓ V ≤ V) t
-        rw [hst] at e
-        exact (e.symm.trans e').symm
-      · rfl
-    obtain ⟨u, hu, huu⟩ := h (U ⊔ V) 2 U2 hU2 hcov s2 hcompat
-    refine ⟨u, ⟨hu 0, hu 1⟩, fun y ⟨hy1, hy2⟩ => huu y ?_⟩
-    intro i; fin_cases i
-    · exact hy1
-    · exact hy2
+  intro X inst F
+  exact ⟨FiniteOpenGluing.necessary F, fun h => FiniteOpenGluing.sufficient F h.1 h.2⟩

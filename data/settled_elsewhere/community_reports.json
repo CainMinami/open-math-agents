@@ -9592,6 +9592,17 @@
     "eltociear",
     "mradon1337"
    ]
+  },
+  "mo-472145": {
+   "reason": "Community review (issue 273760): The formal statement `main` in `statements/mo-472145.lean` asserts that if a finite group `G` acts 2-transitively on a finite set `X` of size at least `3`, then for every `a ∈ X` there exists `g ∈ G` of prime-power order fixing precisely `a`. This theorem is already settled: it follows immediately by applying the Fein–Kantor–Schacher prime-power derangement theorem (B. Fein, W. M. Kantor, and M. Schacher, *Relative Brauer groups. II*, J. Reine Angew. Math. 328 (1981), 39–57, https://doi.org/10.1515/crll.1981.328.39 ) to the point stabilizer `G_a` acting transitively on `X \\ {a}`. The MathOverflow post https://mathoverflow.net/questions/472145 takes the theorem itself as known and asks only for a proof avoiding the classification of finite simple groups (CFSG): \"Does there exist a CFSG-free proof of the fact that there is an element of prime power order in G which fixes precisely one letter ?\" The header of `statements/mo-472145.lean` explicitly acknowledges this: \"For an action of degree at least three, the stabilizer of any chosen point is transitive on the other points. Applying the prime-power derangement theorem on that complement gives the stated conclusion. The source asks fo…",
+   "source": "https://doi.org/10.1515/crll.1981.328.39",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273760",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
   }
  }
 }

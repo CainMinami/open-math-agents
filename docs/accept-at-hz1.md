@@ -237,7 +237,9 @@ main lacks it).
   lost to and writes nothing. (r3 answered `seed_required` for a delta over a generation in flight: the same rule,
   contract 9's code now.)
 - **Staged until final (r2 review P1-c; Julian, 19 Dec: compatible with contract 9):** a chunk's rows go to
-  `pr_ledger_c9_stage`; the final chunk moves the generation's rows into `pr_ledger_c9_rows` in its own transaction and
+  `pr_ledger_c9_stage` (since 2 Jan 2027 one stage row a chunk, its rows as JSON in `blob`: every row written is billed, and a
+  seed is the whole ledger); the final chunk moves the generation's rows into `pr_ledger_c9_rows`, writing only those that are
+  new or differ and deleting, for a seed, those it does not carry (a chunk a batch, unknown until the last), and
   sets `doneGen` = gen, no generation open, and `through_at`: a seed's OWN claim (even an older one: a store reset is
   published as it is), a delta's max(old, its). A seed's final chunk sets `seeded`. Chunk 0 of a new generation drops
   what a generation cut short left staged. Contract 9 upserts at every chunk; since its reader reads unknown while

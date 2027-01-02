@@ -1156,8 +1156,8 @@ test("r3 review P2: the final ledger chunk copies its generation PR_LEDGER_MAX_R
   const r = await putx(che(7, 2, 3, true, ISO(-60_000), rows(2)));
   assert.deepEqual([r.doneGen, r.seeded, r.throughAt, r.applied], [7, true, ISO(-60_000), 2000]);
   // (59a65d2: one batch copied all 6,000)
-  assert.deepEqual(log.map((x) => x.copied), [2000, 2000, 2000], "three batches of 2,000");
-  assert.deepEqual(log.map((x) => x.done), [false, false, true], "unknown until the batch that copies the last piece");
+  assert.deepEqual(log.map((x) => x.copied), [2000, 2000, 2000, 0, 0], "three batches of 2,000, a seed's replace, the completion");
+  assert.deepEqual(log.map((x) => x.done), [false, false, false, false, true], "unknown until the last batch");
   assert.deepEqual([t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_rows").get().n, staged(t), st(t).next_part], [6000, 0, null]);
   // a small final chunk: one batch, as before
   log.length = 0;
