@@ -1,7 +1,7 @@
 import "server-only";
 import { META, PROBLEMS, FIELDS, SOURCES, getProblem, inOrder, resolveId, withExcerpts, type Card, type Problem } from "@/lib/catalog";
 import { catalogMatch } from "@/lib/d1";
-import { cachedJSON } from "@/lib/edgecache";
+import { cachedJSON, inBackground } from "@/lib/edgecache";
 import { getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
 import { handoutStop, stopOfStatement } from "@/lib/handoutstop";
 import { toFormalize } from "@/lib/knownopen";
@@ -267,8 +267,9 @@ function newest(ps: Problem[], n: number): Problem[] {
 const FILTERS = ["source", "field", "level", "state", "year"] as const;
 type Test = (typeof FILTERS)[number];
 const NOTHING_READ: Answer["read"] = { as: "", level: "", respelt: "", some: false, number: "", numberFound: false, titles: false, cut: false };
-export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, number>): Promise<Answer> {
-  let r = f.q ? await kept(f.q, f.exact, f.text) : null;
+/** soon: the reading of these same words, when it was asked for already. */
+export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, number>, soon?: Promise<Kept>): Promise<Answer> {
+  let r = f.q ? await (soon ?? kept(f.q, f.exact, f.text)) : null;
   // More matches than were read: enough for "best match", not for a filter or another order. Not kept: such a list can be large,
   // and this isolate's few large places are for the solved list (lib/edgecache.ts); the answer itself is kept a minute.
   if (r?.capped && ((f.sort && f.sort !== "best") || r.read.level || FILTERS.some((k) => f[k]))) r = await read1(f.q, f.exact, f.text, ALL_HITS);
@@ -322,7 +323,11 @@ const dated = (at: number | null) => (at ? { time: new Date(at).toISOString().sl
 /** The answer to one address, kept a minute in the data centre: the page and /api/search share it. */
 export const answer = (f: Filters): Promise<Answer> => cachedJSON(`search3:${queryOf(f)}`, ANSWER_TTL, async () => {
   const honest = easiestHonest();
+  // The words' reading (the index, in D1) needs none of the lists below: asked for with them, not after them (2 Jan 2027). Finished behind the
+  // answer if one of those fails: other requests of this isolate may be waiting for the same reading.
+  const soon = f.q ? kept(f.q, f.exact, f.text) : undefined;
+  if (soon) inBackground(soon, "search words");
   const [live, stats, reported, stale] = await Promise.all([getLiveMap(), getStatsKept(), reportedIds(), honest && f.sort === "easiest" ? staleForEasiest() : null]);
   // (proved on main without a credit row yet counts as solved here too, display only: lib/onmain-core.ts)
-  return { ...(await find(f, { solved: await solvedWithMain(solvedIds(stats.solved)), reported: new Set(reported ?? []), honest, stale }, live)), unsure: reported === null, ...(!stats.solved.length ? { proofsUnread: true as const } : {}), asOf: dated(statsAsOf(stats)) };
+  return { ...(await find(f, { solved: await solvedWithMain(solvedIds(stats.solved)), reported: new Set(reported ?? []), honest, stale }, live, soon)), unsure: reported === null, ...(!stats.solved.length ? { proofsUnread: true as const } : {}), asOf: dated(statsAsOf(stats)) };
 });

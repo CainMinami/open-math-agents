@@ -77,15 +77,16 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
   // A step's id says that it is one, registered or not, as on /p/<id>: the 105,000 registered steps are not read for it.
   const stepOf = (id: string) => (getProblem(id) ? undefined : parseStep(id) ?? undefined);
   const title = (id: string) => getProblem(id)?.title ?? (stepOf(id) ? `Step H${stepOf(id)!.k} of ${getProblem(stepOf(id)!.parent)?.title ?? stepOf(id)!.parent}` : id);
-  const main: typeof solved = [], stepSolutions: typeof solved = [];
+  // One pass over the list: each row is judged once, into the section that shows it (five passes, each judging every row, until 2 Jan 2027).
+  const byOutcome: Record<Outcome, typeof solved> = { open: [], pending: [], misstated: [], known: [], warmup: [], step: [] }, stepSolutions: typeof solved = [];
   // The related-PR list needs only the matching IDs, not an index of all results.
   const solvedIds = new Set<string>();
   for (const s of solved) {
     if (related?.byId.has(s.problem_id)) solvedIds.add(s.problem_id);
-    if (stepOf(s.problem_id)) stepSolutions.push(s);
-    else main.push(s);
+    const p = getProblem(s.problem_id);
+    if (!p && parseStep(s.problem_id)) stepSolutions.push(s);
+    else byOutcome[outcomeOf(p?.kind, s.problem_id)].push(s);   // ("step" here, not a step by its id: in no section, as before)
   }
-  const by = (o: Outcome) => main.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === o);
   // One line of a table, as components/SolvedRows.tsx draws it: what is empty is not sent.
   const lineOf = (o: Outcome, s: (typeof solved)[number]): SolvedRow => {
     const p = getProblem(s.problem_id), name = title(s.problem_id), variant = note(s.problem_id);
@@ -100,7 +101,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
       points: s.points, at: s.created_at, ago: ago(s.created_at), pr: s.pr_url.replace(/#closed$/, ""), ...(s.polarity === "disproof" ? { refuted: true } : {}),
     };
   };
-  const groups = (["open", "pending", "misstated", "known", "warmup"] as Outcome[]).map((o) => ({ o, rows: by(o) }));
+  const groups = (["open", "pending", "misstated", "known", "warmup"] as Outcome[]).map((o) => ({ o, rows: byOutcome[o] }));
   const openCount = groups[0].rows.length;
   const sections = groups.filter(({ o, rows }) => rows.length > 0 || o === "open" || o === "known");
   // A page past the end of the full list is no page.
