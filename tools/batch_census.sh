@@ -388,7 +388,12 @@ read_git_checkpoint() {
   fi
   echo "census: read merger checkpoint $revision through git"
 }
-rm -f "$T/merger-done" "$T/merger-queue" "$T/merger-holds"
+# The merger saves its state about every 20 minutes, and recent_checkpoint takes one of under 20 minutes: a census that
+# comes just before a save finds none, and a strict round then ended with no work for half an hour (2 Jan, 05:24).
+# A strict census looks again every minute, and starts no new look after 10 minutes; the 20 minutes stay as they are.
+read_checkpoint() {
+  rm -f "$T/merger-done" "$T/merger-queue" "$T/merger-holds"
+  STATE_SHA=""; CHECKPOINT_SAVED=0
 if read_api_checkpoint || read_git_checkpoint; then
   # A stale or partial checkpoint cannot establish what is still waiting for the merger.
   if recent_checkpoint && [[ -f "$T/merger-done" && -f "$T/merger-queue" ]] &&
@@ -411,6 +416,16 @@ PY
     then echo ok > "$T/checkpoint-ok"; fi
   fi
 fi
+}
+read_checkpoint
+# (by the clock: a read GitHub leaves without an answer takes minutes by itself; the last read may end up to 3 minutes later)
+CHECKPOINT_UNTIL=$(( SECONDS + ${BATCH_CHECKPOINT_SECONDS:-600} ))
+while [[ $STRICT == 1 && ! -f "$T/checkpoint-ok" ]] && (( SECONDS + ${BATCH_CHECKPOINT_WAIT:-60} <= CHECKPOINT_UNTIL )); do
+  echo "census: no state of the merger that can be used yet (saved at ${CHECKPOINT_SAVED:-0}; 0: not read), read again in ${BATCH_CHECKPOINT_WAIT:-60} s"
+  rm -rf "$T/checkpoint.git"
+  sleep "${BATCH_CHECKPOINT_WAIT:-60}"
+  read_checkpoint
+done
 if [[ -f "$T/merger-done" ]]; then
   LC_ALL=C sed -nE 's/^pr\.([0-9]+)\.([0-9a-f]{40})$/\1\t\2/p' "$T/merger-done" > "$OUT/reviewed.tsv" || exit 1
 else

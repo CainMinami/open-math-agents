@@ -39,11 +39,11 @@ lemma x_le {R : ℕ} (x : Fin R → Fin 4 → ℕ) (h : Cond x) (i : Fin R) (j :
       | zero => simp [h0 0 0 rfl rfl]
       | succ j ih =>
         have := hh 0 j.castSucc j.succ rfl
-        simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
+        dsimp at ih ⊢
         omega
     | succ i ih =>
       have := hv i.castSucc i.succ j rfl
-      simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
+      dsimp at ih ⊢
       omega
 
 /-- The arrays y: y(0,0) = 0, every row allowed, consecutive rows compatible. -/
@@ -52,7 +52,7 @@ abbrev YCond {R : ℕ} (y : Fin R → Row) : Prop :=
 
 
 lemma y_le {R : ℕ} (y : Fin R → Row) (hy : YCond y) (i : Fin R) (j : Fin 4) : (y i j).val ≤ i.val + j.val := by
-  obtain ⟨⟨hh, hv⟩, h0⟩ := hy
+  have ⟨⟨hh, hv⟩, h0⟩ := hy
   cases R with
   | zero => exact i.elim0
   | succ n =>
@@ -62,11 +62,11 @@ lemma y_le {R : ℕ} (y : Fin R → Row) (hy : YCond y) (i : Fin R) (j : Fin 4) 
       | zero => simp [h0 0 0 rfl rfl]
       | succ j ih =>
         have := hh 0 j.castSucc j.succ rfl
-        simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
+        dsimp at ih ⊢
         omega
     | succ i ih =>
       have := hv i.castSucc i.succ rfl j
-      simp only [Fin.val_castSucc,Fin.val_succ] at ih ⊢
+      dsimp at ih ⊢
       omega
 
 /-- x and y = i + j - x determine each other. -/
@@ -80,29 +80,27 @@ lemma card_eq (R : ℕ) : {x : Fin R → Fin 4 → ℕ | Cond x}.ncard =
     constructor
     · intro hx
       have hle := x_le x hx
-      obtain ⟨h0, hw, hh, hv⟩ := hx
-      refine ⟨fun i j => ⟨i.val + j.val - x i j, by have := (hw i j).2; omega⟩, ⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
+      have ⟨h0, hw, hh, hv⟩ := hx
+      refine ⟨fun i j => ⟨i.val + j.val - x i j, by have := (hw i j).2; lia⟩, ⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
       · intro i j j' hj
         have := hh i j j' hj
-        simp only [Fin.ext_iff]
-        omega
+        simp only [Fin.ext_iff]; lia
       · intro i i' hi j
         have := hv i i' j hi
-        simp only [Fin.ext_iff]
-        omega
+        simp only [Fin.ext_iff]; lia
       · intro i j hi hj
         ext; simp [hi,hj]
       · funext i j
         exact Nat.sub_sub_self (hle i j)
     · rintro ⟨y, hy, rfl⟩
       obtain ⟨⟨hh,hv⟩,h0⟩ := hy
-      refine ⟨fun i j hi hj => by simp [hi,hj], fun i j => by dsimp; omega, ?_, ?_⟩
+      refine ⟨fun i j hi hj => by simp [hi,hj], fun i j => by dsimp; lia, ?_, ?_⟩
       · intro i j j' hj
         have := hh i j j' hj
-        dsimp; omega
+        dsimp; lia
       · intro i i' j hi
         have := hv i i' hi j
-        dsimp; omega
+        dsimp; lia
   rw [himg, Set.InjOn.ncard_image, Set.ncard_coe_finset]
   intro y hy z hz e
   simp at hy hz
@@ -151,15 +149,12 @@ lemma a_eq (n : ℕ) : a (n + 1) = ∑ r : Row, if r 0 = 0 ∧ hrow r then W n r
     exact count n r
   · simp [Fin.consEquiv,e,h]
 
-lemma base : ∀ r : Row, hrow r → W 9 r + 36 * W 7 r + 126 * W 5 r + 84 * W 3 r + 9 * W 1 r = 9 * W 8 r + 84 * W 6 r + 126 * W 4 r + 36 * W 2 r + W 0 r := by decide +kernel
-
 lemma W_rec (n : ℕ) : ∀ r : Row, hrow r → W (n + 9) r + 36 * W (n + 7) r + 126 * W (n + 5) r + 84 * W (n + 3) r + 9 * W (n + 1) r = 9 * W (n + 8) r + 84 * W (n + 6) r + 126 * W (n + 4) r + 36 * W (n + 2) r + W n r := by
-  intro r hr
-  induction n generalizing r with
-  | zero => exact base r hr
+  induction n with
+  | zero => decide +kernel
   | succ n ih =>
-    rw [W.eq_2 r (n+9),W.eq_2 r (n+8),W.eq_2 r (n+7),W.eq_2 r (n+6),W.eq_2 r (n+5),W.eq_2 r (n+4),W.eq_2 r (n+3),W.eq_2 r (n+2),W.eq_2 r (n+1),W.eq_2 r n]
-    simp only [mul_sum,← sum_add_distrib]
+    intro r hr
+    simp only [W.eq_2 r,mul_sum,← sum_add_distrib]
     refine sum_congr rfl fun s hs => ?_
     split
     · exact ih s (mem_filter.mp hs).2

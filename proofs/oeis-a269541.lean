@@ -295,37 +295,19 @@ lemma a_poly (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = 4 - 18 * (n : ℚ) + 22 * 
       ring
   exact_mod_cast h
 
-/-- Barker's g.f. -/
-theorem gf :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 8 =
-      2 * X * (15 + 404 * X + 1324 * X ^ 2 + 982 * X ^ 3 - 93 * X ^ 4 - 88 * X ^ 5 - 22 * X ^ 6 - 2 * X ^ 7) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * (1 - X) ^ 8 = A - C (8 : ℚ) * (A * X ^ 1) + C (28 : ℚ) * (A * X ^ 2) - C (56 : ℚ) * (A * X ^ 3) + C (70 : ℚ) * (A * X ^ 4) - C (56 : ℚ) * (A * X ^ 5) + C (28 : ℚ) * (A * X ^ 6) - C (8 : ℚ) * (A * X ^ 7) + A * X ^ 8 := by
-    simp only [map_ofNat]
-    ring
-  have e2 : (2 * X * (15 + 404 * X + 1324 * X ^ 2 + 982 * X ^ 3 - 93 * X ^ 4 - 88 * X ^ 5 - 22 * X ^ 6 - 2 * X ^ 7) : ℚ⟦X⟧) = X ^ 1 * C (30 : ℚ) + X ^ 2 * C (808 : ℚ) + X ^ 3 * C (2648 : ℚ) + X ^ 4 * C (1964 : ℚ) - X ^ 5 * C (186 : ℚ) - X ^ 6 * C (176 : ℚ) - X ^ 7 * C (44 : ℚ) - X ^ 8 * C (4 : ℚ) := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk,
-    coeff_C_mul]
-  rcases Nat.lt_or_ge n 10 with hn|hn
-  · interval_cases n <;> simp (disch := decide) only [Nat.reduceSub, Nat.reduceLeDiff, Nat.reduceEqDiff, if_true, if_false, a_poly] <;> norm_num
-  · simp (disch := omega) only [if_pos,if_neg,a_poly]
-    simp (disch := omega) only [Nat.cast_sub, Nat.cast_ofNat]
-    ring
-
-/-- Barker's recurrence. -/
-theorem recur : ∀ n : ℕ, 8 < n → (a n : ℤ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8) := by
-  intro n hn
-  qify
-  simp (disch := omega) only [a_poly]
-  simp (disch := omega) only [Nat.cast_sub, Nat.cast_ofNat]
-  ring
-
 end OMA.S_oeis_a269541
 
-open OMA.S_oeis_a269541 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a269541.main :=
-  ⟨gf, recur⟩
+open OMA.S_oeis_a269541 PowerSeries in
+set_option maxHeartbeats 800000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a269541.main := by
+  have h := a_poly
+  generalize a = f at h ⊢
+  constructor
+  · ring_nf
+    ext (_|_|_|_|_|_|_|_|_|n) <;>
+      simp (disch := omega) [coeff_X, coeff_X_pow, coeff_mul_X_pow', -eq_intCast, ← map_ofNat C, h] <;> ring
+  · intro n hn
+    obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hn
+    qify
+    simp (disch := omega) [h]
+    ring

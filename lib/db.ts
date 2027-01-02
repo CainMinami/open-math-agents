@@ -19,7 +19,7 @@ import { biologyProblem } from "@/lib/biology";
 import { LIST_KEY as ELSEWHERE_KEY, addReport, saveReport, type Cleared, type ElsewhereReport, type Report, type ReportKV } from "@/lib/elsewherestore";
 import { globalCopyAt, renewGlobal, renewGlobalBytes } from "@/lib/edgecache";
 import { shownCopy, heldAt, heldText, heldValue, KV_MAX_CHARS, listPart, listPartsValue, renewListParts } from "@/lib/edgecache";
-import { partsKey, partsNear, readIndex, type PartsIndex } from "@/lib/listparts";
+import { partKey, partsKey, partsNear, readIndex, type PartsIndex } from "@/lib/listparts";
 import { solvedIds } from "@/lib/solved-index";
 import type { SolvedVersion } from "@/lib/solvedview";
 import { idSet, NOREPEAT_DAYS, NOREPEAT_OFF_KEY, noRepeatOn, RELEASED_MAX, STALE, type NoRepeat } from "@/lib/norepeat";
@@ -1924,7 +1924,7 @@ const LEAN_ALONE_EVERY_S = 150, LEAN_ALONE_REUSE_S = 60, STATS_ALONE_MS = 240_00
  * down is asked once more every ten minutes, not every minute. Where that was last done, in the store. */
 const LEAN_AGAIN_EVERY_S = 600, LEAN_LIST_AGAIN = "lean-solved:again";
 /** What lib/leansolved.ts answers when a read gave nothing, or a write of the parts failed: as a read that threw. */
-const LEAN_AGAIN_FOR = new Set(["stored_unread", "no_steps", "no_ledger", "no_solved", "parts_not_stored"]);
+const LEAN_AGAIN_FOR = new Set(["stored_unread", "no_steps", "no_ledger", "no_solved", "parts_not_stored", "guard_unread", "ledger_fell"]);
 /** What the live copy counts of a problem (lib/outcome.ts), as the number lib/leansolved.ts keeps for each row. */
 const LIVE_KINDS = ["open", "pending", "misstated", "known", "warmup", "step"] as const;
 async function leanAloneOn(): Promise<boolean> {
@@ -2002,6 +2002,12 @@ export async function leanStatsCopy(fold?: import("@/lib/leanstats").StatsFold):
   if (not || !store) return say("fallback", not ?? "no_store");
   const began = Date.now();
   try {
+    // (LEDGER_GUARD) Not the statistics' own fold while the list is refused for a fall: it would read both lists and the ledger every
+    // minute to be refused as well.
+    if (!fold && ledgerGuardOn()) {
+      const fell = await listFallen();
+      if (fell === undefined || (fell && fell.of === await listCopyAt() && began - fell.first < GUARD_STATS_S * 1000)) return say("kept", fell ? "ledger_fell" : "guard_unread");
+    }
     // What this isolate may hold from its own requests and is not needed here: the ledger, and the two large lists parsed (read again by the
     // next request that wants them, from the data centre's copy).
     await dropBase();
@@ -2022,6 +2028,14 @@ export async function leanStatsCopy(fold?: import("@/lib/leanstats").StatsFold):
     // (LEAN_ALONE: a fold given by the solved list's step, which has read the lists and the ledger in this run)
     const answer = fold ? await statsFromFold(deps, fold) : await leanStats(deps).catch((e) => { if (e instanceof Error && e.name === "CopyCut") return leanStats(deps, false); throw e; });
     if ("kept" in answer) return say("kept", answer.kept);
+    // (LEDGER_GUARD) And when no fall is being refused yet (the list's step has not seen it): from no fewer entries of the ledger in
+    // all, and no fewer steps, than the stored list was made from, or the statistics would lose what the list is kept from losing.
+    if (!fold && ledgerGuardOn()) {
+      const of = await listCopyAt(), from = await listMadeFrom(of), past = from ? await listFallen() : null;
+      // (GUARD_STATS_S after a fall was first seen under this list, the statistics are made whatever is missing, as the list is)
+      const over = !!past && past.of === of && began - past.first >= GUARD_STATS_S * 1000;
+      if (from === undefined || past === undefined || (from && !over && (answer.rows.entries < from.entries || answer.rows.steps < from.steps))) return say("kept", from && past !== undefined ? "ledger_fell" : "guard_unread");
+    }
     const { value, at } = answer.made;
     // Never over a copy as new or newer that another run stored meanwhile: its date is read at the last moment before the write, as
     // far as KV shows it here (KV answers from a copy up to 30 s old at each place, and takes up to a minute to reach every place).
@@ -2049,6 +2063,66 @@ const leanSolvedOn = () => {
 let LEAN_LIST_UNFIT = 0;
 /** The moment the last attempt at the lean list began, in the store: one attempt every five minutes at most (lib/leansolved.ts). */
 const LEAN_LIST_MARK = "lean-solved:tried";
+/**
+ * (LEDGER_GUARD "1") The solved list is not stored when it was made from fewer entries of the ledger in any of its shards, or from
+ * fewer steps, than the stored list was (lib/leansolved.ts GuardDeps). The record of each list, { entries, steps, per: the entries of
+ * each shard by its number }, is kept under LEAN_LIST_MADE + its date, for as long as a list is (six hours), and written before the
+ * list: 1.7 KB with today's 420 shard numbers (four characters a shard), one write with each list and one read at each fold.
+ * A fall is refused at first sight, whatever its size, and the next run looks again instead of waiting for the list's turn
+ * (LEAN_AGAIN_FOR): what one read found missing is back, and the list is four minutes old instead of three. One of at most GUARD_SMALL
+ * entries and steps that is still there GUARD_APART_S later is let through at that second look. A larger one is refused at each turn
+ * for as long as it lasts, and for GUARD_LIMIT_S at most, counted from its first sight (the look 11 minutes after it, the list then
+ * 14 minutes old): then the list is stored whatever is missing, so that no fall, meant or not, keeps the list old for hours. While a
+ * fall is refused the statistics' own step does not run (it would read both lists every minute to be refused as well), for
+ * GUARD_STATS_S at most: a list that then still waits, for its number of rows, does not keep the statistics old with it.
+ * THE LOG. Each refusal: console.log { event: "lean_solved_guard", outcome: "refused", why: "first_sight" | "too_soon" | "grew" |
+ * "too_large", entries: [was, now], steps: [was, now], missing, shards, since_s, of }, before the usual { event: "lean_solved",
+ * outcome: "kept", why: "ledger_fell" }; missing is what shards lost, whatever others gained. "accepted"/"lasted": a small fall let
+ * through. "unguarded"/"no_record": the stored list has no record (the first list after the switch). "held"/"fewer_rows": the time
+ * is over and the list has fewer rows than the stored one, which is refused as it always was. AND THE ONE TO LOOK FOR:
+ * console.error { event: "ledger_guard_gave_way", ... } when the time limit lets a list through with entries or steps missing: a
+ * loss of the ledger that lasted GUARD_LIMIT_S is on the page from that line on, until the ledger is whole again.
+ */
+const ledgerGuardOn = () => {
+  try { return (cfEnv as unknown as { LEDGER_GUARD?: unknown }).LEDGER_GUARD === "1"; } catch { return false; }
+};
+// (50 s: the next run counts, whichever second of its minute it starts in. 660 s: the looks come 1, 4, 7 and 10 minutes after the
+// first, then at 11, the early one that LEAN_AGAIN_EVERY_S allows again, or else at 13: the list is 14 to 16 minutes old.)
+const LEAN_LIST_MADE = "lean-solved:made:", LEAN_LIST_FELL = "lean-solved:fell", GUARD_SMALL = 20, GUARD_APART_S = 50, GUARD_LIMIT_S = 660, GUARD_STATS_S = 2 * GUARD_LIMIT_S;
+const guardCount = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
+/** A small record of the guard's, as it was written. Throws when the store cannot be read. */
+async function guardKept(key: string): Promise<Record<string, unknown> | null> {
+  const text = await kv()?.get(key, { type: "text", cacheTtl: 30 });
+  return typeof text === "string" && text ? JSON.parse(text) as Record<string, unknown> | null : null;
+}
+/** What the list of that date was made from: null when it has no record, undefined when that cannot be read. */
+const listMadeFrom = (at: number): Promise<import("@/lib/leansolved").ListMade | null | undefined> =>
+  guardKept(`${LEAN_LIST_MADE}${at}`).then((m) => {
+    const entries = guardCount(m?.entries), steps = guardCount(m?.steps), per = m?.per;
+    return entries === null || steps === null ? null : { entries, steps, ...(Array.isArray(per) && per.every((n) => guardCount(n) !== null) ? { per: per as number[] } : {}) };
+  }, () => undefined);
+/** The fall that is being refused under the list of that date, if any (null: none; undefined: it cannot be read). */
+const listFallen = (): Promise<import("@/lib/leansolved").ListFall | null | undefined> =>
+  guardKept(LEAN_LIST_FELL).then((f) => { const [of, first, at, size] = [f?.of, f?.first, f?.at, f?.size].map(guardCount); return of === null || first === null || at === null || size === null ? null : { of, first, at, size }; }, () => undefined);
+/**
+ * (LEAN_FEWER "1", and only with LIST_PARTS) A list with fewer rows than the stored one was refused every time, until new proofs made up
+ * the number: after rows were really taken back, no list and no statistics from the fold for as long as that took. With the switch, such
+ * a list is stored once two attempts, 2 to 15 minutes apart, each read whole from the database itself, lack exactly the same ids of the
+ * stored list, 100 at most, each with a proof in the database's answer at least as new as every row it lacks, and find none of those ids
+ * in the database's own statistics, asked at that moment, though the stored statistics listed them all (lib/leansolved.ts FewerDeps).
+ * And never a row the ledger gave. With each list a record is kept under LEAN_LIST_ONLY + its date, for as long as a list is: what the
+ * list was made from (as the guard's record) and a number for each id that only the ledger gave (34 KB at today's 1,889 such ids; one
+ * more write with each list, and a read only when a list comes out shorter). A shorter list is refused when one of the ids it lacks
+ * is among them, when a shard of the ledger has fewer entries than that record says, when the steps fell by more than the ids
+ * lacking, or when the stored list has no such record: a ledger read short twice in the same way agrees with itself, and the
+ * database's statistics never named its rows. One read that lacks rows is never enough, whatever it lacks.
+ * Each such attempt says { event: "lean_solved_fewer", outcome: "accepted" | "refused", why, ids } before its usual line; ids is how
+ * many, never which. What the refused attempt saw is kept in the store under LEAN_LIST_FEWER.
+ */
+const leanFewerOn = () => {
+  try { return (cfEnv as unknown as { LEAN_FEWER?: unknown }).LEAN_FEWER === "1"; } catch { return false; }
+};
+const LEAN_LIST_FEWER = "lean-solved:fewer", LEAN_LIST_ONLY = "lean-solved:only:", FEWER_MAX_IDS = 100, FEWER_APART_S = 120, FEWER_WITHIN_S = 900;
 /**
  * (LEAN_SOLVED) Makes and stores the merged solved list's copy the lean way (lib/leansolved.ts), with one line in the log:
  * { event: "lean_solved", outcome, why }, as leanStatsCopy's. "made": stored. "kept": nothing may be published (a read that failed or was
@@ -2081,9 +2155,75 @@ export async function leanSolvedCopy(together?: import("@/lib/leansolved").Toget
     for (const key of [STEPS_COMPACT, `${SOLVED_FN}?{}`]) MEM.delete(key);
     STEPS_TEXT = null;
     const { leanSolved } = await import("@/lib/leansolved");
+    let guardedOf = 0;
+    const guard: import("@/lib/leansolved").GuardDeps | undefined = !ledgerGuardOn() ? undefined : {
+      small: GUARD_SMALL, apart: GUARD_APART_S, limit: GUARD_LIMIT_S,
+      made: {
+        of: (at) => listMadeFrom(guardedOf = at),
+        keep: (at, made) => mark.put(`${LEAN_LIST_MADE}${at}`, JSON.stringify(made), { expirationTtl: KEPT_FOR }).then(() => true, () => false),
+      },
+      // (kept as long as the stored list it is of may be: one that ran out under a list that still waits would be seen anew, and
+      // the refusals, the statistics' with them, would start again)
+      fall: { last: listFallen, keep: (fall) => mark.put(LEAN_LIST_FELL, JSON.stringify(fall), { expirationTtl: KEPT_FOR }).then(() => true, () => false) },
+      say: (outcome, why, was, now, more) => {
+        const line = { outcome, why, entries: [was?.entries ?? null, now.entries], steps: [was?.steps ?? null, now.steps], ...(more ? { missing: more.missing, shards: more.shards, since_s: more.since } : {}), of: guardedOf };
+        if (outcome === "gave_way") console.error({ event: "ledger_guard_gave_way", ...line });
+        else console.log({ event: "lean_solved_guard", ...line });
+      },
+    };
+    // (LEAN_FEWER) an answer of the database that is not a whole one (206: a part of it) is no ground for a shorter list
+    let partial = false;
+    const fewer: import("@/lib/leansolved").FewerDeps | undefined = !(parted && leanFewerOn()) ? undefined : {
+      max: FEWER_MAX_IDS, apart: FEWER_APART_S, within: FEWER_WITHIN_S,
+      made: {
+        of: (at) => guardKept(`${LEAN_LIST_ONLY}${at}`).then((m) => {
+          const entries = guardCount(m?.entries), steps = guardCount(m?.steps), per = m?.per, only = m?.only;
+          if (entries === null || steps === null || !Array.isArray(per) || !per.every((n) => guardCount(n) !== null) || !Array.isArray(only) || !only.every((n) => typeof n === "number")) return null;
+          return { entries, steps, per: per as number[], only: only as number[] };
+        }, () => undefined),
+        keep: (at, made) => mark.put(`${LEAN_LIST_ONLY}${at}`, JSON.stringify(made), { expirationTtl: KEPT_FOR }).then(() => true, () => false),
+      },
+      whole: () => !partial,
+      // (as lib/tablesmake.ts rowsOfParts reads them, but one part held at a time: each of the index's date, rows and length)
+      stored: async (of, each) => {
+        const [one, at] = await Promise.all([SOLVED_KEY, partsKey(SOLVED_KEY)].map(globalCopyAt));
+        if (!at || at < one || at !== of) return false;
+        const t = sharedText(await mark.get(kvJsonKey(partsKey(SOLVED_KEY)), { type: "text", cacheTtl: 30 }));
+        const index = t && t.at === at ? readIndex((JSON.parse(t.text) as { value: unknown }).value) : null;
+        if (!index) return false;
+        const { rowsOf } = await import("@/lib/tablesmake");
+        const parts = mark as unknown as { get(k: string, o: { type: "arrayBuffer"; cacheTtl: number }): Promise<unknown> };
+        for (const p of index.parts) {
+          const bytes = await parts.get(kvJsonKey(partKey(SOLVED_KEY, p.k)), { type: "arrayBuffer", cacheTtl: 30 });
+          const l = bytes instanceof ArrayBuffer && bytes.byteLength === p.bytes ? rowsOf(new Uint8Array(bytes)) : null;
+          if (!l || l.at !== at || l.length !== p.rows) return false;
+          for (const s of l.rows()) each(s.problem_id, s.created_at);
+        }
+        return true;
+      },
+      // (both read a piece at a time and not kept: the statistics made with the stored list, and the database's own, asked of it now
+      // by another query than the list's, its answer a whole one)
+      counted: async (ids) => {
+        const { stringsIn } = await import("@/lib/leansolved");
+        const kept = await (mark as unknown as import("@/lib/leanstats").LeanStore).get(kvJsonKey(STATS_KEY), { type: "stream", cacheTtl: 30 });
+        const before = kept ? await stringsIn(kept, ids) : null;
+        if (!before?.whole || !before.listed) return null;
+        const res = await rpc<Response>("stats", {}, 8000, "read", "main", true);
+        const now = res.status === 200 && res.body ? await stringsIn(res.body, ids) : null;
+        if (!now?.whole || !now.listed) return null;
+        return { before: before.solved.size, now: now.any.size };
+      },
+      last: () => mark.get(LEAN_LIST_FEWER, { type: "text", cacheTtl: 30 }).then((text) => {
+        if (typeof text !== "string" || !text) return null;
+        const seen = JSON.parse(text) as { at?: unknown; ids?: unknown } | null;
+        return seen && typeof seen.at === "number" && Array.isArray(seen.ids) && seen.ids.every((n) => typeof n === "number") ? { at: seen.at, ids: seen.ids as number[] } : null;
+      }, () => undefined),
+      keep: (seen) => mark.put(LEAN_LIST_FEWER, JSON.stringify(seen), { expirationTtl: 3600 }).then(() => true, () => false),
+      say: (outcome, why, ids) => console.log({ event: "lean_solved_fewer", outcome, why, ids }),
+    };
     const deps: import("@/lib/leansolved").SolvedDeps = {
-      store, together,
-      answer: (fn) => rpc<Response>(fn, {}, 8000, "read", "main", true),
+      store, together, guard, fewer,
+      answer: async (fn) => { const res = await rpc<Response>(fn, {}, 8000, "read", "main", true); if (res.status !== 200) partial = true; return res; },
       copyAt: listCopyAt,
       copyKey: kvJsonKey(SOLVED_KEY),
       tried: {

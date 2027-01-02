@@ -1,26 +1,29 @@
 import OMAReductions.R_oeis_a215962_R1_H1_R1
-import Mathlib
 
-open OMA.S_oeis_a215962
+/-!
+# Step H1: the square-root test for `1 + b ^ 16384`
 
-private lemma test_sq (x : ℕ) (hx : 1 < x) :
-    (1 + x ^ 2).Prime ↔ ∀ p : ℕ, p.Prime → p ≤ x → ¬ p ∣ 1 + x ^ 2 := by
+With `m = b ^ 8192` we have `1 + b ^ 16384 = 1 + m * m`. A prime `p ≤ m` dividing `1 + m * m`
+cannot equal it, so primality excludes such divisors. Conversely, if `1 + m * m` is composite
+its least prime factor `q` has `q ^ 2 ≤ 1 + m * m`, hence `q ≤ m`.
+-/
+
+theorem OMA.solution : OMA.R_oeis_a215962_R1_H1_R1.H1 := by
+  unfold OMA.R_oeis_a215962_R1_H1_R1.H1
+  intro b hb
+  have hN : 1 + b ^ 16384 = 1 + b ^ 8192 * b ^ 8192 := by rw [← pow_add]
+  have hm1 : 1 < b ^ 8192 := Nat.one_lt_pow (by norm_num) hb
+  rw [hN]
   constructor
-  · intro h p hp hpx hd
-    have he := ((Nat.dvd_prime h).mp hd).resolve_left hp.ne_one
+  · intro hP p hp hle hd
+    have he := (Nat.prime_dvd_prime_iff_eq hp hP).mp hd
     nlinarith
   · intro h
-    by_contra hf
-    have hsq := Nat.minFac_sq_le_self (show 0 < 1 + x ^ 2 by omega) hf
-    have hmin : (1 + x ^ 2).minFac ≤ x := by
-      by_contra! hgt
-      nlinarith [Nat.pow_le_pow_left hgt 2]
-    exact h _ (Nat.minFac_prime (by nlinarith)) hmin (Nat.minFac_dvd _)
-
-lemma square_test (b : ℕ) (hb : 1 < b) :
-    (1 + b ^ 16384).Prime ↔ ∀ p : ℕ, p.Prime → p ≤ b ^ 8192 → ¬ p ∣ 1 + b ^ 16384 := by
-  have h := test_sq (b ^ 8192) (one_lt_pow₀ hb (by decide))
-  rw [← pow_mul, show (8192 : ℕ) * 2 = 16384 by decide] at h
-  exact h
-
-theorem OMA.solution : OMA.R_oeis_a215962_R1_H1_R1.H1 := square_test
+    by_contra hnp
+    have hpos : 0 < 1 + b ^ 8192 * b ^ 8192 := by positivity
+    have hne1 : 1 + b ^ 8192 * b ^ 8192 ≠ 1 := by nlinarith
+    have hsq := Nat.minFac_sq_le_self hpos hnp
+    apply h _ (Nat.minFac_prime hne1) _ (Nat.minFac_dvd _)
+    by_contra hgt
+    push_neg at hgt
+    nlinarith
