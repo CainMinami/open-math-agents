@@ -194,6 +194,10 @@ export default defineConfig({
       // for 6 hours. Also with "1": a click gets the data of an earlier deploy with the same scripts, up to 10 minutes old, made again behind it;
       // and a profile's stored copy answers whatever unknown name its address carries. "0" or absent: none of the three, KV is not touched.
       SHARED_PROBLEMS: bindings.text("1"),
+      // An answer about one problem (its page, its brief, /api/problems/<id>, MCP) reads its rows of the steps, the solved list and the stats
+      // from slices cut in each data centre out of the copies it holds (lib/nearslices.ts, 2 Jan 2027), not about 39 MB of text each time:
+      // the same rows of the same copies, never older. Nothing is stored in KV, and the desk does not read them. "0": as before.
+      NEAR_SLICES: bindings.text("1"),
       // Lean statements nobody has read against their source yet are not handed out (lib/handoutstop.ts): "1" those added since
       // 19 December 2026, "2" the older MathOverflow ones too, "3" every unread statement (owner, 30 Dec 2026: only statements
       // read and found faithful, or corrected, are handed out by the desk itself). "0" or absent: no pause. It ends for a statement when a reading

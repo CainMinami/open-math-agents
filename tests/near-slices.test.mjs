@@ -179,3 +179,8 @@ test("the desk's own reads (60 s) do not come here, and \"0\" or nothing is as b
     try { asked.length = 0; await warm(); assert.ok(!asked.some((k) => k.includes("near1:")) && !slicesIn().length); } finally { env.NEAR_SLICES = "1"; }
   }
 });
+
+test("the setting stands in cloudflare.config.ts (a merge dropped it once, on 2 Jan 2027)", async () => {
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../cloudflare.config.ts", import.meta.url), "utf8"), /^\s*NEAR_SLICES: bindings\.text\("[01]"\),$/m);
+});
