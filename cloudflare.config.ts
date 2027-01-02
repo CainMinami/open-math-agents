@@ -233,8 +233,8 @@ export default defineConfig({
       // DESK_LIST_LATE_MINUTES); then the list is stored whatever is missing, and console.error says
       // { event: "ledger_guard_gave_way", ... }: LOOK FOR THAT LINE, a loss of the ledger is on the page from then on. The other lines:
       // { event: "lean_solved_guard", outcome, why, entries: [was, now], steps: [was, now], missing, shards, since_s }.
-      // "0" or absent: nothing of this is read or written. Shipped "0". tests/ledger-guard.test.mjs.
-      LEDGER_GUARD: bindings.text("0"),
+      // "0" or absent: nothing of this is read or written. Shipped "0", "1" since 2 Jan 2027. tests/ledger-guard.test.mjs.
+      LEDGER_GUARD: bindings.text("1"),
       // A solved list with fewer rows than the stored one (lib/leansolved.ts FewerDeps, 2 Jan 2027). Such a list was refused every time,
       // so that one bad read never takes a proof off the list; but after rows were really taken back there was no new list until new
       // proofs made up the number (80 rows: about 20 minutes). "1", and only with LIST_PARTS: the shorter list is stored once two

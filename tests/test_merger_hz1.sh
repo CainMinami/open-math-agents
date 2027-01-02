@@ -763,7 +763,7 @@ ok "16a large files: hz1 idle -> the oldest listed head alone, last in order, up
 # 16b hz1 with other work: the ordinary pass, without the listed head (never there: not skipped for its size either)
 topup_case 16b 600 603 0 '{"free_slots": 0, "queued_all": 3}'
 printf '602\t%s\n' "$(G -C "$O" rev-parse refs/pull/602/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
-MERGER_HZ1_TOPUP=0 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?
+MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=0 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?
 [[ $rc == 0 && $(posts) == 1 && $(ids 0) == '["s600","s601","s603"]' ]] && grep -q 'hz1 has other work, the ordinary pass' "$fx/err" &&
   ! grep -q '^602' "$R/hz1/skip.tsv" 2>/dev/null || fail "16b: rc $rc, $(ids 0) $(cat "$fx/err")"
 # every listed head held (its prerequisite not on main): the ordinary pass instead, not an idle exit
@@ -773,6 +773,38 @@ printf '622\t%s\n' "$(G -C "$O" rev-parse refs/pull/622/head)" > "$(mkdir -p "$R
 MERGER_HZ1_TOPUP=0 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?
 [[ $rc == 0 && $(posts) == 1 && $(ids 0) == '["s620","s621"]' ]] || fail "16b: every listed head held: rc $rc, $(ids 0) $(cat "$fx/err")"
 ok "16b large files: hz1 with other work, or every listed head held -> the ordinary pass, without the listed heads"
+# hz1 busy at first, idle a few seconds later: waited for, then the listed head alone; busy all along: waited for that
+# long, then the ordinary pass; every listed head answered already: no wait
+topup_case 16b3 630 631 0 '{"free_slots": 0, "queued_all": 3}'
+printf '630\t%s\n' "$(G -C "$O" rev-parse refs/pull/630/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
+( sleep 4; printf '%s' '{"free_slots": 3, "queued_all": 0}' > "$MOCK_LF/capover" ) & idle=$!
+MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=60 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?; wait "$idle"
+[[ $rc == 0 && $(posts) == 1 && $(ids 0) == '["s630"]' ]] && grep -q 'a large file, hz1 idle' "$fx/err" || fail "16b: hz1 idle after 4 s: rc $rc, $(ids 0) $(cat "$fx/err")"
+topup_case 16b4 640 641 0 '{"free_slots": 0, "queued_all": 3}'
+printf '640\t%s\n' "$(G -C "$O" rev-parse refs/pull/640/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
+at=$SECONDS; MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=11 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?; took=$((SECONDS - at))
+[[ $rc == 0 && $(posts) == 1 && $(ids 0) == '["s641"]' && $took -ge 9 ]] && grep -q 'hz1 has other work, the ordinary pass' "$fx/err" || fail "16b: hz1 busy all along: rc $rc, $took s, $(ids 0) $(cat "$fx/err")"
+topup_case 16b5 650 651 0 '{"free_slots": 0, "queued_all": 3}'
+h=$(G -C "$O" rev-parse refs/pull/650/head); printf '650\t%s\n' "$h" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
+mkdir -p "$R/done"; : > "$R/done/pr.650.$h"
+at=$SECONDS
+MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=300 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?; took=$((SECONDS - at))
+[[ $rc == 0 && $(ids 0) == '["s651"]' && $took -lt 200 ]] || fail "16b: the listed head answered already: rc $rc, $took s, $(ids 0) $(cat "$fx/err")"
+# the listed pull request no longer open, by a fresh listing: no wait either
+topup_case 16b6 660 661 0 '{"free_slots": 0, "queued_all": 3}'
+printf '660\t%s\n' "$(G -C "$O" rev-parse refs/pull/660/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
+mkdir -p "$R/batchv"; G -C "$O" for-each-ref --format='%(objectname)%09%(refname)' refs/pull | grep -v '/660/merge$' > "$R/batchv/refs.txt"
+at=$SECONDS; MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=300 merger_hz1_py pass > "$fx/rows" 2> "$fx/err"; rc=$?; took=$((SECONDS - at))
+[[ $rc == 0 && $(ids 0) == '["s661"]' && $took -lt 200 ]] || fail "16b: the listed pull request closed: rc $rc, $took s, $(ids 0) $(cat "$fx/err")"
+# stopped while it waits: nothing sent, nothing to cancel
+topup_case 16b7 670 671 0 '{"free_slots": 0, "queued_all": 3}'
+printf '670\t%s\n' "$(G -C "$O" rev-parse refs/pull/670/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
+mapfile -d '' -t e7 < <(merger_hz1_env); n0=$(caps)
+env "${e7[@]}" MERGER_HZ1_TOPUP=0 MERGER_HZ1_LARGE_WAIT=300 python3 -I "$ROOT/base/tools/merger_hz1.py" pass > "$fx/rows" 2> "$fx/err" & bg=$!
+for _ in $(seq 1 150); do (( $(caps) > n0 )) && break; sleep 0.2; done
+sleep 1; at=$SECONDS; kill -TERM "$bg"; wait "$bg"; rc=$?; took=$((SECONDS - at))
+[[ $rc == 4 && ! -s $MOCK_LF/posts.log && $took -lt 30 ]] || fail "16b: stopped while it waits: rc $rc, $took s, posts $(posts) $(cat "$fx/err")"
+ok "16b large files: a busy hz1 waited for, MERGER_HZ1_LARGE_WAIT seconds at most, and only while a listed head has no answer"
 # 16c another file waits after the grace: the large file's batch cancelled, no row
 topup_case 16c 610 610 1 '{"free_slots": 3, "queued_all": 0}'; echo 40 > "$MOCK_LF/delay"
 printf '610\t%s\n' "$(G -C "$O" rev-parse refs/pull/610/head)" > "$(mkdir -p "$R/base/.github" && echo "$R/base/.github/merger-hz1-large.tsv")"
