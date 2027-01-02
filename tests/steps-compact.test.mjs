@@ -353,6 +353,20 @@ end Demo`;
   }
 });
 
+test("step titles respect the last override across compact and expanded rows", () => {
+  const row = [id, 1, 0, null, "t", null];
+  const override = [...row, { parent: "Z", k: 4 }];
+  const custom = [...row, { id: "custom", parent: "Y", k: 3 }];
+  for (const ordinary of [row, expandStepRow(row)]) {
+    for (const changed of [override, expandStepRow(override)]) {
+      const titles = stepTitles([ordinary, custom, changed]);
+      assert.deepEqual(titles.get(id), { parent: "Z", k: 4 });
+      assert.deepEqual(titles.get("custom"), { parent: "Y", k: 3 });
+      assert.deepEqual(stepTitles([changed, ordinary]).get(id), { parent: parseStep(id).parent, k: 2 });
+    }
+  }
+});
+
 test("the warm step index matches scans for mixed shapes, replacements and same-length refreshes", async () => {
   const { snapshotTouchesStep, snapshotDisproved } = await import("../lib/steps.ts");
   const rows = Array.from({length: 1200}, (_, n) => ["P"+n+".R1.H1", 9, 0, "x", "t", "g:1"]);

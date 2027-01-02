@@ -1,164 +1,125 @@
 import FormalConjectures.ErdosProblems.«619»
 
-/-!
-Shortened proof of `Erdos619.erdos_619.variants.h_five_le` (following Erdős–Gyárfás–Ruszinkó).
--/
-
 open Finset SimpleGraph
 
-namespace OMA.E619
+variable {V : Type*} [DecidableEq V]
 
-private lemma indep_dom {V : Type*} (G : SimpleGraph V) (C : Finset V) :
+private lemma indep_dominates (G : SimpleGraph V) (C : Finset V) :
     ∃ S ⊆ C, G.IsIndepSet (S : Set V) ∧ ∀ v ∈ C, v ∈ S ∨ ∃ x ∈ S, G.Adj v x := by
   classical
-  obtain ⟨S, hS, hmax⟩ := exists_max_image
-    (C.powerset.filter fun S : Finset V => G.IsIndepSet (S : Set V)) card
-    ⟨∅, by simp [isIndepSet_iff]⟩
-  obtain ⟨hSC, hi⟩ := mem_filter.1 hS
-  refine ⟨S, mem_powerset.1 hSC, hi, fun v hv => or_iff_not_imp_left.2 fun hvS => ?_⟩
+  obtain ⟨S, hS, h⟩ := exists_max_image (C.powerset.filter fun S : Finset V => G.IsIndepSet S)
+    card ⟨∅, by simp⟩
+  simp only [mem_filter, mem_powerset] at hS h
+  refine ⟨S, hS.1, hS.2, fun v hv => ?_⟩
   by_contra! hn
-  have hcard := hmax (insert v S) (mem_filter.2 ⟨mem_powerset.2
-    (insert_subset_iff.2 ⟨hv, mem_powerset.1 hSC⟩), fun x hx y hy hxy hA => by
-      rcases mem_insert.1 hx with rfl | hxS <;> rcases mem_insert.1 hy with rfl | hyS
-      · exact hxy rfl
-      · exact hn y hyS hA
-      · exact hn x hxS hA.symm
-      · exact hi hxS hyS hxy hA⟩)
-  rw [card_insert_of_notMem hvS] at hcard; omega
+  have := h _ ⟨insert_subset hv hS.1, by
+    rw [coe_insert]; exact hS.2.insert fun b hb _ => ⟨hn.2 b hb, fun e => hn.2 b hb e.symm⟩⟩
+  simpa [card_insert_of_notMem hn.1] using this
 
-private def ext {V : Type*} (G : SimpleGraph V) (F : Finset (Sym2 V)) : SimpleGraph V :=
-  G ⊔ fromEdgeSet (F : Set (Sym2 V))
+private lemma adj_le_one {G : SimpleGraph V} {x y : V} (h : G.Adj x y) : G.edist x y ≤ 1 :=
+  edist_le_one_iff_adj_or_eq.2 (.inl h)
 
-private lemma star_adj {V : Type*} [DecidableEq V] {G : SimpleGraph V} {p x y : V} {S : Finset V} (hp : p ∉ S) :
-    (ext G (S.image fun z => s(p, z))).Adj x y ↔
-      G.Adj x y ∨ (x = p ∧ y ∈ S) ∨ (y = p ∧ x ∈ S) := by
-  simp only [ext, sup_adj, fromEdgeSet_adj, mem_coe, mem_image, Sym2.eq_iff]
-  constructor
-  · rintro (h | ⟨⟨v, hv, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩, _⟩)
-    · exact Or.inl h
-    · exact Or.inr (Or.inl ⟨rfl, hv⟩)
-    · exact Or.inr (Or.inr ⟨rfl, hv⟩)
-  · rintro (h | ⟨rfl, hy⟩ | ⟨rfl, hx⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨⟨y, hy, Or.inl ⟨rfl, rfl⟩⟩, fun h => hp (h ▸ hy)⟩
-    · exact Or.inr ⟨⟨x, hx, Or.inr ⟨rfl, rfl⟩⟩, fun h => hp (h ▸ hx)⟩
+private lemma via {G : SimpleGraph V} {x y z : V} {a b : ℕ∞}
+    (hxy : G.edist x y ≤ a) (hyz : G.edist y z ≤ b) : G.edist x z ≤ a + b :=
+  G.edist_triangle.trans (add_le_add hxy hyz)
 
-private lemma star_cf {V : Type*} [DecidableEq V] {G : SimpleGraph V} (hG : G.CliqueFree 3)
+private lemma small_dominating [Fintype V] (G : SimpleGraph V) (hG : G.Connected) :
+    ∃ C : Finset V, 2 * #C ≤ Fintype.card V + 1 ∧ ∀ v, ∃ c ∈ C, G.edist v c ≤ 1 := by
+  obtain ⟨S, -, hi, hs⟩ := indep_dominates G univ
+  have := card_add_card_compl S
+  by_cases hc : 2 * #S ≤ Fintype.card V + 1
+  · refine ⟨S, hc, fun v => ?_⟩
+    rcases hs v (mem_univ _) with h | ⟨c, hc, h⟩
+    · exact ⟨v, h, by simp⟩
+    · exact ⟨c, hc, adj_le_one h⟩
+  have : Nontrivial V := Fintype.one_lt_card_iff_nontrivial.1 (by omega)
+  refine ⟨Sᶜ, by omega, fun v => ?_⟩
+  by_cases hv : v ∈ S
+  · obtain ⟨w, hw⟩ := hG.preconnected.exists_adj_of_nontrivial v
+    exact ⟨w, mem_compl.2 fun h => hi hv h hw.ne hw, adj_le_one hw⟩
+  · exact ⟨v, mem_compl.2 hv, by simp⟩
+
+private def starEdges (p : V) (S : Finset V) : Finset (Sym2 V) :=
+  S.image fun x => s(p, x)
+
+private def extend (G : SimpleGraph V) (F : Finset (Sym2 V)) : SimpleGraph V :=
+  G ⊔ fromEdgeSet F
+
+private lemma star_cliqueFree {G : SimpleGraph V} (hG : G.CliqueFree 3)
     {p : V} {S : Finset V} (hp : p ∉ S) (hi : G.IsIndepSet (S : Set V))
     (hfar : ∀ x ∈ S, 2 < G.edist p x) :
-    (ext G (S.image fun z => s(p, z))).CliqueFree 3 := by
-  let H := ext G (S.image fun z => s(p, z))
-  have hnp {x y : V} (hx : x ≠ p) (hy : y ≠ p) (ha : H.Adj x y) : G.Adj x y := by
-    rcases (star_adj hp).1 ha with h | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> [exact h; exact (hx rfl).elim; exact (hy rfl).elim]
-  have hpiv {x : V} (ha : H.Adj p x) : G.Adj p x ∨ x ∈ S := by
-    rcases (star_adj hp).1 ha with h | ⟨_, h⟩ | ⟨_, h⟩ <;> [exact Or.inl h; exact Or.inr h; exact (hp h).elim]
-  have hno {x y : V} (hx : H.Adj p x) (hy : H.Adj p y) (hxy : H.Adj x y) : False := by
-    have he := hnp hx.ne.symm hy.ne.symm hxy
-    rcases hpiv hx with hx | hx <;> rcases hpiv hy with hy | hy
-    · exact hG _ (is3Clique_triple_iff.2 ⟨hx, hy, he⟩)
-    · exact (hfar y hy).not_ge (G.edist_triangle.trans (add_le_add (G.edist_le_one_iff_adj_or_eq.2 (Or.inl hx))
-        (G.edist_le_one_iff_adj_or_eq.2 (Or.inl he))))
-    · exact (hfar x hx).not_ge (G.edist_triangle.trans (add_le_add (G.edist_le_one_iff_adj_or_eq.2 (Or.inl hy))
-        (G.edist_le_one_iff_adj_or_eq.2 (Or.inl he.symm))))
-    · exact hi hx hy he.ne he
+    (extend G (starEdges p S)).CliqueFree 3 := by
   intro T hT
-  obtain ⟨x, y, z, hxy, hxz, hyz, _⟩ := is3Clique_iff.1 hT
-  by_cases hx : x = p; · subst x; exact hno hxy hxz hyz
-  by_cases hy : y = p; · subst y; exact hno hxy.symm hyz hxz
-  by_cases hz : z = p; · subst z; exact hno hxz.symm hyz.symm hxy
-  exact hG _ (is3Clique_triple_iff.2 ⟨hnp hx hy hxy, hnp hx hz hxz, hnp hy hz hyz⟩)
+  obtain ⟨x, y, z, hxy, hxz, hyz, -⟩ := is3Clique_iff.1 hT
+  have h3 a b c (h : G.Adj a b) (h' : G.Adj a c) (h'' : G.Adj b c) : False :=
+    hG _ (is3Clique_triple_iff.2 ⟨h, h', h''⟩)
+  have h2 a b (h : G.Adj p a) (h' : G.Adj a b) (hb : b ∈ S) : False :=
+    (hfar b hb).not_ge (via (adj_le_one h) (adj_le_one h'))
+  have h1 a b (ha : a ∈ S) (hb : b ∈ S) (h : G.Adj a b) : False := hi ha hb h.ne h
+  simp only [extend, starEdges, sup_adj, fromEdgeSet_adj, coe_image] at hxy hxz hyz
+  grind [SimpleGraph.adj_symm, SimpleGraph.irrefl, Sym2.eq_iff]
 
-private lemma close_centers {V : Type*} [DecidableEq V] (C : Finset V) (G : SimpleGraph V)
-    (hG : G.CliqueFree 3) :
-    ∃ F : Finset (Sym2 V), F.card ≤ C.card - 1 ∧ (ext G F).CliqueFree 3 ∧
-      ∀ x ∈ C, ∀ y ∈ C, (ext G F).edist x y ≤ 3 := by
-  classical
+private lemma extend_union (G : SimpleGraph V) (E F : Finset (Sym2 V)) :
+    extend G (E ∪ F) = extend (extend G E) F := by
+  simp [extend, sup_assoc]
+
+private lemma close_centers (C : Finset V) (G : SimpleGraph V) (hG : G.CliqueFree 3) :
+    ∃ F : Finset (Sym2 V), #F ≤ #C - 1 ∧ (extend G F).CliqueFree 3 ∧
+      ∀ x ∈ C, ∀ y ∈ C, (extend G F).edist x y ≤ 3 := by
   induction C using strongInductionOn generalizing G with
   | _ C ih =>
-    by_cases hC : C = ∅
-    · subst C; exact ⟨∅, by simp, by simpa [ext] using hG, by simp⟩
-    obtain ⟨p, hpC⟩ := nonempty_iff_ne_empty.2 hC
-    obtain ⟨S, hSA, hInd, hdom⟩ := indep_dom G (C.filter fun x => 2 < G.edist p x)
-    have hSC : S ⊆ C := hSA.trans (filter_subset _ _)
-    have hfar (x : V) (hx : x ∈ S) : 2 < G.edist p x := (mem_filter.1 (hSA hx)).2
-    have hpS : p ∉ S := fun hp => by simpa using hfar p hp
-    let E := S.image fun z => s(p, z)
-    let H := ext G E
-    have hnear (x : V) (hx : x ∈ C) : H.edist p x ≤ 2 := by
+    rcases C.eq_empty_or_nonempty with rfl | ⟨p, hpC⟩
+    · exact ⟨∅, by simp, by simpa [extend], by simp⟩
+    obtain ⟨S, hSA, hInd, hdom⟩ := indep_dominates G (C.filter fun x => 2 < G.edist p x)
+    have hfar (x) (hx : x ∈ S) : 2 < G.edist p x := (mem_filter.1 (hSA hx)).2
+    have hpS : p ∉ S := fun h => by simpa using hfar p h
+    let H := extend G (starEdges p S)
+    have hle : G ≤ H := le_sup_left
+    have hstep (x) (hx : x ∈ S) : H.Adj p x := .inr ⟨mem_image_of_mem _ hx, by rintro rfl; exact hpS hx⟩
+    have hnear (x) (hx : x ∈ C) : H.edist p x ≤ 2 := by
       by_cases hf : 2 < G.edist p x
       · rcases hdom x (mem_filter.2 ⟨hx, hf⟩) with hs | ⟨z, hz, hxz⟩
-        · exact (H.edist_le_one_iff_adj_or_eq.2 (Or.inl ((star_adj hpS).2 (Or.inr (Or.inl ⟨rfl, hs⟩))))).trans (by decide)
-        · exact H.edist_triangle.trans (add_le_add
-            (H.edist_le_one_iff_adj_or_eq.2 (Or.inl ((star_adj hpS).2 (Or.inr (Or.inl ⟨rfl, hz⟩)))))
-            (H.edist_le_one_iff_adj_or_eq.2 (Or.inl ((le_sup_left : G ≤ H) hxz.symm))))
-      · exact (edist_anti le_sup_left).trans (le_of_not_gt hf)
-    let D := insert p S
-    let R := C \ D
-    have hDC : D ⊆ C := insert_subset_iff.2 ⟨hpC, hSC⟩
-    have hR : R ⊂ C := Finset.ssubset_iff_subset_ne.2 ⟨sdiff_subset, fun he =>
-      (mem_sdiff.1 (show p ∈ R from he.symm ▸ hpC)).2 (mem_insert_self _ _)⟩
-    have hrem (x : V) (hx : x ∈ D) (y : V) (hy : y ∈ C) : H.edist x y ≤ 3 := by
-      rcases mem_insert.1 hx with rfl | hs
-      · exact (hnear y hy).trans (by decide)
-      · exact H.edist_triangle.trans (add_le_add
-          (H.edist_le_one_iff_adj_or_eq.2 (Or.inl ((star_adj hpS).2 (Or.inr (Or.inl ⟨rfl, hs⟩))).symm))
-          (hnear y hy))
-    obtain ⟨F, hFcard, hFtri, hFdist⟩ := ih R hR H (star_cf hG hpS hInd hfar)
-    have hcard : R.card + (S.card + 1) = C.card := by
-      simpa [R, D, card_insert_of_notMem hpS] using card_sdiff_add_card_eq_card hDC
-    have hEF : ext G (E ∪ F) = ext H F := by
-      simp only [ext, H, coe_union, fromEdgeSet_union, sup_assoc]
-    refine ⟨E ∪ F, ?_, hEF ▸ hFtri, fun x hx y hy => ?_⟩
-    · have := card_union_le E F; have : E.card ≤ S.card := card_image_le; omega
-    · rw [hEF]
-      by_cases hxD : x ∈ D; · exact (edist_anti le_sup_left).trans (hrem x hxD y hy)
-      by_cases hyD : y ∈ D; · rw [SimpleGraph.edist_comm]; exact (edist_anti le_sup_left).trans (hrem y hyD x hx)
-      exact hFdist x (mem_sdiff.2 ⟨hx, hxD⟩) y (mem_sdiff.2 ⟨hy, hyD⟩)
+        · exact (adj_le_one (hstep x hs)).trans (by decide)
+        · exact via (adj_le_one (hstep z hz)) (adj_le_one (hle hxz.symm))
+      · exact (edist_anti hle).trans (not_lt.1 hf)
+    have hD (x) (hx : x ∈ insert p S) : H.edist x p ≤ 1 := by
+      rcases mem_insert.1 hx with rfl | h
+      · simp
+      · exact adj_le_one (hstep x h).symm
+    have hDC : insert p S ⊆ C := insert_subset hpC (hSA.trans (filter_subset _ _))
+    obtain ⟨F, hF, hFtri, hFdist⟩ :=
+      ih _ (sdiff_ssubset hDC (insert_nonempty _ _)) H (star_cliqueFree hG hpS hInd hfar)
+    refine ⟨starEdges p S ∪ F, ?_, by rwa [extend_union], ?_⟩
+    · have := card_union_le (starEdges p S) F
+      have : #(starEdges p S) ≤ #S := card_image_le
+      have := card_sdiff_add_card_eq_card hDC
+      rw [card_insert_of_notMem hpS] at this
+      omega
+    rw [extend_union]
+    intro x hx y hy
+    have hK : H ≤ extend H F := le_sup_left
+    by_cases hxD : x ∈ insert p S
+    · exact (edist_anti hK).trans (via (hD x hxD) (hnear y hy))
+    by_cases hyD : y ∈ insert p S
+    · rw [edist_comm]
+      exact (edist_anti hK).trans (via (hD y hyD) (hnear x hx))
+    exact hFdist x (mem_sdiff.2 ⟨hx, hxD⟩) y (mem_sdiff.2 ⟨hy, hyD⟩)
 
-end OMA.E619
-
-open Finset SimpleGraph OMA.E619 in
 theorem OMA.solution : type_of% @Erdos619.erdos_619.variants.h_five_le := by
   intro V _ G hG htri
   classical
-  have : Nonempty V := hG.nonempty
-  by_cases hType : Nontrivial V
-  · obtain ⟨S, _, hi, hs⟩ := indep_dom G univ
-    let T := univ \ S
-    have hdS (v : V) : ∃ c ∈ S, G.edist v c ≤ 1 := by
-      rcases hs v (mem_univ _) with hv | ⟨c, hc, hvc⟩
-      · exact ⟨v, hv, by simp⟩
-      · exact ⟨c, hc, G.edist_le_one_iff_adj_or_eq.2 (Or.inl hvc)⟩
-    have hdT (v : V) : ∃ c ∈ T, G.edist v c ≤ 1 := by
-      by_cases hv : v ∈ S
-      · obtain ⟨w, hw⟩ := hG.preconnected.exists_adj_of_nontrivial v
-        exact ⟨w, mem_sdiff.2 ⟨mem_univ _, fun hwS => hi hv hwS hw.ne hw⟩,
-          G.edist_le_one_iff_adj_or_eq.2 (Or.inl hw)⟩
-      · exact ⟨v, mem_sdiff.2 ⟨mem_univ _, hv⟩, by simp⟩
-    have hcard : T.card + S.card = Fintype.card V := by simpa [T] using card_sdiff_add_card_eq_card (subset_univ S)
-    obtain ⟨s, hsS, _⟩ := hdS (Classical.arbitrary V)
-    obtain ⟨t, htT, _⟩ := hdT (Classical.arbitrary V)
-    obtain ⟨C, hC, hCcard, hdom⟩ : ∃ C : Finset V, C.Nonempty ∧ 2 * C.card ≤ Fintype.card V ∧
-        ∀ v, ∃ c ∈ C, G.edist v c ≤ 1 :=
-      if hc : S.card ≤ T.card then ⟨S, ⟨s, hsS⟩, by omega, hdS⟩ else ⟨T, ⟨t, htT⟩, by omega, hdT⟩
-    obtain ⟨F, hFcard, hFtri, hFdist⟩ := close_centers C G htri
-    let H := ext G F
-    have hdiam : H.ediam ≤ 5 := ediam_le_of_edist_le fun u v => by
-      obtain ⟨x, hx, hux⟩ := hdom u; obtain ⟨y, hy, hvy⟩ := hdom v
-      exact H.edist_triangle.trans (add_le_add (H.edist_triangle.trans (add_le_add
-        ((edist_anti le_sup_left).trans hux) (hFdist x hx y hy)))
-        (show H.edist y v ≤ 1 by rw [SimpleGraph.edist_comm]; exact (edist_anti le_sup_left).trans hvy))
-    have hsub : (H \ G).edgeSet ⊆ (F : Set (Sym2 V)) := by
-      dsimp only [H, E619.ext]
-      rw [edgeSet_sdiff, edgeSet_sup, edgeSet_fromEdgeSet]
-      intro e he; exact he.1.elim (fun hg => (he.2 hg).elim) (fun hf => hf.1)
-    have hinf : Erdos619.minNewEdges 5 G ≤ (H \ G).edgeSet.ncard :=
-      Nat.sInf_le ⟨H, le_sup_left, hFtri, hdiam, rfl⟩
-    have hbudget := hinf.trans (by simpa using Set.ncard_le_ncard hsub)
-    have hCpos := card_pos.2 hC
-    have hnR : (2 : ℝ) * Erdos619.minNewEdges 5 G + 1 ≤ Fintype.card V := by exact_mod_cast (by omega : 2 * Erdos619.minNewEdges 5 G + 1 ≤ Fintype.card V)
-    linarith
-  · have : Subsingleton V := not_nontrivial_iff_subsingleton.1 hType
-    rw [Erdos619.erdos_619.test.minNewEdges_eq_zero htri (by rw [ediam_eq_zero_of_subsingleton]; decide)]
-    have : (1 : ℝ) ≤ Fintype.card V := by exact_mod_cast Fintype.card_pos
-    linarith
+  obtain ⟨C, hC, hdom⟩ := small_dominating G hG
+  obtain ⟨F, hF, hFtri, hFdist⟩ := close_centers C G htri
+  have hle : G ≤ extend G F := le_sup_left
+  have : Erdos619.minNewEdges 5 G ≤ #F :=
+    le_trans (Nat.sInf_le ⟨_, hle, hFtri, ediam_le_of_edist_le fun u v => ?_, rfl⟩)
+      ((Set.ncard_le_ncard fun e he => by simp_all [extend]).trans_eq (Set.ncard_coe_finset F))
+  · have := Fintype.card_pos_iff.2 hG.nonempty
+    rw [le_div_iff₀ two_pos, le_sub_iff_add_le]
+    norm_cast
+    omega
+  obtain ⟨x, hx, hux⟩ := hdom u
+  obtain ⟨y, hy, hvy⟩ := hdom v
+  rw [edist_comm] at hvy
+  exact via (via ((edist_anti hle).trans hux) (hFdist x hx y hy)) ((edist_anti hle).trans hvy)
+

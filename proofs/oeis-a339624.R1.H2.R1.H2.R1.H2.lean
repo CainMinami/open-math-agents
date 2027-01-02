@@ -12,8 +12,6 @@ private lemma checked_band : ∀ i : Fin 15, ∀ j : Fin 20,
 
 theorem OMA.solution : OMA.R_oeis_a339624_R1_H2_R1_H2_R1.H2 := by
   intro n k hn0 hn1 hk0 hk1
-  let i : Fin 15 := ⟨n - 26, by omega⟩
-  let j : Fin 20 := ⟨k - 21, by omega⟩
-  have hi : i.val + 26 = n := by dsimp [i]; omega
-  have hj : j.val + 21 = k := by dsimp [j]; omega
-  simpa only [hi, hj] using checked_band i j
+  simpa only [Nat.sub_add_cancel (by omega : 26 ≤ n),
+    Nat.sub_add_cancel (by omega : 21 ≤ k)] using
+    checked_band ⟨n - 26, by omega⟩ ⟨k - 21, by omega⟩

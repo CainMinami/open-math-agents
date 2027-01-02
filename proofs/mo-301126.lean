@@ -7,70 +7,47 @@ calculation below partitions all nonexceptional coordinates with one indicator.
 Sihuang Hu posed the problem in https://mathoverflow.net/questions/301126.
 River Li's partial answer (https://mathoverflow.net/a/333885, CC BY-SA 4.0)
 reduced it to maximizing the cubic and bounded the number of distinct values
-of an optimizer by four. The cubic-root perturbation below also applies to
+of an optimizer by four. The quadratic perturbation below also applies to
 a repeated upper value and to a lower endpoint. It yields an exact finite test.
 -/
 
+-- Credit: @mohui666 for #219488. Quadratic perturbation by @sashaMSU.
+open Filter Topology
 namespace OMA.S_mo_301126
 
 private lemma triple {a b c u : ℝ} (hab : a < b) (hbc : b ≤ c) (hcu : c < u) :
     ∃ x y z : ℝ, a < x ∧ x < y ∧ y < z ∧ z < u ∧
       x+y+z = a+b+c ∧ x^2+y^2+z^2 = a^2+b^2+c^2 ∧
       a^3+b^3+c^3 < x^3+y^3+z^3 := by
-  let h := (a+b)/2
-  have hah : a < h := by dsimp [h]; linarith
-  have hhb : h < b := by dsimp [h]; linarith
-  let f := fun t : ℝ => (t-a)*(t-b)*(t-c)
-  have hf : Continuous f := by dsimp [f]; fun_prop
-  have ha : f a = 0 := by simp [f]
-  have hc : f c = 0 := by simp [f]
-  have hfh : 0 < f h := by
-    dsimp [f]
-    exact mul_pos_of_neg_of_neg (mul_neg_of_pos_of_neg (sub_pos.mpr hah) (sub_neg.mpr hhb))
-      (sub_neg.mpr (hhb.trans_le hbc))
-  have hfu : 0 < f u := by
-    dsimp [f]
-    exact mul_pos (mul_pos (sub_pos.mpr ((hab.trans_le hbc).trans hcu))
-      (sub_pos.mpr (hbc.trans_lt hcu))) (sub_pos.mpr hcu)
-  obtain ⟨e,he,he'⟩ := exists_between (lt_min hfh hfu)
-  obtain ⟨x,⟨hax,hxh⟩,hx⟩ := intermediate_value_Ioo hah.le hf.continuousOn
-    (show e ∈ Set.Ioo (f a) (f h) from ⟨ha ▸ he, he'.trans_le (min_le_left ..)⟩)
-  obtain ⟨y,⟨hhy,hyc⟩,hy⟩ := intermediate_value_Ioo' (hhb.trans_le hbc).le hf.continuousOn
-    (show e ∈ Set.Ioo (f c) (f h) from ⟨hc ▸ he, he'.trans_le (min_le_left ..)⟩)
-  obtain ⟨z,⟨hcz,hzu⟩,hz⟩ := intermediate_value_Ioo hcu.le hf.continuousOn
-    (show e ∈ Set.Ioo (f c) (f u) from ⟨hc ▸ he, he'.trans_le (min_le_right ..)⟩)
-  let S := a+b+c
-  let Q := a*b+a*c+b*c
-  let T := a*b*c+e
-  have root (t : ℝ) (ht : f t = e) : t^3-S*t^2+Q*t-T=0 := by
-    dsimp [f] at ht
-    dsimp [S,Q,T]
-    linear_combination ht
-  have diff (v w : ℝ) (hv : f v = e) (hw : f w = e) (hvw : v < w) :
-      v^2+v*w+w^2-S*(v+w)+Q=0 := by
-    apply (mul_eq_zero.mp (show (v-w)*(v^2+v*w+w^2-S*(v+w)+Q)=0 by
-      linear_combination root v hv - root w hw)).resolve_left (sub_ne_zero.mpr hvw.ne)
-  have hxy := hxh.trans hhy
-  have hyz := hyc.trans hcz
-  have dxy := diff x y hx hy hxy
-  have dxz := diff x z hx hz (hxy.trans hyz)
-  have hS : x+y+z=S := sub_eq_zero.mp <| (mul_eq_zero.mp
-    (show (y-z)*(x+y+z-S)=0 by linear_combination dxy-dxz)).resolve_left (sub_ne_zero.mpr hyz.ne)
-  have hQ : x*y+x*z+y*z=Q := by
-    rw [← hS] at dxy
-    linear_combination -dxy
-  have hT : x*y*z=T := by
-    have g := root x hx
-    rw [← hS,← hQ] at g
-    linear_combination g
-  refine ⟨x,y,z,hax,hxy,hyz,hzu,hS,?_,?_⟩
-  · dsimp [S,Q] at hS hQ
-    linear_combination (x+y+z+(a+b+c))*hS - 2*hQ
-  · have hcube : x^3+y^3+z^3 - (a^3+b^3+c^3)=3*e := by
-      dsimp [S,Q,T] at hS hQ hT
-      linear_combination ((x+y+z)^2+(x+y+z)*(a+b+c)+(a+b+c)^2-3*(x*y+x*z+y*z))*hS - 3*(a+b+c)*hQ + 3*hT
-    linarith
-
+  let D := fun z : ℝ => (b-a-(z-c))^2 - 4*(z-c)*(z-b)
+  have hc : 0 < D c := by simpa [D] using sq_pos_of_pos (sub_pos.mpr hab)
+  have hd : Continuous D := by unfold D; fun_prop
+  obtain ⟨z,hzc,hzu,hza,hD⟩ : ∃ z, c < z ∧ z < u ∧ z < c+(b-a) ∧ 0 < D z := by
+    have H : ∀ᶠ z in nhds c, z < u ∧ z < c+(b-a) ∧ 0 < D z :=
+      (gt_mem_nhds hcu).and ((gt_mem_nhds (by linarith : c < c+(b-a))).and
+        (hd.continuousAt.eventually (lt_mem_nhds hc)))
+    exact (Filter.Eventually.and self_mem_nhdsWithin (H.filter_mono nhdsWithin_le_nhds) :
+      ∀ᶠ z in nhdsWithin c (Set.Ioi c), c < z ∧ _).exists
+  let t := Real.sqrt (D z)
+  have ht : 0 < t := Real.sqrt_pos.2 hD
+  have he : t^2 = (b-a-(z-c))^2 - 4*(z-c)*(z-b) := Real.sq_sqrt hD.le
+  have hb : b < z := hbc.trans_lt hzc
+  have hl : t < b-a-(z-c) := by
+    nlinarith [mul_pos (sub_pos.mpr hzc) (sub_pos.mpr hb)]
+  let x := (a+b+c-z-t)/2
+  let y := (a+b+c-z+t)/2
+  have gain : x^3+y^3+z^3 - (a^3+b^3+c^3) = 3*(z-a)*(z-b)*(z-c) := by
+    unfold x y
+    linear_combination 3/4*(a+b+c-z)*he
+  refine ⟨x,y,z,?_,?_,?_,hzu,?_,?_,?_⟩
+  · unfold x; linarith
+  · unfold x y; linarith
+  · unfold y; linarith
+  · unfold x y; ring
+  · unfold x y; linear_combination he/2
+  · have ha := hab.trans hb
+    rw [← sub_pos, gain]
+    exact mul_pos (mul_pos (mul_pos (by norm_num) (sub_pos.mpr ha)) (sub_pos.mpr hb)) (sub_pos.mpr hzc)
 
 private lemma sum_replace {m : ℕ} (f : ℝ → ℝ) (x : Fin m → ℝ) (i : Fin m) (v : ℝ) :
     (∑ j, f (Function.update x i v j)) = (∑ j, f (x j))-f (x i)+f v := by
@@ -252,3 +229,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_301126.main := by
     obtain ⟨x,hx,he⟩ := realize r hl hlv hvu
     exact ⟨x,hx,(he id).trans h1,(he (fun t => t^2)).trans h2,
       h3.trans_eq (he (fun t => t^3)).symm⟩
+

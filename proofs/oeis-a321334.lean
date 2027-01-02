@@ -29,12 +29,7 @@ lemma div_step (K j : ℕ) :
   have h := Nat.div_mul_le_self (K/(j+3)) (j+3)
   rw [Nat.div_div_eq_div_mul, ←sq] at h
   have g := Nat.div_mul_le_self K (j+3)
-  calc
-    _ = K/(j+3)^2*(j+2) + K/(j+3)*(j+2) := by rw [Nat.add_mul]
-    _ ≤ K/(j+3)^2*(j+3) + K/(j+3)*(j+2) := by gcongr; omega
-    _ ≤ K/(j+3) + K/(j+3)*(j+2) := Nat.add_le_add_right h _
-    _ = K/(j+3)*(j+3) := by ring
-    _ ≤ K := g
+  linarith only [h, g, Nat.zero_le (K / (j+3)^2)]
 
 lemma tail (K t : ℕ) :
     (∑ i ∈ range t, K/(i+3)^2) + K/(t+2) ≤ K/2 := by
@@ -63,26 +58,20 @@ def hit (n p K d : ℕ) : Finset ℕ :=
 
 lemma hits_le (n p K d : ℕ) (hp : p.Prime) :
     (hit n p K d).card ≤ K/d^2+1 := by
-  by_cases hd : d.Prime ∧ d ≠ p
-  · have hc := Nat.coprime_pow_primes 2 2 hd.1 hp hd.2
-    have hh : (hit n p K d).card ≤ (range (K/d^2+1)).card := by
+  unfold hit
+  split
+  · next hd =>
+      rw [← card_range (K/d^2+1)]
       apply card_le_card_of_injOn (fun j : ℕ => (j+1)/d^2)
       · intro j hj
-        have hj' : j < K ∧ p^2*(j+1) ≡ n [MOD d^2] := by simpa [hit,hd] using hj
-        exact mem_range.2 (Nat.lt_succ_of_le (Nat.div_le_div_right hj'.1))
+        exact mem_range.mpr (Nat.lt_succ_of_le
+          (Nat.div_le_div_right (mem_range.mp (mem_filter.mp hj).1)))
       · intro a ha b hb he
-        have ha' : a < K ∧ p^2*(a+1) ≡ n [MOD d^2] := by simpa [hit,hd] using ha
-        have hb' : b < K ∧ p^2*(b+1) ≡ n [MOD d^2] := by simpa [hit,hd] using hb
-        have hmod : a+1 ≡ b+1 [MOD d^2] :=
-          Nat.ModEq.cancel_left_of_coprime hc (ha'.2.trans hb'.2.symm)
-        have ha'' := Nat.div_add_mod (a+1) (d^2)
-        have hb'' := Nat.div_add_mod (b+1) (d^2)
-        change (a+1)/d^2 = (b+1)/d^2 at he
-        change (a+1)%d^2 = (b+1)%d^2 at hmod
-        rw [he,hmod] at ha''
-        omega
-    simpa using hh
-  · simp [hit,hd]
+        have hmod := Nat.ModEq.cancel_left_of_coprime
+          (Nat.coprime_pow_primes 2 2 hd.1 hp hd.2)
+          ((mem_filter.mp ha).2.trans (mem_filter.mp hb).2.symm)
+        exact Nat.succ.inj (Nat.ext_div_modEq he hmod)
+  · simp
 
 /-- A long interval in this progression contains a squarefree integer. -/
 lemma sieve_bound {n p : ℕ} (hp : p.Prime) (hpn : ¬p^2 ∣ n)
@@ -144,31 +133,19 @@ lemma primorial_lower {m : ℕ} (hm : 12 ≤ m) :
   induction m using Nat.strong_induction_on with
   | h m ih =>
     by_cases hb : m < 24
-    · by_cases h12 : m = 12
-      · subst m
-        decide +kernel
-      · have hl : 10*24^2 ≤ primorial 13 := by decide +kernel
-        exact (Nat.mul_le_mul_left 10 (Nat.pow_le_pow_left (by omega : m+1 ≤ 24) 2)).trans
-          (hl.trans (primorial_mono (by omega)))
-    · let t := m/2
-      have ht : 12 ≤ t := by dsimp [t]; omega
-      have htm : t < m := by dsimp [t]; omega
-      obtain ⟨p,hp,htp,hpm⟩ := Nat.exists_prime_lt_and_le_two_mul t (by omega)
-      have hpm' : p ≤ m := by dsimp [t] at hpm; omega
-      have hn : p ∉ Nat.primesLE t := fun h => (not_le_of_gt htp) (Nat.mem_primesLE.1 h).1
-      have hd : p*primorial t ∣ primorial m := by
-        rw [primorial_eq_prod_primesLE, primorial_eq_prod_primesLE,
-          ← prod_insert (f := fun x : ℕ => x) hn]
-        apply prod_dvd_prod_of_subset
-        intro q hq
-        rcases mem_insert.1 hq with rfl | hq
-        · exact Nat.mem_primesLE.2 ⟨hpm',hp⟩
-        · exact Nat.mem_primesLE.2 ⟨(Nat.mem_primesLE.1 hq).1.trans htm.le,(Nat.mem_primesLE.1 hq).2⟩
-      have hsize : m+1 ≤ 2*(t+1) := by dsimp [t]; omega
-      calc 10*(m+1)^2 ≤ 10*(2*(t+1))^2 := Nat.mul_le_mul_left 10 (Nat.pow_le_pow_left hsize 2)
-           _ = 4*(10*(t+1)^2) := by ring
-           _ ≤ p*primorial t := Nat.mul_le_mul (by omega) (ih t htm ht)
-           _ ≤ primorial m := Nat.le_of_dvd (primorial_pos m) hd
+    · have small : ∀ i : Fin 24, 12 ≤ i.val → 10*(i.val+1)^2 ≤ primorial i.val :=
+        by decide +kernel
+      exact small ⟨m,hb⟩ hm
+    obtain ⟨p,hp,ht,hu⟩ := Nat.exists_prime_lt_and_le_two_mul (m/2) (by omega)
+    have hc := hp.coprime_iff_not_dvd.mpr (mt hp.dvd_primorial_iff.mp ht.not_ge)
+    have hd := hc.mul_dvd_of_dvd_of_dvd (hp.dvd_primorial_iff.mpr (show p ≤ m by omega))
+      (primorial_dvd_primorial (show m/2 ≤ m by omega))
+    apply le_trans _ (Nat.le_of_dvd (primorial_pos m) hd)
+    have h := ih (m/2) (by omega) (by omega)
+    calc
+      _ ≤ 10*(2*(m/2+1))^2 := by gcongr; omega
+      _ = 4*(10*(m/2+1)^2) := by ring
+      _ ≤ _ := Nat.mul_le_mul (by omega) h
 
 lemma finite_shape {n : ℕ} (hn : qualifies n) :
     ∃ p ∈ ([2,3,5,7,11] : List ℕ), ¬p^2 ∣ n ∧
@@ -309,3 +286,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a321334.main := by
   · intro h
     exact ⟨SquarefreeSums.upper_for_known h, fun s hs =>
       (SquarefreeSums.qualifies_of_known h).2 s hs.1 hs.2.1 hs.2.2⟩
+

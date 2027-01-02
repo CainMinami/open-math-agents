@@ -49,7 +49,7 @@ theorem truncate_monomial (i : ℕ) (D : ℕ →₀ ℕ) (c : F) :
       apply MvPolynomial.ringHom_ext <;> simp
     rw [← eval₂Hom_monomial, hId]
     rfl
-  · push_neg at h
+  · push Not at h
     obtain ⟨k, hk, hik⟩ := h
     have hzero : (if k < i then X k else (0 : P)) ^ D k = 0 := by
       rw [if_neg (not_lt_of_ge hik), zero_pow (Finsupp.mem_support_iff.1 hk)]
@@ -70,8 +70,6 @@ theorem truncate_grade {p : P} {d : ℤ} (i : ℕ) (hp : p ∈ grade d) :
   split_ifs
   · exact monomial_mem_grade_of_support hp hD
   · exact (grade d).zero_mem
-
-
 
 /-- A homogeneous component is unaffected once the cutoff reaches its degree. -/
 theorem truncate_fix {p : P} {d : ℤ} {j : ℕ} (hj : d.toNat ≤ j) (hp : p ∈ grade d) :
@@ -128,50 +126,35 @@ noncomputable def degreeIso (d : ℤ) :
     intro i j hij
     change bonding i j (truncate j (x.val.val 0)) = truncate i (x.val.val 0)
     by_cases he : i = j
-    · subst j
-      simp [bonding]
-    · have h := DFunLike.congr_fun (truncate_comp hij) (x.val.val 0)
-      change truncate i (truncate j (x.val.val 0)) = truncate i (x.val.val 0) at h
-      simpa [bonding, he] using h⟩, fun i => truncate_grade i (x.property 0)⟩
+    · subst j; simp [bonding]
+    rw [bonding, if_neg he]
+    exact DFunLike.congr_fun (truncate_comp hij) (x.val.val 0)⟩, fun i => truncate_grade i (x.property 0)⟩
   invFun y := ⟨⟨fun _ => y.val.val d.toNat, by intro i j hij; rfl⟩, fun _ => y.property d.toNat⟩
   left_inv x := by
-    apply Subtype.ext
-    apply Subtype.ext
-    funext i
+    refine Subtype.ext (Subtype.ext (funext fun i => ?_))
     change truncate d.toNat (x.val.val 0) = x.val.val i
     rw [truncate_fix le_rfl (x.property 0)]
     exact (x.val.property 0 i (Nat.zero_le i)).symm
   right_inv y := by
-    apply Subtype.ext
-    apply Subtype.ext
-    funext i
+    refine Subtype.ext (Subtype.ext (funext fun i => ?_))
     change truncate i (y.val.val d.toNat) = y.val.val i
-    rcases lt_trichotomy i d.toNat with h | he | h
-    · have hc := y.val.property i d.toNat h.le
-      change bonding i d.toNat (y.val.val d.toNat) = y.val.val i at hc
-      simpa [bonding, h.ne] using hc
-    · subst i
-      exact truncate_fix le_rfl (y.property d.toNat)
-    · have hc := y.val.property d.toNat i h.le
-      change bonding d.toNat i (y.val.val i) = y.val.val d.toNat at hc
-      have hfix : truncate d.toNat (y.val.val i) = y.val.val i :=
-        truncate_fix le_rfl (y.property i)
-      rw [bonding, if_neg h.ne, hfix] at hc
-      rw [← hc]
-      exact truncate_fix h.le (y.property i)
+    -- Compare both coordinates with the same later stage.
+    let j := i + d.toNat + 1
+    have link (k : ℕ) (hk : k < j) : truncate k (y.val.val j) = y.val.val k := by
+      have e := y.val.property k j hk.le
+      change bonding k j (y.val.val j) = _ at e
+      rwa [bonding, if_neg hk.ne] at e
+    rw [← link d.toNat (by unfold j; omega), truncate_fix le_rfl (y.property j)]
+    exact link i (by unfold j; omega)
   map_add' x y := by
-    apply Subtype.ext
-    apply Subtype.ext
-    funext i
+    refine Subtype.ext (Subtype.ext (funext fun i => ?_))
     exact map_add (truncate i) _ _
 
 theorem degreeIso_mul (d e : ℤ) (x : ralphGradeLimit constantTower d)
     (y : ralphGradeLimit constantTower e) :
     degreeIso (d + e) (ralphGradeMul constantTower x y) =
       ralphGradeMul truncatedTower (degreeIso d x) (degreeIso e y) := by
-  apply Subtype.ext
-  apply Subtype.ext
-  funext i
+  refine Subtype.ext (Subtype.ext (funext fun i => ?_))
   exact map_mul (truncate i) _ _
 
 /-- Truncated sums of distinct variables give one compatible section for each set. -/
@@ -185,40 +168,28 @@ noncomputable def sectionOf (A : Set ℕ) : ralphLimit truncatedTower := by
   · subst j
     simp [bonding]
   rw [bonding, if_neg he, map_sum]
-  have hsub : Finset.range i ⊆ Finset.range j := Finset.range_mono hij
-  rw [← Finset.sum_subset hsub (f := fun k => truncate i (if k ∈ A then X k else 0))]
-  · apply Finset.sum_congr rfl
-    intro k hk
-    have hi := Finset.mem_range.1 hk
-    by_cases ha : k ∈ A <;> simp [truncate, hi, ha]
+  rw [← Finset.sum_subset (Finset.range_mono hij)
+    (f := fun k => truncate i (if k ∈ A then X k else 0))]
+  · exact Finset.sum_congr rfl fun k hk => by
+      by_cases ha : k ∈ A <;> simp [truncate, ha, Finset.mem_range.mp hk]
   · intro k _ hk
-    have hi : ¬k < i := fun h => hk (Finset.mem_range.2 h)
-    by_cases ha : k ∈ A <;> simp [truncate, hi, ha]
+    simp [truncate, apply_ite, mt Finset.mem_range.mpr hk]
 
-noncomputable def coord (k : ℕ) : P →+* F :=
-  eval₂Hom (RingHom.id F) (fun j => if j = k then 1 else 0)
-
-theorem coord_section (k : ℕ) (A : Set ℕ) :
-    coord k ((sectionOf A).val (k + 1)) = Set.indicator A (fun _ => 1) k := by
-  classical
-  change coord k (∑ j ∈ Finset.range (k + 1), if j ∈ A then X j else 0) = _
-  rw [map_sum, Finset.sum_eq_single k]
-  · by_cases ha : k ∈ A <;> simp [coord, Set.indicator, ha]
-  · intro j _ hj
-    by_cases ha : j ∈ A <;> simp [coord, ha, hj]
-  · simp
-
+/-- The increment from k to k+1 determines membership at k. -/
 theorem section_injective : Function.Injective sectionOf := by
   classical
   intro A B h
+  have e (i : ℕ) :
+      (∑ k ∈ Finset.range i, if k ∈ A then (X k : P) else 0) =
+      ∑ k ∈ Finset.range i, if k ∈ B then (X k : P) else 0 :=
+    congrArg (fun y : ralphLimit truncatedTower => y.val i) h
   ext k
-  have he := congrArg (fun y : ralphLimit truncatedTower => coord k (y.val (k + 1))) h
-  change coord k ((sectionOf A).val (k + 1)) = coord k ((sectionOf B).val (k + 1)) at he
-  rw [coord_section, coord_section] at he
-  by_cases hA : k ∈ A <;> by_cases hB : k ∈ B <;> simp_all [Set.indicator]
+  have v := e (k+1)
+  rw [Finset.sum_range_succ, Finset.sum_range_succ, e k, add_right_inj] at v
+  by_cases a : k ∈ A <;> by_cases b : k ∈ B <;> simp [a,b,X_ne_zero,Ne.symm (X_ne_zero (R := F) k)] at v ⊢
 
 theorem constantCountable : Countable (ralphLimit constantTower) := by
-  letI : Countable P :=
+  let : Countable P :=
     (AddMonoidAlgebra.coeffAddEquiv : P ≃+ ((ℕ →₀ ℕ) →₀ F)).injective.countable
   let eval0 : ralphLimit constantTower → P := fun x => x.val 0
   apply Function.Injective.countable (f := eval0)
@@ -237,10 +208,10 @@ open OMA.Ralph
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_108300.main) := by
   intro h
-  have hdir : Directed (· ≤ ·) (id : ℕ → ℕ) :=
-    fun i j => ⟨max i j, le_max_left _ _, le_max_right _ _⟩
+  have hdir : Directed (· ≤ ·) (id : ℕ → ℕ) := fun i j => ⟨max i j, le_max_left _ _, le_max_right _ _⟩
   obtain ⟨E⟩ := h ℕ ℕ hdir hdir constantTower truncatedTower ⟨degreeIso, degreeIso_mul⟩
-  letI : Countable (ralphLimit constantTower) := constantCountable
+  let : Countable (ralphLimit constantTower) := constantCountable
   obtain ⟨encode, hinj⟩ := Countable.exists_injective_nat (ralphLimit constantTower)
   exact Function.cantor_injective (encode ∘ E.symm ∘ sectionOf)
     (hinj.comp (E.symm.injective.comp section_injective))
+

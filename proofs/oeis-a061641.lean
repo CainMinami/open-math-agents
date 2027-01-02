@@ -26,7 +26,7 @@ lemma reg_or {P Q : ℕ → Prop} (hp : Reg P) (hq : Reg Q) : Reg (fun n => P n 
   obtain ⟨b,hb,S,hS⟩ := hq
   refine ⟨a*b, by positivity, fun r => R (r%a) ∨ S (r%b), ?_⟩
   filter_upwards [hR,hS] with n hn hn'
-  simpa [Nat.mod_mod_of_dvd, hn, hn']
+  simp [Nat.mod_mod_of_dvd, hn, hn']
 
 lemma reg_ex (P : ℕ → ℕ → Prop) (m : ℕ) (h : ∀ i < m, Reg (P i)) :
     Reg (fun n => ∃ i < m, P i n) := by
@@ -41,25 +41,17 @@ lemma cnt_close {P Q : ℕ → Prop} (h : ∀ᶠ n in atTop, P n ↔ Q n) :
   classical
   obtain ⟨M,hM⟩ := eventually_atTop.1 h
   refine ⟨M, fun n => ?_⟩
-  have hp := Nat.count_le P (n := min n M)
-  have hq := Nat.count_le Q (n := min n M)
-  by_cases hn : n ≤ M
-  · simp [min_eq_left hn] at hp hq
-    dsimp [cnt]
+  induction n with
+  | zero => simp [cnt]
+  | succ n ih =>
+    by_cases hn : M ≤ n
+    · simpa [cnt, Nat.count_succ, hM n hn] using ih
+    have hp : cnt P (n+1) ≤ M := (Nat.count_le _).trans (by omega)
+    have hq : cnt Q (n+1) ≤ M := (Nat.count_le _).trans (by omega)
+    rify at hp hq
     rw [abs_le]
-    constructor <;> linarith [show (Nat.count P n:ℝ) ≤ M by exact_mod_cast hp.trans hn, show (Nat.count Q n:ℝ) ≤ M by exact_mod_cast hq.trans hn, Nat.cast_nonneg (α:=ℝ) (Nat.count P n), Nat.cast_nonneg (α:=ℝ) (Nat.count Q n)]
-  · simp [min_eq_right (by omega : M ≤ n)] at hp hq
-    obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le (by omega : M ≤ n)
-    have he : (fun j => P (M+j)) = fun j => Q (M+j) := funext fun j => propext (hM _ (by omega))
-    dsimp [cnt]
-    rw [Nat.count_add, Nat.count_add]
-    have hcnt := congrArg (fun R => cnt R k) he
-    change cnt _ k = cnt _ k at hcnt
-    simp only [cnt] at hcnt
-    rw [hcnt]
-    push_cast
-    rw [abs_le]
-    constructor <;> linarith [show (Nat.count P M:ℝ) ≤ M by exact_mod_cast hp, show (Nat.count Q M:ℝ) ≤ M by exact_mod_cast hq, Nat.cast_nonneg (α:=ℝ) (Nat.count P M), Nat.cast_nonneg (α:=ℝ) (Nat.count Q M)]
+    constructor <;> linarith [Nat.cast_nonneg (α := ℝ) (cnt P (n+1)),
+      Nat.cast_nonneg (α := ℝ) (cnt Q (n+1))]
 
 lemma tendsto_freq_error {P : ℕ → Prop} {d C : ℝ}
     (h : ∀ n, |(cnt P n : ℝ) - n * d| ≤ C) : Tendsto (freq P) atTop (𝓝 d) := by
@@ -95,15 +87,17 @@ lemma mod_error (m : ℕ) (hm : m > 0) (Q : ℕ → Prop) :
     rw [freq, div_le_one (by exact_mod_cast hm)]
     exact_mod_cast Nat.count_le P
   have he : (m:ℝ) * freq P m = cnt P m := by
-    rw [freq, mul_div_cancel₀ _ (by exact_mod_cast hm.ne' : (m:ℝ) ≠ 0)] <;> ring
+    rw [freq, mul_div_cancel₀ _ (by exact_mod_cast hm.ne' : (m:ℝ) ≠ 0)]
   change |(cnt P n : ℝ) - n * freq P m| ≤ _
   rw [hc]
   have hne : (n:ℝ) = (m:ℝ)*k+r := by exact_mod_cast eqn
   push_cast
   rw [hne, add_mul, mul_right_comm, he]
   have hrc : cnt P r ≤ r := Nat.count_le _
+  rify at hrc hr
+  have hr0 : (0 : ℝ) ≤ r := by positivity
   rw [abs_le]
-  constructor <;> nlinarith [show (r:ℝ) < m by exact_mod_cast hr, show (cnt P r:ℝ) ≤ r by exact_mod_cast hrc, Nat.cast_nonneg (α:=ℝ) (cnt P r), show (r:ℝ) * freq P m ≤ r by nlinarith, show 0 ≤ (r:ℝ)*freq P m by positivity]
+  constructor <;> nlinarith [Nat.cast_nonneg (α := ℝ) (cnt P r)]
 
 lemma mod_limit (m : ℕ) (hm : 0 < m) (Q : ℕ → Prop) :
     Tendsto (freq (fun j => Q (j%m))) atTop (𝓝 (freq (fun j => Q (j%m)) m)) := by
@@ -305,16 +299,14 @@ lemma heavy_frac (k : ℕ) :
   change (cnt P m : ℝ) / m ≤ _
   rw [div_pow,mul_pow]
   have hs : Real.sqrt (m:ℝ) = (Real.sqrt 2)^k := by
-    clear hsum hm P
-    dsimp [m]; push_cast
-    clear m
-    induction k with
-    | zero => simp
-    | succ k ih => rw [pow_succ,Real.sqrt_mul (by positivity),ih,pow_succ]
+    rw [Real.sqrt_eq_iff_eq_sq (by positivity) (by positivity), ← pow_mul,
+      mul_comm k 2, pow_mul, Real.sq_sqrt (by norm_num)]
+    simp [m]
   rw [hs] at hsum
   have hm' : (m:ℝ) = 2^k := by simp [m]
   rw [hm', div_le_iff₀ (by positivity), mul_right_comm]
-  field_simp at * <;> nlinarith
+  field_simp at *
+  nlinarith
 
 
 lemma freq_mono {P Q : ℕ → Prop} (h : ∀ n, P n → Q n) (n : ℕ) : freq P n ≤ freq Q n := by
@@ -327,8 +319,6 @@ lemma bad_small (ε : ℝ) (hε : 0 < ε) : ∃ K, ∀ᶠ n in atTop, freq (Bad 
   let q := (1+Real.sqrt 3)/(2*Real.sqrt 2)
   have hq : q < 1 := by
     apply (div_lt_one (by positivity)).2
-    have a := Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 3)
-    have b := Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 2)
     have ha : Real.sqrt 3 < 7/4 := by rw [Real.sqrt_lt' (by positivity)]; norm_num
     have hb : 11/8 < Real.sqrt 2 := by rw [Real.lt_sqrt (by positivity)]; norm_num
     linarith
@@ -447,7 +437,7 @@ lemma impure_limit : ∃ d, Tendsto (freq (fun n => ¬ IsPure n)) atTop (𝓝 d)
   obtain ⟨B,hB⟩ := bad_small (ε/8) (by positivity)
   obtain ⟨K,hK⟩ := bad_small (ε/(8*(B+1:ℝ))) (by positivity)
   obtain ⟨d,hd⟩ := reg_limit (short_reg (K+1))
-  have near : ∀ᶠ n in atTop, |freq (fun j => ¬ IsPure j) n - d| < ε/2 := by
+  have near : ∀ᶠ n in atTop, dist (freq (fun j => ¬ IsPure j) n) d < ε/2 := by
     filter_upwards [hB,hK, (Metric.tendsto_nhds.1 hd) (ε/8) (by positivity)] with n hb hk hn
     have h1 := freq_cover B K n
     have h2 := freq_mono (P:=Short (K+1)) (Q:=fun j => ¬ IsPure j) (fun j h hj => by
@@ -455,14 +445,12 @@ lemma impure_limit : ∃ d, Tendsto (freq (fun n => ¬ IsPure n)) atTop (𝓝 d)
       exact hj ⟨r,hr,k,he⟩) n
     rw [lt_div_iff₀ (by positivity)] at hk
     rw [Real.dist_eq, abs_lt] at hn
-    rw [abs_lt]
+    rw [Real.dist_eq, abs_lt]
     constructor <;> nlinarith
   obtain ⟨N,hN⟩ := eventually_atTop.1 near
-  exact ⟨N, fun m hm n hn => by
-    rw [Real.dist_eq,abs_lt]
-    obtain ⟨a,b⟩ := abs_lt.1 (hN m hm)
-    obtain ⟨c,e⟩ := abs_lt.1 (hN n hn)
-    constructor <;> linarith⟩
+  refine ⟨N, fun m hm n hn => ?_⟩
+  exact (dist_triangle_right _ _ d).trans_lt
+    ((add_lt_add (hN m hm) (hN n hn)).trans_eq (add_halves ε))
 
 lemma three_pure {n : ℕ} (hn : n%3=0) : IsPure n := by
   rintro ⟨r,hr,k,he⟩
@@ -480,12 +468,7 @@ lemma three_pure {n : ℕ} (hn : n%3=0) : IsPure n := by
     · rw [if_pos hh]
       change collatz^[i] r % 2 = 0 at hh
       change (collatz^[i] r / 2) % 3 = 0 at h
-      have eqx : collatz^[i] r = 2*(collatz^[i] r / 2) := by omega
-      have hx : collatz^[i] r % 3 = 0 := by
-        calc
-          _ = (2*(collatz^[i] r / 2))%3 := congrArg (· % 3) eqx
-          _ = 0 := by rw [Nat.mul_mod,h]
-      exact (Nat.div_le_self _ _).trans (ih r hx)
+      exact (Nat.div_le_self _ _).trans (ih r (by omega))
     · omega
 
 lemma enumeration : ∃ C : ℝ, Tendsto (fun n : ℕ => (Nat.nth IsPure n : ℝ) / n) atTop (𝓝 C) := by
@@ -500,22 +483,21 @@ lemma enumeration : ∃ C : ℝ, Tendsto (fun n : ℕ => (Nat.nth IsPure n : ℝ
   have hp : Tendsto (freq IsPure) atTop (𝓝 (1-d)) := by
     apply (tendsto_const_nhds.sub hd).congr'
     filter_upwards [eventually_gt_atTop 0] with n hn
-    simp only [Pi.sub_apply,freq]
+    simp only [freq]
     have h0 : (n:ℝ) ≠ 0 := by positivity
     field_simp
     have hc' : (cnt IsPure n:ℝ) + cnt (fun j => ¬ IsPure j) n = n := by exact_mod_cast hc n
     linarith
   let Q := fun j : ℕ => j % 3 = 0
   have h3 := mod_limit 3 (by decide) (fun j => j=0)
-  have h3v : freq Q 3 = 1/3 := by
-    change (cnt Q 3 : ℝ) / 3 = 1/3
-    have c : cnt Q 3 = 1 := by norm_num [cnt,Q,Nat.count_succ, show (3:ℕ) = 2+1 by decide, show (2:ℕ) = 1+1 by decide,Nat.count_one]
-    rw [c]; norm_num
-  have hpos : (0:ℝ) < 1-d := by
-    have h := le_of_tendsto_of_tendsto' h3 hp (freq_mono (P:=Q) (Q:=IsPure) fun _ => three_pure)
-    change freq Q 3 ≤ 1-d at h
-    rw [h3v] at h
-    linarith
+  have hpos : (0 : ℝ) < 1-d := by
+    refine lt_of_lt_of_le ?_ (le_of_tendsto_of_tendsto' h3 hp
+      (freq_mono (P := Q) (Q := IsPure) fun _ => three_pure))
+    have hq : 0 < cnt Q 3 := by
+      simpa [cnt] using @Nat.count_strict_mono Q (Classical.decPred Q) 0 3 (by simp [Q]) (by decide)
+    change 0 < freq Q 3
+    unfold freq
+    positivity
   have hinf : (Set.ofPred IsPure).Infinite := Set.infinite_of_forall_exists_gt (fun a =>
     ⟨3*(a+1),three_pure (by omega),by omega⟩)
   have hnth := (Nat.nth_strictMono hinf).tendsto_atTop

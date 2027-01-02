@@ -14,6 +14,16 @@ problem's verification contract (content/physics/problems/<id>.json):
   review        evidence/physics/<id>/<login>-<n>/ with review.md
 
 Exit status 0 when the contribution can go to its check, 1 otherwise (the reasons are printed).
+
+The large class (tools/physics_run.sh, PHYSICS_CLASS=large) is only for the pull requests that a maintainer lists on main
+in .github/physics-large (one number per line); with none listed, nothing here changes. --large (given by the check only
+for such a pull request) also accepts, for the certified and reproducible contracts, a certificate.json:
+  {"repository": "<owner>/<name>", "tag": "<release tag>", "asset": "<file name>", "sha256": "<64 hex digits>", "size": <bytes>}
+It names ONE data file, an asset of a public GitHub release, of at most 512 MB. The harness, never the program, downloads
+it, refuses it unless its size and SHA-256 are the ones written here, and shows it to the program read-only as
+certificate.bin next to run.py. Two more uses, for the check workflow and the harness:
+    python3 -I tools/physics_evidence_check.py --class <.github/physics-large> <pull request number>   prints large or default
+    python3 -I tools/physics_evidence_check.py --certificate <certificate.json>   prints its address, size and SHA-256
 """
 import argparse
 import json
@@ -35,6 +45,13 @@ FILES = {
 }
 # run.py runs without network in a sandbox anyway; these imports would only fail there, so they are refused early.
 FORBIDDEN_IMPORT = re.compile(r"^\s*(?:import|from)\s+(socket|subprocess|urllib|http|requests|ctypes|multiprocessing|asyncio)\b", re.M)
+# The large class's one data file (see the header). The address is built from these fields alone, so each is a plain name:
+# letters, digits, "_", "-" and ".", never "..", never a "/", a "%", a "?" or a "#".
+CERTIFICATE = "certificate.json"
+CERT_MAX = 512_000_000
+CERT_KEYS = {"repository", "tag", "asset", "sha256", "size"}
+CERT_NAME = r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}"
+CERT_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/" + CERT_NAME)
 LEAN_FORBIDDEN = re.compile(r"\bsorry\b|^\s*axiom\b|\bnative_decide\b|^\s*#eval\b|\bimplemented_by\b|\bextern\b", re.M)
 LEAN_FORBIDDEN_STATEMENT = re.compile(r"^\s*axiom\b|\bnative_decide\b|^\s*#eval\b|\bimplemented_by\b|\bextern\b", re.M)
 
@@ -51,14 +68,51 @@ def load_problem(pid, directory=None):
     return obj if not physics_check.check(obj, f"{pid}.json") else None
 
 
+def large_prs(text):
+    """The pull request numbers of .github/physics-large: one per line, '#' starts a comment. Any other line names nothing."""
+    out = set()
+    for line in (text or "").splitlines():
+        s = line.split("#", 1)[0].strip(" \t\r")
+        if re.fullmatch(r"[1-9][0-9]{0,8}", s):
+            out.add(int(s))
+    return out
+
+
+def certificate(text):
+    """(errors, (address, size, sha256) or None) for the text of a certificate.json. Nothing is read or downloaded here."""
+    if not isinstance(text, str) or len(text) > 2000:
+        return ["larger than 2 KB"], None
+    try:
+        c = json.loads(text)
+    except Exception:
+        return ["not valid JSON"], None
+    if not isinstance(c, dict) or set(c) != CERT_KEYS:
+        return ["one JSON object with exactly the keys " + ", ".join(sorted(CERT_KEYS))], None
+    errs = []
+    repo, tag, asset, sha, size = (c[k] for k in ("repository", "tag", "asset", "sha256", "size"))
+    if not isinstance(repo, str) or not CERT_REPO.fullmatch(repo) or ".." in repo:
+        errs.append("repository: <owner>/<name> of a public GitHub repository")
+    for k, v in (("tag", tag), ("asset", asset)):
+        if not isinstance(v, str) or not re.fullmatch(CERT_NAME, v) or ".." in v:
+            errs.append(f"{k}: 1 to 100 letters, digits, '_', '-' and '.' (no '..', no '/')")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        errs.append("sha256: the file's SHA-256, 64 lowercase hexadecimal digits")
+    if not isinstance(size, int) or isinstance(size, bool) or not (1 <= size <= CERT_MAX):
+        errs.append(f"size: the file's size in bytes, an integer from 1 to {CERT_MAX} ({CERT_MAX // 1_000_000} MB)")
+    if errs:
+        return errs, None
+    return [], (f"https://github.com/{repo}/releases/download/{tag}/{asset}", size, sha)
+
+
 def lean_ns(pid):
     """The namespace of a statement of <pid> (tools/lint.py ssan)."""
     return "S_" + re.sub(r"[^A-Za-z0-9]", "_", pid)
 
 
-def check(files, author, pid, read=None, problem=None, statements_root=ROOT):
+def check(files, author, pid, read=None, problem=None, statements_root=ROOT, large=False):
     """Errors for a contribution. files: list of (path, size); read(path) -> str (the file's text);
-    problem: the problem's JSON (loaded from the catalogue when None)."""
+    problem: the problem's JSON (loaded from the catalogue when None); large: the pull request is listed on main in
+    .github/physics-large (a certified or reproducible contribution may then add certificate.json)."""
     errs = []
     prob = problem if problem is not None else load_problem(pid)
     if not prob:
@@ -105,6 +159,8 @@ def check(files, author, pid, read=None, problem=None, statements_root=ROOT):
         errs.append(f"the folder must be named after you: evidence/physics/{pid}/{author}-<n>/")
     names = {os.path.basename(p) for p in paths}
     required, optional = FILES[verify]
+    if large and verify in ("certified", "reproducible"):
+        optional = optional | {CERTIFICATE}
     if names - required - optional:
         errs.append(f"unexpected files for the {verify} contract: " + ", ".join(sorted(names - required - optional)))
     if required - names:
@@ -129,6 +185,8 @@ def check(files, author, pid, read=None, problem=None, statements_root=ROOT):
                     physics_claim.tolerance(claim)
             except physics_claim.Refused as e:
                 errs.append(f"claim.json: {e}")
+    if CERTIFICATE in by_name and CERTIFICATE in optional:
+        errs += [f"{CERTIFICATE}: {e}" for e in certificate(by_name[CERTIFICATE])[0]]
     if "run.py" in by_name:
         bad = sorted(set(FORBIDDEN_IMPORT.findall(by_name["run.py"])))
         if bad:
@@ -142,10 +200,27 @@ def check(files, author, pid, read=None, problem=None, statements_root=ROOT):
 
 
 def main(argv):
+    if len(argv) == 3 and argv[0] == "--class":
+        # large only for a number listed in the file (main's .github/physics-large); no file, or anything else: default
+        try:
+            listed = large_prs(open(argv[1], encoding="utf-8").read())
+        except (OSError, UnicodeDecodeError):
+            listed = set()
+        print("large" if re.fullmatch(r"[1-9][0-9]{0,8}", argv[2]) and int(argv[2]) in listed else "default")
+        return 0
+    if len(argv) == 2 and argv[0] == "--certificate":
+        try:
+            text = open(argv[1], encoding="utf-8").read(2001) if os.path.isfile(argv[1]) and not os.path.islink(argv[1]) else None
+        except (OSError, UnicodeDecodeError):
+            text = None
+        errs, spec = certificate(text) if text is not None else (["not a readable text file"], None)
+        print("; ".join(errs) if errs else "\n".join(str(x) for x in spec))
+        return 1 if errs else 0
     ap = argparse.ArgumentParser(description="Format check of a physics contribution (never runs it).")
     ap.add_argument("--author", required=True)
     ap.add_argument("--problem", required=True)
     ap.add_argument("--root", default=ROOT, help="where the files are (a checkout of the pull request)")
+    ap.add_argument("--large", action="store_true", help="the pull request is listed on main in .github/physics-large: certificate.json is accepted")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args(argv)
     files = []
@@ -159,7 +234,7 @@ def main(argv):
             print(f"{p}: not a regular file")
             return 1
         files.append((p, os.path.getsize(full)))
-    errs = check(files, a.author, a.problem, read=lambda p: open(os.path.join(root, p), encoding="utf-8").read())
+    errs = check(files, a.author, a.problem, read=lambda p: open(os.path.join(root, p), encoding="utf-8").read(), large=a.large)
     print("OK: ready for its check" if not errs else "Not accepted:\n  - " + "\n  - ".join(errs))
     return 1 if errs else 0
 

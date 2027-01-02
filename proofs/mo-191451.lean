@@ -27,86 +27,33 @@ lemma pigeon : ∀ a b c d : Fin 3, a = b ∨ a = c ∨ a = d ∨ b = c ∨ b = 
 lemma box (lo hi : Fin 4 → ℝ) (h : ∀ k, lo k ≤ hi k) (h1 : lo 0 + lo 3 ≤ hi 1 + hi 2)
     (h2 : lo 1 + lo 2 ≤ hi 0 + hi 3) :
     ∃ u : Fin 4 → ℝ, u 0 + u 3 = u 1 + u 2 ∧ ∀ k, lo k ≤ u k ∧ u k ≤ hi k := by
-  set s := max (lo 0 + lo 3) (lo 1 + lo 2) with hs
-  have hs1 : lo 0 + lo 3 ≤ s := le_max_left _ _
-  have hs2 : lo 1 + lo 2 ≤ s := le_max_right _ _
-  have hs3 : s ≤ hi 0 + hi 3 := max_le (by linarith [h 0, h 3]) h2
-  have hs4 : s ≤ hi 1 + hi 2 := max_le h1 (by linarith [h 1, h 2])
-  set u0 := max (lo 0) (s - hi 3) with hu0
-  set u1 := max (lo 1) (s - hi 2) with hu1
-  have a1 : lo 0 ≤ u0 := le_max_left _ _
-  have a2 : s - hi 3 ≤ u0 := le_max_right _ _
-  have a3 : u0 ≤ hi 0 := max_le (h 0) (by linarith)
-  have a4 : u0 = lo 0 ∨ u0 = s - hi 3 := max_choice _ _
-  have b1 : lo 1 ≤ u1 := le_max_left _ _
-  have b2 : s - hi 2 ≤ u1 := le_max_right _ _
-  have b3 : u1 ≤ hi 1 := max_le (h 1) (by linarith)
-  have b4 : u1 = lo 1 ∨ u1 = s - hi 2 := max_choice _ _
-  refine ⟨![u0, u1, s - u1, s - u0], ?_, ?_⟩
-  · simp
-  · intro k
-    fin_cases k <;> simp
-    · exact ⟨a1, a3⟩
-    · exact ⟨b1, b3⟩
-    · constructor
-      · rcases b4 with e | e <;> rw [e] <;> linarith [h 2]
-      · linarith
-    · constructor
-      · rcases a4 with e | e <;> rw [e] <;> linarith [h 3]
-      · linarith
+  let s := max (lo 0+lo 3) (lo 1+lo 2)
+  have pair (i j : Fin 4) (hl : lo i + lo j ≤ s) (hh : s ≤ hi i + hi j) :
+      ∃ x, (lo i ≤ x ∧ x ≤ hi i) ∧ (lo j ≤ s-x ∧ s-x ≤ hi j) := by
+    refine ⟨max (lo i) (s-hi j), ?_⟩
+    rw [max_def]
+    split <;> constructor <;> constructor <;> linarith [h i,h j]
+  obtain ⟨x,hx,hw⟩ := pair 0 3 (le_max_left _ _) (max_le (add_le_add (h 0) (h 3)) h2)
+  obtain ⟨y,hy,hz⟩ := pair 1 2 (le_max_right _ _) (max_le h1 (add_le_add (h 1) (h 2)))
+  refine ⟨![x,y,s-y,s-x],by simp,fun k => ?_⟩
+  fin_cases k
+  exacts [hx,hy,hz,hw]
 
 lemma three (c : Fin 3 → Fin 4 → ℝ) (r : Fin 3 → ℝ)
     (hc : ∀ i, c i 0 + c i 3 = c i 1 + c i 2) (hd : ∀ i j k, c i k - c j k ≤ r i + r j) :
     ∃ u : Fin 4 → ℝ, u 0 + u 3 = u 1 + u 2 ∧ ∀ i k, c i k - r i ≤ u k ∧ u k ≤ c i k + r i := by
-  let lo : Fin 4 → ℝ := fun k => max (max (c 0 k - r 0) (c 1 k - r 1)) (c 2 k - r 2)
-  let hi : Fin 4 → ℝ := fun k => min (min (c 0 k + r 0) (c 1 k + r 1)) (c 2 k + r 2)
-  have hlo : ∀ k, ∃ a, lo k = c a k - r a := by
-    intro k
-    rcases max_choice (max (c 0 k - r 0) (c 1 k - r 1)) (c 2 k - r 2) with e | e
-    · rcases max_choice (c 0 k - r 0) (c 1 k - r 1) with e' | e'
-      · exact ⟨0, by simp only [lo]; rw [e, e']⟩
-      · exact ⟨1, by simp only [lo]; rw [e, e']⟩
-    · exact ⟨2, by simp only [lo]; rw [e]⟩
-  have hhi : ∀ k, ∃ a, hi k = c a k + r a := by
-    intro k
-    rcases min_choice (min (c 0 k + r 0) (c 1 k + r 1)) (c 2 k + r 2) with e | e
-    · rcases min_choice (c 0 k + r 0) (c 1 k + r 1) with e' | e'
-      · exact ⟨0, by simp only [hi]; rw [e, e']⟩
-      · exact ⟨1, by simp only [hi]; rw [e, e']⟩
-    · exact ⟨2, by simp only [hi]; rw [e]⟩
-  have hlo' : ∀ i k, c i k - r i ≤ lo k := by
-    intro i k
-    fin_cases i <;> simp [lo]
-  have hhi' : ∀ i k, hi k ≤ c i k + r i := by
-    intro i k
-    fin_cases i <;> simp [hi]
-  have hle : ∀ k, lo k ≤ hi k := by
-    intro k
-    obtain ⟨a, ha⟩ := hlo k
-    obtain ⟨b, hb⟩ := hhi k
-    rw [ha, hb]
-    linarith [hd a b k]
-  have h1 : lo 0 + lo 3 ≤ hi 1 + hi 2 := by
-    obtain ⟨a, ha⟩ := hlo 0
-    obtain ⟨b, hb⟩ := hlo 3
-    obtain ⟨c', hc'⟩ := hhi 1
-    obtain ⟨d, hd'⟩ := hhi 2
-    rw [ha, hb, hc', hd']
-    exact four (fun i => c i 0) (fun i => c i 1) (fun i => c i 2) (fun i => c i 3) r hc
-      (fun i j => hd i j 0) (fun i j => hd i j 1) (fun i j => hd i j 2) (fun i j => hd i j 3)
-      a b c' d (pigeon a b c' d)
-  have h2 : lo 1 + lo 2 ≤ hi 0 + hi 3 := by
-    obtain ⟨a, ha⟩ := hlo 1
-    obtain ⟨b, hb⟩ := hlo 2
-    obtain ⟨c', hc'⟩ := hhi 0
-    obtain ⟨d, hd'⟩ := hhi 3
-    rw [ha, hb, hc', hd']
-    exact four (fun i => c i 1) (fun i => c i 0) (fun i => c i 3) (fun i => c i 2) r
-      (fun i => (hc i).symm)
-      (fun i j => hd i j 1) (fun i j => hd i j 0) (fun i j => hd i j 3) (fun i j => hd i j 2)
-      a b c' d (pigeon a b c' d)
-  obtain ⟨u, hu, hbox⟩ := box lo hi hle h1 h2
-  exact ⟨u, hu, fun i k => ⟨(hlo' i k).trans (hbox k).1, (hbox k).2.trans (hhi' i k)⟩⟩
+  choose a ha using fun k => Finite.exists_max (fun i => c i k-r i)
+  choose b hb using fun k => Finite.exists_min (fun i => c i k+r i)
+  let lo k := c (a k) k-r (a k)
+  let hi k := c (b k) k+r (b k)
+  have mix (i j k l : Fin 4) (he : ∀ u, c u i + c u l = c u j + c u k) :
+      lo i + lo l ≤ hi j + hi k :=
+    four (fun u => c u i) (fun u => c u j) (fun u => c u k) (fun u => c u l) r he
+      (fun u v => hd u v i) (fun u v => hd u v j) (fun u v => hd u v k) (fun u v => hd u v l)
+      (a i) (a l) (b j) (b k) (pigeon _ _ _ _)
+  obtain ⟨u,hu,hu'⟩ := box lo hi (fun k => by dsimp [lo,hi]; linarith [hd (a k) (b k) k])
+    (mix 0 1 2 3 hc) (mix 1 0 3 2 fun i => (hc i).symm)
+  exact ⟨u,hu,fun i k => ⟨(ha k i).trans (hu' k).1,(hu' k).2.trans (hb k i)⟩⟩
 
 /-- The hyperplane `u 0 + u 3 = u 1 + u 2` in `ℓ_∞^4`. -/
 def K : Submodule ℝ (Fin 4 → ℝ) where
@@ -127,7 +74,7 @@ lemma coord_le (x y : K) (k : Fin 4) : (x : Fin 4 → ℝ) k - (y : Fin 4 → �
   rw [Subtype.dist_eq]
   have := dist_le_pi_dist (x : Fin 4 → ℝ) (y : Fin 4 → ℝ) k
   rw [Real.dist_eq] at this
-  linarith [le_abs_self ((x : Fin 4 → ℝ) k - (y : Fin 4 → ℝ) k)]
+  exact (le_abs_self _).trans this
 
 lemma dist_le_of (x y : K) (r : ℝ) (h : ∀ k, |(x : Fin 4 → ℝ) k - (y : Fin 4 → ℝ) k| ≤ r) :
     dist x y ≤ r := by

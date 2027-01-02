@@ -33,15 +33,13 @@ private lemma nonzero_real (n : ℕ) : (value R n).re ≠ 0 := by
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a363415.main) := by
   intro h
-  let red : Quad ℤ →+* Quad R :=
-    { toFun := fun z => ⟨z.re, z.im⟩
-      map_zero' := by ext <;> simp
-      map_one' := by ext <;> simp [QuadraticAlgebra.re_one, QuadraticAlgebra.im_one]
-      map_add' := by intro x y; ext <;> simp
-      map_mul' := by intro x y; ext <;> simp [QuadraticAlgebra.re_mul, QuadraticAlgebra.im_mul] }
+  let red : Quad ℤ → Quad R := fun z => ⟨z.re, z.im⟩
   have hmap (n : ℕ) : red (value ℤ n) = value R n := by
-    simp only [value, map_prod]
-    exact Finset.prod_congr rfl (fun i _ => by ext <;> simp [red, factor])
+    induction n with
+    | zero => ext <;> simp [red, value, QuadraticAlgebra.re_one, QuadraticAlgebra.im_one]
+    | succ n ih =>
+      rw [step ℤ n, step R n, ← ih]
+      ext <;> simp [red, factor, QuadraticAlgebra.re_mul, QuadraticAlgebra.im_mul]
   have T : TypeOne 139 := by
     intro n hn
     apply nonzero_real n

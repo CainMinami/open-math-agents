@@ -2,14 +2,10 @@ import OMAStatements.S_oeis_a212039
 
 /-! The row-major coloring count is from @jleguina's proof in PR #30485. -/
 
-namespace OMA.S_oeis_a212039
+namespace Grid212039
+open OMA.S_oeis_a212039
 
 open PowerSeries Finset
-
-
-
-
-
 
 instance {n : ℕ} : Fintype (Cell n) := by unfold Cell; infer_instance
 
@@ -78,21 +74,15 @@ lemma rank_inj {n : ℕ} : Function.Injective (@rank n) := by
   · have := (before_iff c' c).1 (Or.inl h1); omega
 
 lemma rank_surj (n k : ℕ) (hk : k < tri n) : ∃ c : Cell n, rank c = k := by
-  have hex : ∃ i, k < tri (i + 1) := ⟨n, lt_of_lt_of_le hk (tri_mono (Nat.le_succ n))⟩
-  have hi : k < tri (Nat.find hex + 1) := Nat.find_spec hex
-  have hlo : tri (Nat.find hex) ≤ k := by
-    rcases Nat.eq_zero_or_pos (Nat.find hex) with h | h
-    · rw [h]; exact Nat.zero_le _
-    · have := Nat.find_min hex (show Nat.find hex - 1 < Nat.find hex by omega)
-      rw [show Nat.find hex - 1 + 1 = Nat.find hex by omega] at this
-      omega
-  have hin : Nat.find hex < n := by
-    by_contra h
-    have := tri_mono (not_lt.mp h)
-    omega
-  rw [tri_succ] at hi
-  exact ⟨⟨(⟨Nat.find hex, hin⟩, ⟨k - tri (Nat.find hex), by omega⟩), Fin.mk_le_mk.mpr (by omega)⟩,
-    by show tri (Nat.find hex) + (k - tri (Nat.find hex)) = k; omega⟩
+  induction n with
+  | zero => simp [tri] at hk
+  | succ n ih =>
+    by_cases h : k < tri n
+    · obtain ⟨⟨⟨r,c⟩,le⟩,e⟩ := ih h
+      exact ⟨⟨(r.castSucc,c.castSucc), Fin.mk_le_mk.mpr le⟩,e⟩
+    · rw [tri_succ] at hk
+      exact ⟨⟨(⟨n,by omega⟩,⟨k-tri n,by omega⟩),Fin.mk_le_mk.mpr (by omega)⟩,
+        by show tri n+(k-tri n)=k; omega⟩
 
 lemma rmn_iff {n : ℕ} (x : Cell n → ℕ) :
     RowMajorNew x ↔ ∀ c, ∀ u < x c, ∃ c', rank c' < rank c ∧ x c' = u := by
@@ -131,7 +121,7 @@ lemma rgs_cases {n : ℕ} (x : Cell n → ℕ) (hx : ∀ c, ∀ u < x c, ∃ c',
     x = rank ∨ ∃ a b : Cell n, rank a < rank b ∧ x = rep a b := by
   by_cases hall : ∀ c, x c = rank c
   · exact Or.inl (funext hall)
-  push_neg at hall
+  push Not at hall
   have hex : ∃ k, ∃ c, rank c = k ∧ x c ≠ rank c := let ⟨c, hc⟩ := hall; ⟨rank c, c, rfl, hc⟩
   obtain ⟨b, hbk, hbne⟩ := Nat.find_spec hex
   have hmin : ∀ c, rank c < rank b → x c = rank c := by
@@ -238,7 +228,7 @@ lemma nbr_symm {n : ℕ} {c c' : Cell n} (h : Nbr c c') : Nbr c' c := by
 lemma nbr_ne {n : ℕ} {c c' : Cell n} (h : Nbr c c') : c ≠ c' := by
   rintro rfl; unfold Nbr at h; omega
 
-lemma cond_rank {n : ℕ} : Cond (@rank n) := fun c c' h e => nbr_ne h (rank_inj e)
+lemma cond_rank {n : ℕ} : Cond (@rank n) := fun _ _ h e => nbr_ne h (rank_inj e)
 
 lemma cond_rep {n : ℕ} (a b : Cell n) (hab : rank a < rank b) : Cond (rep a b) ↔ ¬ Nbr a b := by
   constructor
@@ -267,7 +257,7 @@ lemma set_eq {n : ℕ} (hn : 2 ≤ n) :
     simp only [tri] at this
     omega
   ext x
-  simp only [Set.mem_setOf_eq, Set.mem_image, coe_insert, coe_map, coe_filter, mem_univ, true_and,
+  simp only [Set.mem_ofPred_eq, Set.mem_image, coe_insert, coe_map, coe_filter, mem_univ, true_and,
     Set.mem_insert_iff, tri_cast]
   constructor
   · rintro ⟨hr, hc, c0, h0⟩
@@ -293,7 +283,7 @@ lemma injOn_opt {n : ℕ} :
     rw [rep_eq rfl] at this; omega
   intro o ho o' ho' h
   simp only [coe_insert, coe_map, coe_filter, mem_univ, true_and, Set.mem_insert_iff,
-    Set.mem_image, Set.mem_setOf_eq, Function.Embedding.some_apply] at ho ho'
+    Set.mem_image, Set.mem_ofPred_eq, Function.Embedding.some_apply] at ho ho'
   rcases ho with rfl | ⟨⟨a, b⟩, ⟨hab, _⟩, rfl⟩ <;> rcases ho' with rfl | ⟨⟨a', b'⟩, ⟨hab', _⟩, rfl⟩
   · rfl
   · exact absurd h.symm (key a' b' hab')
@@ -323,7 +313,7 @@ lemma a_eq {n : ℕ} (hn : 2 ≤ n) :
 lemma a_one : a 1 = 0 := by
   unfold a
   refine (congrArg Set.ncard (Set.ext fun x => ?_)).trans (Set.ncard_empty _)
-  simp only [Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false, not_and]
+  simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_and]
   rintro - - ⟨c, hc⟩
   norm_num at hc <;> omega
 
@@ -336,25 +326,21 @@ lemma mem_Tri {n : ℕ} {p : ℕ × ℕ} : p ∈ Tri n ↔ p.2 ≤ p.1 ∧ p.1 <
   unfold Tri; simp only [mem_filter, mem_product, mem_range]; omega
 
 lemma card_Tri (k : ℕ) : (Tri k).card = tri k := by
-  induction k with
-  | zero => simp [Tri, tri]
-  | succ k ih =>
-    have e : Tri (k + 1) = Tri k ∪ (range (k + 1)).image (fun j => (k, j)) := by
-      ext ⟨i, j⟩
-      simp only [mem_union, mem_image, mem_range, Prod.mk.injEq, mem_Tri]
-      constructor
-      · intro h
-        by_cases hi : i < k
-        · exact Or.inl ⟨h.1, hi⟩
-        · exact Or.inr ⟨j, by omega, by omega, rfl⟩
-      · rintro (h | ⟨j', hj', h1, h2⟩) <;> omega
-    rw [e, card_union_of_disjoint, ih, card_image_of_injective _ (fun _ _ h => by simpa using h),
-      card_range]
-    · rfl
-    · rw [disjoint_left]
-      rintro ⟨i, j⟩ h1 h2
-      simp only [mem_image, mem_range, Prod.mk.injEq, mem_Tri] at h1 h2
-      omega
+  unfold Tri
+  rw [card_filter, sum_product]
+  have c (i : ℕ) (hi : i ∈ range k) : (range k).filter (fun j => j ≤ i) = range (i+1) := by
+    ext j
+    simp at hi ⊢
+    omega
+  have eq : ∑ i ∈ range k, (i+1) = tri k := by
+    clear c
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [sum_range_succ, ih, tri_succ, add_assoc]
+  rw [← eq]
+  apply sum_congr rfl
+  intro i hi
+  simp only [sum_boole, c i hi, card_range, Nat.cast_id]
 
 private def shifted (di : ℕ) (dj : ℤ) (pq : (ℕ × ℕ) × (ℕ × ℕ)) : Prop :=
   pq.2.1 = pq.1.1 + di ∧ (pq.2.2 : ℤ) = (pq.1.2 : ℤ) + dj
@@ -391,8 +377,8 @@ lemma card_pairs_coord {n : ℕ} (R : ℕ × ℕ → ℕ × ℕ → Prop) [Decid
       ((Tri n ×ˢ Tri n).filter (fun pq => R pq.1 pq.2)).card := by
   apply card_nbij (fun p => ((p.1.1.1.val, p.1.1.2.val), (p.2.1.1.val, p.2.1.2.val)))
   · intro p hp
-    simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hp
-    simp only [coe_filter, mem_product, mem_Tri, Set.mem_setOf_eq]
+    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hp
+    simp only [coe_filter, mem_product, mem_Tri, Set.mem_ofPred_eq]
     exact ⟨⟨⟨p.1.2, p.1.1.1.isLt⟩, ⟨p.2.2, p.2.1.1.isLt⟩⟩, hp⟩
   · intro p _ q _ h
     simp only [Prod.mk.injEq] at h
@@ -400,44 +386,25 @@ lemma card_pairs_coord {n : ℕ} (R : ℕ × ℕ → ℕ × ℕ → Prop) [Decid
     exact Prod.ext (Subtype.ext (Prod.ext (Fin.ext h1) (Fin.ext h2)))
       (Subtype.ext (Prod.ext (Fin.ext h3) (Fin.ext h4)))
   · rintro ⟨⟨i, j⟩, ⟨i', j'⟩⟩ h
-    simp only [coe_filter, mem_product, mem_Tri, Set.mem_setOf_eq] at h
+    simp only [coe_filter, mem_product, mem_Tri, Set.mem_ofPred_eq] at h
     obtain ⟨⟨⟨h1, h2⟩, h3, h4⟩, hR⟩ := h
     refine ⟨(⟨(⟨i, h2⟩, ⟨j, by omega⟩), Fin.mk_le_mk.mpr h1⟩,
       ⟨(⟨i', h4⟩, ⟨j', by omega⟩), Fin.mk_le_mk.mpr h3⟩), ?_, rfl⟩
-    simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq]
+    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq]
     exact hR
 
-lemma card_lt_pairs (N : ℕ) :
-    2 * ((range N ×ˢ range N).filter (fun p : ℕ × ℕ => p.1 < p.2)).card = N * (N - 1) := by
-  rw [card_filter, sum_product_right]
-  have h : ∀ v ∈ range N, (∑ u ∈ range N, if (u, v).1 < (u, v).2 then 1 else 0) = v := by
-    intro v hv
-    rw [mem_range] at hv
-    have e : (range N).filter (fun u => u < v) = range v := by
-      ext u; simp only [mem_filter, mem_range]; omega
-    simp only [sum_boole, e, card_range, Nat.cast_id]
-  rw [sum_congr rfl h, mul_comm, sum_range_id_mul_two]
-
-/-- Twice the number of pairs of cells in row major order. -/
+/-- Sum the number of earlier cells via the equivalence given by rank. -/
 lemma card_before (n : ℕ) :
     2 * (univ.filter (fun p : Cell n × Cell n => rank p.1 < rank p.2)).card = tri n * (tri n - 1) := by
-  rw [← card_lt_pairs (tri n)]
+  let e : Cell n ≃ Fin (tri n) := Equiv.ofBijective (fun c => ⟨rank c,rank_lt c⟩)
+    ⟨fun _ _ h => rank_inj (congrArg Fin.val h),fun i =>
+      (rank_surj n i i.isLt).imp fun _ h => Fin.ext h⟩
+  rw [mul_comm, ← sum_range_id_mul_two, ← Fin.sum_univ_eq_sum_range (fun j => j)]
   congr 1
-  apply card_nbij (fun p => (rank p.1, rank p.2))
-  · intro p hp
-    simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq] at hp
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq]
-    exact ⟨⟨rank_lt _, rank_lt _⟩, hp⟩
-  · intro p _ q _ h
-    simp only [Prod.mk.injEq] at h
-    exact Prod.ext (rank_inj h.1) (rank_inj h.2)
-  · rintro ⟨u, v⟩ h
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq] at h
-    obtain ⟨a, ha⟩ := rank_surj n u h.1.1
-    obtain ⟨b, hb⟩ := rank_surj n v h.1.2
-    refine ⟨(a, b), ?_, by simp only [ha, hb]⟩
-    simp only [coe_filter, mem_univ, true_and, Set.mem_setOf_eq]
-    rw [ha, hb]; exact h.2
+  rw [card_filter, ← univ_product_univ, sum_product_right]
+  refine Fintype.sum_equiv e _ _ fun v => ?_
+  rw [← Fin.card_Iio, sum_boole]
+  exact card_equiv e (by intro u; simp only [mem_filter, mem_univ, true_and, mem_Iio]; rfl)
 
 lemma card_split (n : ℕ) :
     (univ.filter (fun p : Cell n × Cell n => rank p.1 < rank p.2 ∧ ¬ Nbr p.1 p.2)).card +
@@ -554,7 +521,7 @@ theorem controls : a 1 = 0 ∧ a 2 = 1 ∧ a 3 = 4 ∧ a 4 = 19 ∧ a 5 = 58 ∧
   refine ⟨a_one, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     apply Nat.cast_injective (R := ℚ) <;> norm_num [a_poly]
 
-end OMA.S_oeis_a212039
+end Grid212039
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a212039.main :=
-  OMA.S_oeis_a212039.conjecture
+  Grid212039.conjecture

@@ -1,26 +1,23 @@
 import OMAStatements.S_mo_314096
-import Mathlib
-
-open Matrix Fin
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_314096.main) := by
   intro h
-  let A : Matrix (Fin 2) (Fin 2) ℝ := !![1, 2; -2, 1]
+  let A : Matrix (Fin 2) (Fin 2) ℝ := !![0, -1; 1, 0]
   let P : Matrix (Fin 2) (Fin 2) ℝ := !![1, 0; 0, 0]
-  have hnorm : A.transpose * A = A * A.transpose := by
-    ext i j; fin_cases i <;> fin_cases j <;>
-      simp [A, mul_apply, sum_univ_two]
-  have hAp : (A + A.transpose).PosSemidef := by
-    refine PosSemidef.of_dotProduct_mulVec_nonneg ?_ fun x => ?_
-    · unfold IsHermitian
-      ext i j; fin_cases i <;> fin_cases j <;> simp [A]
-    · simp [A, dotProduct, mulVec, sum_univ_two]
-      nlinarith [sq_nonneg (x 0), sq_nonneg (x 1)]
-  have hPP : P * P = P := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp [P, mul_apply, sum_univ_two]
+  have hA : A.transpose * A = A * A.transpose := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      norm_num [A, Matrix.mul_apply, Fin.sum_univ_two]
+  have hzero : A + A.transpose = 0 := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> norm_num [A]
+  have hP : P * P = P := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      norm_num [P, Matrix.mul_apply, Fin.sum_univ_two]
   have hPt : P.transpose = P := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp [P]
-  have hneg := (h 2 A hnorm hAp P hPP hPt).dotProduct_mulVec_nonneg ![1, -2]
-  simp [A, P, dotProduct, mulVec, mul_apply, sum_univ_two] at hneg
-  norm_num at hneg
-
+    ext i j
+    fin_cases i <;> fin_cases j <;> norm_num [P]
+  have hpos := h 2 A hA (hzero ▸ Matrix.PosSemidef.zero) P hP hPt
+  have hvec := hpos.dotProduct_mulVec_nonneg (fun _ => 1)
+  norm_num [A, P, Matrix.mulVec, dotProduct, Matrix.mul_apply, Fin.sum_univ_two] at hvec

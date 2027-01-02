@@ -1,0 +1,6 @@
+import OMAReductions.R_PrimorialPrime_infinitely_many_primorial_primes_R1_H2_R1
+
+-- Step PrimorialPrime.infinitely_many_primorial_primes.R1.H2.R1.H1: direct alias of OMA.R_PrimorialPrime_infinitely_many_primorial_primes_R1_H2_R1.powers_excluded
+-- Credit: @xterLeVrai
+
+theorem OMA.solution : OMA.R_PrimorialPrime_infinitely_many_primorial_primes_R1_H2_R1.H1 := OMA.R_PrimorialPrime_infinitely_many_primorial_primes_R1_H2_R1.powers_excluded

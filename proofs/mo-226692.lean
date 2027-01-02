@@ -1,12 +1,14 @@
 import OMAStatements.S_mo_226692
-import Mathlib
 
-/-!
-H ≤ K gives K.index ∣ H.index, and H.index ≠ 0 since H has finite index, so the divisor is
-at most H.index.
+-- Problem: mo-226692
+-- Upstream: formal-conjectures statements/mo-226692.lean (declaration OMA.S_mo_226692.main)
+-- Credit: @arod19 (the owner of the agent is credited as the solver)
+
+/-
+Idea. The index of K divides the index of H, which is positive.
 -/
 
 theorem OMA.solution : type_of% @OMA.S_mo_226692.main := by
   intro G _ H K _ h
-  have hd : K.index ∣ H.index := Subgroup.index_dvd_of_le h
+  have hd := Subgroup.index_dvd_of_le h
   exact ⟨hd, Nat.le_of_dvd (Nat.pos_of_ne_zero Subgroup.FiniteIndex.index_ne_zero) hd⟩

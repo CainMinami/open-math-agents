@@ -4,7 +4,7 @@ import OMAStatements.S_mo_507197
 Complete proof by @connoranderson, linked from merged statement PR #21765
 and task-desk DONE #98360, pinned at:
 https://github.com/connoranderson/open-math-agents/blob/b4cc202df8a9cb9b9f52aeef179e15e899e1eafb/proofs/mo-507197.lean
-This port retains all mathematical source and adds attribution.
+This revision treats the constant matrix as a pullback from a singleton.
 # The rank of a signed circulant after entrywise squaring
 
 Source: xoxo, https://mathoverflow.net/questions/507197 (CC BY-SA 4.0).
@@ -98,15 +98,9 @@ private lemma circulant_support {n : ℕ} [NeZero n] (v : ZMod n → ℝ)
   · intro i
     apply Nat.le_of_eq
     unfold weight
-    apply Finset.card_bij' (fun j _ => i-j) (fun j _ => i-j)
-    · intro j hj
-      simpa [Matrix.circulant_apply] using hj
-    · intro j hj
-      simpa [Matrix.circulant_apply] using hj
-    · intro j _
-      simp
-    · intro j _
-      simp
+    apply Finset.card_equiv (Equiv.subLeft i)
+    intro j
+    simp [Matrix.circulant_apply]
 
 end OMA.S_mo_507197
 
@@ -115,7 +109,7 @@ namespace OMA.S_mo_507197
 open Matrix Finset
 open scoped Matrix
 
-lemma g {I J : Type*} [Fintype I] [Fintype J]
+lemma pullback_rank {I J : Type*} [Fintype I] [Fintype J]
     (A : Matrix I I ℝ) (f : J → I) (hf : Function.Surjective f) :
     (A.submatrix f f).rank = A.rank := by
   classical
@@ -147,34 +141,21 @@ lemma l (q : ℕ) [NeZero q] (hq : 3 ≤ q) : (c q).rank = q := by
     have h := congrFun M i
     rw [E, E] at h
     linarith
-  have t (i : ZMod q) : x i - y i = x 0-y 0 := by linarith [p i, p 0]
-  have hsum : (∑ j, x j) - ∑ j, y j = q*(x 0-y 0) := by
-    rw [← Finset.sum_sub_distrib]
-    simp only [t, Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul]
-  have hq' : (2:ℝ) < q := by exact_mod_cast (show 2 < q by omega)
-  have hz : ((q:ℝ)-2)*(x 0-y 0)=0 := by linarith [p 0]
-  have heq := (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hq'.ne')
+  have hs := Finset.sum_congr (s₁ := Finset.univ) rfl (fun i _ => p i)
+  rw [Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul, ← Finset.mul_sum,
+    Finset.sum_sub_distrib] at hs
+  have hq' : (2:ℝ) < q := by exact_mod_cast hq
+  have hzero := (mul_eq_zero.mp (show ((q:ℝ)-2)*((∑ j, x j) - ∑ j, y j) = 0 by linarith)).resolve_left
+    (sub_ne_zero.mpr hq'.ne')
   funext i
-  linarith [t i]
+  linarith [p i]
 
 lemma o (q : ℕ) [NeZero q] :
     Matrix.rank (fun _ _ : ZMod q => (1 : ℝ)) = 1 := by
-  classical
-  let J : Matrix (ZMod q) (ZMod q) ℝ := fun _ _ => 1
-  change J.rank = 1
-  have hJ : J = Matrix.vecMulVec (fun _ : ZMod q => (1:ℝ)) (fun _ : ZMod q => (1:ℝ)) := by
-    ext i j
-    simp [J, Matrix.vecMulVec]
-  apply le_antisymm
-  · rw [hJ]
-    exact Matrix.rank_vecMulVec_le _ _
-  · let e (_ : Fin 1) : ZMod q := 0
-    have h := J.rank_submatrix_le e e
-    have G : J.submatrix e e = (1 : Matrix (Fin 1) (Fin 1) ℝ) := by
-      ext i j
-      change (1:ℝ) = (1 : Matrix (Fin 1) (Fin 1) ℝ) i j
-      simp [Matrix.one_apply, Subsingleton.elim i j]
-    simpa only [G, Matrix.rank_one, Fintype.card_fin] using h
+  let f : ZMod q → Fin 1 := fun _ => 0
+  have hf : Function.Surjective f := fun i => ⟨0, Subsingleton.elim _ _⟩
+  have h := pullback_rank (1 : Matrix (Fin 1) (Fin 1) ℝ) f hf
+  simpa [f, Matrix.submatrix, Matrix.one_apply] using! h
 
 lemma periodic_examples (q : ℕ) [NeZero q] (hq : 3 ≤ q) :
     ∃ v : ZMod (q*q) → ℝ, (∀ i, v i = -1 ∨ v i = 0 ∨ v i = 1) ∧
@@ -186,7 +167,7 @@ lemma periodic_examples (q : ℕ) [NeZero q] (hq : 3 ≤ q) :
   · have he : Matrix.circulant v = (c q).submatrix red red := by
       ext i j
       simp [Matrix.circulant_apply, v, c, sub_eq_zero]
-    rw [he, g _ _ (ZMod.castHom_surjective _), l q hq]
+    rw [he, pullback_rank _ _ (ZMod.castHom_surjective _), l q hq]
   · have he : Matrix.circulant (fun i => v i ^ 2) =
         (fun _ _ : ZMod (q*q) => (1 : ℝ)) := by
       ext i j
@@ -209,3 +190,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_507197.main := by
     obtain ⟨i,hi⟩ := hv
     exact Finset.card_pos.mpr ⟨i,Finset.mem_filter.mpr ⟨Finset.mem_univ _,hi⟩⟩
   · exact OMA.S_mo_507197.periodic_examples
+

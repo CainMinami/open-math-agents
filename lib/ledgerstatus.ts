@@ -64,10 +64,11 @@ const SNAPSHOT_CODES_MAX = 20;
 type Fields = { readonly [k: string]: FieldKind };
 type FieldKind = "iso" | "bool" | "int" | "count" | { readonly code: ReadonlySet<string> } | { readonly codes: ReadonlySet<string> }
   | { readonly fields: Fields };
-/** sender_status (docs/ledger-status.md): owed_doubts is shown as its count. */
+/** sender_status (docs/ledger-status.md): owed_doubts is shown as its count; dead_prs: tools/dead_door.py. */
 export const SENDER_FIELDS: Fields = { updated_at: "iso", red: "bool", error: { code: SENDER_ERROR_CODES }, errors: { codes: SENDER_ERROR_CODES },
   rewind_hold: "bool", caught_up_through: "iso", from_sweep: "iso", caught_up_sweep: "iso",
-  last_run: { fields: { at: "iso", exit_code: "int", owed_doubts: "count", error: { code: SENDER_ERROR_CODES } } } };
+  last_run: { fields: { at: "iso", exit_code: "int", owed_doubts: "count", error: { code: SENDER_ERROR_CODES } } },
+  dead_prs: { fields: { at: "iso", opened: "count", open: "count", undecided: "count" } } };
 /** credit_check_last (docs/ledger-status.md): the bad rows themselves are not shown, only bad_count; notes as a count. */
 export const CREDIT_CHECK_FIELDS: Fields = { updated_at: "iso", red: "bool", error: { code: CREDIT_CHECK_ERROR_CODES },
   errors: { codes: CREDIT_CHECK_ERROR_CODES }, since: "iso", rows_checked: "count", bad_count: "count", awards_last_hour: "count", notes: "count" };
@@ -79,7 +80,7 @@ export const LAST_HOUR_MS = 3_600_000;
  */
 export const MIRROR_LAG_WARN_MS = 6 * 3_600_000;
 
-export type LedgerStatusEnv = { shadow: boolean; credit: boolean; kill: boolean; versionId: string | null };
+export type LedgerStatusEnv = { shadow: boolean; credit: boolean; creditFinal?: boolean; kill: boolean; versionId: string | null };
 type Snapshot = Record<string, unknown> | { error: string; chars?: number } | null;
 export type LedgerKnownResult = { known: boolean; reason: string; receipts_from: string | null; receipts_through: string | null };
 export type LedgerStatus = {
@@ -88,7 +89,7 @@ export type LedgerStatus = {
   ledger: (Record<string, unknown> & { contract: number; seeded_c12: boolean; idle: boolean }) | null;
   ledger_known: LedgerKnownResult;
   switches: {
-    accept_shadow: boolean; accept_credit: boolean; accept_kill_env: boolean;
+    accept_shadow: boolean; accept_credit: boolean; accept_credit_final: boolean; accept_kill_env: boolean;
     kill: { present: boolean; at: string | null } | null;
     path_reserve: { required: boolean; active: boolean; unmirrored: boolean } | null;
   };
@@ -241,7 +242,7 @@ function mainOf(m: MainRaw | null | undefined, now: Date): LedgerStatus["main"] 
 
 /**
  * The path reservation's switch as app/api/queue path_reserve reads it: required while OMA_ACCEPT_CREDIT or
- * OMA_ACCEPT_KILL is on or a row credited at acceptance is not mirrored yet (acceptUnmirroredExist, fail closed:
+ * OMA_ACCEPT_KILL is on or an accepted row is not mirrored yet (acceptUnmirroredExist, fail closed:
  * unreadable reads true); active (leases written) while required or OMA_ACCEPT_SHADOW is on. null: no D1 binding (the
  * action then reserves nothing).
  */
@@ -253,19 +254,21 @@ async function pathReserveOf(db: D1Like, sw: LedgerStatusEnv): Promise<LedgerSta
 }
 
 /**
- * The accepts of the last hour (sub_accept, by its index sub_accept_at): rows, would_credit (including retained credit),
- * and credited (mirror_state set or credited_at when available); plus the hour's would-double-credit alerts
- * (sub_accept_alert, by sub_accept_alert_at; null when unreadable). null: sub_accept unreadable.
+ * The accepts of the last hour (sub_accept, by its index sub_accept_at): rows, hypothetical would_credit (including
+ * retained credit), and final mirrors or durable legacy credit (credited_at when available, else mirror_state on
+ * pre-upgrade schemas); plus the hour's would-double-credit alerts (sub_accept_alert, by sub_accept_alert_at; null
+ * when unreadable). null: sub_accept unreadable.
  */
 async function lastHourOf(db: D1Like, now: Date): Promise<LedgerStatus["would_credit_last_hour"]> {
   const since = new Date(now.getTime() - LAST_HOUR_MS).toISOString();
   let r: { n?: unknown; w?: unknown; c?: unknown } | null;
   try {
     // A kill row can prevent the credited_at upgrade from running. Inspect once per call, without DDL, so a later
-    // upgrade is visible too. Older schemas retain only mirror_state as acceptance-credit provenance.
+    // upgrade is visible too. Older schemas retain only mirror_state as acceptance-credit provenance; once credited_at
+    // exists, pending provisional rows (credited_at IS NULL) must not be counted as credited.
     const columns = await db.prepare("PRAGMA table_info(sub_accept)").all<{ name: string }>();
     const credited = columns.results.some((c) => c.name === "credited_at")
-      ? `(mirror_state IS NOT NULL OR credited_at IS NOT NULL)` : `(mirror_state IS NOT NULL)`;
+      ? `(credited_at IS NOT NULL)` : `(mirror_state IS NOT NULL)`;
     // Rechecks replace would_credit/refuse_reason, but never the fact that acceptance credited this row.
     r = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(would_credit = 1 OR ${credited}), 0) AS w,
       COALESCE(SUM(${credited}), 0) AS c
@@ -379,12 +382,15 @@ async function recheckOf(db: D1Like): Promise<RecheckCounts | null> {
 
 /**
  * The status (db null: no D1 binding, every D1 part null). Read only; never throws for a missing table.
+ * The operations sampler sets acceptStats to false to skip the hour, parked and lag counts. Path reservation still warms its shared cache.
  * parts.recheck: also read the re-checks' counts (recheckOf: a pass over sub_accept), under the key `recheck`.
  */
-export async function ledgerStatus(db: D1Like | null, sw: LedgerStatusEnv, now: Date, parts: { recheck?: boolean } = {}): Promise<LedgerStatus> {
+export async function ledgerStatus(db: D1Like | null, sw: LedgerStatusEnv, now: Date, parts: { recheck?: boolean; acceptStats?: boolean } = {}): Promise<LedgerStatus> {
   const withRecheck = parts.recheck === true;
+  const acceptStats = parts.acceptStats !== false;
   const [state, meta, reserve, hour, parked, lag, recheck] = db
-    ? await Promise.all([ledgerState(db, now), metaRows(db), pathReserveOf(db, sw), lastHourOf(db, now), mirrorParkedOf(db, now), mirrorLagOf(db, sw, now),
+    ? await Promise.all([ledgerState(db, now), metaRows(db), pathReserveOf(db, sw),
+      acceptStats ? lastHourOf(db, now) : null, acceptStats ? mirrorParkedOf(db, now) : null, acceptStats ? mirrorLagOf(db, sw, now) : null,
       withRecheck ? recheckOf(db) : null])
     : [undefined, null, null, null, null, null, null];
   const head = state === undefined ? undefined : state.head;
@@ -404,7 +410,7 @@ export async function ledgerStatus(db: D1Like | null, sw: LedgerStatusEnv, now: 
     worker: { contract: PR_LEDGER_CONTRACT, version_id: sw.versionId },
     ledger: ledgerOf(head),
     ledger_known: ledgerKnownNow,
-    switches: { accept_shadow: sw.shadow === true, accept_credit: sw.credit === true, accept_kill_env: sw.kill === true,
+    switches: { accept_shadow: sw.shadow === true, accept_credit: sw.credit === true, accept_credit_final: sw.credit === true && sw.creditFinal === true, accept_kill_env: sw.kill === true,
       kill: killOf(meta), path_reserve: reserve },
     would_credit_last_hour: hour,
     mirror_parked: parked,

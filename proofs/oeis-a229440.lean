@@ -1,22 +1,18 @@
 import OMAStatements.S_oeis_a229440
-import Mathlib
 
 /-!
 # oeis-a229440: counting the n X 3 arrays
 
-Split an array (a list of rows) into its top row and the rest. The row and vertical conditions
-are a chain condition, and each column comparison (column j against column j + 1, nondecreasing)
-is decided at the first position where the two differ, so it only adds a flag saying whether the
-comparison is still pending. The numbers of valid arrays with a given top row and given pending
-flags satisfy a linear recursion over the next row; their explicit polynomial closed forms are
-checked by induction over the 27 possible top rows and 4 flag settings. Summing them gives
-Hardin's polynomial, and the generating function and Barker's recurrence follow from it.
+Compare consecutive lines lexicographically, keeping two flags for the comparisons
+that are still tied. Each additional line acts linearly on the continuation counts.
+The kernel checks the initial finite differences, and linearity propagates the recurrence.
+The initial values then determine the polynomial by strong induction.
 
 Source: OEIS A229440, https://oeis.org/A229440.
 -/
 namespace OMA.P_oeis_a229440
 
-open OMA.S_oeis_a229440
+open OMA.S_oeis_a229440 Finset
 
 abbrev R := Fin 3 → Fin 3
 
@@ -24,42 +20,26 @@ lemma lexle3 (r s : R) : toLex r ≤ toLex s ↔
     r 0 < s 0 ∨ (r 0 = s 0 ∧ (r 1 < s 1 ∨ (r 1 = s 1 ∧ r 2 ≤ s 2))) := by
   rw [le_iff_lt_or_eq]
   change (∃ i, (∀ j, j < i → r j = s j) ∧ r i < s i) ∨ r = s ↔ _
-  rw [funext_iff]
-  simp only [Fin.exists_fin_succ, Fin.forall_fin_succ, Fin.forall_fin_one, IsEmpty.exists_iff,
-    IsEmpty.forall_iff]
-  simp +decide only [Fin.succ_zero_eq_one, Fin.succ_one_eq_two, Fin.isValue, lt_self_iff_false,
-    false_imp_iff, true_imp_iff, and_true, true_and, or_false]
-  rw [le_iff_lt_or_eq (a := r 2)]
+  simp +decide [funext_iff, Fin.exists_fin_succ, Fin.forall_fin_succ, le_iff_lt_or_eq (a := r 2)]
   tauto
 
-lemma sum3 (g : R → ℚ) :
-    ∑ s : R, g s = ∑ x : Fin 3, ∑ y : Fin 3, ∑ z : Fin 3, g ![x, y, z] := by
-  let e : Fin 3 × Fin 3 × Fin 3 ≃ R :=
-    ⟨fun p => ![p.1, p.2.1, p.2.2], fun f => (f 0, f 1, f 2), fun p => by simp,
-      fun f => by ext i; fin_cases i <;> rfl⟩
-  rw [← e.sum_comp, Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  rfl
-
-def rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 1
+abbrev rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 1
 
 def adj (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧ toLex r ≤ toLex s
 
 /-- A decidable form of `adj`. -/
-def adjE (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧
+abbrev adjE (r s : R) : Prop := (∀ j, ((s j : ℤ) - r j) % 3 ≠ 2) ∧
   (r 0 < s 0 ∨ (r 0 = s 0 ∧ (r 1 < s 1 ∨ (r 1 = s 1 ∧ r 2 ≤ s 2))))
 
 lemma adj_iff (r s : R) : adj r s ↔ adjE r s := by unfold adj adjE; rw [lexle3]
 
-instance : DecidablePred rowOK := fun r => by unfold rowOK; infer_instance
-instance (r s : R) : Decidable (adjE r s) := by unfold adjE; infer_instance
 
 open Classical
 
 def Pall (l : List R) : Prop := (∀ r ∈ l, rowOK r) ∧ l.IsChain adj
 
-def C0 (l : List R) : Prop := l.map (fun r => r 0) ≤ l.map (fun r => r 1)
-def C1 (l : List R) : Prop := l.map (fun r => r 1) ≤ l.map (fun r => r 2)
+def C0 (l : List R) : Prop := l.map (λ r ↦ r 0) ≤ l.map (λ r ↦ r 1)
+def C1 (l : List R) : Prop := l.map (λ r ↦ r 1) ≤ l.map (λ r ↦ r 2)
 
 lemma isSol_iff (l : List R) : IsSolution l ↔ Pall l ∧ C0 l ∧ C1 l := by
   unfold IsSolution Pall rowOK adj C0 C1
@@ -73,10 +53,7 @@ lemma pall_cons_nil (r : R) : Pall [r] ↔ rowOK r := by
 lemma pall_cons_cons (r s : R) (m : List R) :
     Pall (r :: s :: m) ↔ rowOK r ∧ adj r s ∧ Pall (s :: m) := by
   unfold Pall
-  rw [List.isChain_cons]
-  simp only [List.mem_cons, forall_eq_or_imp, List.head?_cons, Option.mem_def,
-    Option.some.injEq, forall_eq']
-  tauto
+  simp [List.isChain_cons]; tauto
 
 lemma lcons (a b : Fin 3) (l m : List (Fin 3)) : a :: l ≤ b :: m ↔ a < b ∨ (a = b ∧ l ≤ m) := by
   rw [le_iff_lt_or_eq, le_iff_lt_or_eq]
@@ -85,79 +62,56 @@ lemma lcons (a b : Fin 3) (l m : List (Fin 3)) : a :: l ≤ b :: m ↔ a < b ∨
   tauto
 
 lemma c0_cons (r : R) (l : List R) : C0 (r :: l) ↔ r 0 < r 1 ∨ (r 0 = r 1 ∧ C0 l) := by
-  unfold C0; simp only [List.map_cons]; exact lcons _ _ _ _
+  exact lcons _ _ _ _
 
 lemma c1_cons (r : R) (l : List R) : C1 (r :: l) ↔ r 1 < r 2 ∨ (r 1 = r 2 ∧ C1 l) := by
-  unfold C1; simp only [List.map_cons]; exact lcons _ _ _ _
+  exact lcons _ _ _ _
 
 lemma c_nil0 : C0 [] := by unfold C0; simp
 lemma c_nil1 : C1 [] := by unfold C1; simp
 
 def LL : ℕ → Finset (List R)
   | 0 => {[]}
-  | n + 1 => ((Finset.univ : Finset R) ×ˢ LL n).image (fun p => p.1 :: p.2)
+  | n + 1 => ((univ : Finset R) ×ˢ LL n).image (λ p ↦ p.1 :: p.2)
 
 lemma mem_LL (n : ℕ) (l : List R) : l ∈ LL n ↔ l.length = n := by
-  induction n generalizing l with
-  | zero => simp [LL]
-  | succ n ih =>
-    cases l with
-    | nil => simp [LL]
-    | cons x m => simp [LL, ih]
+  induction n generalizing l <;> cases l <;> simp_all [LL]
 
 lemma card_cons (n : ℕ) (Q : List R → Prop) [DecidablePred Q] :
-    ((LL (n + 1)).filter Q).card = ∑ s : R, ((LL n).filter (fun m => Q (s :: m))).card := by
-  rw [LL, Finset.filter_image, Finset.card_image_of_injective _ (by
-    intro p q h; simp only [List.cons.injEq] at h; exact Prod.ext h.1 h.2)]
-  rw [Finset.card_filter, Finset.sum_product]
-  refine Finset.sum_congr rfl fun s _ => ?_
-  rw [Finset.card_filter]
+    ((LL (n + 1)).filter Q).card = ∑ s : R, ((LL n).filter (λ m ↦ Q (s :: m))).card := by
+  rw [LL, filter_image, card_image_of_injective _ (by
+    rintro ⟨_,_⟩ ⟨_,_⟩; simp)]
+  rw [card_filter, sum_product]
+  refine sum_congr rfl λ s _ ↦ ?_
+  rw [card_filter]
 
 /-- The required column comparisons. -/
 def Q (b0 b1 : Bool) (l : List R) : Prop := Pall l ∧ (b0 = true → C0 l) ∧ (b1 = true → C1 l)
 
 /-- Condition on the top row. -/
-def okT (b0 b1 : Bool) (r : R) : Prop :=
+abbrev okT (b0 b1 : Bool) (r : R) : Prop :=
   rowOK r ∧ (b0 = true → r 0 ≤ r 1) ∧ (b1 = true → r 1 ≤ r 2)
 
-instance (b0 b1 : Bool) (r : R) : Decidable (okT b0 b1 r) := by unfold okT; infer_instance
 
-noncomputable def f (b0 b1 : Bool) (n : ℕ) (r : R) : ℕ := ((LL n).filter (fun l => Q b0 b1 (r :: l))).card
+noncomputable def f (b0 b1 : Bool) (n : ℕ) (r : R) : ℕ := ((LL n).filter (λ l ↦ Q b0 b1 (r :: l))).card
 
 lemma a_succ (n : ℕ) : a (n + 1) = ∑ r : R, f true true n r := by
   have e : {l : List R // l.length = n + 1 ∧ IsSolution l} ≃
       {l // l ∈ (LL (n + 1)).filter (Q true true)} :=
-    Equiv.subtypeEquivRight (fun l => by simp [mem_LL, Q, isSol_iff])
+    Equiv.subtypeEquivRight (λ l ↦ by simp [mem_LL, Q, isSol_iff])
   rw [a, Nat.card_congr e, Nat.card_eq_fintype_card, Fintype.card_coe, card_cons]
   rfl
 
 lemma q_single (b0 b1 : Bool) (r : R) : Q b0 b1 [r] ↔ okT b0 b1 r := by
   unfold Q okT
-  rw [pall_cons_nil, c0_cons, c1_cons]
-  have h0 := c_nil0; have h1 := c_nil1
-  constructor
-  · rintro ⟨h, h0', h1'⟩
-    refine ⟨h, fun hb => ?_, fun hb => ?_⟩
-    · rcases h0' hb with h' | h' <;> [exact h'.le; exact h'.1.le]
-    · rcases h1' hb with h' | h' <;> [exact h'.le; exact h'.1.le]
-  · rintro ⟨h, h0', h1'⟩
-    refine ⟨h, fun hb => ?_, fun hb => ?_⟩
-    · rcases lt_or_eq_of_le (h0' hb) with h' | h' <;> [exact Or.inl h'; exact Or.inr ⟨h', h0⟩]
-    · rcases lt_or_eq_of_le (h1' hb) with h' | h' <;> [exact Or.inl h'; exact Or.inr ⟨h', h1⟩]
+  rw [pall_cons_nil,c0_cons,c1_cons]
+  simp only [c_nil0,c_nil1,and_true]
+  grind
 
 lemma aux (b : Bool) (x y : Fin 3) (C : Prop) :
     (b = true → (x < y ∨ (x = y ∧ C))) ↔ (b = true → x ≤ y) ∧ ((b && decide (x = y)) = true → C) := by
-  cases b
-  · simp
-  · simp only [true_imp_iff, Bool.true_and, decide_eq_true_eq]
-    constructor
-    · rintro (h | ⟨h, hc⟩)
-      · exact ⟨h.le, fun he => absurd he h.ne⟩
-      · exact ⟨h.le, fun _ => hc⟩
-    · rintro ⟨h, hc⟩
-      rcases lt_or_eq_of_le h with h' | h'
-      · exact Or.inl h'
-      · exact Or.inr ⟨h', hc h'⟩
+  cases b <;> simp
+  grind
 
 lemma q_cons (b0 b1 : Bool) (r s : R) (m : List R) :
     Q b0 b1 (r :: s :: m) ↔ (okT b0 b1 r ∧ adj r s) ∧
@@ -167,92 +121,90 @@ lemma q_cons (b0 b1 : Bool) (r s : R) (m : List R) :
   tauto
 
 lemma f_zero (b0 b1 : Bool) (r : R) : f b0 b1 0 r = if okT b0 b1 r then 1 else 0 := by
-  unfold f; simp only [LL]; rw [Finset.filter_singleton]
-  by_cases h : okT b0 b1 r
-  · rw [if_pos ((q_single b0 b1 r).mpr h), if_pos h]; rfl
-  · rw [if_neg (fun h' => h ((q_single b0 b1 r).mp h')), if_neg h]; rfl
+  unfold f
+  rw [LL,filter_singleton,q_single]
+  split <;> simp
 
 lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
     f b0 b1 (n + 1) r = ∑ s : R, if okT b0 b1 r ∧ adjE r s then
       f (b0 && decide (r 0 = r 1)) (b1 && decide (r 1 = r 2)) n s else 0 := by
   unfold f
   rw [card_cons]
-  refine Finset.sum_congr rfl fun s _ => ?_
-  simp only [q_cons, adj_iff]
-  split_ifs with h
-  · congr 1; ext m; simp [h]
-  · simp only [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro m _ hm; exact h hm.1
+  refine sum_congr rfl λ s _ ↦ ?_
+  split
+  · rename_i h
+    simp only [q_cons, adj_iff, and_iff_right h]
+  · rename_i h
+    simp [q_cons,adj_iff,h]
 
-/-- Closed forms. -/
-def T00 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 360) * x ^ 6 + ((1 : ℚ) / 20) * x ^ 5 + ((5 : ℚ) / 18) * x ^ 4 + ((1 : ℚ) / 2) * x ^ 3 + ((439 : ℚ) / 360) * x ^ 2 + ((19 : ℚ) / 20) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 180) * x ^ 6 + ((3 : ℚ) / 40) * x ^ 5 + ((19 : ℚ) / 72) * x ^ 4 + ((5 : ℚ) / 24) * x ^ 3 + ((443 : ℚ) / 360) * x ^ 2 + ((73 : ℚ) / 60) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 1260) * x ^ 7 + ((7 : ℚ) / 720) * x ^ 6 + ((19 : ℚ) / 720) * x ^ 5 + ((-1 : ℚ) / 144) * x ^ 4 + ((193 : ℚ) / 720) * x ^ 3 + ((179 : ℚ) / 360) * x ^ 2 + ((253 : ℚ) / 210) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 180) * x ^ 6 + ((7 : ℚ) / 120) * x ^ 5 + ((5 : ℚ) / 36) * x ^ 4 + ((1 : ℚ) / 24) * x ^ 3 + ((77 : ℚ) / 90) * x ^ 2 + ((9 : ℚ) / 10) * x ^ 1 + (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => ((1 : ℚ) / 60) * x ^ 5 + ((5 : ℚ) / 24) * x ^ 4 + ((5 : ℚ) / 6) * x ^ 3 + ((31 : ℚ) / 24) * x ^ 2 + ((33 : ℚ) / 20) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 60) * x ^ 5 + ((1 : ℚ) / 6) * x ^ 4 + ((5 : ℚ) / 12) * x ^ 3 + ((1 : ℚ) / 3) * x ^ 2 + ((16 : ℚ) / 15) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => ((1 : ℚ) / 12) * x ^ 4 + ((2 : ℚ) / 3) * x ^ 3 + ((17 : ℚ) / 12) * x ^ 2 + ((11 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((11 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
+-- A linear recursion propagates the same finite-difference identity for all row counts.
+-- Case split the flags so the kernel can share equal states.
+def choose (b : Bool) (f : Bool → ℕ) := if b then f true else f false
+lemma choose_eq (b : Bool) (f : Bool → ℕ) : choose b f = f b := by cases b <;> rfl
 
-def T01 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 24) * x ^ 4 + ((5 : ℚ) / 12) * x ^ 3 + ((11 : ℚ) / 24) * x ^ 2 + ((13 : ℚ) / 12) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 180) * x ^ 6 + ((3 : ℚ) / 40) * x ^ 5 + ((19 : ℚ) / 72) * x ^ 4 + ((5 : ℚ) / 24) * x ^ 3 + ((443 : ℚ) / 360) * x ^ 2 + ((73 : ℚ) / 60) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 360) * x ^ 6 + ((1 : ℚ) / 40) * x ^ 5 + ((5 : ℚ) / 72) * x ^ 4 + ((5 : ℚ) / 24) * x ^ 3 + ((77 : ℚ) / 180) * x ^ 2 + ((19 : ℚ) / 15) * x ^ 1 + (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 60) * x ^ 5 + ((1 : ℚ) / 6) * x ^ 4 + ((5 : ℚ) / 12) * x ^ 3 + ((1 : ℚ) / 3) * x ^ 2 + ((16 : ℚ) / 15) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
+def V : ℕ → Bool → Bool → R → ℕ
+  | 0,b0,b1,r => if okT b0 b1 r then 1 else 0
+  | n+1,b0,b1,r => ∑ s ∈ univ.filter (λ s ↦ okT b0 b1 r ∧ adjE r s),
+      choose (b0 && decide (r 0 = r 1)) λ a ↦ choose (b1 && decide (r 1 = r 2)) λ b ↦ V n a b s
 
-def T10 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 24) * x ^ 4 + ((5 : ℚ) / 12) * x ^ 3 + ((11 : ℚ) / 24) * x ^ 2 + ((13 : ℚ) / 12) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 24) * x ^ 4 + ((1 : ℚ) / 4) * x ^ 3 + ((-1 : ℚ) / 24) * x ^ 2 + ((3 : ℚ) / 4) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 1260) * x ^ 7 + ((7 : ℚ) / 720) * x ^ 6 + ((19 : ℚ) / 720) * x ^ 5 + ((-1 : ℚ) / 144) * x ^ 4 + ((193 : ℚ) / 720) * x ^ 3 + ((179 : ℚ) / 360) * x ^ 2 + ((253 : ℚ) / 210) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 180) * x ^ 6 + ((7 : ℚ) / 120) * x ^ 5 + ((5 : ℚ) / 36) * x ^ 4 + ((1 : ℚ) / 24) * x ^ 3 + ((77 : ℚ) / 90) * x ^ 2 + ((9 : ℚ) / 10) * x ^ 1 + (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
-
-def T11 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((1 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 24) * x ^ 4 + ((1 : ℚ) / 4) * x ^ 3 + ((-1 : ℚ) / 24) * x ^ 2 + ((3 : ℚ) / 4) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 360) * x ^ 6 + ((1 : ℚ) / 40) * x ^ 5 + ((5 : ℚ) / 72) * x ^ 4 + ((5 : ℚ) / 24) * x ^ 3 + ((77 : ℚ) / 180) * x ^ 2 + ((19 : ℚ) / 15) * x ^ 1 + (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
-
-def PCv (b0 b1 : Bool) (i j k : Fin 3) (t : ℚ) : ℚ :=
-  (if b0 then (if b1 then T11 else T10) else (if b1 then T01 else T00)) i j k t
-
-set_option maxHeartbeats 8000000 in
-theorem f_closed (n : ℕ) : ∀ b0 b1 (x y z : Fin 3), (f b0 b1 n ![x, y, z] : ℚ) = PCv b0 b1 x y z n := by
+lemma eqV (n : ℕ) : ∀ b0 b1 r, f b0 b1 n r = V n b0 b1 r := by
   induction n with
-  | zero =>
-    intro b0 b1 x y z; rw [f_zero]
-    cases b0 <;> cases b1 <;> fin_cases x <;> fin_cases y <;> fin_cases z <;>
-      simp +decide [PCv, T00, T01, T10, T11, okT, rowOK]
+  | zero => exact λ b c r ↦ f_zero b c r
   | succ n ih =>
-    intro b0 b1 x y z; rw [f_succ]; push_cast
-    rw [sum3]
-    simp only [Fin.sum_univ_three]
-    cases b0 <;> cases b1 <;> fin_cases x <;> fin_cases y <;> fin_cases z <;>
-      simp +decide only [okT, rowOK, adjE, if_true, if_false, Bool.false_and, Bool.true_and,
-        Bool.and_true, Bool.and_false, add_zero, zero_add] <;>
-      (try simp only [ih]) <;>
-      simp [PCv, T00, T01, T10, T11] <;> ring
+    intro b c r
+    rw [f_succ,V,sum_filter]
+    simp only [ih,choose_eq]
 
-theorem a_closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = ((1 : ℚ) / 360) * (n : ℚ) ^ 6 + ((1 : ℚ) / 120) * (n : ℚ) ^ 5 + ((1 : ℚ) / 36) * (n : ℚ) ^ 4 + ((5 : ℚ) / 24) * (n : ℚ) ^ 3 + ((-11 : ℚ) / 360) * (n : ℚ) ^ 2 + ((167 : ℚ) / 60) * (n : ℚ) ^ 1 + (2 : ℚ) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  rw [a_succ]; push_cast
-  rw [sum3]
-  simp only [Fin.sum_univ_three, f_closed]
-  simp [PCv, T11]
-  ring
+set_option maxHeartbeats 1600000 in
+set_option maxRecDepth 4500 in
+lemma vr (n : ℕ) : ∀ b c r, V (n+8) b c r + 28*V (n+6) b c r + 70*V (n+4) b c r + 28*V (n+2) b c r + V n b c r =
+    8*V (n+7) b c r + 56*V (n+5) b c r + 56*V (n+3) b c r + 8*V (n+1) b c r := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro b c r
+    simp only [Nat.succ_add]
+    simp (config := {singlePass := true}) only [V.eq_2]
+    simp only [choose_eq,mul_sum,← sum_add_distrib]
+    exact sum_congr rfl λ _ _ ↦ ih _ _ _
 
-lemma av (k : ℕ) : (a (k + 1) : ℚ) = ((1 : ℚ) / 360) * ((k : ℚ) + 1) ^ 6 + ((1 : ℚ) / 120) * ((k : ℚ) + 1) ^ 5 + ((1 : ℚ) / 36) * ((k : ℚ) + 1) ^ 4 + ((5 : ℚ) / 24) * ((k : ℚ) + 1) ^ 3 + ((-11 : ℚ) / 360) * ((k : ℚ) + 1) ^ 2 + ((167 : ℚ) / 60) * ((k : ℚ) + 1) ^ 1 + (2 : ℚ) := by
-  rw [a_closed (k + 1) (by omega)]; push_cast; ring
+lemma av (n : ℕ) : a (n+1) = ∑ r, V n true true r := by
+  simp only [a_succ,eqV]
 
-open PowerSeries in
-theorem full :
-    (∀ n ≥ 1, (a n : ℚ) = (1 / 360) * n ^ 6 + (1 / 120) * n ^ 5 + (1 / 36) * n ^ 4 + (5 / 24) * n ^ 3 - (11 / 360) * n ^ 2 + (167 / 60) * n + 2) ∧
-    (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * (1 - X) ^ 7 =
-      5 - 25 * X + 57 * X ^ 2 - 66 * X ^ 3 + 44 * X ^ 4 - 15 * X ^ 5 + 2 * X ^ 6) ∧
-    (∀ n > 7, (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + 1 * a (n - 7)) := by
-  refine ⟨fun n hn => by rw [a_closed n hn]; ring, ?_, fun n hn => ?_⟩
-  · have hX : (PowerSeries.mk fun n => (a (n + 1) : ℚ)) * (1 - X) ^ 7 =
-        PowerSeries.mk (fun n => (a (n + 1) : ℚ)) + C (-7 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 1) + C (21 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 2) + C (-35 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 3) + C (35 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 4) + C (-21 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 5) + C (7 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 6) + C (-1 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 7) := by
-      simp only [map_neg, map_ofNat, map_one, neg_mul, one_mul]; ring
-    rw [hX, show (5 - 25 * X + 57 * X ^ 2 - 66 * X ^ 3 + 44 * X ^ 4 - 15 * X ^ 5 + 2 * X ^ 6 : PowerSeries ℚ) = C (5 : ℚ) * X ^ 0 + C (-25 : ℚ) * X ^ 1 + C (57 : ℚ) * X ^ 2 + C (-66 : ℚ) * X ^ 3 + C (44 : ℚ) * X ^ 4 + C (-15 : ℚ) * X ^ 5 + C (2 : ℚ) * X ^ 6 by
-      simp only [map_neg, map_ofNat, map_one, neg_mul, one_mul, pow_zero, mul_one]; ring]
-    ext k
-    simp only [map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_C_mul_X_pow]
-    rcases Nat.lt_or_ge k 7 with h | h
-    · interval_cases k <;> simp [av] <;> norm_num
-    · obtain ⟨m, rfl⟩ : ∃ m, k = m + 7 := ⟨k - 7, by omega⟩
-      simp only [show m + 7 - 1 = m + 6 by omega, show m + 7 - 2 = m + 5 by omega, show m + 7 - 3 = m + 4 by omega, show m + 7 - 4 = m + 3 by omega, show m + 7 - 5 = m + 2 by omega, show m + 7 - 6 = m + 1 by omega, show m + 7 - 7 = m + 0 by omega, show 1 ≤ m + 7 by omega, show 2 ≤ m + 7 by omega, show 3 ≤ m + 7 by omega, show 4 ≤ m + 7 by omega, show 5 ≤ m + 7 by omega, show 6 ≤ m + 7 by omega, show 7 ≤ m + 7 by omega, if_true, show m + 7 ≠ 0 by omega, show m + 7 ≠ 1 by omega, show m + 7 ≠ 2 by omega, show m + 7 ≠ 3 by omega, show m + 7 ≠ 4 by omega, show m + 7 ≠ 5 by omega, show m + 7 ≠ 6 by omega, if_false, av, coeff_C]
-      try simp only [show ∀ i, m + 7 ≠ i → (if m + 7 = i then (1 : ℚ) else 0) = 0 from fun i h => if_neg h]
-      first | (push_cast; ring) | (simp; push_cast; ring) | simp
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 8 := ⟨n - 8, by omega⟩
-    simp only [show m + 8 - 1 = m + 6 + 1 by omega, show m + 8 - 2 = m + 5 + 1 by omega, show m + 8 - 3 = m + 4 + 1 by omega, show m + 8 - 4 = m + 3 + 1 by omega, show m + 8 - 5 = m + 2 + 1 by omega, show m + 8 - 6 = m + 1 + 1 by omega, show m + 8 - 7 = m + 0 + 1 by omega, show m + 8 = m + 7 + 1 by omega]
-    have : ((a (m + 7 + 1) : ℤ) : ℚ) = 7 * (a (m + 6 + 1) : ℚ) - 21 * (a (m + 5 + 1) : ℚ) + 35 * (a (m + 4 + 1) : ℚ) - 35 * (a (m + 3 + 1) : ℚ) + 21 * (a (m + 2 + 1) : ℚ) - 7 * (a (m + 1 + 1) : ℚ) + 1 * (a (m + 0 + 1) : ℚ) := by
-      push_cast; rw [av, av, av, av, av, av, av, av]; push_cast; ring
-    exact_mod_cast this
+lemma ar (n : ℕ) : a ((n+8) + 1) + 28*a ((n+6) + 1) + 70*a ((n+4) + 1) + 28*a ((n+2) + 1) + a (n + 1) =
+    8*a ((n+7) + 1) + 56*a ((n+5) + 1) + 56*a ((n+3) + 1) + 8*a ((n+1) + 1) := by
+  simp only [av,mul_sum,← sum_add_distrib]
+  exact sum_congr rfl λ r _ ↦ vr n true true r
+
+lemma init : a 1 = 5 ∧ a 2 = 10 ∧ a 3 = 22 ∧ a 4 = 53 ∧ a 5 = 128 ∧ a 6 = 293 ∧ a 7 = 625 ∧ a 8 = 1244 := by
+  simp only [av]
+  decide +kernel
+
+set_option maxHeartbeats 1600000 in
+lemma a_closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = (1 / 360) * (n : ℚ) ^ 6 + (1 / 120) * (n : ℚ) ^ 5 + (1 / 36) * (n : ℚ) ^ 4 + (5 / 24) * (n : ℚ) ^ 3 + (-11 / 360) * (n : ℚ) ^ 2 + (167 / 60) * n + 2 := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    obtain ⟨h0,h1,h2,h3,h4,h5,h6,h7⟩ := init
+    rcases n with ( _ | _ | _ | _ | _ | _ | _ | _ | _ | n) <;> try omega
+    all_goals try (norm_num [h0,h1,h2,h3,h4,h5,h6,h7])
+    have h := ar n
+    qify at h
+    simp (disch := omega) only [ih] at h
+    push_cast at h ⊢
+    linear_combination h
 
 end OMA.P_oeis_a229440
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a229440.main := OMA.P_oeis_a229440.full
+open PowerSeries OMA.P_oeis_a229440 OMA.S_oeis_a229440 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a229440.main := by
+  refine ⟨λ n hn ↦ by rw [a_closed n hn]; ring, ?_, ?_⟩
+  · ring_nf
+    ext (_|_|_|_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X] <;>
+      norm_num [a_closed]
+    ring
+  · rintro (_|_|_|_|_|_|_|_|m) hn <;> try omega
+    simp [Nat.add_assoc]
+    qify
+    simp [a_closed]
+    ring

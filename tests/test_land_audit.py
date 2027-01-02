@@ -409,6 +409,77 @@ touch "{fx}/raced"; echo "! [rejected] main -> main (fetch first)" >&2; exit 1
     check(r.returncode == 0 and got == sorted([(c12, 12, e12), (c14, 14, e12), (c15, 15, '')]),
           f'plan: the commit line, and every census file: {got} {r.stderr}')
     check(not any(x['commit'] == c13 for x in la.jsonl(p40 / 'queue.jsonl')), 'plan: a line not by the bot is not believed')
+    # (4b) the [batch] loop's own landing (tools/batch_pr.sh batch_commit, .github/batch-loop-remote): several files in
+    # one commit, and a line, with its main, for each file the checking server accepted: one row per line (the other
+    # files were checked on the runner: none), each audited as its own file. A line naming a file the commit does not
+    # change is skipped at the audit; a line with no main, or the same commit by anyone but the bot: nothing queued.
+    # (On a side line off main: the landings below are not changed by it.)
+    def side(parent, files, message, env=bot, second=None):
+        ix = dict(env, GIT_INDEX_FILE=str(fx / 'side.index'))
+        sh('git', 'read-tree', parent, cwd=seed, env=ix)
+        for p_, text in files.items():
+            blob = sh('git', 'hash-object', '-w', '--stdin', cwd=seed, data=text).stdout.strip()
+            sh('git', 'update-index', '--add', '--cacheinfo', f'100644,{blob},{p_}', cwd=seed, env=ix)
+        tree = sh('git', 'write-tree', cwd=seed, env=ix).stdout.strip()
+        return sh('git', 'commit-tree', tree, '-p', parent, *(['-p', second] if second else []), '-m', message,
+                  cwd=seed, env=env).stdout.strip()
+    hb1, hb2, hb3 = head_commit('hb1'), head_commit('hb2'), head_commit('hb3')
+    cb1 = side(c15, {'statements/b1.lean': 'b1\n', 'statements/b2.lean': 'b2 REJECT\n', 'statements/b3.lean': 'b3 REJECT\n',
+                     'proofs/b3.lean': 'p3\n'},
+               '[batch] 4 files from @someone (#16)\n\nstatements/b1.lean\nstatements/b2.lean\nstatements/b3.lean\nproofs/b3.lean\n\n'
+               f'Land-audit: leanfast statements/b1.lean {e12}\nLand-audit: leanfast statements/b2.lean {e12}\n'
+               f'Land-audit: leanfast statements/bx.lean {e12}\nLand-audit: leanfast statements/b3.lean\n', second=hb1)
+    cb2 = side(cb1, {'statements/b4.lean': 'b4\n', 'statements/b5.lean': 'b5\n'},
+               f'[batch] 2 files from @someone (#17)\n\nstatements/b4.lean\nstatements/b5.lean\n\nLand-audit: leanfast statements/b4.lean {e12}\n',
+               env=base_env, second=hb2)
+    cb3 = side(cb2, {'statements/b6.lean': 'b6\n'},
+               f'[batch] 1 files from @someone (#18)\n\nstatements/b6.lean\n\nLand-audit: leanfast statements/b6.lean {e12}\n', second=hb3)
+    sh('git', 'push', '-q', f'file://{origin}', f'{cb3}:refs/heads/side-4b', cwd=seed)
+    sh('git', '-C', str(mirror), 'fetch', '-q', 'origin', '+side-4b:side-4b')
+    st4b, p4b = fx / 'st4b', fx / 'p4b'
+    st4b.mkdir()
+    (st4b / 'cursor').write_text(c15 + '\n')
+    r = run_tool('plan', '--repo', str(mirror), '--state', str(st4b), '--out', str(p4b), '--main', cb3, '--now', '9200')
+    plan4b = la.jsonl(p4b / 'plan.jsonl')
+    got = sorted((x['source'], x['commit'], x.get('path') or '', x['pr'], x.get('head'), x.get('env', '')) for x in plan4b)
+    check(r.returncode == 0 and got == sorted([('batch-remote', cb1, 'statements/b1.lean', 16, hb1, e12),
+                                               ('batch-remote', cb1, 'statements/b2.lean', 16, hb1, e12),
+                                               ('batch-remote', cb1, 'statements/bx.lean', 16, hb1, e12),
+                                               ('batch-remote', cb3, 'statements/b6.lean', 18, hb3, e12)]),
+          f"plan: the loop's landing, one row per line: {got} {r.stderr}")
+    check(len({x['id'] for x in plan4b}) == len(plan4b) == 4 and all(la.queue_row_ok(x) for x in la.jsonl(p4b / 'queue.jsonl')),
+          f"plan: the loop's landing: the rows' ids: {[x.get('id') for x in plan4b]}")
+    # (planned again: nothing twice)
+    p4c = fx / 'p4c'
+    run_tool('plan', '--repo', str(mirror), '--state', str(p4b), '--out', str(p4c), '--main', cb3, '--now', '9300')
+    check(len(la.jsonl(p4c / 'queue.jsonl')) == 4, f"plan: the loop's landing queued twice: {len(la.jsonl(p4c / 'queue.jsonl'))}")
+    ws4b = fx / 'ws4b'
+    sh('git', 'clone', '-q', '--filter=blob:none', '--no-checkout', f'file://{origin}', str(ws4b))
+    sh('git', '-C', str(ws4b), 'sparse-checkout', 'set', 'tools', 'data', 'statements', 'reductions')
+    sh('git', '-C', str(ws4b), 'checkout', '-q', 'main')
+    (fx / 'pin4b').write_text('a' * 40 + '\n')
+    (fx / 'work4b').mkdir()
+    res4b = {}
+    for shard in sorted({str(x['shard']) for x in plan4b}):
+        run_tool('audit', '--ws', str(ws4b), '--plan', str(p4b / 'plan.jsonl'), '--shard', shard, '--results',
+                 str(fx / f'results4b-{shard}.jsonl'), '--work', str(fx / 'work4b'), '--pin', str(fx / 'pin4b'),
+                 '--check-timeout', '20', '--bwrap', str(bwrap), env=dict(base_env, CHECK_LOG=str(fx / 'check4b.log'), BWRAP_LOG=str(fx / 'bwrap4b.log')))
+        for x in la.jsonl(fx / f'results4b-{shard}.jsonl'):
+            res4b[(x['commit'], x.get('path'))] = x
+    cls4b = {k[1]: v.get('cls') for k, v in res4b.items()}
+    by_shard = {}
+    for x in plan4b:
+        by_shard.setdefault(x['shard'], []).append(x['path'])
+    after_rej = [p_ for v in by_shard.values() if 'statements/b2.lean' in v for p_ in v[v.index('statements/b2.lean') + 1:]]
+    check(cls4b.get('statements/b2.lean') == 'rejected', f"audit: the loop's landing, a file the stock check rejects: {res4b}")
+    check(cls4b.get('statements/b1.lean') == ('notrun' if 'statements/b1.lean' in after_rej else 'accepted'),
+          f"audit: the loop's landing, a file of several: {cls4b} {by_shard}")
+    check(cls4b.get('statements/b6.lean') == ('notrun' if 'statements/b6.lean' in after_rej else 'accepted'),
+          f"audit: the loop's landing of one file: {cls4b} {by_shard}")
+    check(cls4b.get('statements/bx.lean') in ('skip', 'notrun') and ('statements/bx.lean' in after_rej or cls4b.get('statements/bx.lean') == 'skip'),
+          f"audit: the loop's landing, a line for a file it does not change: {cls4b}")
+    check('statements/b3.lean ' not in read(fx / 'check4b.log').replace('\n', ' \n') and 'statements/b4.lean' not in read(fx / 'check4b.log'),
+          f"audit: a file with no believed line was checked: {read(fx / 'check4b.log')}")
     # (git_merge.sh writes that line: tools/git_merge.sh's message, set by tools/verdict_one.sh from the verdict)
     gm = (ROOT / 'tools/git_merge.sh').read_text()
     check('Land-audit: leanfast $FPATH $LAND_AUDIT_REMOTE' in gm, 'git_merge.sh names a remote accept')
@@ -612,6 +683,16 @@ elif url.endswith('/zip'):
     la.write_jsonl(fx / 'r9' / 'results-0.jsonl', [dict(id=ia['id'], cls='fault', reason='x'), dict(id=ib['id'], cls='accepted')])
     run_tool('record', '--state', str(st9), '--plan', str(st9 / 'plan.jsonl'), '--out', str(o9b), '--now', '1', str(fx / 'r9' / 'results-0.jsonl'))
     check(not (o9b / 'ALL-FAULT').exists(), 'record: one file checked: not all-fault')
+    # Missing shard output also turns the run red, without establishing why the check failed.
+    for missing, rows in ((1, [dict(id=ia['id'], cls='fault')]), (2, [])):
+        o9c = fx / f'o9-missing-{missing}'
+        la.write_jsonl(fx / 'r9' / 'results-0.jsonl', rows)
+        run_tool('record', '--state', str(st9), '--plan', str(st9 / 'plan.jsonl'), '--out', str(o9c), '--now', '1',
+                 str(fx / 'r9' / 'results-0.jsonl'))
+        msg = read(o9c / 'alerts.md')
+        check(read(o9c / 'ALL-FAULT').strip() == '2' and f'Missing shard results for {missing} of 2' in msg
+              and 'toolchain' not in msg and la.alert_key('all-fault') in msg,
+              f'record: {missing} missing results counted in the all-fault alert')
     # (d) a fault is never dropped: past its tries it stays on the unresolved list, checked again, alerted every time
     st10, o10b = fx / 'st10', fx / 'o10b'
     st10.mkdir()
@@ -892,6 +973,13 @@ exit 1
     import yaml
     wfy = yaml.safe_load(wf if 'Pending stop' in wf else (ROOT / '.github/workflows/land-audit.yml').read_text())
     steps = wfy['jobs']['record']['steps']
+    red = next(step['run'] for step in steps if step.get('name', '').startswith('Red while a stop is pending'))
+    rt9 = fx / 'rt9'
+    rt9.mkdir()
+    (rt9 / 'out').symlink_to(o9c)
+    r = sh('bash', '-eu', '-c', red, env=dict(base_env, RUNNER_TEMP=str(rt9), MODE='shadow'), ok=False)
+    check(r.returncode == 1 and '::error title=Land audit::' in r.stdout and 'toolchain' not in r.stdout,
+          'workflow: missing results turn the run red without diagnosing a broken toolchain')
     names = [x.get('name') or x.get('uses') for x in steps]
     ip = next((k for k, x in enumerate(steps) if 'Pending stop' in str(x.get('name'))), None)
     ir = next((k for k, x in enumerate(steps) if x.get('name') == 'Record'), None)

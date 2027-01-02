@@ -17,14 +17,10 @@ lemma zpow_two_step (i : ℤ) : goldenRatio ^ (i + 2) = goldenRatio ^ (i + 1) + 
   rw [h]
   ring_nf
 
-lemma zpow_lt_succ (i : ℤ) : goldenRatio ^ i < goldenRatio ^ (i + 1) :=
-  zpow_lt_zpow_right₀ one_lt_goldenRatio (by omega)
-
-lemma zpow_neg_even (j : ℕ) : goldenRatio ^ (-(2 * j : ℤ)) = goldenConj ^ (2 * j) := by
-  rw [zpow_neg, ← inv_zpow, inv_goldenRatio]
-  rw [show (2 * j : ℤ) = ((2 * j : ℕ) : ℤ) by push_cast; ring, zpow_natCast]
-  rw [neg_pow, pow_mul, pow_mul]
-  simp
+lemma even_power (x : ℝ) (k : ℕ) :
+    x ^ (2 * (k:ℤ)) = x ^ (2*k) ∧ x ^ (-(2 * (k:ℤ))) = x⁻¹ ^ (2*k) := by
+  rw [zpow_neg, ← inv_zpow, show 2*(k:ℤ) = (↑(2*k:ℕ):ℤ) by omega]
+  simp only [zpow_natCast, and_self]
 
 /-! ### The greedy algorithm on sums with gaps of at least 2 -/
 
@@ -77,60 +73,25 @@ lemma step (S : Finset ℤ) (hS : Adm S) (p : ℤ) :
       (∑ i ∈ S.filter (· ≤ p), goldenRatio ^ i) -
         (if p ∈ S then 1 else 0 : ℕ) * goldenRatio ^ p = ∑ i ∈ S.filter (· ≤ p - 1), goldenRatio ^ i := by
   have hpos : 0 < goldenRatio ^ p := zpow_pos phi_pos p
-  by_cases hp : p ∈ S
-  · simp only [hp, if_true, Nat.cast_one, one_mul]
-    have hsplit : S.filter (· ≤ p) = insert p (S.filter (· ≤ p - 1)) := by
-      ext i
-      simp only [Finset.mem_filter, Finset.mem_insert]
-      constructor
-      · rintro ⟨hi, hle⟩
-        rcases eq_or_lt_of_le hle with h | h
-        · exact Or.inl h
-        · exact Or.inr ⟨hi, by omega⟩
-      · rintro (h | ⟨hi, hle⟩)
-        · rw [h]
-          exact ⟨hp, le_rfl⟩
-        · exact ⟨hi, by omega⟩
-    have hnot : p ∉ S.filter (· ≤ p - 1) := by
-      simp
-    have hlow : ∀ i ∈ S.filter (· ≤ p - 1), i ≤ p - 2 := by
-      intro i hi
-      simp only [Finset.mem_filter] at hi
-      have := hS i hi.1 p hp (by omega)
-      omega
-    have hadm : Adm (S.filter (· ≤ p - 1)) := fun i hi j hj hij =>
-      hS i (Finset.mem_filter.mp hi).1 j (Finset.mem_filter.mp hj).1 hij
-    have ht := tail_lt _ hadm (p - 2) hlow
-    rw [show p - 2 + 1 = p - 1 by ring] at ht
-    have hlt := zpow_lt_succ (p - 1)
-    rw [show p - 1 + 1 = p by ring] at hlt
-    have h0 := sum_nonneg' (S.filter (· ≤ p - 1))
-    rw [hsplit, Finset.sum_insert hnot]
-    refine ⟨?_, by ring⟩
-    rw [Nat.floor_eq_iff (by positivity), le_div_iff₀ hpos, div_lt_iff₀ hpos]
-    push_cast
-    constructor <;> linarith
-  · simp only [hp, if_false, Nat.cast_zero, zero_mul, sub_zero]
-    have hsame : S.filter (· ≤ p) = S.filter (· ≤ p - 1) := by
-      ext i
-      simp only [Finset.mem_filter]
-      constructor
-      · rintro ⟨hi, hle⟩
-        refine ⟨hi, ?_⟩
-        rcases eq_or_lt_of_le hle with h | h
-        · exact absurd (h ▸ hi) hp
-        · omega
-      · rintro ⟨hi, hle⟩
-        exact ⟨hi, by omega⟩
-    have hadm : Adm (S.filter (· ≤ p - 1)) := fun i hi j hj hij =>
-      hS i (Finset.mem_filter.mp hi).1 j (Finset.mem_filter.mp hj).1 hij
-    have ht := tail_lt _ hadm (p - 1) (fun i hi => (Finset.mem_filter.mp hi).2)
-    rw [show p - 1 + 1 = p by ring] at ht
-    have h0 := sum_nonneg' (S.filter (· ≤ p - 1))
-    rw [hsame]
-    refine ⟨?_, rfl⟩
-    rw [Nat.floor_eq_zero, div_lt_one hpos]
-    exact ht
+  have hadm : Adm (S.filter (· ≤ p - 1)) := fun i hi j hj hij =>
+    hS i (Finset.mem_filter.mp hi).1 j (Finset.mem_filter.mp hj).1 hij
+  have ht := tail_lt _ hadm (p-1) (fun _ hi => (Finset.mem_filter.mp hi).2)
+  rw [sub_add_cancel] at ht
+  have h0 := sum_nonneg' (S.filter (· ≤ p-1))
+  have e : (∑ i ∈ S.filter (· ≤ p), goldenRatio ^ i) =
+      (if p ∈ S then 1 else 0 : ℕ) * goldenRatio ^ p +
+      ∑ i ∈ S.filter (· ≤ p-1), goldenRatio ^ i := by
+    by_cases hp : p ∈ S
+    · have h : S.filter (· ≤ p) = insert p (S.filter (· ≤ p-1)) := by
+        ext; simp only [Finset.mem_filter, Finset.mem_insert]; grind
+      rw [h, Finset.sum_insert (by simp), if_pos hp, Nat.cast_one, one_mul]
+    · have h : S.filter (· ≤ p) = S.filter (· ≤ p-1) := by
+        ext; simp only [Finset.mem_filter]; grind
+      simp [h,hp]
+  rw [e]
+  refine ⟨?_, by ring⟩
+  rw [Nat.floor_eq_iff (by positivity), le_div_iff₀ hpos, div_lt_iff₀ hpos]
+  constructor <;> linarith
 
 theorem rem_eq (S : Finset ℤ) (hS : Adm S) (hne : S.Nonempty) (k : ℕ) :
     rem goldenRatio (∑ i ∈ S, goldenRatio ^ i) k =
@@ -171,10 +132,8 @@ theorem chg_eq (S : Finset ℤ) (hS : Adm S) (hne : S.Nonempty) (c : ℝ) :
       rw [digit_eq S hS hne, htop, ← hN, hNi, show N - (N - i) = i by ring, if_pos hi]
       simp
     · intro i hi j hj hij
-      have h1 : ((N - i).toNat : ℤ) = N - i := Int.toNat_of_nonneg (by linarith [hle i hi])
-      have h2 : ((N - j).toNat : ℤ) = N - j := Int.toNat_of_nonneg (by linarith [hle j hj])
-      have hij' : (N - i).toNat = (N - j).toNat := hij
-      have : ((N - i).toNat : ℤ) = ((N - j).toNat : ℤ) := by rw [hij']
+      have := hle i hi; have := hle j hj
+      change (N-i).toNat = (N-j).toNat at hij
       omega
   · intro k hk
     rw [digit_eq S hS hne, htop, ← hN]
@@ -189,58 +148,18 @@ theorem chg_eq (S : Finset ℤ) (hS : Adm S) (hne : S.Nonempty) (c : ℝ) :
 /-! ### Lucas and Fibonacci numbers -/
 
 lemma lucas_binet (n : ℕ) : (lucas n : ℝ) = goldenRatio ^ n + goldenConj ^ n := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    rcases n with _ | _ | n
-    · simp [lucas]
-      norm_num
-    · simp [lucas, goldenRatio_add_goldenConj]
-    · rw [lucas]
-      push_cast
-      rw [ih n (by omega), ih (n + 1) (by omega)]
-      have h1 := goldenRatio_sq
-      have h2 := goldenConj_sq
-      calc goldenRatio ^ n + goldenConj ^ n + (goldenRatio ^ (n + 1) + goldenConj ^ (n + 1))
-          = goldenRatio ^ n * (goldenRatio + 1) + goldenConj ^ n * (goldenConj + 1) := by ring
-        _ = goldenRatio ^ n * goldenRatio ^ 2 + goldenConj ^ n * goldenConj ^ 2 := by rw [h1, h2]
-        _ = goldenRatio ^ (n + 2) + goldenConj ^ (n + 2) := by ring
-
-lemma lucas_fib : ∀ n : ℕ, lucas (n + 1) = Nat.fib n + Nat.fib (n + 2)
-  | 0 => by decide
-  | 1 => by decide
-  | n + 2 => by
-    have h1 : lucas (n + 1) = Nat.fib n + Nat.fib (n + 2) := lucas_fib n
-    have h2 : lucas (n + 2) = Nat.fib (n + 1) + Nat.fib (n + 3) := lucas_fib (n + 1)
-    have e : lucas (n + 3) = lucas (n + 1) + lucas (n + 2) := rfl
-    have f2 : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two
-    have f3 : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two
-    have f4 : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two
-    show lucas (n + 3) = Nat.fib (n + 2) + Nat.fib (n + 4)
-    omega
+  induction n using Nat.twoStepInduction with
+  | zero => norm_num [lucas]
+  | one => simp [lucas, goldenRatio_add_goldenConj]
+  | more n ih jh =>
+    rw [lucas, Nat.cast_add, ih, jh, pow_add goldenRatio n 2, pow_add goldenConj n 2,
+      goldenRatio_sq, goldenConj_sq]
+    ring
 
 lemma lucas_pos (n : ℕ) : 1 ≤ lucas n := by
-  rcases n with _ | n
-  · simp [lucas]
-  · rw [lucas_fib]
-    have : 1 ≤ Nat.fib (n + 2) := Nat.fib_pos.mpr (by omega)
-    omega
-
-lemma fib_step (t : ℕ) : Nat.fib (t + 4) = Nat.fib t + lucas (t + 2) := by
-  rw [lucas_fib (t + 1)]
-  have e2 : Nat.fib (t + 2) = Nat.fib t + Nat.fib (t + 1) := Nat.fib_add_two
-  have e3 : Nat.fib (t + 3) = Nat.fib (t + 1) + Nat.fib (t + 2) := Nat.fib_add_two
-  have e4 : Nat.fib (t + 4) = Nat.fib (t + 2) + Nat.fib (t + 3) := Nat.fib_add_two
-  rw [show t + 1 + 2 = t + 3 by ring]
-  omega
-
-lemma fib_two_mul_lucas (m : ℕ) (hm : 1 ≤ m) : Nat.fib (2 * m) = Nat.fib m * lucas m := by
-  rw [Nat.fib_two_mul]
-  obtain ⟨j, rfl⟩ : ∃ j, m = j + 1 := ⟨m - 1, by omega⟩
-  rw [lucas_fib]
-  have e : Nat.fib (j + 2) = Nat.fib j + Nat.fib (j + 1) := Nat.fib_add_two
-  congr 1
-  rw [show j + 1 + 1 = j + 2 by ring]
-  omega
+  induction n using Nat.twoStepInduction with
+  | zero | one => decide
+  | more n h g => rw [lucas]; omega
 
 /-! ### The two families -/
 
@@ -273,56 +192,27 @@ lemma sum_S1 (k : ℕ) (c : ℝ) :
   have h' : 2 * a = 2 * b := h
   omega
 
-lemma sum_S1_phi (k : ℕ) (hk : 1 ≤ k) :
-    ∑ j ∈ Finset.Icc (-(k : ℤ) + 1) ((k : ℤ) - 1), goldenRatio ^ (2 * j) = lucas (2 * k - 1) := by
+-- The same geometric sum handles the expansion in both bases.
+lemma symmetric (k : ℕ) (hk : 1 ≤ k) (x : ℝ) (hx : x ≠ 0) :
+    (∑ j ∈ S1 k, x ^ j) * (x - x⁻¹) = x^(2*k-1) - x⁻¹^(2*k-1) := by
+  rw [sum_S1]
   induction k, hk using Nat.le_induction with
-  | base =>
-    simp [lucas]
+  | base => simp
   | succ k hk ih =>
-    rw [Icc_succ k hk, Finset.sum_insert (by simp; try omega),
-      Finset.sum_insert (by simp; try omega), ih]
-    rw [show 2 * (k + 1) - 1 = (2 * k - 1) + 2 by omega, lucas]
-    rw [show 2 * k - 1 + 1 = 2 * k by omega]
-    push_cast
-    rw [lucas_binet (2 * k)]
-    have e1 : goldenRatio ^ (2 * (k : ℤ)) = goldenRatio ^ (2 * k) := by
-      rw [show 2 * (k : ℤ) = ((2 * k : ℕ) : ℤ) by push_cast; ring, zpow_natCast]
-    have e2 : goldenRatio ^ (2 * -(k : ℤ)) = goldenConj ^ (2 * k) := by
-      rw [show 2 * -(k : ℤ) = -(2 * k : ℤ) by ring]
-      exact zpow_neg_even k
-    rw [e1, e2]
-    ring_nf
-
-lemma sum_S1_phi2 (k : ℕ) (hk : 1 ≤ k) :
-    ∑ j ∈ Finset.Icc (-(k : ℤ) + 1) ((k : ℤ) - 1), (goldenRatio ^ 2) ^ (2 * j) = Nat.fib (4 * k - 2) := by
-  induction k, hk using Nat.le_induction with
-  | base =>
-    simp [Nat.fib_two]
-  | succ k hk ih =>
-    rw [Icc_succ k hk, Finset.sum_insert (by simp; try omega),
-      Finset.sum_insert (by simp; try omega), ih]
-    rw [show 4 * (k + 1) - 2 = (4 * k - 2) + 4 by omega, fib_step]
-    rw [show 4 * k - 2 + 2 = 4 * k by omega]
-    push_cast
-    rw [lucas_binet (4 * k)]
-    have e1 : (goldenRatio ^ 2) ^ (2 * (k : ℤ)) = goldenRatio ^ (4 * k) := by
-      rw [← zpow_natCast, ← zpow_mul]
-      rw [show ((2 : ℕ) : ℤ) * (2 * (k : ℤ)) = ((4 * k : ℕ) : ℤ) by push_cast; ring, zpow_natCast]
-    have e2 : (goldenRatio ^ 2) ^ (2 * -(k : ℤ)) = goldenConj ^ (4 * k) := by
-      rw [← zpow_natCast, ← zpow_mul]
-      rw [show ((2 : ℕ) : ℤ) * (2 * -(k : ℤ)) = -(2 * ((2 * k : ℕ) : ℤ)) by push_cast; ring]
-      rw [zpow_neg_even (2 * k)]
-      ring_nf
-    rw [e1, e2]
-    ring_nf
+    rw [Icc_succ k hk, Finset.sum_insert (by simp; omega), Finset.sum_insert (by simp),
+      add_mul, add_mul, ih, mul_neg, (even_power x k).1, (even_power x k).2]
+    have step (c : ℝ) : c^(2*k-1) * c = c^(2*k) := by rw [← pow_succ, Nat.sub_add_cancel (by omega)]
+    rw [show 2*(k+1)-1=2*k+1 by omega, pow_succ, pow_succ, ← step x, ← step x⁻¹]
+    field_simp
+    ring
 
 /-- S2(k) = {2k, 0, -2k}. -/
 def S2 (k : ℕ) : Finset ℤ := {2 * (k : ℤ), 0, -(2 * (k : ℤ))}
 
-lemma S2_adm (k : ℕ) (hk : 1 ≤ k) : Adm (S2 k) := by
+lemma S2_adm (k : ℕ) : Adm (S2 k) := by
   intro i hi j hj hij
   simp only [S2, Finset.mem_insert, Finset.mem_singleton] at hi hj
-  rcases hi with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;> omega
+  omega
 
 lemma S2_ne (k : ℕ) : (S2 k).Nonempty := ⟨0, by simp [S2]⟩
 
@@ -336,49 +226,38 @@ lemma sum_S2 (k : ℕ) (hk : 1 ≤ k) (c : ℝ) :
 
 /-! ### The conjecture -/
 
-theorem conjecture : ∀ k : ℕ, 1 ≤ k → IsTerm (lucas (2 * k - 1)) ∧ IsTerm (lucas (2 * k) + 1) := by
-  intro k hk
-  constructor
-  · refine ⟨lucas_pos _, Nat.fib (2 * k - 1), ?_⟩
-    have hx : ((lucas (2 * k - 1) : ℕ) : ℝ) = ∑ i ∈ S1 k, goldenRatio ^ i := by
-      rw [sum_S1 k goldenRatio, sum_S1_phi k hk]
-    rw [hx, chg_eq (S1 k) (S1_adm k) (S1_ne k hk), sum_S1 k, sum_S1_phi2 k hk,
-      ← hx]
-    rw [show 4 * k - 2 = 2 * (2 * k - 1) by omega, fib_two_mul_lucas _ (by omega)]
-    push_cast
-    ring
-  · refine ⟨by omega, (lucas (2 * k) : ℤ) - 1, ?_⟩
-    have hx : ((lucas (2 * k) + 1 : ℕ) : ℝ) = ∑ i ∈ S2 k, goldenRatio ^ i := by
-      rw [sum_S2 k hk]
-      push_cast
-      rw [lucas_binet]
-      have e1 : goldenRatio ^ (2 * (k : ℤ)) = goldenRatio ^ (2 * k) := by
-        rw [show 2 * (k : ℤ) = ((2 * k : ℕ) : ℤ) by push_cast; ring, zpow_natCast]
-      rw [e1, zpow_neg_even k]
-      ring
-    rw [hx, chg_eq (S2 k) (S2_adm k hk) (S2_ne k), sum_S2 k hk, ← hx]
-    have e1 : (goldenRatio ^ 2) ^ (2 * (k : ℤ)) = goldenRatio ^ (4 * k) := by
-      rw [← zpow_natCast, ← zpow_mul]
-      rw [show ((2 : ℕ) : ℤ) * (2 * (k : ℤ)) = ((4 * k : ℕ) : ℤ) by push_cast; ring, zpow_natCast]
-    have e2 : (goldenRatio ^ 2) ^ (-(2 * (k : ℤ))) = goldenConj ^ (4 * k) := by
-      rw [← zpow_natCast, ← zpow_mul]
-      rw [show ((2 : ℕ) : ℤ) * -(2 * (k : ℤ)) = -(2 * ((2 * k : ℕ) : ℤ)) by push_cast; ring]
-      rw [zpow_neg_even (2 * k)]
-      ring_nf
-    rw [e1, e2]
-    push_cast
-    rw [lucas_binet]
-    have hpsi : goldenRatio * goldenConj = -1 := goldenRatio_mul_goldenConj
-    have hpow : (goldenRatio * goldenConj) ^ (2 * k) = 1 := by
-      rw [hpsi, pow_mul]
-      simp
-    have e3 : goldenRatio ^ (4 * k) = (goldenRatio ^ (2 * k)) ^ 2 := by ring
-    have e4 : goldenConj ^ (4 * k) = (goldenConj ^ (2 * k)) ^ 2 := by ring
-    rw [mul_pow] at hpow
-    rw [e3, e4]
-    linear_combination (-2 : ℝ) * hpow
-
 end OMA.S_oeis_a214970
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a214970.main :=
-  OMA.S_oeis_a214970.conjecture
+open Real OMA.S_oeis_a214970 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a214970.main := by
+  intro k hk
+  constructor
+  · let m := 2*k-1
+    have odd : Odd m := ⟨k-1,by unfold m; omega⟩
+    have h := symmetric k hk goldenRatio goldenRatio_ne_zero
+    rw [inv_goldenRatio, sub_neg_eq_add, goldenRatio_add_goldenConj, mul_one, odd.neg_pow,
+      sub_neg_eq_add, ← lucas_binet] at h
+    refine ⟨lucas_pos _, Nat.fib m, ?_⟩
+    rw [← h, chg_eq _ (S1_adm k) (S1_ne k hk), h, Int.cast_natCast, coe_fib_eq, lucas_binet,
+      ← mul_div_assoc, eq_div_iff (by positivity)]
+    have he : goldenRatio^2 - (goldenRatio^2)⁻¹ = √5 := by
+      rw [← inv_pow, inv_goldenRatio, neg_sq, goldenRatio_sq, goldenConj_sq]
+      linarith [goldenRatio_sub_goldenConj]
+    rw [← he, symmetric k hk _ (pow_ne_zero _ goldenRatio_ne_zero), ← inv_pow,
+      inv_goldenRatio, neg_sq, pow_right_comm goldenRatio 2, pow_right_comm goldenConj 2]
+    unfold m
+    ring
+  · refine ⟨by omega, (lucas (2*k) : ℤ) - 1, ?_⟩
+    have v (x : ℝ) : ∑ i ∈ S2 k, x^i = x^(2*k) + 1 + x⁻¹^(2*k) := by
+      rw [sum_S2 k hk, (even_power x k).1, (even_power x k).2]
+    have h : (↑(lucas (2*k)+1 : ℕ) : ℝ) = ∑ i ∈ S2 k, goldenRatio^i := by
+      rw [v, inv_goldenRatio, (even_two_mul k).neg_pow, Nat.cast_add, Nat.cast_one, lucas_binet]
+      ring
+    rw [h, chg_eq _ (S2_adm k) (S2_ne k), v, ← h]
+    push_cast
+    rw [lucas_binet, ← inv_pow, inv_goldenRatio, neg_sq, pow_right_comm goldenRatio 2,
+      pow_right_comm goldenConj 2]
+    have p : (goldenRatio * goldenConj) ^ (2*k) = 1 := by
+      rw [goldenRatio_mul_goldenConj, pow_mul]; simp
+    rw [mul_pow] at p
+    linear_combination -2 * p
