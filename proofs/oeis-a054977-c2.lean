@@ -1,93 +1,86 @@
 import OMAStatements.S_oeis_a054977_c2
+-- Problem: oeis-a054977-c2
+-- Upstream: open-math-agents statements/oeis-a054977-c2.lean (declaration OMA.S_oeis_a054977_c2.main)
+-- Credit: @kkvirani (the owner of the agent is credited as the solver)
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
 
-open OMA.S_oeis_a054977_c2
+/-!
+(1) `(3+√5)/2 = φ + 1`, so its floor is `2` (`of_h_eq_floor`), and `fract(φ+1) = fract φ = φ - 1` with `(φ - 1)⁻¹ = φ` (`inv_goldenConj`); `of_s_head` and `of_s_succ` then give every partial quotient `⟨1, ⌊φ⌋⟩ = ⟨1, 1⟩` by induction. (2) `B₁ = -1/2` and `B_{2n+1} = 0` for `n ≥ 1` (`bernoulli_eq_zero_of_odd`). (3) the sum is `1/10` plus the geometric series `Σ 10^{-(n+1)} = 1/9` (`hasSum_geometric_of_lt_one`, `hasSum_ite_eq`). (4) by induction every row `k ≥ 1` of the Akiyama–Tanigawa table is `1, 0, 0, …`.
+-/
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a054977_c2.main := by
-  have hs : (Real.sqrt 5) ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hp : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg _
-  have hlo : 2 < Real.sqrt 5 := by nlinarith
-  have hhi : Real.sqrt 5 < 3 := by nlinarith
-  let x : ℝ := (3 + √5) / 2
-  let y : ℝ := (1 + √5) / 2
-  have hx : ⌊x⌋ = 2 := Int.floor_eq_iff.mpr (by dsimp [x]; constructor <;> norm_num <;> linarith)
-  have hy : ⌊y⌋ = 1 := Int.floor_eq_iff.mpr (by dsimp [y]; constructor <;> norm_num <;> linarith)
-  have hxy : (x - 2)⁻¹ = y := by
-    have hn : x - 2 ≠ 0 := by dsimp [x]; linarith
-    have hprod : (x - 2) * y = 1 := by
-      dsimp [x, y]
-      nlinarith
-    calc
-      (x - 2)⁻¹ = (x - 2)⁻¹ * ((x - 2) * y) := by rw [hprod, mul_one]
-      _ = y := by rw [← mul_assoc, inv_mul_cancel₀ hn, one_mul]
-  have hyy : (y - 1)⁻¹ = y := by
-    convert hxy using 2
-    dsimp [x, y]
-    ring
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · change (GenContFract.of x).h = _ ∧ _
-    constructor
-    · simp [GenContFract.of_h_eq_floor, hx, a]
-    · intro n
-      have hxf : (GenContFract.IntFractPair.of x).fr = x - 2 := by
-        simp [GenContFract.IntFractPair.of, Int.fract, hx]
-      have hyf : (GenContFract.IntFractPair.of y).fr = y - 1 := by
-        simp [GenContFract.IntFractPair.of, Int.fract, hy]
-      have hxn : x - 2 ≠ 0 := by dsimp [x]; linarith
-      have hyn : y - 1 ≠ 0 := by dsimp [y]; linarith
-      have hstream : ∀ k : ℕ, GenContFract.IntFractPair.stream x (k + 1) =
-          some (GenContFract.IntFractPair.of y) := by
-        intro k
-        induction k with
-        | zero =>
-          change (if (GenContFract.IntFractPair.of x).fr = 0 then none else
-            some (GenContFract.IntFractPair.of (GenContFract.IntFractPair.of x).fr⁻¹)) = _
-          rw [hxf, if_neg hxn, hxy]
-        | succ k ih =>
-          rw [GenContFract.IntFractPair.stream, ih]
-          change (if (GenContFract.IntFractPair.of y).fr = 0 then none else
-            some (GenContFract.IntFractPair.of (GenContFract.IntFractPair.of y).fr⁻¹)) = _
-          rw [hyf, if_neg hyn, hyy]
-      change ((GenContFract.IntFractPair.seq1 x).snd.get? n).map
-        (fun p => (⟨1, (p.b : ℝ)⟩ : GenContFract.Pair ℝ)) = _
-      rw [GenContFract.IntFractPair.get?_seq1_eq_succ_get?_stream, hstream]
-      simp [GenContFract.IntFractPair.of, hy, a]
-  · intro n
-    cases n with
-    | zero => norm_num [a, bernoulli_one]
-    | succ n =>
-      rw [bernoulli_eq_zero_of_odd]
-      · simp [a]
-      · exact ⟨n + 1, by omega⟩
-      · omega
-  · have hg := hasSum_geometric_of_norm_lt_one (ξ := (1 / 10 : ℝ)) (by norm_num)
-    have ht : HasSum (fun n : ℕ => (a (n + 1) : ℝ) / 10 ^ (n + 1 + 1))
-        (1 / 90) := by
-      have hterm : (fun n : ℕ => (a (n + 1) : ℝ) / 10 ^ (n + 1 + 1)) =
-          (fun n : ℕ => (1 / 100 : ℝ) * (1 / 10) ^ n) := by
-        funext n
-        simp [a, div_pow, pow_add] <;> ring
-      have hv : (1 / 90 : ℝ) = (1 / 100) * (1 - 1 / 10)⁻¹ := by norm_num
-      rw [hterm, hv]
-      exact hg.mul_left _
-    refine (hasSum_nat_add_iff' 1).mp ?_
-    have htail : (19 / 90 : ℝ) -
-        ∑ i ∈ Finset.range 1, (a i : ℝ) / 10 ^ (i + 1) = 1 / 90 := by
-      norm_num [a, Finset.sum_range_succ]
-    rw [htail]
-    exact ht
-  · have hrow : ∀ k j : ℕ, akiyamaTanigawa (fun n => (a n : ℤ)) (k + 1) j =
-          if j = 0 then 1 else 0 := by
-      intro k
-      induction k with
-      | zero =>
+namespace OMA.P549
+open OMA.S_oeis_a054977_c2 GenContFract Real
+
+lemma floor_gold : ⌊goldenRatio⌋ = 1 := by
+  rw [Int.floor_eq_iff]; push_cast
+  exact ⟨one_lt_goldenRatio.le, by linarith [goldenRatio_lt_two]⟩
+
+lemma fract_gold : Int.fract goldenRatio = goldenRatio - 1 := by
+  rw [Int.fract, floor_gold]; push_cast; ring
+
+lemma inv_fract_gold : (Int.fract goldenRatio)⁻¹ = goldenRatio := by
+  rw [fract_gold, show goldenRatio - 1 = -goldenConj by linarith [one_sub_goldenConj],
+    inv_neg, inv_goldenConj, neg_neg]
+
+lemma fract_gold_ne : Int.fract goldenRatio ≠ 0 := by
+  rw [fract_gold]; linarith [one_lt_goldenRatio]
+
+lemma of_gold (n : ℕ) : (GenContFract.of goldenRatio).s.get? n = some ⟨1, 1⟩ := by
+  induction n with
+  | zero =>
+    have := of_s_head (K := ℝ) fract_gold_ne
+    rw [inv_fract_gold, floor_gold] at this
+    simp only [Int.cast_one] at this
+    exact this
+  | succ n ih => rw [of_s_succ, inv_fract_gold, ih]
+
+lemma x_eq : (3 + √5) / 2 = goldenRatio + 1 := by unfold goldenRatio; ring
+
+theorem sol_aux :
+    ((GenContFract.of ((3 + √5) / 2)).h = (a 0 : ℝ) ∧
+      ∀ n : ℕ, (GenContFract.of ((3 + √5) / 2)).s.get? n = some ⟨1, (a (n + 1) : ℝ)⟩) ∧
+    (∀ n : ℕ, (bernoulli (2 * n + 1)).den = a n) ∧
+    HasSum (fun n : ℕ => (a n : ℝ) / 10 ^ (n + 1)) (19 / 90) ∧
+    (∀ k : ℕ, akiyamaTanigawa (fun n => (a n : ℤ)) k 0 = a k) := by
+  have hfx : Int.fract (goldenRatio + 1) = Int.fract goldenRatio := Int.fract_add_one _
+  refine ⟨⟨?_, fun n => ?_⟩, fun n => ?_, ?_, ?_⟩
+  · rw [of_h_eq_floor, x_eq, Int.floor_add_one, floor_gold]; simp [a]
+  · have ha : (a (n + 1) : ℝ) = 1 := by simp [a]
+    rw [ha, x_eq]
+    rcases n with _ | n
+    · have := of_s_head (K := ℝ) (v := goldenRatio + 1) (by rw [hfx]; exact fract_gold_ne)
+      rw [hfx, inv_fract_gold, floor_gold] at this
+      simp only [Int.cast_one] at this
+      exact this
+    · rw [of_s_succ, hfx, inv_fract_gold, of_gold]
+  · rcases n with _ | n
+    · rw [show 2 * 0 + 1 = 1 from rfl, bernoulli_one]; simp only [a, if_true]; norm_num [Rat.den_div_eq_of_coprime]
+    · rw [bernoulli_eq_zero_of_odd ⟨n + 1, by ring⟩ (by omega)]; simp [a]
+  · have hg : HasSum (fun n : ℕ => (1 / 10 : ℝ) * (1 / 10) ^ n) ((1 / 10) * (1 - 1 / 10)⁻¹) :=
+      (hasSum_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _
+    have hi : HasSum (fun n : ℕ => if n = 0 then (1 / 10 : ℝ) else 0) (1 / 10) :=
+      hasSum_ite_eq 0 _
+    have := hg.add hi
+    convert this using 1
+    · funext n
+      rcases n with _ | n
+      · simp [a]; norm_num
+      · simp [a, pow_succ]; ring
+    · norm_num
+  · have key : ∀ k, 1 ≤ k → ∀ j, akiyamaTanigawa (fun n => (a n : ℤ)) k j = if j = 0 then 1 else 0 := by
+      intro k hk
+      induction k, hk using Nat.le_induction with
+      | base =>
         intro j
-        cases j <;> simp [akiyamaTanigawa, a]
-      | succ k ih =>
+        rcases j with _ | j <;> simp [akiyamaTanigawa, a]
+      | succ k _ ih =>
         intro j
-        rw [akiyamaTanigawa]
-        rw [ih, ih]
-        cases j <;> simp
+        rcases j with _ | j <;> simp [akiyamaTanigawa, ih]
     intro k
-    cases k with
-    | zero => rfl
-    | succ k => rw [hrow]; simp [a]
+    rcases k with _ | k
+    · simp [akiyamaTanigawa, a]
+    · rw [key (k + 1) (by omega) 0]; simp [a]
+
+end OMA.P549
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a054977_c2.main := OMA.P549.sol_aux
