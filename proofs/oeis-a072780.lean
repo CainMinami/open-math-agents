@@ -35,11 +35,8 @@ theorem T_pp (p k : ℕ) (hp : p.Prime) :
   push_cast
   rw [Nat.cast_sub hp.one_le]
   push_cast
-  have h := geom_sum_mul (p : ℤ) (k + 1 + 1)
-  calc (p : ℤ) ^ k * ((p : ℤ) - 1) * ∑ i ∈ Finset.range (k + 1 + 1), (p : ℤ) ^ i
-      = (p : ℤ) ^ k * ((∑ i ∈ Finset.range (k + 1 + 1), (p : ℤ) ^ i) * ((p : ℤ) - 1)) := by ring
-    _ = (p : ℤ) ^ k * ((p : ℤ) ^ (k + 1 + 1) - 1) := by rw [h]
-    _ = (p : ℤ) ^ (2 * k + 2) - (p : ℤ) ^ k := by ring
+  rw [mul_assoc, mul_geom_sum]
+  ring
 
 theorem S_prime (p : ℕ) (hp : p.Prime) : S p = 1 + (p : ℤ) ^ 2 := by
   have h := S_pp p 0 hp
@@ -52,6 +49,12 @@ theorem T_prime (p : ℕ) (hp : p.Prime) : T p = (p : ℤ) ^ 2 - 1 := by
   rw [pow_one] at h
   rw [h]
   simp
+
+theorem two_le_prime_pow (p k : ℕ) (hp : p.Prime) (hk : 1 ≤ k) : 2 ≤ p ^ k := by
+  calc
+    2 ≤ p := hp.two_le
+    _ = p ^ 1 := (pow_one p).symm
+    _ ≤ p ^ k := Nat.pow_le_pow_right hp.pos hk
 
 theorem S_pp_ge (p k : ℕ) (hp : p.Prime) :
     0 ≤ S (p ^ (k + 1)) - (p : ℤ) ^ (2 * k + 2) - (p : ℤ) ^ k ∧
@@ -66,10 +69,7 @@ theorem S_pp_ge (p k : ℕ) (hp : p.Prime) :
         (fun i _ => by positivity) (Finset.mem_range.mpr (Nat.succ_pos j))
       simpa using this
     have hu : (2 : ℤ) ≤ (p : ℤ) ^ (j + 1) := by
-      have : 2 ≤ p ^ (j + 1) := by
-        calc 2 ≤ p := hp.two_le
-          _ = p ^ 1 := (pow_one p).symm
-          _ ≤ p ^ (j + 1) := Nat.pow_le_pow_right hp.pos (by omega)
+      have : 2 ≤ p ^ (j + 1) := two_le_prime_pow p (j + 1) hp (by omega)
       exact_mod_cast this
     have e1 : (p : ℤ) ^ ((j + 1) * 2) = ((p : ℤ) ^ (j + 1)) ^ 2 := by ring
     have e2 : (p : ℤ) ^ ((j + 1 + 1) * 2) = (p : ℤ) ^ (2 * (j + 1) + 2) := by ring_nf
@@ -133,12 +133,18 @@ theorem decomp (n : ℕ) (hn : 2 ≤ n) :
       exact Nat.minFac_dvd n
     · exact ⟨k, rfl⟩
   refine ⟨Nat.minFac n, k, m, hp, hm, he, hm1, ?_⟩
-  have h2 : 2 ≤ (Nat.minFac n) ^ (k + 1) := by
-    calc 2 ≤ Nat.minFac n := hp.two_le
-      _ = Nat.minFac n ^ 1 := (pow_one _).symm
-      _ ≤ Nat.minFac n ^ (k + 1) := Nat.pow_le_pow_right hp.pos (by omega)
+  have h2 : 2 ≤ (Nat.minFac n) ^ (k + 1) :=
+    two_le_prime_pow (Nat.minFac n) (k + 1) hp (by omega)
   rw [he]
   nlinarith
+
+theorem S_sub_T_nonneg (n : ℕ) (hn : 1 ≤ n) (hT : 2 ≤ n → T n < S n) : 0 ≤ S n - T n := by
+  rcases Nat.lt_or_ge n 2 with h | h
+  · have : n = 1 := by omega
+    subst this
+    rw [S_one, T_one]
+    norm_num
+  · linarith [hT h]
 
 theorem base (n : ℕ) : 1 ≤ n → 0 ≤ a n ∧ (2 ≤ n → T n < S n) := by
   induction n using Nat.strong_induction_on with
@@ -150,12 +156,7 @@ theorem base (n : ℕ) : 1 ≤ n → 0 ≤ a n ∧ (2 ≤ n → T n < S n) := by
     exact ⟨by rw [a_one], fun h => absurd h (by norm_num)⟩
   obtain ⟨p, k, m, hp, hpm, rfl, hm1, hmn⟩ := decomp n h
   obtain ⟨iha, ihT⟩ := ih m hmn hm1
-  have hTS : 0 ≤ S m - T m := by
-    rcases Nat.lt_or_ge m 2 with h' | h'
-    · have : m = 1 := by omega
-      subst this
-      rw [S_one, T_one]; norm_num
-    · linarith [ihT h']
+  have hTS := S_sub_T_nonneg m hm1 ihT
   have hSm := S_pos m (by omega)
   obtain ⟨hs0, -, -⟩ := S_pp_ge p k hp
   have hB : (0 : ℤ) < (p : ℤ) ^ k := by have := hp.pos; positivity
@@ -182,12 +183,7 @@ theorem zero_iff (n : ℕ) (hn : 1 ≤ n) : a n = 0 ↔ n = 1 ∨ Nat.Prime n :=
     right
     obtain ⟨p, k, m, hp, hpm, rfl, hm1, hmn⟩ := decomp n h
     obtain ⟨iha, ihT⟩ := base m hm1
-    have hTS : 0 ≤ S m - T m := by
-      rcases Nat.lt_or_ge m 2 with h' | h'
-      · have : m = 1 := by omega
-        subst this
-        rw [S_one, T_one]; norm_num
-      · linarith [ihT h']
+    have hTS := S_sub_T_nonneg m hm1 ihT
     have hSm := S_pos m (by omega)
     obtain ⟨hs0, hs3, -⟩ := S_pp_ge p k hp
     have hB : (0 : ℤ) < (p : ℤ) ^ k := by have := hp.pos; positivity
@@ -212,10 +208,7 @@ theorem zero_iff (n : ℕ) (hn : 1 ≤ n) : a n = 0 ↔ n = 1 ∨ Nat.Prime n :=
     simpa using hp
   · rintro (rfl | hp)
     · exact a_one
-    · have h := a_decomp n 0 1 hp (by
-        intro hd; exact hp.one_lt.ne' (Nat.dvd_one.mp hd))
-      rw [pow_one, mul_one] at h
-      rw [h, a_one, S_one, T_one, S_prime n hp]
+    · rw [a_eq, S_prime n hp, T_prime n hp]
       ring
 
 theorem two_iff (n : ℕ) (hn : 1 ≤ n) :
@@ -228,12 +221,7 @@ theorem two_iff (n : ℕ) (hn : 1 ≤ n) :
       rw [a_one] at h2; norm_num at h2
     obtain ⟨p, k, m, hp, hpm, rfl, hm1, hmn⟩ := decomp n h
     obtain ⟨iha, ihT⟩ := base m hm1
-    have hTS : 0 ≤ S m - T m := by
-      rcases Nat.lt_or_ge m 2 with h' | h'
-      · have : m = 1 := by omega
-        subst this
-        rw [S_one, T_one]; norm_num
-      · linarith [ihT h']
+    have hTS := S_sub_T_nonneg m hm1 ihT
     have hSm := S_pos m (by omega)
     obtain ⟨hs0, hs3, hs00⟩ := S_pp_ge p k hp
     have hB : (0 : ℤ) < (p : ℤ) ^ k := by have := hp.pos; positivity
@@ -261,10 +249,7 @@ theorem two_iff (n : ℕ) (hn : 1 ≤ n) :
       have hk : k = 0 := by
         by_contra hne
         have : (2 : ℤ) ≤ (p : ℤ) ^ k := by
-          have : 2 ≤ p ^ k := by
-            calc 2 ≤ p := hp.two_le
-              _ = p ^ 1 := (pow_one p).symm
-              _ ≤ p ^ k := Nat.pow_le_pow_right hp.pos (by omega)
+          have : 2 ≤ p ^ k := two_le_prime_pow p k hp (by omega)
           exact_mod_cast this
         have : 0 ≤ (S (p ^ (k + 1)) - (p : ℤ) ^ (2 * k + 2) - (p : ℤ) ^ k) *
             (1 + (m : ℤ) ^ 2) := mul_nonneg hs0 (by positivity)
@@ -277,8 +262,7 @@ theorem two_iff (n : ℕ) (hn : 1 ≤ n) :
     have hpq' : ¬ p ∣ q := fun hd => hpq ((Nat.prime_dvd_prime_iff_eq hp hq).mp hd)
     have h := a_decomp p 0 q hp hpq'
     rw [zero_add, pow_one] at h
-    rw [h, S_prime p hp, (zero_iff q hq.one_lt.le).mpr (Or.inr hq),
-      S_prime q hq, T_prime q hq]
+    rw [h, S_prime p hp, a_eq q, S_prime q hq, T_prime q hq]
     ring
 
 end OMA.Helpers
