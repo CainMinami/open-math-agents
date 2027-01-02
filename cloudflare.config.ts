@@ -217,7 +217,7 @@ export default defineConfig({
       // absent: the minute job as before, same reads, same writes (tests/lean-alone.test.mjs). Not made with it: the copy of the active
       // ids, which only the merges made (isActive answers as it does without one). Log lines as before: { event: "lean_solved", ... }
       // (with again: 1 when a failed read lets the next run try once more) then { event: "lean_stats", ... }. Shipped "0".
-      LEAN_ALONE: bindings.text("0"),
+      LEAN_ALONE: bindings.text("1"),
       // A lease on a statement that is flagged in review, doubted or not yet read against its source says so in the desk's
       // answer and on every beat, as statementNotice (lib/handoutstop.ts, 27 Dec 2026, owner's call). Only a notice: what is
       // handed out, leases, checks, points and credit do not change. "1" on; "0" or absent: no field. Declared because the
