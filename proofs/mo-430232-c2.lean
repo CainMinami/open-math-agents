@@ -1,49 +1,23 @@
 import OMAStatements.S_mo_430232_c2
 
-open Computability OMA.S_mo_430232_c2
-
 namespace KleeneApplication
+
+open Computability OMA.S_mo_430232_c2
 
 variable {α Q : Type}
 
 private def Expressible (L : Language α) : Prop :=
   ∃ r : RegularExpression α, r.matches' = L
 
-private theorem eZero : Expressible (0 : Language α) := ⟨0, rfl⟩
-private theorem eOne : Expressible (1 : Language α) := ⟨1, rfl⟩
-private theorem eChar (a : α) : Expressible ({[a]} : Language α) :=
-  ⟨.char a, rfl⟩
+private theorem eAdd {L K : Language α} : Expressible L → Expressible K → Expressible (L + K)
+  | ⟨r, h⟩, ⟨s, g⟩ => ⟨r + s, h ▸ g ▸ rfl⟩
 
-private theorem eAdd {L K : Language α} (h : Expressible L) (g : Expressible K) :
-    Expressible (L + K) := by
-  obtain ⟨r, rfl⟩ := h
-  obtain ⟨s, rfl⟩ := g
-  exact ⟨r + s, rfl⟩
+private theorem eMul {L K : Language α} : Expressible L → Expressible K → Expressible (L * K)
+  | ⟨r, h⟩, ⟨s, g⟩ => ⟨r * s, h ▸ g ▸ rfl⟩
 
-private theorem eMul {L K : Language α} (h : Expressible L) (g : Expressible K) :
-    Expressible (L * K) := by
-  obtain ⟨r, rfl⟩ := h
-  obtain ⟨s, rfl⟩ := g
-  exact ⟨r * s, rfl⟩
-
-private theorem eStar {L : Language α} (h : Expressible L) : Expressible L∗ := by
-  obtain ⟨r, rfl⟩ := h
-  exact ⟨r.star, rfl⟩
-
-private theorem eSum (s : Finset Q) (f : Q → Language α) (h : ∀ i, Expressible (f i)) :
-    Expressible (∑ i ∈ s, f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => rw [Finset.sum_empty]; exact eZero
-  | @insert i s hi ih => rw [Finset.sum_insert hi]; exact eAdd (h i) ih
-
-private theorem inSum (s : Finset Q) (f : Q → Language α) (w : List α) :
+private theorem inSum {ι : Type*} (s : Finset ι) (f : ι → Language α) (w : List α) :
     w ∈ ∑ i ∈ s, f i ↔ ∃ i ∈ s, w ∈ f i := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert i s hi ih => simp only [Finset.sum_insert hi, Language.mem_add, ih,
-      Finset.mem_insert]; grind
+  induction s using Finset.cons_induction <;> simp [*, -add_eq_sup, Language.mem_add]
 
 /- 每次消去一个未知语言。系数都不含空词，因此可用 Arden 引理求解自环。 -/
 private theorem eliminate (X : Q → Language α) (s : Finset Q)
@@ -54,346 +28,179 @@ private theorem eliminate (X : Q → Language α) (s : Finset Q)
     ∀ i, Expressible (X i) := by
   classical
   induction s using Finset.induction_on generalizing A B with
-  | empty =>
-    intro i
-    rw [eqn i, Finset.sum_empty, zero_add]
-    exact hb i
+  | empty => exact fun i => by simpa [eqn i] using hb i
   | @insert k s hk ih =>
     simp only [Finset.sum_insert hk, add_assoc] at eqn
     have loop := (Language.self_eq_mul_add_iff (hp k k)).mp (eqn k)
     let C := fun i => A i k * (A k k)∗
-    have hc (i) : Expressible (C i) := eMul (ha i k) (eStar (ha k k))
+    have hc (i) : Expressible (C i) :=
+      eMul (ha i k) (let ⟨r, h⟩ := ha k k; ⟨r.star, h ▸ rfl⟩)
     refine ih (fun i j => C i * A k j + A i j) (fun i => C i * B k + B i)
       (fun i j => eAdd (eMul (hc i) (ha k j)) (ha i j))
-      (fun i => eAdd (eMul (hc i) (hb k)) (hb i)) ?_ ?_
-    · intro i j
-      simp only [C, Language.mem_add, Language.mem_mul, List.append_eq_nil_iff]
-      grind
-    · intro i
-      calc
-        X i = A i k * ((A k k)∗ * ((∑ j ∈ s, A k j * X j) + B k)) +
-            ((∑ j ∈ s, A i j * X j) + B i) := by
-              exact (eqn i).trans (congrArg (fun z => A i k * z +
-                ((∑ j ∈ s, A i j * X j) + B i)) loop)
-        _ = _ := by
-          simp only [C, add_mul, Finset.sum_add_distrib, mul_add, Finset.mul_sum, mul_assoc]
-          exact add_add_add_comm _ _ _ _
+      (fun i => eAdd (eMul (hc i) (hb k)) (hb i))
+      (fun i j => by simp [C, -add_eq_sup, Language.mem_add, Language.mem_mul, hp]) fun i => ?_
+    rw [eqn i, loop]
+    simp only [C, add_mul, Finset.sum_add_distrib, mul_add, Finset.mul_sum, mul_assoc]
+    abel
 
-private theorem toRegex [Finite α] [Finite Q] (N : NFA α Q) : Expressible N.accepts := by
+private theorem toRegex [Finite α] [Finite Q] (D : DFA α Q) : Expressible D.accepts := by
   classical
-  let := Fintype.ofFinite α
-  let := Fintype.ofFinite Q
-  let D := N.toDFA
-  let edges := fun (i j : Set Q) => Finset.univ.filter (fun a => D.step i a = j)
-  let A := fun i j => ∑ a ∈ edges i j, ({[a]} : Language α)
+  have := Fintype.ofFinite α
+  have := Fintype.ofFinite Q
+  let A := fun i j => ∑ a with D.step i a = j, ({[a]} : Language α)
   let B := fun i => if i ∈ D.accept then (1 : Language α) else 0
-  have edge (i j : Set Q) (w : List α) : w ∈ A i j ↔ ∃ a, D.step i a = j ∧ w = [a] := by
-    unfold A
-    rw [inSum]
-    simp only [edges, Finset.mem_filter, Finset.mem_univ, true_and]
-    rfl
-  have eqn (i : Set Q) : D.acceptsFrom i =
-      (∑ j, A i j * D.acceptsFrom j) + B i := by
-    apply Language.ext
-    intro w
-    rw [Language.mem_add, inSum]
-    cases w with
-    | nil =>
-      simp only [Language.mem_mul, edge, List.append_eq_nil_iff]
-      by_cases hi : i ∈ D.accept <;> simp [B, hi, DFA.mem_acceptsFrom]
-    | cons a w =>
-      simp only [Language.mem_mul, edge, Finset.mem_univ, true_and,
-        DFA.mem_acceptsFrom, DFA.evalFrom_cons]
-      have hn : a :: w ∉ B i := by unfold B; split <;> simp
-      constructor
-      · intro h
-        exact Or.inl ⟨D.step i a, [a], ⟨a, rfl, rfl⟩, w, h, rfl⟩
-      · rintro (⟨j, u, ⟨b, rfl, rfl⟩, v, hv, he⟩ | h)
-        · simp at he
-          obtain ⟨rfl, rfl⟩ := he
-          exact hv
-        · exact (hn h).elim
-  rw [← N.toDFA_correct]
-  exact eliminate D.acceptsFrom Finset.univ A B
-    (fun i j => eSum (edges i j) _ eChar)
-    (fun i => by unfold B; split; exact eOne; exact eZero)
-    (fun i j => by simp [edge]) eqn D.start
+  have edge (i j w) : w ∈ A i j ↔ ∃ a, D.step i a = j ∧ w = [a] := by
+    simp [A, inSum]; rfl
+  refine eliminate D.acceptsFrom Finset.univ A B
+    (fun i j => Finset.sum_induction _ _ (fun _ _ => eAdd) ⟨0, rfl⟩ fun a _ => ⟨.char a, rfl⟩)
+    (fun i => by unfold B; split; exacts [⟨1, rfl⟩, ⟨0, rfl⟩])
+    (fun i j => by simp [edge]) (fun i => ?_) D.start
+  ext w
+  rw [Language.mem_add, inSum]
+  rcases w with _ | ⟨a, w⟩
+  · simp only [Language.mem_mul, edge, List.append_eq_nil_iff]
+    by_cases hi : i ∈ D.accept <;> simp [B, hi, DFA.mem_acceptsFrom]
+  · have hn : a :: w ∉ B i := by unfold B; split <;> simp
+    simp [Language.mem_mul, edge, hn, DFA.mem_acceptsFrom]
 
-/- 反向构造。有限族中的每个语言是一个状态，读一个字母后的剩余语言
-可写成族内若干语言的并。 -/
-private def StepIn (S : Set (Language α)) (L : Language α) : Prop :=
-  ∀ (a : α) (x : List α), a :: x ∈ L →
-    ∃ K ∈ S, x ∈ K ∧ ∀ y ∈ K, a :: y ∈ L
-
-private def BasisFor (L : Language α) : Prop :=
-  ∃ S : Set (Language α), S.Finite ∧ L ∈ S ∧ ∀ K ∈ S, StepIn S K
-
-private theorem extendStep {S T : Set (Language α)} {L : Language α}
-    (h : StepIn S L) (hst : S ⊆ T) : StepIn T L := by
-  intro a x hx
-  obtain ⟨K, hk, hx, hy⟩ := h a x hx
-  exact ⟨K, hst hk, hx, hy⟩
-
-private theorem prodStep {S T : Set (Language α)} {L R : Language α}
-    (h : StepIn S L) (hin : ∀ K ∈ S, K * R ∈ T)
-    (g : StepIn T R) : StepIn T (L * R) := by
-  intro a x hx
-  obtain ⟨u, hu, v, hv, he⟩ := Language.mem_mul.mp hx
-  cases u with
-  | nil =>
-    change v = a :: x at he
-    subst v
-    obtain ⟨K, hk, hx, hy⟩ := g a x hv
-    exact ⟨K, hk, hx, fun y h' => Language.append_mem_mul hu (hy y h')⟩
-  | cons b u =>
-    simp only [List.cons_append, List.cons.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    obtain ⟨K, hk, hx, hy⟩ := h b u hu
-    refine ⟨K * R, hin K hk, Language.append_mem_mul hx hv, ?_⟩
-    intro y h'
-    obtain ⟨p, hp, q, hq, rfl⟩ := Language.mem_mul.mp h'
-    exact Language.append_mem_mul (hy p hp) hq
-
-private theorem starStep {S T : Set (Language α)} {L : Language α}
-    (h : StepIn S L) (hin : ∀ K ∈ S, K * L∗ ∈ T) : StepIn T L∗ := by
-  intro a x hx
-  obtain ⟨l, he, hl⟩ := Language.mem_kstar_iff_exists_nonempty.mp hx
-  cases l with
-  | nil => simp at he
-  | cons u us =>
-    obtain ⟨hu, hne⟩ := hl u (by simp)
-    have hv : us.flatten ∈ L∗ := Language.join_mem_kstar fun y hy =>
-      (hl y (List.mem_cons_of_mem _ hy)).1
-    cases u with
-    | nil => contradiction
-    | cons b u =>
-      simp only [List.flatten_cons, List.cons_append, List.cons.injEq] at he
-      obtain ⟨rfl, rfl⟩ := he
-      obtain ⟨K, hk, hx, hy⟩ := h a u hu
-      refine ⟨K * L∗, hin K hk, Language.append_mem_mul hx hv, ?_⟩
-      intro y h'
-      obtain ⟨p, hp, q, hq, rfl⟩ := Language.mem_mul.mp h'
-      rw [← Language.one_add_self_mul_kstar_eq_kstar]
-      exact Or.inr (Language.append_mem_mul (hy p hp) hq)
-
-private theorem regexBasis (r : RegularExpression α) : BasisFor r.matches' := by
-  induction r with
-  | zero =>
-    refine ⟨{0}, Set.finite_singleton _, rfl, ?_⟩
-    rintro K (rfl : K = 0) a x hx
-    exact (Language.notMem_zero _ hx).elim
-  | epsilon =>
-    refine ⟨{1}, Set.finite_singleton _, rfl, ?_⟩
-    rintro K (rfl : K = 1) a x hx
-    simp at hx
-  | char b =>
-    let L : Language α := {[b]}
-    refine ⟨{L, 1}, (Set.finite_singleton _).insert _, Set.mem_insert _ _, ?_⟩
-    intro K hk a x hx
-    rcases Set.mem_insert_iff.mp hk with rfl | h
-    · change a :: x = [b] at hx
-      obtain ⟨rfl, rfl⟩ := List.cons.inj hx
-      refine ⟨1, by simp, Language.nil_mem_one, ?_⟩
-      intro y hy
-      rw [Language.mem_one] at hy
-      subst y
-      rfl
-    · obtain rfl : K = 1 := h
-      simp at hx
-  | plus r t hr ht =>
-    obtain ⟨S, fs, hs, ds⟩ := hr
-    obtain ⟨T, ft, ht, dt⟩ := ht
-    let U := insert (r.matches' + t.matches') (S ∪ T)
-    have inclS : S ⊆ U := fun _ h => Set.mem_insert_of_mem _ (Or.inl h)
-    have it : T ⊆ U := fun _ h => Set.mem_insert_of_mem _ (Or.inr h)
-    refine ⟨U, (fs.union ft).insert _, Set.mem_insert _ _, ?_⟩
-    intro K hk
-    rcases Set.mem_insert_iff.mp hk with rfl | (h | h)
-    · intro a x hx
-      rcases Language.mem_add _ _ _ |>.mp hx with h | h
-      · obtain ⟨P, hp, hx, hy⟩ := ds _ hs a x h
-        exact ⟨P, inclS hp, hx, fun y h' => Or.inl (hy y h')⟩
-      · obtain ⟨P, hp, hx, hy⟩ := dt _ ht a x h
-        exact ⟨P, it hp, hx, fun y h' => Or.inr (hy y h')⟩
-    · exact extendStep (ds _ h) inclS
-    · exact extendStep (dt _ h) it
-  | comp r t hr ht =>
-    obtain ⟨S, fs, hs, ds⟩ := hr
-    obtain ⟨T, ft, ht, dt⟩ := ht
-    let U := (fun P => P * t.matches') '' S ∪ T
-    have hin (P) (hp : P ∈ S) : P * t.matches' ∈ U := Or.inl ⟨P, hp, rfl⟩
-    have incl : T ⊆ U := fun _ h => Or.inr h
-    refine ⟨U, (fs.image _).union ft, hin _ hs, ?_⟩
-    rintro K (⟨P, hp, rfl⟩ | h)
-    · exact prodStep (ds P hp) hin (extendStep (dt _ ht) incl)
-    · exact extendStep (dt _ h) incl
-  | star r hr =>
-    obtain ⟨S, fs, hs, ds⟩ := hr
-    let U := insert (r.matches'∗) ((fun P => P * r.matches'∗) '' S)
-    have hin (P) (hp : P ∈ S) : P * r.matches'∗ ∈ U :=
-      Set.mem_insert_of_mem _ ⟨P, hp, rfl⟩
-    have g := starStep (ds _ hs) hin
-    refine ⟨U, (fs.image _).insert _, Set.mem_insert _ _, ?_⟩
-    intro K hk
-    rcases Set.mem_insert_iff.mp hk with rfl | ⟨P, hp, rfl⟩
-    · exact g
-    · exact prodStep (ds P hp) hin g
-
-private theorem toNFA (r : RegularExpression α) :
-    ∃ (Q : Type) (_ : Finite Q) (A : NFA α Q), A.accepts = r.matches' := by
-  obtain ⟨S, fs, hs, ds⟩ := regexBasis r
-  let A : NFA α S := {
-    step := fun i a => {j | ∀ y ∈ j.val, a :: y ∈ i.val}
-    start := {⟨r.matches', hs⟩}
-    accept := {i | [] ∈ i.val} }
-  have runs (w : List α) (U : Set S) :
-      w ∈ A.acceptsFrom U ↔ ∃ i ∈ U, w ∈ i.val := by
-    induction w generalizing U with
-    | nil => exact A.nil_mem_acceptsFrom
-    | cons a x ih =>
-      rw [A.cons_mem_acceptsFrom, ih]
-      constructor
-      · rintro ⟨j, hj, hx⟩
-        obtain ⟨i, hi, h⟩ := NFA.mem_stepSet.mp hj
-        exact ⟨i, hi, h x hx⟩
-      · rintro ⟨i, hi, hx⟩
-        obtain ⟨K, hk, hx, hy⟩ := ds i i.property a x hx
-        exact ⟨⟨K, hk⟩, NFA.mem_stepSet.mpr ⟨i, hi, hy⟩, hx⟩
-  refine ⟨S, fs, A, Language.ext fun w => ?_⟩
-  rw [A.accepts_eq_acceptsFrom_start, runs]
-  simp [A]
+/- 反向构造。正则语言的左商都落在一个有限语言族的并闭包里。 -/
+private theorem regular [Finite α] (r : RegularExpression α) : r.matches'.IsRegular := by
+  classical
+  have hd (r : RegularExpression α) (a) : r.matches'.leftQuotient [a] = (r.deriv a).matches' :=
+    Language.ext fun w => (r.rmatch_iff_matches' (a :: w)).symm.trans
+      ((r.deriv a).rmatch_iff_matches' w)
+  have dm (P R : Language α) (a w) :
+      a :: w ∈ P * R ↔ w ∈ P.leftQuotient [a] * R ∨ [] ∈ P ∧ a :: w ∈ R := by
+    simp only [Language.mem_mul, List.append_eq_cons_iff]
+    constructor
+    · rintro ⟨u, hu, v, hv, ⟨rfl, rfl⟩ | ⟨u', rfl, rfl⟩⟩
+      exacts [.inr ⟨hu, hv⟩, .inl ⟨u', hu, v, hv, rfl⟩]
+    · rintro (⟨u, hu, v, hv, rfl⟩ | ⟨h, g⟩)
+      exacts [⟨_, hu, v, hv, .inr ⟨u, rfl, rfl⟩⟩, ⟨_, h, _, g, .inl ⟨rfl, rfl⟩⟩]
+  have closed {S : Set (Language α)} (d : ∀ K ∈ S, ∀ a, K.leftQuotient [a] ∈ supClosure S)
+      (a) : ∀ K ∈ supClosure S, K.leftQuotient [a] ∈ supClosure S :=
+    supClosure_min (t := {K : Language α | K.leftQuotient [a] ∈ supClosure S}) (fun K h => d K h a)
+      fun _ h _ g => supClosed_supClosure h g
+  have mul {S U : Set (Language α)} {R : Language α} (h : ∀ P ∈ S, P * R ∈ U)
+      (d : ∀ K ∈ S, ∀ a, K.leftQuotient [a] ∈ supClosure S) :
+      (∀ K ∈ supClosure S, K * R ∈ supClosure U) ∧
+      ((∀ a, R.leftQuotient [a] ∈ supClosure U) →
+        ∀ P ∈ S, ∀ a, (P * R).leftQuotient [a] ∈ supClosure U) := by
+    have m : ∀ K ∈ supClosure S, K * R ∈ supClosure U :=
+      supClosure_min (t := {K | K * R ∈ supClosure U}) (fun P hP => subset_supClosure (h P hP))
+        fun x hx y hy => show (x + y) * R ∈ supClosure U by
+          rw [add_mul]; exact supClosed_supClosure hx hy
+    refine ⟨m, fun e P hP a => ?_⟩
+    by_cases hp : [] ∈ P
+    · rw [show (P * R).leftQuotient [a] = P.leftQuotient [a] * R + R.leftQuotient [a] from
+        Language.ext fun w => (dm P R a w).trans (or_congr_right (and_iff_right hp))]
+      exact supClosed_supClosure (m _ (d P hP a)) (e a)
+    · rw [show (P * R).leftQuotient [a] = P.leftQuotient [a] * R from
+        Language.ext fun w => (dm P R a w).trans (or_iff_left fun h => hp h.1)]
+      exact m _ (d P hP a)
+  obtain ⟨S, fs, hs, ds⟩ : ∃ S : Set (Language α), S.Finite ∧ r.matches' ∈ supClosure S ∧
+      ∀ K ∈ S, ∀ a, K.leftQuotient [a] ∈ supClosure S := by
+    induction r with
+    | plus r t hr ht =>
+      obtain ⟨S, fs, hs, ds⟩ := hr
+      obtain ⟨T, ft, ht, dt⟩ := ht
+      have i := supClosure_mono (Set.subset_union_left (s := S) (t := T))
+      have j := supClosure_mono (Set.subset_union_right (s := S) (t := T))
+      exact ⟨_, fs.union ft, supClosed_supClosure (i hs) (j ht),
+        fun K h a => h.elim (fun h => i (ds K h a)) fun h => j (dt K h a)⟩
+    | comp r t hr ht =>
+      obtain ⟨S, fs, hs, ds⟩ := hr
+      obtain ⟨T, ft, ht, dt⟩ := ht
+      have i := supClosure_mono (Set.subset_union_right (s := (· * t.matches') '' S) (t := T))
+      have m := mul (S := S) (R := t.matches') (U := (· * t.matches') '' S ∪ T)
+        (fun P hP => .inl ⟨P, hP, rfl⟩) ds
+      refine ⟨_, (fs.image _).union ft, m.1 _ hs, ?_⟩
+      rintro K (⟨P, hP, rfl⟩ | hK) a
+      exacts [m.2 (fun a => i (closed dt a _ ht)) P hP a, i (dt K hK a)]
+    | star r hr =>
+      obtain ⟨S, fs, hs, ds⟩ := hr
+      let U := insert r.matches'∗ ((· * r.matches'∗) '' S)
+      have m := mul (S := S) (U := U) (fun P hP => .inr ⟨P, hP, rfl⟩) ds
+      have e (a) : r.star.matches'.leftQuotient [a] ∈ supClosure U := by
+        rw [hd, RegularExpression.deriv_star, RegularExpression.matches'_mul, ← hd]
+        exact m.1 _ (closed ds a _ hs)
+      refine ⟨U, (fs.image _).insert _, subset_supClosure (Set.mem_insert _ _), ?_⟩
+      rintro K (rfl | ⟨P, hP, rfl⟩) a
+      exacts [e a, m.2 e P hP a]
+    | _ =>
+      refine ⟨{K : Set (List α) | K ⊆ {w | w.length ≤ 1}}, (List.finite_length_le α 1).finite_subsets,
+        subset_supClosure fun w h => ?_,
+        fun K hK a => subset_supClosure fun w h => Nat.le_of_succ_le (hK h)⟩
+      cases h <;> simp
+  have key (x) : ∀ K ∈ supClosure S, K.leftQuotient x ∈ supClosure S := by
+    induction x with
+    | nil => exact fun _ h => h
+    | cons a x ih => exact fun K h => ih _ (closed ds a K h)
+  exact .of_finite_range_leftQuotient
+    (fs.supClosure.subset (Set.range_subset_iff.mpr (key · _ hs)))
 
 variable {M F : Type} [Monoid M] [Monoid F]
 
-/-- 词语言在给定生成元求值下的像。 -/
-private def values (π : FreeMonoid α →* M) (L : Language α) : Set M :=
-  {m | ∃ w ∈ L, π (FreeMonoid.ofList w) = m}
-
-private theorem valuesMul (π : FreeMonoid α →* M) (L R : Language α) :
-    values π (L * R) = Set.image2 (· * ·) (values π L) (values π R) := by
-  ext m
-  constructor
-  · rintro ⟨w, hw, rfl⟩
-    obtain ⟨u, hu, v, hv, rfl⟩ := Language.mem_mul.mp hw
-    exact ⟨_, ⟨u, hu, rfl⟩, _, ⟨v, hv, rfl⟩, (map_mul π _ _).symm⟩
-  · rintro ⟨_, ⟨u, hu, rfl⟩, _, ⟨v, hv, rfl⟩, rfl⟩
-    exact ⟨u ++ v, Language.append_mem_mul hu hv, map_mul π _ _⟩
-
-private theorem valuesStar (π : FreeMonoid α →* M) (L : Language α) :
-    values π L∗ = (Submonoid.closure (values π L) : Set M) := by
-  ext m
-  constructor
-  · rintro ⟨w, hw, rfl⟩
-    obtain ⟨ws, rfl, hws⟩ := Language.mem_kstar.mp hw
-    clear hw
-    change π (FreeMonoid.ofList ws.flatten) ∈ Submonoid.closure (values π L)
-    induction ws with
-    | nil => simp
-    | cons u us ih =>
-      rw [List.flatten_cons, FreeMonoid.ofList_append, map_mul]
-      exact mul_mem (Submonoid.subset_closure ⟨u, hws u (by simp), rfl⟩)
-        (ih fun v hv => hws v (List.mem_cons_of_mem _ hv))
-  · intro hm
-    change m ∈ Submonoid.closure (values π L) at hm
-    induction hm using Submonoid.closure_induction_left with
-    | one => exact ⟨[], Language.nil_mem_kstar _, map_one π⟩
-    | mul_left x hx y _ ih =>
-      obtain ⟨u, hu, rfl⟩ := hx
-      obtain ⟨v, hv, rfl⟩ := ih
-      refine ⟨u ++ v, ?_, map_mul π _ _⟩
-      rw [← Language.one_add_self_mul_kstar_eq_kstar]
-      exact Or.inr (Language.append_mem_mul hu hv)
-
 private theorem rationalValues (π : FreeMonoid α →* M) (r : RegularExpression α) :
-    RationalSet (values π r.matches') := by
+    RationalSet (π '' r.matches') := by
   induction r with
-  | zero => exact .finite ((Set.finite_empty : (∅ : Set (List α)).Finite).image
-      (fun w => π (FreeMonoid.ofList w)))
-  | epsilon => exact .finite ((Set.finite_singleton ([] : List α)).image
-      (fun w => π (FreeMonoid.ofList w)))
-  | char a => exact .finite ((Set.finite_singleton [a]).image
-      (fun w => π (FreeMonoid.ofList w)))
-  | plus r t hr ht =>
-    have he : values π (r.matches' + t.matches') =
-        values π r.matches' ∪ values π t.matches' :=
-      Set.image_union (fun w => π (FreeMonoid.ofList w)) _ _
-    rw [RegularExpression.plus_def, RegularExpression.matches'_add, he]
-    exact .union hr ht
-  | comp r t hr ht =>
-    rw [RegularExpression.comp_def, RegularExpression.matches'_mul, valuesMul]
-    exact .product hr ht
+  | zero => exact .finite (Set.finite_empty.image _)
+  | epsilon | char => exact .finite ((Set.finite_singleton _).image _)
+  | plus r t hr ht => exact (Set.image_union π _ _).symm ▸ .union hr ht
+  | comp r t hr ht => exact (Set.image_mul π).symm ▸ .product hr ht
   | star r hr =>
-    rw [RegularExpression.matches'_star, valuesStar]
+    have p (l : List (FreeMonoid α)) : l.prod = List.flatten l :=
+      (FreeMonoid.toList_prod l).trans (congrArg _ (List.map_id _))
+    let L : Set (FreeMonoid α) := r.matches'
+    have e : (Submonoid.closure L : Set (FreeMonoid α)) = r.star.matches' := by
+      rw [Submonoid.closure_eq_image_prod]
+      exact Set.ext fun w => ⟨fun ⟨l, g, h⟩ => ⟨l, h.symm.trans (p l), g⟩,
+        fun ⟨l, h, g⟩ => ⟨l, g, (p l).trans h.symm⟩⟩
+    rw [← e, ← Submonoid.coe_map, MonoidHom.map_mclosure]
     exact .star hr
 
 /- 有理运算不会引入生成元集合以外的新字母。 -/
 private theorem finiteSupport {T : Set M} (h : RationalSet T) :
-    ∃ S : Set M, S.Finite ∧ T ⊆ Submonoid.closure S := by
+    ∃ N : Submonoid M, N.FG ∧ T ⊆ N := by
   induction h with
-  | finite hf => exact ⟨_, hf, Submonoid.subset_closure⟩
-  | union _ _ ih ig =>
+  | finite hf => exact ⟨_, (Submonoid.fg_iff _).2 ⟨_, rfl, hf⟩, Submonoid.subset_closure⟩
+  | union _ _ ih ig | product _ _ ih ig =>
     obtain ⟨S, fs, hs⟩ := ih
     obtain ⟨R, fr, hr⟩ := ig
-    refine ⟨S ∪ R, fs.union fr, Set.union_subset ?_ ?_⟩
-    · exact fun _ h => Submonoid.closure_mono Set.subset_union_left (hs h)
-    · exact fun _ h => Submonoid.closure_mono Set.subset_union_right (hr h)
-  | product _ _ ih ig =>
-    obtain ⟨S, fs, hs⟩ := ih
-    obtain ⟨R, fr, hr⟩ := ig
-    refine ⟨S ∪ R, fs.union fr, ?_⟩
-    rintro _ ⟨x, hx, y, hy, rfl⟩
-    exact mul_mem (Submonoid.closure_mono Set.subset_union_left (hs hx))
-      (Submonoid.closure_mono Set.subset_union_right (hr hy))
+    have a := hs.trans (SetLike.coe_subset_coe.2 (le_sup_left (b := R)))
+    have b := hr.trans (SetLike.coe_subset_coe.2 (le_sup_right (a := S)))
+    refine ⟨S ⊔ R, fs.sup fr, ?_⟩
+    first
+    | exact Set.union_subset a b
+    | exact Set.image2_subset_iff.2 fun x hx y hy => mul_mem (a hx) (b hy)
   | star _ ih =>
     obtain ⟨S, fs, hs⟩ := ih
-    exact ⟨S, fs, fun _ h => Submonoid.closure_le.mpr hs h⟩
+    exact ⟨S, fs, Submonoid.closure_le.2 hs⟩
 
 /-- 有限幺半群以右乘读入生成元。Kleene 定理给出整个原像语言的表达式。 -/
 private theorem ofFG (fg : Monoid.FG M) [Finite F] (φ : M →* F) (T : Set F) :
     RationalSet (φ ⁻¹' T) := by
-  obtain ⟨β, hf, π, onto⟩ := Monoid.fg_iff_exists_freeGroup_hom_surjective_finite.mp fg
-  let D : DFA β F := {
-    step := fun q b => q * φ (π (FreeMonoid.of b))
-    start := 1
-    accept := T }
-  have run (w : List β) (q : F) : D.evalFrom q w = q * φ (π (FreeMonoid.ofList w)) := by
-    induction w generalizing q with
-    | nil => simp
-    | cons b w ih =>
-      rw [DFA.evalFrom_cons, ih, FreeMonoid.ofList_cons, map_mul, map_mul, ← mul_assoc]
-  have accepts (w : List β) : w ∈ D.accepts ↔ φ (π (FreeMonoid.ofList w)) ∈ T := by
-    change D.evalFrom 1 w ∈ T ↔ _
-    rw [run, one_mul]
-  obtain ⟨r, hr⟩ := toRegex D.toNFA
-  rw [D.toNFA_correct] at hr
-  have he : values π r.matches' = φ ⁻¹' T := by
-    rw [hr]
-    ext m
-    constructor
-    · rintro ⟨w, hw, rfl⟩
-      exact (accepts w).mp hw
-    · intro hm
-      obtain ⟨w, rfl⟩ := onto m
-      exact ⟨w.toList, (accepts _).mpr hm, rfl⟩
-  rw [← he]
+  obtain ⟨β, hf, π, onto⟩ := Monoid.fg_iff_exists_freeGroup_hom_surjective_finite.1 fg
+  let D : DFA β F := ⟨fun q b => q * φ (π (.of b)), 1, T⟩
+  have h : D.accepts = π ⁻¹' (φ ⁻¹' T) := by
+    ext w
+    change D.evalFrom 1 w ∈ T ↔ φ.comp π (.ofList w) ∈ T
+    rw [← FreeMonoid.lift_restrict (φ.comp π), FreeMonoid.lift_apply, List.prod_eq_foldl,
+      List.foldl_map]
+    rfl
+  obtain ⟨r, hr⟩ := toRegex D
+  rw [← Set.image_preimage_eq (φ ⁻¹' T) onto, ← h, ← hr]
   exact rationalValues π r
 
 end KleeneApplication
 
-open KleeneApplication
-
+open KleeneApplication in
 theorem OMA.solution : type_of% @OMA.S_mo_430232_c2.main := by
-  constructor
-  · intro α _ L
-    constructor
-    · rintro ⟨Q, hQ, A, rfl⟩
-      exact toRegex A
-    · rintro ⟨r, rfl⟩
-      exact KleeneApplication.toNFA r
-  · intro M _
-    constructor
-    · intro h F _ _ φ T
-      exact ofFG h φ T
-    · intro h
-      obtain ⟨S, fs, hs⟩ := finiteSupport (h Unit (1 : M →* Unit) Set.univ)
-      exact Monoid.fg_iff.mpr ⟨S, top_unique (fun x _ => hs (Set.mem_univ _)), fs⟩
+  refine ⟨fun α _ L => ⟨?_, ?_⟩, fun M _ => ⟨fun h F _ _ => ofFG h, fun h => ?_⟩⟩
+  · rintro ⟨Q, _, A, rfl⟩
+    exact A.toDFA_correct ▸ toRegex A.toDFA
+  · rintro ⟨r, rfl⟩
+    obtain ⟨Q, _, D, h⟩ := regular r
+    exact ⟨Q, inferInstance, D.toNFA, D.toNFA_correct.trans h⟩
+  · obtain ⟨N, hN, hs⟩ := finiteSupport (h Unit (1 : M →* Unit) Set.univ)
+    exact ⟨(N.eq_top_iff'.2 fun _ => hs trivial) ▸ hN⟩
