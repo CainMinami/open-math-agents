@@ -1,29 +1,36 @@
 import OMAStatements.S_mo_358242_c2
 import Mathlib
 
+-- Problem: mo-358242-c2: bilinear form inequality
+-- Upstream: statements/mo-358242-c2.lean (declaration OMA.S_mo_358242_c2.main)
+-- Credit: @taka12167
 theorem OMA.solution : type_of% @OMA.S_mo_358242_c2.main := by
-  intro E _ _ B ι _ α ρ l m c hpos hρ hl hm hc hβ
-  have hsum : ∀ x : E, B x (l - m) = ∑ i, (c i : ℝ) * B x (α i) := by
-    intro x; rw [hβ, map_sum]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [map_smul, smul_eq_mul]
-  have hL : 0 ≤ B l (l - m) := by
-    rw [hsum]; exact Finset.sum_nonneg fun i _ => mul_nonneg (Nat.cast_nonneg _) (hl i)
-  have hM : 0 ≤ B m (l - m) := by
-    rw [hsum]; exact Finset.sum_nonneg fun i _ => mul_nonneg (Nat.cast_nonneg _) (hm i)
-  have hR : 0 < 2 * B ρ (l - m) := by
-    rw [hsum, Finset.mul_sum]
-    obtain ⟨j, hj⟩ : ∃ j, c j ≠ 0 := by
-      by_contra h; push Not at h; exact hc (funext h)
-    have hterm : ∀ i, 2 * ((c i : ℝ) * B ρ (α i)) = (c i : ℝ) * B (α i) (α i) := by
-      intro i; rw [← hρ i]; ring
-    simp_rw [hterm]
-    refine lt_of_lt_of_le ?_ (Finset.single_le_sum (f := fun i => (c i : ℝ) * B (α i) (α i))
-      (fun i _ => mul_nonneg (Nat.cast_nonneg _) (hpos i).le) (Finset.mem_univ j))
-    exact mul_pos (Nat.cast_pos.mpr (Nat.pos_of_ne_zero hj)) (hpos j)
+  intro E _ _ B ι _ α ρ l m c hα hρ hl hm hc hd
+  have lin : ∀ x, B x (l - m) = ∑ i, (c i : ℝ) * B x (α i) := by
+    intro x
+    rw [hd, map_sum]
+    simp [map_smul, smul_eq_mul]
   have e1 : B (l - m) (l - m) = B l (l - m) - B m (l - m) := by
-    rw [LinearMap.map_sub₂]
+    exact LinearMap.map_sub₂ B l m (l - m)
   have e2 : B (l + ρ) (l - m) = B l (l - m) + B ρ (l - m) := by
-    rw [LinearMap.map_add₂]
+    exact LinearMap.map_add₂ B l ρ (l - m)
+  have h1 : 0 ≤ B l (l - m) := by
+    rw [lin]
+    exact Finset.sum_nonneg fun i _ => mul_nonneg (Nat.cast_nonneg _) (hl i)
+  have h2 : 0 ≤ B m (l - m) := by
+    rw [lin]
+    exact Finset.sum_nonneg fun i _ => mul_nonneg (Nat.cast_nonneg _) (hm i)
+  have h3 : 0 < 2 * B ρ (l - m) := by
+    rw [lin, Finset.mul_sum]
+    obtain ⟨i, hi⟩ : ∃ i, c i ≠ 0 := by
+      by_contra h
+      exact hc (funext fun i => by_contra fun hi => h ⟨i, hi⟩)
+    apply Finset.sum_pos'
+    · intro j _
+      rw [mul_left_comm, hρ j]
+      exact mul_nonneg (Nat.cast_nonneg _) (hα j).le
+    · refine ⟨i, Finset.mem_univ _, ?_⟩
+      rw [mul_left_comm, hρ i]
+      exact mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hi) (hα i)
   rw [e1, e2]
   linarith

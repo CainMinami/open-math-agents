@@ -1,102 +1,102 @@
 import OMAStatements.S_mo_437201_c2
+import Mathlib.Tactic
 
-open scoped BigOperators
+/-! Pick `t ∈ K` so that `ℓ(z) = ∑ zⱼ tʲ` separates the points of `S` (possible since `K` is infinite).
+With `z = y - g(x)`, take `F₀ = ∏_{s∈S} (ℓ(z) - ℓ(s))` and, for `i ≠ 0`, `Fᵢ = zᵢ - qᵢ(ℓ(z))`,
+where `qᵢ` is the Lagrange interpolant with `qᵢ(ℓ(s)) = sᵢ`. -/
+
 open MvPolynomial
 
+namespace OMA.Sol437201
+
+variable {K : Type} [Field K]
+
+noncomputable def lin {m : ℕ} (t : K) (z : Fin m → K) : K := ∑ j, z j * t ^ (j : ℕ)
+
+noncomputable def dpoly {m : ℕ} (s s' : Fin m → K) : Polynomial K :=
+  ∑ j, Polynomial.C (s j - s' j) * Polynomial.X ^ (j : ℕ)
+
+lemma dpoly_eval {m : ℕ} (s s' : Fin m → K) (t : K) :
+    (dpoly s s').eval t = lin t s - lin t s' := by
+  simp [dpoly, lin, Polynomial.eval_finsetSum, ← Finset.sum_sub_distrib, sub_mul]
+
+lemma dpoly_ne_zero {m : ℕ} {s s' : Fin m → K} (h : s ≠ s') : dpoly s s' ≠ 0 := by
+  obtain ⟨j0, hj0⟩ : ∃ j, s j ≠ s' j := by
+    by_contra hc; push Not at hc; exact h (funext hc)
+  intro h0
+  have hc := congrArg (fun p => Polynomial.coeff p (j0 : ℕ)) h0
+  simp only [dpoly, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul_X_pow,
+    Polynomial.coeff_zero] at hc
+  rw [Finset.sum_eq_single j0] at hc
+  · simp at hc; exact hj0 (sub_eq_zero.mp hc)
+  · intro b _ hb; rw [if_neg]; intro hv; exact hb (Fin.ext hv).symm
+  · simp
+
+lemma exists_sep [Infinite K] {m : ℕ} (S : Finset (Fin m → K)) :
+    ∃ t : K, Set.InjOn (lin t) (S : Set (Fin m → K)) := by
+  classical
+  obtain ⟨t, ht⟩ := Infinite.exists_notMem_finset
+    (((S ×ˢ S).filter (fun p => p.1 ≠ p.2)).biUnion (fun p => (dpoly p.1 p.2).roots.toFinset))
+  refine ⟨t, fun s hs s' hs' he => ?_⟩
+  by_contra hne
+  apply ht
+  simp only [Finset.mem_biUnion, Finset.mem_filter, Finset.mem_product, Multiset.mem_toFinset]
+  refine ⟨(s, s'), ⟨⟨hs, hs'⟩, hne⟩, ?_⟩
+  rw [Polynomial.mem_roots (dpoly_ne_zero hne), Polynomial.IsRoot, dpoly_eval, he, sub_self]
+
+end OMA.Sol437201
+
+open OMA.Sol437201 in
 theorem OMA.solution : type_of% @OMA.S_mo_437201_c2.main := by
   classical
   intro K _ _ d m hm g S
-  let p : Fin m := ⟨0, hm⟩
-  let D (s t : Fin m → K) : Polynomial K :=
-    ∑ i : Fin m, Polynomial.C (s i - t i) * Polynomial.X ^ i.val
-  have hD (s t : Fin m → K) (hst : s ≠ t) : D s t ≠ 0 := by
-    intro hz
-    apply hst
-    funext i
-    have hc := congrArg (fun q : Polynomial K => q.coeff i.val) hz
-    have hi : (D s t).coeff i.val = s i - t i := by
-      simp only [D, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
-      rw [Finset.sum_eq_single i]
-      · simp
-      · intro j _ hji
-        have hval : j.val ≠ i.val := fun h => hji (Fin.ext h)
-        simp [hval, Ne.symm hval]
-      · simp
-    rw [hi, Polynomial.coeff_zero] at hc
-    exact sub_eq_zero.mp hc
-  let B := (S.product S).biUnion fun (s,t) =>
-    if s = t then ∅ else (D s t).roots.toFinset
-  obtain ⟨a, ha⟩ := Infinite.exists_notMem_finset B
-  let L (z : Fin m → K) : K := ∑ i : Fin m, a ^ i.val * z i
-  have hsep (s : Fin m → K) (hs : s ∈ S) (t : Fin m → K) (ht : t ∈ S) (h : L s = L t) : s = t := by
-    by_contra hne
-    apply ha
-    apply Finset.mem_biUnion.mpr
-    refine ⟨(s,t), Finset.mem_product.mpr ⟨hs,ht⟩, ?_⟩
-    simp only [if_neg hne, Multiset.mem_toFinset, Polynomial.mem_roots (hD s t hne), Polynomial.IsRoot]
-    simp only [D, Polynomial.eval_finset_sum, Polynomial.eval_mul, Polynomial.eval_C,
-      Polynomial.eval_pow, Polynomial.eval_X]
-    have hz : L s - L t = 0 := sub_eq_zero.mpr h
-    simp only [L, ← Finset.sum_sub_distrib, ← mul_sub] at hz
-    simpa only [mul_comm] using hz
-  let Z (i : Fin m) : MvPolynomial (Fin d ⊕ Fin m) K :=
-    X (Sum.inr i) - rename Sum.inl (g i)
-  let T : MvPolynomial (Fin d ⊕ Fin m) K := ∑ i : Fin m, C (a ^ i.val) * Z i
-  refine ⟨fun i => if i = p then ∏ s ∈ S, (T - C (L s))
-    else ∑ s ∈ S, (∏ t ∈ S.erase s, (T - C (L t))) * (Z i - C (s i)), ?_⟩
+  obtain ⟨t, ht⟩ := exists_sep (K := K) S
+  let Z : Fin m → MvPolynomial (Fin d ⊕ Fin m) K := fun i => X (Sum.inr i) - rename Sum.inl (g i)
+  let L : MvPolynomial (Fin d ⊕ Fin m) K := ∑ j, Z j * C (t ^ (j : ℕ))
+  let q : Fin m → Polynomial K := fun i => Lagrange.interpolate S (lin t) (fun s => s i)
+  let i0 : Fin m := ⟨0, hm⟩
+  refine ⟨fun i => if i = i0 then ∏ s ∈ S, (L - C (lin t s)) else Z i - Polynomial.aeval L (q i), ?_⟩
   intro x y
-  let z : Fin m → K := fun i => y i - eval x (g i)
-  have hZ (i : Fin m) : eval (Sum.elim x y) (Z i) = z i := by
-    simp [Z, z, eval_rename, Function.comp_def]
-  have hT : eval (Sum.elim x y) T = L z := by
-    simp [T, L, hZ]
-  have hp : (∏ s ∈ S, (L z - L s)) = 0 ↔ ∃ s ∈ S, L z = L s := by
-    simp [Finset.prod_eq_zero_iff, sub_eq_zero]
-  have hsum (s : Fin m → K) (hs : s ∈ S) (he : L z = L s) (i : Fin m) :
-      (∑ u ∈ S, (∏ t ∈ S.erase u, (L z - L t)) * (z i - u i)) = 0 ↔
-        z i = s i := by
-    rw [Finset.sum_eq_single s]
-    · rw [mul_eq_zero]
-      have hprod : (∏ t ∈ S.erase s, (L z - L t)) ≠ 0 := by
-        intro hz
-        obtain ⟨t, ht, ht0⟩ := Finset.prod_eq_zero_iff.mp hz
-        obtain ⟨hne, htS⟩ := Finset.mem_erase.mp ht
-        exact hne (hsep t htS s hs ((sub_eq_zero.mp ht0).symm.trans he))
-      simp [hprod, sub_eq_zero]
-    · intro u _ hne
-      have hz : (∏ t ∈ S.erase u, (L z - L t)) = 0 :=
-        Finset.prod_eq_zero_iff.mpr ⟨s, Finset.mem_erase.mpr ⟨Ne.symm hne, hs⟩, sub_eq_zero.mpr he⟩
-      rw [hz, zero_mul]
-    · exact fun h => (h hs).elim
+  set z : Fin m → K := fun i => y i - eval x (g i) with hz
+  have hZ : ∀ i, eval (Sum.elim x y) (Z i) = z i := by
+    intro i; simp [Z, z, eval_rename]
+  have hL : eval (Sum.elim x y) L = lin t z := by
+    simp [L, lin, hZ]
+  have hA : ∀ p : Polynomial K, eval (Sum.elim x y) (Polynomial.aeval L p) = p.eval (lin t z) := by
+    intro p
+    induction p using Polynomial.induction_on' with
+    | add p q hp hq => simp only [map_add, hp, hq, Polynomial.eval_add]
+    | monomial n a => simp [Polynomial.aeval_monomial, hL, MvPolynomial.algebraMap_eq]
+  simp only []
   constructor
   · intro h
-    have hz := h p
-    simp only [if_pos rfl, if_true, map_prod, map_sub, eval_C, hT] at hz
-    obtain ⟨s, hs, he⟩ := hp.mp hz
-    have hcoord (i : Fin m) (hi : i ≠ p) : z i = s i := by
-      have h0 := h i
-      simp only [if_neg hi, map_sum, map_mul, map_prod, map_sub, eval_C, hZ, hT] at h0
-      exact (hsum s hs he i).mp h0
-    have hsz : L z - L s = a ^ p.val * (z p - s p) := by
-      simp only [L, ← Finset.sum_sub_distrib, ← mul_sub]
-      apply Finset.sum_eq_single p
-      · intro i _ hi
-        simp [hcoord i hi]
-      · simp
-    rw [he, sub_self] at hsz
-    have hp0 : p.val = 0 := rfl
-    rw [hp0, pow_zero, one_mul] at hsz
-    have heq : z = s := by
+    have h0 := h i0
+    rw [if_pos rfl, eval_prod, Finset.prod_eq_zero_iff] at h0
+    obtain ⟨s, hs, hs0⟩ := h0
+    rw [map_sub, eval_C, hL, sub_eq_zero] at hs0
+    have hcoord : ∀ i, i ≠ i0 → z i = s i := by
+      intro i hi
+      have := h i
+      rw [if_neg hi, map_sub, hZ, hA, sub_eq_zero, hs0] at this
+      rw [this]
+      exact Lagrange.eval_interpolate_at_node _ ht hs
+    have hzs : z = s := by
       funext i
-      by_cases hi : i = p
-      · subst i
-        exact sub_eq_zero.mp hsz.symm
+      by_cases hi : i = i0
+      · subst hi
+        have hd : lin t z - lin t s = (z i0 - s i0) := by
+          unfold lin
+          rw [← Finset.sum_sub_distrib, Finset.sum_eq_single i0]
+          · simp [i0]
+          · intro b _ hb; rw [hcoord b hb]; ring
+          · simp
+        have : z i0 - s i0 = 0 := by rw [← hd, hs0, sub_self]
+        exact sub_eq_zero.mp this
       · exact hcoord i hi
-    change z ∈ S
-    exact heq.symm ▸ hs
+    rw [← hzs] at hs; exact hs
   · intro hs i
-    by_cases hi : i = p
-    · simp only [if_pos hi, map_prod, map_sub, eval_C, hT]
-      exact hp.mpr ⟨z, hs, rfl⟩
-    · simp only [if_neg hi, map_sum, map_mul, map_prod, map_sub, eval_C, hZ, hT]
-      exact (hsum z hs rfl i).mpr rfl
+    by_cases hi : i = i0
+    · rw [if_pos hi, eval_prod, Finset.prod_eq_zero_iff]
+      exact ⟨z, hs, by rw [map_sub, eval_C, hL, sub_self]⟩
+    · rw [if_neg hi, map_sub, hZ, hA]
+      rw [Lagrange.eval_interpolate_at_node _ ht hs, sub_self]
