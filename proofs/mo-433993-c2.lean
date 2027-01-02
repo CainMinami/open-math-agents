@@ -1,422 +1,378 @@
 import OMAStatements.S_mo_433993_c2
 
+-- Source: https://mathoverflow.net/questions/433993 (AspiringMat)
+-- Credit: @PythonProgrammer77
+-- A fixed-weight vertex has squared norm k. Project zero onto the convex
+-- hull. Its positive coefficients identify a tight affine span, so this
+-- point occurs in the finite list of feet. The center inequality follows
+-- by averaging the affine part of each squared distance.
+-- For the combinatorial bound, a k-set with i common coordinates splits
+-- injectively into an i-set inside the reference set and a (k-i)-set outside.
 open OMA.S_mo_433993_c2 Finset
 open scoped RealInnerProductSpace
+namespace LayerBounds
+variable {d k n : ℕ} {S : Family d} {s : Vertex d}
 
-namespace Displacement
-noncomputable section
-variable {d k n : ℕ} {S : Family d} {c : V d}
-
-lemma point_inner (s t : Vertex d) :
-    ⟪point s, point t⟫ = ((s ∩ t).card : ℝ) := by
+lemma dot (s t : Vertex d) : ⟪point s, point t⟫ = ((s ∩ t).card : ℝ) := by
   rw [PiLp.inner_apply]
-  calc
-    _ = ∑ i : Fin d, if i ∈ s ∩ t then (1 : ℝ) else 0 := by
-      apply sum_congr rfl
-      intro i _
-      by_cases hs : i ∈ s <;> by_cases ht : i ∈ t <;>
-        simp [point, hs, ht]
-    _ = _ := by rw [sum_ite_mem]; simp
-
-lemma point_norm (s : Vertex d) : ‖point s‖ ^ 2 = (s.card : ℝ) := by
-  rw [← real_inner_self_eq_norm_sq, point_inner, inter_self]
-
-lemma point_inj : Function.Injective (@point d) := by
-  intro s t h
-  ext i
-  have e := congrArg (fun x : V d => x i) h
-  by_cases hs : i ∈ s <;> by_cases ht : i ∈ t <;> simp [point, hs, ht] at e ⊢
-
-/-- 用凸组合与支撑超平面刻画凸包中离原点最近的点。 -/
-structure Cert (S : Family d) (c : V d) : Prop where
-  plane : ∀ s ∈ S, ⟪c,c⟫ ≤ ⟪c,point s⟫
-  weights : ∃ w : Vertex d → ℝ, (∀ s ∈ S, 0 ≤ w s) ∧
-    ∑ s ∈ S, w s = 1 ∧ ∑ s ∈ S, w s • point s = c
-
-lemma exists_cert (h : S.Nonempty) : ∃ c, Cert S c := by
-  classical
-  let F := S.image point
-  have hne : (convexHull ℝ (F : Set (V d))).Nonempty := by
-    obtain ⟨s, hs⟩ := h
-    exact ⟨point s, subset_convexHull ℝ _ (mem_image_of_mem point hs : point s ∈ F)⟩
-  have hcv := convex_convexHull ℝ (F : Set (V d))
-  obtain ⟨p, hp, hmin⟩ := exists_norm_eq_iInf_of_complete_convex hne
-    (F.finite_toSet.isCompact_convexHull ℝ).isClosed.isComplete hcv 0
-  refine ⟨p, ?_, ?_⟩
-  · intro s hs
-    have hi := (norm_eq_iInf_iff_real_inner_le_zero hcv hp).mp hmin (point s)
-      (subset_convexHull ℝ _ (mem_image_of_mem point hs : point s ∈ F))
-    simpa [inner_sub_right] using hi
-  · obtain ⟨w, hw, hw1, hwp⟩ := Finset.mem_convexHull.mp hp
-    rw [Finset.centerMass, hw1, inv_one, one_smul] at hwp
-    unfold F at hw1 hwp
-    rw [sum_image point_inj.injOn] at hw1 hwp
-    exact ⟨fun s => w (point s), fun s hs => hw _ (mem_image_of_mem point hs), hw1, hwp⟩
-
-lemma Cert.average (hc : Cert S c) (x : V d) (b : ℝ)
-    (h : ∀ s ∈ S, b ≤ ⟪x,point s⟫) : b ≤ ⟪x,c⟫ := by
-  obtain ⟨w, hw, hsum, hrep⟩ := hc.weights
-  calc
-    b = (∑ s ∈ S, w s) * b := by rw [hsum, one_mul]
-    _ ≤ ⟪x,c⟫ := by
-      rw [← hrep, inner_sum, sum_mul]
-      apply sum_le_sum
-      intro s hs
-      rw [real_inner_smul_right]
-      exact mul_le_mul_of_nonneg_left (h s hs) (hw s hs)
-
-/-- 正权重的点都在支撑超平面上，其仿射包包含 c，且方向空间与 c 正交。 -/
-lemma Cert.mem (hc : Cert S c) : c ∈ candidates S := by
-  classical
-  obtain ⟨w, hw, hsum, hrep⟩ := hc.weights
-  have ht : ∀ s ∈ S, w s ≠ 0 → ⟪c,point s⟫ = ⟪c,c⟫ := by
-    have hz : ∑ s ∈ S, w s * (⟪c,point s⟫ - ⟪c,c⟫) = 0 := by
-      simp_rw [mul_sub]
-      rw [sum_sub_distrib, ← sum_mul, hsum, one_mul]
-      have e := congrArg (fun x => ⟪c,x⟫) hrep
-      simp only [inner_sum, real_inner_smul_right] at e
-      exact sub_eq_zero.mpr e
-    have hall := (sum_eq_zero_iff_of_nonneg (fun s hs =>
-      mul_nonneg (hw s hs) (sub_nonneg.mpr (hc.plane s hs)))).mp hz
-    exact fun s hs hn => sub_eq_zero.mp ((mul_eq_zero.mp (hall s hs)).resolve_left hn)
-  obtain ⟨a, ha, haw⟩ : ∃ a ∈ S, w a ≠ 0 := by
-    by_contra! hzero
-    have : (1 : ℝ) = 0 := hsum.symm.trans (sum_eq_zero hzero)
-    exact one_ne_zero this
-  let T := S.filter fun s => w s ≠ 0
-  let L := Submodule.span ℝ ((fun s => point s - point a) '' (T : Set (Vertex d)))
-  have hmem : point a - c ∈ L := by
-    have he : ∑ s ∈ S, w s • (point s - point a) = c - point a := by
-      simp_rw [smul_sub]
-      rw [sum_sub_distrib, hrep, ← sum_smul, hsum, one_smul]
-    rw [← neg_sub, ← he]
-    apply L.neg_mem
-    apply L.sum_mem
-    intro s hs
-    by_cases hws : w s = 0
-    · simp [hws]
-    exact L.smul_mem _ (Submodule.subset_span ⟨s, mem_filter.mpr ⟨hs,hws⟩, rfl⟩)
-  have heq : point a - c = L.starProjection (point a) := by
-    symm
-    apply Submodule.eq_starProjection_of_mem_of_inner_eq_zero hmem
-    intro y hy
-    rw [sub_sub_cancel]
-    induction hy using Submodule.span_induction with
-    | mem y hy =>
-      obtain ⟨s, hs, rfl⟩ := hy
-      obtain ⟨hs, hw'⟩ := mem_filter.mp (show s ∈ T from hs)
-      rw [inner_sub_right, ht s hs hw', ht a ha haw, sub_self]
-    | zero => simp
-    | add x y _ _ hx hy => rw [inner_add_right, hx, hy, add_zero]
-    | smul r x _ hx => rw [real_inner_smul_right, hx, mul_zero]
-  refine mem_filter.mpr ⟨mem_image.mpr ⟨(a,T), mem_product.mpr
-    ⟨ha, mem_powerset.mpr (filter_subset _ _)⟩, ?_⟩, hc.plane⟩
-  change point a - L.starProjection (point a) = c
-  rw [← heq, sub_sub_cancel]
-
-lemma Cert.comparison (hc : Cert S c) {p : V d} (hp : p ∈ candidates S) :
-    ‖p - c‖ ^ 2 + ⟪p,p⟫ ≤ ⟪c,c⟫ := by
-  have h := hc.average p _ (mem_filter.mp hp).2
-  rw [norm_sub_sq_real, ← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq]
-  linarith
-
-lemma Cert.scores_eq (hc : Cert S c) : scores S = {‖mean S - c‖ ^ 2} := by
-  classical
-  ext r
-  rw [mem_singleton]
-  constructor
-  · intro hr
-    obtain ⟨p, hp, rfl⟩ := mem_image.mp hr
-    obtain ⟨h1,h2⟩ := mem_filter.mp hp
-    have he : ‖p - c‖ ^ 2 = 0 := by
-      linarith [hc.comparison h1, h2 c hc.mem, sq_nonneg ‖p - c‖]
-    have ep : p = c := sub_eq_zero.mp (norm_eq_zero.mp (sq_eq_zero_iff.mp he))
-    rw [ep]
-  · rintro rfl
-    refine mem_image.mpr ⟨c, mem_filter.mpr ⟨hc.mem, ?_⟩, rfl⟩
-    intro p hp
-    linarith [hc.comparison hp, sq_nonneg ‖p - c‖]
-
-lemma Cert.encloses (hc : Cert S c) (hk : ∀ s ∈ S, s.card = k) :
-    ∀ s ∈ S, ‖point s - c‖ ^ 2 ≤ (k : ℝ) - ‖c‖ ^ 2 := by
-  intro s hs
-  have h := hc.plane s hs
-  rw [real_inner_self_eq_norm_sq] at h
-  rw [norm_sub_sq_real, point_norm, hk s hs, real_inner_comm]
-  linarith
-
-/-- 若把球心从 c 移到 x，所需半径的平方至少增加 ‖x - c‖²。 -/
-lemma Cert.lower (hc : Cert S c) (hk : ∀ s ∈ S, s.card = k)
-    (x : V d) (r : ℝ) (hr : ∀ s ∈ S, ‖point s - x‖ ^ 2 ≤ r) :
-    (k : ℝ) - ‖c‖ ^ 2 + ‖x - c‖ ^ 2 ≤ r := by
-  have h : ((k : ℝ) + ‖x‖ ^ 2 - r) / 2 ≤ ⟪x,c⟫ := by
-    apply hc.average
-    intro s hs
-    have h := hr s hs
-    rw [norm_sub_sq_real, point_norm, hk s hs, real_inner_comm] at h
-    linarith
-  rw [norm_sub_sq_real]
-  linarith
-
-lemma Cert.center (hc : Cert S c) (hk : ∀ s ∈ S, s.card = k) : Center S c := by
-  refine ⟨_, hc.encloses hk, ?_⟩
-  intro x t h
-  linarith [hc.lower hk x t h, sq_nonneg ‖x - c‖]
-
-lemma Cert.unique (hc : Cert S c) (hk : ∀ s ∈ S, s.card = k)
-    {x : V d} (hx : Center S x) : x = c := by
-  obtain ⟨r, hr, hm⟩ := hx
-  have h : ‖x - c‖ ^ 2 = 0 := by
-    linarith [hc.lower hk x r hr, hm c _ (hc.encloses hk), sq_nonneg ‖x - c‖]
-  exact sub_eq_zero.mp (norm_eq_zero.mp (sq_eq_zero_iff.mp h))
-
-lemma Cert.norm_lower (hc : Cert S c) (hk : ∀ s ∈ S, s.card = k) (hd : 0 < d) :
-    (k : ℝ) ^ 2 / d ≤ ‖c‖ ^ 2 := by
-  let u := point (univ : Vertex d)
-  have hu : ‖u‖ ^ 2 = (d : ℝ) := by simp [u, point_norm]
-  have hi : (k : ℝ) ≤ ⟪u,c⟫ := by
-    apply hc.average
-    intro s hs
-    simp [u, point_inner, hk s hs]
-  have h := real_inner_le_norm u c
-  apply (div_le_iff₀ (by exact_mod_cast hd : (0 : ℝ) < d)).mpr
-  rw [← hu, mul_comm, ← mul_pow]
-  exact pow_le_pow_left₀ (by positivity) (hi.trans h) 2
-
-lemma Cert.mean_inner (hc : Cert S c) (h : S.Nonempty) : ‖c‖ ^ 2 ≤ ⟪mean S,c⟫ := by
-  have hpos : 0 < (S.card : ℝ) := by exact_mod_cast card_pos.mpr h
-  rw [mean, real_inner_comm, real_inner_smul_right, inner_sum, ← real_inner_self_eq_norm_sq]
-  calc
-    _ = (S.card : ℝ)⁻¹ * (∑ _s ∈ S, ⟪c,c⟫) := by
-      rw [sum_const, nsmul_eq_mul, inv_mul_cancel_left₀ hpos.ne']
-    _ ≤ _ := mul_le_mul_of_nonneg_left (sum_le_sum hc.plane) (by positivity)
-
-lemma mean_norm_le (h : S.Nonempty) (b : ℝ)
-    (hb : ∀ s ∈ S, ∑ t ∈ S, ((s ∩ t).card : ℝ) ≤ b) :
-    ‖mean S‖ ^ 2 ≤ b / S.card := by
-  have hpos : 0 < (S.card : ℝ) := by exact_mod_cast card_pos.mpr h
-  rw [← real_inner_self_eq_norm_sq, mean, real_inner_smul_left, real_inner_smul_right,
-    sum_inner]
-  simp_rw [inner_sum, point_inner]
-  calc
-    _ ≤ (S.card : ℝ)⁻¹ * ((S.card : ℝ)⁻¹ * (∑ _s ∈ S, b)) := by
-      gcongr
-      exact hb _ ‹_›
-    _ = b / S.card := by
-      rw [sum_const, nsmul_eq_mul, inv_mul_cancel_left₀ hpos.ne', div_eq_inv_mul]
-
-lemma row_le (hk : ∀ s ∈ S, s.card = k) (s : Vertex d) (hs : s ∈ S) :
-    ∑ t ∈ S, ((s ∩ t).card : ℝ) ≤ (S.card : ℝ) * (k - 1 : ℝ) + 1 := by
-  calc
-    _ ≤ ∑ t ∈ S, ((k - 1 : ℝ) + if s = t then (1 : ℝ) else 0) := by
-      apply sum_le_sum
-      intro t ht
-      by_cases he : s = t
-      · subst t
-        simp [hk s hs]
-      rw [if_neg he, add_zero, le_sub_iff_add_le]
-      have hlt : (s ∩ t).card < k := by
-        rw [← hk s hs]
-        apply card_lt_card
-        refine ⟨inter_subset_left, fun hst => he ?_⟩
-        exact eq_of_subset_of_card_le (fun i hi => (mem_inter.mp (hst hi)).2)
-          (by rw [hk s hs, hk t ht])
-      exact_mod_cast hlt
-    _ = _ := by rw [sum_add_distrib, sum_const, nsmul_eq_mul, sum_ite_eq, if_pos hs]
-
-lemma Cert.estimate (hc : Cert S c) (h : S.Nonempty) (hk : ∀ s ∈ S, s.card = k)
-    (hd : 0 < d) :
-    ‖mean S - c‖ ^ 2 ≤ (k : ℝ) * (d - (k : ℝ)) / d - ((S.card : ℝ) - 1) / S.card := by
-  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
-  have hn : (0 : ℝ) < S.card := by exact_mod_cast card_pos.mpr h
-  rw [norm_sub_sq_real]
-  calc
-    _ ≤ ((S.card : ℝ) * (k - 1 : ℝ) + 1) / S.card - (k : ℝ) ^ 2 / d := by
-      linarith [hc.mean_inner h, hc.norm_lower hk hd, mean_norm_le h _ (row_le hk)]
-    _ = _ := by field_simp; ring
-
-/-- 按固定支集的内外两部分拆分顶点。 -/
-lemma overlap_card (s : Vertex d) (hs : s.card = k) (i : ℕ) (hi : i ≤ k) :
-    ((layer d k).filter fun t => (s ∩ t).card = i).card =
-      k.choose i * (d-k).choose (k-i) := by
-  let P := powersetCard i s ×ˢ powersetCard (k-i) (univ \ s)
-  have hP : P.card = k.choose i * (d-k).choose (k-i) := by
-    simp [P, card_powersetCard, card_sdiff_of_subset (subset_univ s), hs]
-  have decomp : ∀ p ∈ P, s ∩ (p.1 ∪ p.2) = p.1 ∧ (p.1 ∪ p.2) \ s = p.2 := by
-    rintro ⟨a,b⟩ hp
-    obtain ⟨ha,hb⟩ := mem_product.mp hp
-    have h1 := (mem_powersetCard.mp ha).1
-    have h2 := (mem_powersetCard.mp hb).1
-    constructor <;> ext j <;> simp only [mem_inter, mem_union, mem_sdiff] <;> grind
-  rw [← hP]
-  refine card_bij' (fun t _ => (s ∩ t, t \ s)) (fun p _ => p.1 ∪ p.2) ?_ ?_ ?_ ?_
-  · intro t ht
-    obtain ⟨hm,he⟩ := mem_filter.mp ht
-    have ht' := (mem_powersetCard.mp hm).2
-    exact mem_product.mpr ⟨mem_powersetCard.mpr ⟨inter_subset_left, he⟩,
-      mem_powersetCard.mpr ⟨fun j hj => mem_sdiff.mpr ⟨mem_univ _, (mem_sdiff.mp hj).2⟩,
-        by rw [card_sdiff, ht', he]⟩⟩
-  · intro p hp
-    obtain ⟨ha,hb⟩ := mem_product.mp hp
-    obtain ⟨ha1,ha2⟩ := mem_powersetCard.mp ha
-    obtain ⟨hb1,hb2⟩ := mem_powersetCard.mp hb
-    have hd : Disjoint p.1 p.2 := disjoint_left.mpr fun j hj hj' =>
-      (mem_sdiff.mp (hb1 hj')).2 (ha1 hj)
-    exact mem_filter.mpr ⟨mem_powersetCard.mpr ⟨subset_univ _, by
-      rw [card_union_of_disjoint hd, ha2, hb2, Nat.add_sub_of_le hi]⟩,
-      by rw [(decomp p hp).1,ha2]⟩
-  · intro t _
-    change (s ∩ t) ∪ t \ s = t
-    rw [inter_comm, union_comm, sdiff_union_inter]
-  · intro p hp
-    exact Prod.ext (decomp p hp).1 (decomp p hp).2
-
-lemma overlap_sum (s : Vertex d) (hs : s.card = k) (f : ℕ → ℝ) :
-    ∑ t ∈ layer d k, f (s ∩ t).card =
-      ∑ i ∈ range (k+1), ((k.choose i * (d-k).choose (k-i) : ℕ) : ℝ) * f i := by
-  have hm : ∀ t ∈ layer d k, (s ∩ t).card ∈ range (k+1) := by
-    intro t _
-    exact mem_range.mpr (Nat.lt_succ_of_le ((card_le_card inter_subset_left).trans hs.le))
-  rw [← sum_fiberwise_of_maps_to' (g := fun t => (s ∩ t).card) hm f]
+  simp only [point, WithLp.ofLp_toLp, Real.inner_apply]
+  rw [← sum_boole (s := univ) (p := fun i => i ∈ s ∩ t) (R := ℝ) |>.trans
+    (show ((univ.filter (fun i => i ∈ s ∩ t)).card : ℝ) = ((s ∩ t).card : ℝ) by rw [show univ.filter (fun i => i ∈ s ∩ t) = s ∩ t by ext; simp])]
   apply sum_congr rfl
-  intro i hi
-  rw [sum_const, nsmul_eq_mul, overlap_card s hs i (Nat.le_of_lt_succ (mem_range.mp hi))]
+  intro i _
+  simp [mul_ite, ← ite_and, and_comm]
 
-lemma Cert.overlap_estimate (hc : Cert S c) (h : S.Nonempty) (hk : ∀ s ∈ S, s.card = k)
-    (hd : 0 < d) (r : ℕ) :
-    ‖mean S - c‖ ^ 2 ≤ (r : ℝ) + excess d k r / S.card - (k : ℝ)^2 / d := by
-  have hn : (0 : ℝ) < S.card := by exact_mod_cast card_pos.mpr h
-  have hsub : S ⊆ layer d k := fun t ht => mem_powersetCard.mpr ⟨subset_univ _, hk t ht⟩
-  have hb : ∀ s ∈ S, ∑ t ∈ S, ((s ∩ t).card : ℝ) ≤
-      (S.card : ℝ) * r + excess d k r := by
-    intro s hs
-    let f := fun i : ℕ => max ((i : ℝ) - r) 0
-    calc
-      _ ≤ ∑ t ∈ S, ((r : ℝ) + f (s ∩ t).card) := by
-        apply sum_le_sum
-        intro t _
-        dsimp [f]
-        linarith [le_max_left (((s ∩ t).card : ℝ) - r) 0]
-      _ = (S.card : ℝ) * r + ∑ t ∈ S, f (s ∩ t).card := by
-        rw [sum_add_distrib, sum_const, nsmul_eq_mul]
-      _ ≤ (S.card : ℝ) * r + ∑ t ∈ layer d k, f (s ∩ t).card := by
-        exact add_le_add_right (sum_le_sum_of_subset_of_nonneg hsub
-          (fun _ _ _ => le_max_right _ _)) _
-      _ = _ := by rw [overlap_sum s (hk s hs) f]; rfl
-  have hnorm := mean_norm_le h _ hb
-  rw [add_div, mul_div_cancel_left₀ _ hn.ne'] at hnorm
-  rw [norm_sub_sq_real]
-  linarith [hc.mean_inner h, hc.norm_lower hk hd]
+lemma dot_self (hs : s.card = k) : ‖point s‖ ^ 2 = (k : ℝ) := by
+  rw [← real_inner_self_eq_norm_sq, dot, inter_self, hs]
 
-lemma full_center (h : S.Nonempty) (hk : ∀ s ∈ S, s.card = k)
-    (he : S.card = d.choose k) : Center S (mean S) := by
-  have hfull : S = layer d k := by
-    apply eq_of_subset_of_card_le (fun t ht => mem_powersetCard.mpr ⟨subset_univ _, hk t ht⟩)
-    simp [he]
-  have hn : (0 : ℝ) < S.card := by exact_mod_cast card_pos.mpr h
-  let b := (S.card : ℝ)⁻¹ *
-    ∑ i ∈ range (k+1), ((k.choose i * (d-k).choose (k-i) : ℕ) : ℝ) * (i : ℝ)
-  have hi : ∀ s ∈ S, ⟪mean S,point s⟫ = b := by
-    intro s hs
-    rw [real_inner_comm, mean, real_inner_smul_right, inner_sum]
-    simp_rw [point_inner]
-    unfold b
-    congr 1
-    rw [hfull]
-    exact overlap_sum s (hk s hs) fun i => (i : ℝ)
-  have hc : Cert S (mean S) := by
-    constructor
-    · intro s hs
-      rw [hi s hs]
-      have hh : ⟪mean S, ∑ t ∈ S, point t⟫ = ∑ _t ∈ S, b := by
-        rw [inner_sum]
-        exact sum_congr rfl hi
-      conv_lhs => rhs; unfold mean
-      rw [real_inner_smul_right, hh, sum_const, nsmul_eq_mul, inv_mul_cancel_left₀ hn.ne']
-    · refine ⟨fun _ => (S.card : ℝ)⁻¹, fun _ _ => by positivity, ?_, ?_⟩
-      · rw [sum_const, nsmul_eq_mul, mul_inv_cancel₀ hn.ne']
-      · rw [← Finset.smul_sum]; rfl
-  exact hc.center hk
+lemma overlap (hs : s.card = k) (hk : ∀ t ∈ S, t.card = k) (i : ℕ) :
+    (S.filter fun t => (s ∩ t).card = i).card ≤ k.choose i * (d-k).choose (k-i) := by
+  let T := powersetCard i s ×ˢ powersetCard (k-i) sᶜ
+  have ht : T.card = k.choose i * (d-k).choose (k-i) := by
+    simp [T, card_product, card_powersetCard, card_compl, hs]
+  rw [← ht]
+  apply card_le_card_of_injOn (fun t => (s ∩ t, t \ s))
+  · intro t h
+    obtain ⟨ht,hi⟩ := mem_filter.mp h
+    apply mem_product.mpr
+    refine ⟨mem_powersetCard.mpr ⟨inter_subset_left,hi⟩, mem_powersetCard.mpr ⟨?_,?_⟩⟩
+    · intro j hj
+      exact mem_compl.mpr (mem_sdiff.mp hj).2
+    · have h := card_sdiff_add_card_inter t s
+      rw [inter_comm,hi,hk t ht] at h
+      change (t \ s).card = k - i
+      omega
+  · intro t _ u _ h
+    have e := Prod.mk.inj h
+    ext j
+    have h1 := Finset.ext_iff.mp e.1 j
+    have h2 := Finset.ext_iff.mp e.2 j
+    simp only [mem_inter,mem_sdiff] at h1 h2
+    tauto
 
-lemma families_iff : S ∈ powersetCard n (layer d k) ↔
-    S.card = n ∧ ∀ s ∈ S, s.card = k := by
-  rw [mem_powersetCard, and_comm]
-  simp [layer, Finset.subset_iff]
+lemma over_sum (hs : s.card = k) (hk : ∀ t ∈ S, t.card = k) (r : ℕ) :
+    ∑ t ∈ S, ⟪point s, point t⟫ ≤ S.card * (r : ℝ) + excess d k r := by
+  let f := fun t : Vertex d => (s ∩ t).card
+  let g := fun i : ℕ => max ((i : ℝ) - r) 0
+  have h : ∀ t ∈ S, f t ∈ range (k+1) := fun t _ =>
+    mem_range.mpr (Nat.lt_succ_of_le ((card_le_card inter_subset_left).trans_eq hs))
+  calc
+    _ ≤ ∑ t ∈ S, ((r : ℝ) + g (f t)) := by
+      apply sum_le_sum
+      intro t _
+      rw [dot]
+      exact sub_le_iff_le_add'.mp (le_max_left _ _)
+    _ = S.card * (r : ℝ) + ∑ i ∈ range (k+1), ∑ t ∈ S with f t = i, g (f t) := by
+      rw [sum_fiberwise_of_maps_to h, sum_add_distrib, sum_const, nsmul_eq_mul]
+    _ ≤ _ := by
+      apply add_le_add le_rfl
+      apply sum_le_sum
+      intro i _
+      rw [sum_congr (s₂ := S.filter fun t => f t = i) rfl
+        (g := fun _ => g i) (fun t ht => congrArg g (mem_filter.mp ht).2), sum_const, nsmul_eq_mul]
+      apply mul_le_mul_of_nonneg_right _ (le_max_right _ _)
+      exact_mod_cast overlap hs hk i
 
-lemma scores_iff (h : S.Nonempty) (hk : ∀ s ∈ S, s.card = k) (v : ℝ) :
-    v ∈ scores S ↔ ∃ c, Center S c ∧ ‖mean S - c‖ ^ 2 = v := by
-  obtain ⟨p,hp⟩ := exists_cert h
-  rw [hp.scores_eq, mem_singleton]
+lemma off_diag (hs : s ∈ S) (hk : ∀ t ∈ S, t.card = k) :
+    ∑ t ∈ S, ⟪point s, point t⟫ ≤ (S.card : ℝ) * k - (S.card - 1 : ℝ) := by
+  have h : ∑ t ∈ S, ⟪point s, point t⟫ ≤
+      ∑ t ∈ S, ((k : ℝ) - 1 + if s = t then (1 : ℝ) else 0) := by
+    apply sum_le_sum
+    intro t ht
+    rw [dot]
+    by_cases e : s = t
+    · simp [e,hk t ht]
+    · have hlt : (s ∩ t).card < k := by
+        have he : (s ∩ t).card ≤ s.card := card_le_card inter_subset_left
+        by_contra! h
+        have e₁ := eq_of_subset_of_card_le inter_subset_left ((hk s hs).le.trans h)
+        have e₂ := eq_of_subset_of_card_le inter_subset_right ((hk t ht).le.trans h)
+        exact e (e₁.symm.trans e₂)
+      rw [if_neg e,add_zero,le_sub_iff_add_le]
+      exact_mod_cast hlt
+  rw [sum_add_distrib,sum_const,nsmul_eq_mul,sum_ite_eq,if_pos hs] at h
+  linarith
+
+lemma mean_le (hS : S.card = n) (hn : 0 < n) (B : ℝ)
+    (hB : ∀ s ∈ S, ∑ t ∈ S, ⟪point s, point t⟫ ≤ B) :
+    ‖mean S‖ ^ 2 ≤ B / n := by
+  have hn' : (0 : ℝ) < n := by positivity
+  rw [← real_inner_self_eq_norm_sq, mean, real_inner_smul_left, sum_inner]
+  simp_rw [real_inner_smul_right, inner_sum]
+  rw [hS, div_eq_inv_mul]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  calc
+    _ ≤ ∑ _s ∈ S, (n : ℝ)⁻¹ * B := sum_le_sum fun s hs =>
+      mul_le_mul_of_nonneg_left (hB s hs) (by positivity)
+    _ = B := by rw [sum_const,nsmul_eq_mul,hS,mul_inv_cancel_left₀ hn'.ne']
+
+lemma mean_bounds (hS : S.card = n) (hn : 0 < n) (hk : ∀ t ∈ S, t.card = k) :
+    ‖mean S‖ ^ 2 ≤ (k : ℝ) - ((n : ℝ)-1)/n ∧
+    ∀ r : ℕ, ‖mean S‖ ^ 2 ≤ (r : ℝ) + excess d k r / n := by
+  have hn' : (0 : ℝ) < n := by positivity
   constructor
-  · intro e
-    exact ⟨p, hp.center hk, e.symm⟩
-  · rintro ⟨c,hc,rfl⟩
-    rw [hp.unique hk hc]
-
-lemma sharp (hn : 0 < n) (hf : n ≤ d.choose k) :
-    (∀ S : Family d, S.card = n → (∀ s ∈ S, s.card = k) →
-      (∃! c : V d, Center S c) ∧ ∀ c : V d, Center S c → ‖mean S - c‖ ^ 2 ≤ bound d k n) ∧
-    (∃ (S : Family d) (c : V d), S.card = n ∧ (∀ s ∈ S, s.card = k) ∧
-      Center S c ∧ ‖mean S - c‖ ^ 2 = bound d k n) := by
-  classical
-  let F := powersetCard n (layer d k)
-  let B := F.biUnion scores
-  have hupper : ∀ v ∈ B, v ≤ bound d k n :=
-    fun v hv => le_max' (insert 0 B) v (mem_insert_of_mem hv)
-  constructor
-  · intro S hs hk
-    have hne := card_pos.mp (hs.symm ▸ hn : 0 < S.card)
-    obtain ⟨p,hp⟩ := exists_cert hne
-    refine ⟨⟨p, hp.center hk, fun _ hx => hp.unique hk hx⟩, ?_⟩
-    intro c hc
-    exact hupper _ (mem_biUnion.mpr ⟨S, families_iff.mpr ⟨hs,hk⟩,
-      (scores_iff hne hk _).mpr ⟨c,hc,rfl⟩⟩)
-  · have hb : bound d k n ∈ B := by
-      rcases mem_insert.mp (show bound d k n ∈ insert 0 B from max'_mem _ _) with he|hm
-      · obtain ⟨S,hS⟩ : F.Nonempty := powersetCard_nonempty.mpr (by simpa [layer] using hf)
-        obtain ⟨hs,hk⟩ := families_iff.mp hS
-        obtain ⟨c,hc⟩ := exists_cert (card_pos.mp (hs.symm ▸ hn : 0 < S.card))
-        have hv : ‖mean S - c‖ ^ 2 ∈ B :=
-          mem_biUnion.mpr ⟨S,hS, by rw [hc.scores_eq]; exact mem_singleton_self _⟩
-        have eq := le_antisymm (hupper _ hv) (he.le.trans (sq_nonneg _))
-        exact eq ▸ hv
-      · exact hm
-    obtain ⟨S,hS,hv⟩ := mem_biUnion.mp hb
-    obtain ⟨hs,hk⟩ := families_iff.mp hS
-    obtain ⟨c,hc,he⟩ := (scores_iff (card_pos.mp (hs.symm ▸ hn : 0 < S.card)) hk _).mp hv
-    exact ⟨S,c,hs,hk,hc,he⟩
-
-lemma jung_lt (hd : 0 < d) (hk : 0 < k) (hn : 0 < n) :
-    (k : ℝ) * (d - (k : ℝ)) / d - ((n : ℝ) - 1) / n < (k : ℝ) * d / (d + 1) := by
-  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
-  have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
-  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  apply lt_of_le_of_lt (sub_le_self _ (div_nonneg (sub_nonneg.mpr hn') (by positivity)))
-  apply (div_lt_div_iff₀ hd' (by positivity)).mpr
-  have h : (d : ℝ) - (k : ℝ) < (d : ℝ) * d / (d + 1) := by
-    apply (lt_div_iff₀ (by positivity)).mpr
-    nlinarith
-  have h' := (lt_div_iff₀ (by positivity : (0 : ℝ) < d + 1)).mp h
-  linarith [mul_lt_mul_of_pos_left h' (by positivity : (0 : ℝ) < k)]
-
-end
-end Displacement
-
-open Displacement in
-theorem OMA.solution : type_of% @OMA.S_mo_433993_c2.main := by
-  intro d k n hkd hn hf
-  obtain ⟨hu,ha⟩ := sharp hn hf
-  refine ⟨hu, ha, ?_⟩
-  obtain ⟨S,c,hs,hk,hc,he⟩ := ha
-  have hne := card_pos.mp (hs.symm ▸ hn : 0 < S.card)
-  obtain ⟨p,hp⟩ := exists_cert hne
-  have hd := Nat.zero_lt_of_lt hkd
-  have h := hp.estimate hne hk hd
-  rw [← hp.unique hk hc, he, hs] at h
-  refine ⟨h, ?_, ?_, fun hpos => h.trans_lt (jung_lt hd hpos hn)⟩
+  · have h := mean_le hS hn _ (fun _ hs => off_diag hs hk)
+    rwa [hS, sub_div, mul_div_cancel_left₀ _ hn'.ne'] at h
   · intro r
-    have hr := hp.overlap_estimate hne hk hd r
-    rwa [← hp.unique hk hc, he, hs] at hr
-  · intro hfull
-    have hm := full_center hne hk (hs.trans hfull)
-    rw [← he, hp.unique hk hc, hp.unique hk hm, sub_self, norm_zero, zero_pow (by decide : 2 ≠ 0)]
+    have h := mean_le hS hn _ (fun s hs => over_sum (hk s hs) hk r)
+    rwa [hS, add_div, mul_div_cancel_left₀ _ hn'.ne'] at h
+
+lemma center_data (hne : S.Nonempty) :
+    ∃ c : V d, c ∈ candidates S ∧
+      (∀ s ∈ S, ⟪c,c⟫ ≤ ⟪c,point s⟫) ∧
+      (∀ (x : V d) (b : ℝ), (∀ s ∈ S, b ≤ ⟪x,point s⟫) → b ≤ ⟪x,c⟫) := by
+  classical
+  let P := S.image point
+  let K := convexHull ℝ (P : Set (V d))
+  have hP : (P : Set (V d)).Nonempty := by
+    obtain ⟨s,hs⟩ := hne
+    exact ⟨point s,mem_image_of_mem _ hs⟩
+  have hK : Convex ℝ K := convex_convexHull ℝ _
+  obtain ⟨c,hc,hmin⟩ := exists_norm_eq_iInf_of_complete_convex
+    (K := K) hP.convexHull ((P.finite_toSet.isCompact_convexHull ℝ).isComplete) hK 0
+  have hcP (p : V d) (hp : p ∈ P) : ⟪c,c⟫ ≤ ⟪c,p⟫ := by
+    have h := (norm_eq_iInf_iff_real_inner_le_zero hK hc).mp hmin p
+      (subset_convexHull ℝ (P : Set (V d)) hp)
+    rwa [zero_sub,inner_neg_left,inner_sub_right,neg_nonpos,sub_nonneg] at h
+  rw [show K = _ from P.convexHull_eq (R := ℝ)] at hc
+  obtain ⟨w,hw,hw1,he⟩ := hc
+  rw [centerMass_eq_of_sum_1 _ _ hw1] at he
+  change ∑ p ∈ P, w p • p = c at he
+  have hav (x : V d) : ∑ p ∈ P, w p * ⟪x,p⟫ = ⟪x,c⟫ := by
+    rw [← he,inner_sum]
+    simp only [real_inner_smul_right]
+  refine ⟨c, ?_, fun s hs => hcP _ (mem_image_of_mem _ hs), ?_⟩
+  · have ht (p : V d) (hp : p ∈ P) (hwp : w p ≠ 0) : ⟪c,p⟫ = ⟪c,c⟫ := by
+      have hz : ∑ y ∈ P, w y * (⟪c,y⟫ - ⟪c,c⟫) = 0 := by
+        simp_rw [mul_sub]
+        rw [sum_sub_distrib, hav, ← sum_mul,hw1,one_mul,sub_self]
+      have h := (sum_eq_zero_iff_of_nonneg (fun y hy =>
+        mul_nonneg (hw y hy) (sub_nonneg.mpr (hcP y hy)))).mp hz p hp
+      exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_left hwp)
+    obtain ⟨p,hp,hwp⟩ := exists_ne_zero_of_sum_ne_zero (hw1.trans_ne one_ne_zero)
+    have hp' := ht p hp hwp
+    obtain ⟨a,ha,rfl⟩ := mem_image.mp hp
+    let T := S.filter fun s => ⟪c,point s⟫ = ⟪c,c⟫
+    let L := Submodule.span ℝ ((fun s => point s - point a) '' (T : Set (Vertex d)))
+    have hL : point a - c ∈ L := by
+      suffices c - point a ∈ L from by simpa using L.neg_mem this
+      have h : c - point a = ∑ y ∈ P, w y • (y - point a) := by
+        simp_rw [smul_sub]
+        rw [sum_sub_distrib, he, ← sum_smul, hw1, one_smul]
+      rw [h]
+      apply L.sum_mem
+      intro y hy
+      by_cases e : w y = 0
+      · rw [e,zero_smul]; exact L.zero_mem
+      have hh := ht y hy e
+      obtain ⟨s,hs,rfl⟩ := mem_image.mp hy
+      exact L.smul_mem _ (Submodule.subset_span ⟨s,mem_filter.mpr ⟨hs,hh⟩,rfl⟩)
+    have hproj : L.starProjection (point a) = point a - c := by
+      apply Submodule.eq_starProjection_of_mem_of_inner_eq_zero hL
+      rw [sub_sub_cancel]
+      intro z hz
+      induction hz using Submodule.span_induction with
+      | mem z hz =>
+        obtain ⟨s,hs,rfl⟩ := hz
+        rw [inner_sub_right,(mem_filter.mp hs).2,hp',sub_self]
+      | zero => exact inner_zero_right _
+      | add x y _ _ hx hy => rw [inner_add_right,hx,hy,add_zero]
+      | smul t x _ hx => rw [real_inner_smul_right,hx,mul_zero]
+    refine mem_filter.mpr ⟨mem_image.mpr ⟨(a,T),mem_product.mpr
+      ⟨ha,mem_powerset.mpr (filter_subset _ _)⟩, ?_⟩,fun s hs => hcP _ (mem_image_of_mem _ hs)⟩
+    change point a - L.starProjection (point a) = c
+    rw [hproj,sub_sub_cancel]
+  · intro x b hb
+    rw [← hav x]
+    calc
+      b = ∑ p ∈ P, w p * b := by rw [← sum_mul, hw1, one_mul]
+      _ ≤ _ := by
+        apply sum_le_sum
+        intro p hp
+        apply mul_le_mul_of_nonneg_left _ (hw p hp)
+        obtain ⟨s,hs,rfl⟩ := mem_image.mp hp
+        exact hb s hs
+
+lemma geometry (hne : S.Nonempty) (hk : ∀ t ∈ S, t.card = k) (hd : 0 < d) :
+    ∃ c : V d, Center S c ∧ (∀ x, Center S x → x = c) ∧
+      scores S = {‖mean S - c‖ ^ 2} ∧
+      ‖mean S - c‖ ^ 2 ≤ ‖mean S‖ ^ 2 - (k : ℝ)^2 / d := by
+  classical
+  obtain ⟨c,hcan,hc,havg⟩ := center_data hne
+  have hball : ∀ s ∈ S, ‖point s - c‖^2 ≤ (k : ℝ) - ‖c‖^2 := by
+    intro s hs
+    rw [norm_sub_sq_real, dot_self (hk s hs), real_inner_comm]
+    linarith [hc s hs,real_inner_self_eq_norm_sq c]
+  have hlower (x : V d) (r : ℝ) (hr : ∀ s ∈ S, ‖point s - x‖^2 ≤ r) :
+      k - ‖c‖^2 + ‖x-c‖^2 ≤ r := by
+    have h : ((k : ℝ) + ‖x‖^2 - r)/2 ≤ ⟪x,c⟫ := by
+      apply havg
+      intro s hs
+      have h := hr s hs
+      rw [norm_sub_sq_real, dot_self (hk s hs), real_inner_comm] at h
+      linarith
+    rw [norm_sub_sq_real]
+    linarith
+  have hmax (p : V d) (hp : p ∈ candidates S) : ⟪p,p⟫ + ‖p-c‖^2 ≤ ⟪c,c⟫ := by
+    rw [norm_sub_sq_real,← real_inner_self_eq_norm_sq,← real_inner_self_eq_norm_sq]
+    linarith [havg p ⟪p,p⟫ (mem_filter.mp hp).2]
+  refine ⟨c,⟨_,hball,fun x r hr => le_trans (le_add_of_nonneg_right (sq_nonneg _))
+    (hlower x r hr)⟩,?_,?_,?_⟩
+  · rintro x ⟨r,hr,hlo⟩
+    apply sub_eq_zero.mp
+    apply norm_eq_zero.mp
+    nlinarith [hlo c _ hball, hlower x r hr, norm_nonneg (x-c)]
+  · have hf : (candidates S).filter (fun p => ∀ q ∈ candidates S, ⟪q,q⟫ ≤ ⟪p,p⟫) =
+        {c} := by
+      ext p
+      rw [mem_filter, mem_singleton]
+      constructor
+      · rintro ⟨hp,hp'⟩
+        apply sub_eq_zero.mp
+        apply norm_eq_zero.mp
+        nlinarith [hmax p hp, hp' c hcan, norm_nonneg (p-c)]
+      · rintro rfl
+        exact ⟨hcan, fun q hq => by linarith [hmax q hq,sq_nonneg ‖q-p‖]⟩
+    unfold scores
+    simp only [hf,image_singleton]
+  · let u : V d := point univ
+    have hu : (k : ℝ) ≤ ⟪u,c⟫ := by
+      apply havg
+      intro s hs
+      simp [u,dot,hk s hs]
+    have hd' : 0 < (d : ℝ) := by positivity
+    have hb : (k : ℝ)^2 / d ≤ ‖c‖^2 := by
+      rw [div_le_iff₀ hd']
+      have hx : ⟪u,u⟫ = (d : ℝ) := by unfold u; rw [dot]; simp
+      have hy := real_inner_mul_inner_self_le u c
+      rw [hx, real_inner_self_eq_norm_sq] at hy
+      nlinarith [show 0 ≤ (k : ℝ) by positivity]
+    have ha : ⟪c,c⟫ ≤ ⟪mean S,c⟫ := by
+      rw [mean,real_inner_smul_left,sum_inner]
+      have hn' : 0 < (S.card : ℝ) := by exact_mod_cast card_pos.mpr hne
+      rw [← div_eq_inv_mul,le_div_iff₀ hn',mul_comm]
+      simpa only [sum_const,nsmul_eq_mul] using sum_le_sum (s := S)
+        (f := fun _ => ⟪c,c⟫) (g := fun s => ⟪point s,c⟫)
+        (fun s hs => (hc s hs).trans_eq (real_inner_comm _ _))
+    rw [norm_sub_sq_real]
+    linarith [real_inner_self_eq_norm_sq c]
+
+lemma one_card (hk : ∀ t ∈ S, t.card = k) (j : Fin d) :
+    (S.filter (fun t => j ∈ t)).card ≤ (d-1).choose (k-1) := by
+  have e : (powersetCard (k-1) (univ.erase j)).card = (d-1).choose (k-1) := by
+    rw [card_powersetCard, card_erase_of_mem (mem_univ j),card_univ,Fintype.card_fin]
+  rw [← e]
+  apply card_le_card_of_injOn (fun t => t.erase j)
+  · intro t ht
+    obtain ⟨hs,hj⟩ := mem_filter.mp ht
+    refine mem_powersetCard.mpr ⟨?_,?_⟩
+    · exact erase_subset_erase _ (subset_univ _)
+    · change (t.erase j).card = k - 1
+      rw [card_erase_of_mem hj,hk t hs]
+  · intro t ht u hu he
+    simpa only [insert_erase (mem_filter.mp ht).2, insert_erase (mem_filter.mp hu).2]
+      using congrArg (insert j) he
+
+lemma full (hc : S.card = d.choose k) (hn : 0 < S.card) (hd : 0 < d)
+    (hk : ∀ t ∈ S, t.card = k) : ‖mean S‖ ^ 2 ≤ (k : ℝ)^2 / d := by
+  have hB : ∀ s ∈ S, ∑ t ∈ S, ⟪point s,point t⟫ ≤
+      (k : ℝ) * ((d-1).choose (k-1) : ℝ) := by
+    intro s hs
+    have h (t : Vertex d) : ⟪point s,point t⟫ =
+        ∑ j ∈ s, if j ∈ t then (1 : ℝ) else 0 := by
+      rw [dot, sum_boole, show s.filter (fun j => j ∈ t) = s ∩ t by ext; simp]
+    simp_rw [h]
+    rw [sum_comm]
+    calc
+      _ ≤ ∑ _j ∈ s, ((d-1).choose (k-1) : ℝ) := by
+        apply sum_le_sum
+        intro j _
+        rw [sum_boole]
+        exact_mod_cast one_card hk j
+      _ = _ := by rw [sum_const,nsmul_eq_mul,hk s hs]
+  have hh := mean_le rfl hn _ hB
+  have he : d * (d-1).choose (k-1) * k = d.choose k * k * k := by
+    cases d with
+    | zero => omega
+    | succ d =>
+      cases k with
+      | zero => simp
+      | succ k => simp only [Nat.add_sub_cancel, Nat.add_one_mul_choose_eq]
+  have hr : (d : ℝ) * ((d-1).choose (k-1) : ℝ) * k = (S.card : ℝ) * k * k := by
+    rw [hc]; exact_mod_cast he
+  have hS : (0 : ℝ) < S.card := by positivity
+  have hD : (0 : ℝ) < d := by positivity
+  apply hh.trans_eq
+  rw [div_eq_div_iff hS.ne' hD.ne']
+  linarith
+
+lemma layer_card (d k : ℕ) : (layer d k).card = d.choose k := by
+  simp [layer, card_powersetCard]
+
+lemma layer_iff : S ∈ powersetCard n (layer d k) ↔
+    S.card = n ∧ ∀ t ∈ S, t.card = k := by
+  rw [mem_powersetCard,and_comm]
+  simp [layer,Finset.subset_iff]
+
+lemma optimum (hk : k < d) (hn : 0 < n) (hle : n ≤ d.choose k) :
+    ∃ S : Family d, S ∈ powersetCard n (layer d k) ∧ bound d k n ∈ scores S := by
+  classical
+  let W := powersetCard n (layer d k)
+  let B := insert 0 (W.biUnion scores)
+  have h : bound d k n ∈ B := max'_mem _ _
+  rcases mem_insert.mp h with e|e
+  · have hw : W.Nonempty := powersetCard_nonempty.mpr (by rwa [layer_card])
+    obtain ⟨S,hS⟩ := hw
+    obtain ⟨hc,hs⟩ := layer_iff.mp hS
+    obtain ⟨c,_,_,he,_⟩ := geometry (card_pos.mp (hc.symm ▸ hn)) hs (by omega)
+    have hh : ‖mean S - c‖^2 ∈ B := mem_insert_of_mem (mem_biUnion.mpr
+      ⟨S,hS,by rw [he]; exact mem_singleton_self _⟩)
+    have hh' : ‖mean S - c‖^2 ≤ bound d k n := le_max' _ _ hh
+    refine ⟨S,hS,?_⟩
+    rw [he, mem_singleton]
+    exact le_antisymm (e.trans_le (sq_nonneg _)) hh'
+  · exact mem_biUnion.mp e
+
+end LayerBounds
+open LayerBounds
+
+theorem OMA.solution : type_of% @OMA.S_mo_433993_c2.main := by
+  classical
+  intro d k n hk hn hle
+  have hd : 0 < d := by omega
+  have hd' : (0 : ℝ) < d := by positivity
+  have hn' : (0 : ℝ) < n := by positivity
+  constructor
+  · intro S hS hs
+    obtain ⟨c,hc,hu,he,_⟩ := geometry (card_pos.mp (by omega)) hs hd
+    refine ⟨⟨c,hc,hu⟩,?_⟩
+    intro x hx
+    rw [hu x hx]
+    apply le_max'
+    apply mem_insert_of_mem
+    apply mem_biUnion.mpr
+    exact ⟨S,layer_iff.mpr ⟨hS,hs⟩,by rw [he]; exact mem_singleton_self _⟩
+  obtain ⟨S,hS,hb⟩ := optimum hk hn hle
+  obtain ⟨hcard,hs⟩ := layer_iff.mp hS
+  have hp : 0 < S.card := by omega
+  obtain ⟨c,hc,_,he,hdist⟩ := geometry (card_pos.mp hp) hs hd
+  rw [he,mem_singleton] at hb
+  obtain ⟨hb₁,hb₂⟩ := mean_bounds hcard hn hs
+  have rest : (k : ℝ) - (k : ℝ)^2/d = (k : ℝ)*(d-(k : ℝ))/d := by
+    field_simp
+  have h₁ : bound d k n ≤ (k : ℝ) * (d - (k : ℝ)) / d - ((n : ℝ) - 1) / n := by
+    linarith
+  refine ⟨⟨S,c,hcard,hs,hc,hb.symm⟩,h₁,?_,?_,?_⟩
+  · intro r
+    linarith [hb₂ r]
+  · intro en
+    have h := full (hcard.trans en) hp hd hs
+    linarith [sq_nonneg ‖mean S - c‖]
+  · intro hk'
+    have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast hk'
+    have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
+    have hnon : 0 ≤ ((n : ℝ) - 1) / n := div_nonneg (sub_nonneg.mpr hn1) hn'.le
+    apply lt_of_le_of_lt (h₁.trans (sub_le_self _ hnon))
+    rw [div_lt_div_iff₀ hd' (by positivity)]
+    have h := mul_nonneg (sub_nonneg.mpr hk1) hd'.le
+    nlinarith [mul_nonneg (show (0:ℝ) ≤ k by positivity) h]
