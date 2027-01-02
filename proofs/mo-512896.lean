@@ -1,2008 +1,1506 @@
 import OMAStatements.S_mo_512896
 
 /-!
-Binary but not countable compact intersections. Credit: @damred.
-Source: kzy, MathOverflow 512896. This is a direct proof of the root.
+# Compact subsets closed under pairs of intersections
 
-The points lie on a binary tree of height κ = (beth_ω)⁺. There is a data
-point at every node below the top, and a countable row at every node,
-including the top. Each tier consists of all the data points and a uniform
-tail of each row. The countable intersection has no top points and so fails
-compactness by a nested family of closed cones.
+A point is a long word with a natural number rank. A stem fixes the word on
+an initial segment, and the corresponding cylinder is called a cone. Closed
+sets in a subbase impose three types of limit conditions in addition to these
+cones. The conditions for bounded ranks select a unique limit. For ranks
+escaping to infinity, the key is that any two compact sets containing the
+same sequence must meet in a suitable cone, though no particular point has
+to belong to every compact set containing that sequence.
 
-The issue is to force enough common limits in *arbitrary* compact subsets.
-We prescribe ultrafilter limits (Rule, Land); the resulting topology need
-not have only the prescribed limits. Instead, we use closed stars, tracks
-and bounded fields to prove the necessary implications of compactness.
-At the top, cofinal data in a compact set force an entire tail of a row
-(tops), so two compact sets can agree on a limit even there.
-
-The first part, through binary and tower, uses just the abstract conditions
-Ready. The final part constructs them: a stationary partition marks tree
-depths, finite words on these depths code jumps via countable words, and
-small hulls control all jumps below a proper limit of uncountable cofinality.
+The combinatorial input is isolated in Branches.Tree. The proof of the
+topological assertion using that input ends at Branches.counterexample.
 -/
-
-open Set Filter Order Cardinal
+open Set Filter
 noncomputable section
-namespace TallFans
-
-section
-
-/- A convergence prescription determines a topology. Only one implication is
-needed: the prescribed points really are limits. For necessity, we use
-closed charts on which a prescribed limit is the only possible limit. -/
-variable {A : Type}
-
-def Free (p : Ultrafilter A) : Prop := ∀ a, ∀ᶠ x in p.toFilter, x ≠ a
-
-abbrev space (R : Ultrafilter A → A → Prop) : TopologicalSpace A where
-  IsOpen U := ∀ p y, R p y → y ∈ U → U ∈ p
-  isOpen_univ := fun _ _ _ _ => univ_mem
-  isOpen_inter _ _ h g p y r hy := inter_mem (h p y r hy.1) (g p y r hy.2)
-  isOpen_sUnion s hs p y r hy := by
-    obtain ⟨U, hU, hy⟩ := mem_sUnion.mp hy
-    exact mem_of_superset (hs U hU p y r hy) (subset_sUnion_of_mem hU)
-
-def Stable (R : Ultrafilter A → A → Prop) (s : Set A) : Prop :=
-  ∀ ⦃p a⦄, R p a → s ∈ p → a ∈ s
-
-variable {R : Ultrafilter A → A → Prop} {B : Set A}
-
-theorem compact_of (h : ∀ (p : Ultrafilter A), Free p → B ∈ p → ∃ a ∈ B, R p a) :
-    @IsCompact A (space R) B := by
-  let _ := space R
-  apply isCompact_iff_ultrafilter_le_nhds.mpr
-  intro p hB
-  have hp : B ∈ p := le_principal_iff.mp hB
-  by_cases f : Free p
-  · obtain ⟨a, ha, e⟩ := h p f hp
-    exact ⟨a, ha, le_nhds_iff.mpr fun U hU hO => hO p a e hU⟩
-  unfold Free at f
-  rw [not_forall] at f
-  obtain ⟨a, ha⟩ := f
-  have g : ∀ᶠ x in p.toFilter, x = a := Ultrafilter.frequently_iff_eventually.mp ha
-  have h' : ∀ᶠ x in p.toFilter, x ∈ B := hp
-  obtain ⟨x, ex, hx⟩ := (g.and h').exists
-  exact ⟨a, ex ▸ hx, le_nhds_iff.mpr fun U hu _ => g.mono fun y hy => hy.symm ▸ hu⟩
-
-theorem capture (h : @IsCompact A (space R) B) (p : Ultrafilter A) (hB : B ∈ p) :
-    ∃ a ∈ B, ∀ S ∈ p, Stable R S → a ∈ S := by
-  let _ := space R
-  obtain ⟨a, ha, l⟩ := isCompact_iff_ultrafilter_le_nhds.mp h p (le_principal_iff.mpr hB)
-  refine ⟨a, ha, fun S hS hs => ?_⟩
-  have ho : IsOpen Sᶜ := by
-    intro q y r hy
-    exact Ultrafilter.compl_mem_iff_notMem.mpr fun t => hy (hs r t)
-  by_contra he
-  exact Ultrafilter.compl_mem_iff_notMem.mp (le_nhds_iff.mp l Sᶜ he ho) hS
-
-theorem take_star (fr : ∀ ⦃q a⦄, R q a → Free q)
-    (h : @IsCompact A (space R) B) (s : ℕ → A) (hb : ∀ n, s n ∈ B)
-    (thin : ∀ a, ∀ᶠ n in atTop, s n ≠ a)
-    (r : A) (uniq : ∀ ⦃q a⦄, R q a → range s ∈ q → a = r) : r ∈ B := by
-  let p := (Ultrafilter.of (atTop : Filter ℕ)).map s
-  have ev : ∀ T : Set A, (∀ᶠ n in atTop, s n ∈ T) → T ∈ p :=
-    fun _ e => Ultrafilter.mem_map.mpr (Ultrafilter.of_le _ e)
-  obtain ⟨a, ha, H⟩ := capture h p (ev B (Eventually.of_forall hb))
-  have e := thin a
-  · have m : a ∈ insert r (range s \ {a}) := by
-      apply H _ (ev _ (e.mono fun n he => .inr ⟨mem_range_self n, he⟩))
-      intro q b t m
-      have hq : ∀ᶠ x in q.toFilter, x ∈ insert r (range s \ {a}) := m
-      have mq : range s ∈ q := (hq.and (fr t r)).mono fun x hx =>
-        (hx.1.resolve_left hx.2).1
-      exact .inl (uniq t mq)
-    exact (m.resolve_right fun he => he.2 rfl) ▸ ha
-
-end
-
-/- Points and cones. A set of indices below a given depth is a binary word. -/
-section
-
-abbrev U {A : Type} (p : Ultrafilter A) := p.toFilter
-
-theorem along {A : Type} {q : Ultrafilter A} (fq : Free q) {s : ℕ → A}
-    (mq : range s ∈ q) {P : A → Prop} (e : ∀ᶠ n in atTop, P (s n)) : ∀ᶠ a in U q, P a := by
-  obtain ⟨k, hk⟩ := eventually_atTop.1 e
-  have b : ∀ m : ℕ, ∀ᶠ a in U q, ∀ i < m, a ≠ s i := by
-    intro m
-    induction m with
-    | zero => exact Eventually.of_forall fun _ _ h => False.elim (Nat.not_lt_zero _ h)
-    | succ n ih =>
-      filter_upwards [ih, fq (s n)] with x hx h'
-      intro i hi
-      obtain rfl | l := (Nat.lt_succ_iff.mp hi).eq_or_lt
-      · exact h'
-      · exact hx _ l
-  have m : ∀ᶠ a in U q, a ∈ range s := mq
-  filter_upwards [b k, m] with a ha ma
-  obtain ⟨i, rfl⟩ := ma
-  exact hk _ (le_of_not_gt fun h => ha i h rfl)
-
-theorem avoid {A : Type} {q : Ultrafilter A} {P : A → Prop}
-    (h : ¬ ∀ᶠ a in U q, P a) : ∀ᶠ a in U q, ¬ P a :=
-  Ultrafilter.compl_mem_iff_notMem.mpr h
-
-theorem atom {A : Type} {p : Ultrafilter A}
-    (nf : ¬ Free p) : ∃ a, ∀ᶠ b in U p, b = a := by
-  unfold Free at nf
-  obtain ⟨a, h⟩ := not_forall.mp nf
-  exact ⟨a, Ultrafilter.frequently_iff_eventually.mp h⟩
-
-structure Pt (I : Type) [LinearOrder I] [OrderTop I] where
-  d : I
-  bits : Set I
-  level : Option ℕ
-  sub : bits ⊆ Iio d
-  live : level = none → d < ⊤
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p : Ultrafilter (Pt I)}
-
-def trim (x : Set I) (i : I) := x ∩ Iio i
-
-def datum (x : Set I) {i : I} (h : i < ⊤) : Pt I :=
-  ⟨i, trim x i, none, inter_subset_right, fun _ => h⟩
-
-def row (x : Set I) (i : I) (n : ℕ) : Pt I :=
-  ⟨i, trim x i, some n, inter_subset_right, by simp⟩
-
-def signal (x : Set I) (i : I) : Set I := insert i (trim x i)
-
-theorem Pt.uniq (d : a.d = b.d) (w : a.bits = b.bits) (r : a.level = b.level) : a = b := by
-  cases a; cases b; cases d; cases w; cases r; rfl
-
-def EqOn (x y : Set I) (l : I) : Prop := ∀ j < l, (j ∈ x ↔ j ∈ y)
-
-omit [OrderTop I] in
-theorem EqOn.mono (h : EqOn x y l) (e : i ≤ l) : EqOn x y i :=
-  fun _ hj => h _ (hj.trans_le e)
-
-omit [OrderTop I] in
-theorem EqOn.symm (h : EqOn x y l) : EqOn y x l := fun _ h' => (h _ h').symm
-
-omit [OrderTop I] in
-theorem EqOn.trans {z : Set I} (h : EqOn x y l) (g : EqOn y z l) : EqOn x z l :=
-  fun _ h' => (h _ h').trans (g _ h')
-
-omit [OrderTop I] in
-theorem EqOn.trim_eq (h : EqOn x y l) : trim x l = trim y l := by
-  ext i
-  exact ⟨fun hi => ⟨(h i hi.2).mp hi.1, hi.2⟩,
-    fun hi => ⟨(h i hi.2).mpr hi.1, hi.2⟩⟩
-
-omit [OrderTop I] in
-theorem EqOn.signal_eq (h : EqOn x y l) : signal x l = signal y l :=
-  congrArg (insert l) h.trim_eq
-
-theorem EqOn.datum_eq (h : EqOn x y l) (e : l < ⊤) :
-    datum x e = datum y e := Pt.uniq rfl h.trim_eq rfl
-
-theorem EqOn.row_eq (h : EqOn x y l) (n : ℕ) :
-    row x l n = row y l n := Pt.uniq rfl h.trim_eq rfl
-
-omit [OrderTop I] in
-theorem trim_on (x : Set I) (i : I) : EqOn (trim x i) x i :=
-  fun _ h => ⟨fun u => u.1, fun u => ⟨u,h⟩⟩
-
-omit [OrderTop I] in
-theorem signal_on (x : Set I) (i : I) : EqOn (signal x i) x i :=
-  fun _ h => ⟨fun u => (u.resolve_left h.ne).1, fun u => .inr ⟨u,h⟩⟩
-
-theorem bits_eq (h : EqOn a.bits x a.d) : a.bits = trim x a.d :=
-  (inter_eq_self_of_subset_left a.sub).symm.trans h.trim_eq
-
-def cone (x : Set I) (l : I) : Set (Pt I) := {a | l ≤ a.d ∧ EqOn a.bits x l}
-
-def chain (x : Set I) (a : Pt I) : Prop := EqOn a.bits x a.d
-
-def arm (x : Set I) (i : I) (a : Pt I) : Prop :=
-  i < a.d ∧ EqOn a.bits x i ∧ ¬ (i ∈ a.bits ↔ i ∈ x)
-
-theorem arm.not_chain (h : arm x i a) : ¬ chain x a := fun e => h.2.2 (e _ h.1)
-
-theorem cone_mono (e : i ≤ j) : cone x j ⊆ cone x i :=
-  fun _ h => ⟨e.trans h.1, h.2.mono e⟩
-
-theorem cone_disjoint (h : a ∈ cone x i) (g : a ∈ cone y i) : EqOn x y i :=
-  h.2.symm.trans g.2
-
-theorem chain_iff (d : a.d = i) : chain x a ↔ a ∈ cone x i := by
-  subst i
-  exact ⟨fun h => ⟨le_rfl, h⟩, fun h => h.2⟩
-
-theorem datum_chain (x : Set I) (h : i < ⊤) : chain x (datum x h) := trim_on _ _
-
-theorem row_chain (x : Set I) (i : I) (n : ℕ) : chain x (row x i n) := trim_on _ _
-
-end
-
-/- An ultrafilter stays over one node or approaches a first missing cone. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-
-def Border (l : I) := (∃ i, i < l) ∧ ∀ i < l, ∃ j, i < j ∧ j < l
-
-def Short (l : I) := ∃ t : ℕ → I, (∀ n, t n < l) ∧ ∀ i < l, ∃ n, i < t n
-
-def Long (l : I) := Border l ∧ ¬ Short l
-
-def Cof (s : Set I) (l : I) := ∀ i < l, ∃ j ∈ s, i < j ∧ j < l
-
-structure Near (p : Ultrafilter (Pt I)) (x : Set I) (l : I) : Prop where
-  lim : Border l
-  starts : ∀ i < l, ∀ᶠ a in U p, a ∈ cone x i
-  miss : ∀ᶠ a in U p, a ∉ cone x l
-
-theorem Near.past (h : Near p x l) (e : i < l) :
-    ∀ᶠ a in U p, i < a.d ∧ (i ∈ a.bits ↔ i ∈ x) := by
-  obtain ⟨j, ij, jl⟩ := h.lim.2 i e
-  exact (h.starts _ jl).mono fun _ ha => ⟨ij.trans_le ha.1, ha.2 i ij⟩
-
-theorem Near.common (h : Near p x l) (g : ∀ᶠ a in U p, a ∈ cone y i) :
-    i < l ∧ EqOn x y i := by
-  have eq : ∀ j < l, j < i → (j ∈ x ↔ j ∈ y) := by
-    intro j jl ji
-    obtain ⟨a, ha, ga⟩ := ((h.past jl).and g).exists
-    exact ha.2.symm.trans (ga.2 j ji)
-  have il : i < l := by
-    by_contra! e
-    obtain ⟨a, ha, ga⟩ := (h.miss.and g).exists
-    exact ha ⟨e.trans ga.1, fun j jl => (ga.2 _ (jl.trans_le e)).trans
-      (eq _ jl (jl.trans_le e)).symm⟩
-  exact ⟨il, fun j ji => eq _ (ji.trans il) ji⟩
-
-theorem Near.uniq (h : Near p x l) (g : Near p y k) : l = k := by
-  apply le_antisymm
-  · exact le_of_not_gt fun e => lt_irrefl _ (g.common (h.starts _ e)).1
-  · exact le_of_not_gt fun e => lt_irrefl _ (h.common (g.starts _ e)).1
-
-theorem Near.compare (h : Near p x l) (g : Near p y l) : EqOn x y l := by
-  intro i hi
-  obtain ⟨a, hx, hy⟩ := ((h.past hi).and (g.past hi)).exists
-  exact hx.2.symm.trans hy.2
-
-theorem Near.on_chain (h : Near p x l) (c : ∀ᶠ a in U p, chain x a) :
-    ∀ᶠ a in U p, a.d < l := by
-  filter_upwards [h.miss, c] with a ha ca
-  exact lt_of_not_ge fun g => ha (cone_mono g ((chain_iff rfl).mp ca))
-
-theorem Near.chain_iff (h : Near p x l) (g : Near p y l) :
-    (∀ᶠ a in U p, chain x a) ↔ ∀ᶠ a in U p, chain y a := by
-  have f : ∀ {w z}, Near p w l → Near p z l → (∀ᶠ a in U p, chain w a) →
-      ∀ᶠ a in U p, chain z a := by
-    intro w z hw hz c
-    filter_upwards [c, hw.on_chain c] with a ha ea
-    exact EqOn.trans ha ((hw.compare hz).mono ea.le)
-  exact ⟨f h g, f g h⟩
-
-theorem Near.unfixed (h : Near p x l) (b : Pt I) :
-    ∀ᶠ a in U p, a.d ≠ b.d ∨ a.bits ≠ b.bits := by
-  by_contra bad
-  have e := avoid bad
-  have eq : ∀ᶠ a in U p, a.d = b.d ∧ a.bits = b.bits := e.mono (by simp)
-  have d : l ≤ b.d := by
-    by_contra! g
-    obtain ⟨a, hh, ea⟩ := ((h.past g).and eq).exists
-    exact hh.1.ne ea.1.symm
-  have bits : EqOn b.bits x l := by
-    intro i hi
-    obtain ⟨a, hh, ea⟩ := ((h.past hi).and eq).exists
-    rw [← ea.2]
-    exact hh.2
-  obtain ⟨a, ha, ea⟩ := (h.miss.and eq).exists
-  exact ha ⟨ea.1.symm ▸ d, ea.2.symm ▸ bits⟩
-
-theorem Near.free (h : Near p x l) : Free p :=
-  fun b => (h.unfixed b).mono fun a ha e => by subst a; simp at ha
-
-def AtNode (p : Ultrafilter (Pt I)) (x : Set I) (l : I) : Prop :=
-  ∀ᶠ a in U p, a.d = l ∧ a.bits = trim x l
-
-theorem AtNode.not_near (f : AtNode p x l) (h : Near p y k) : False := by
-  obtain ⟨a, da, wa⟩ := f.exists
-  obtain ⟨b, ⟨db, wb⟩, h⟩ := (f.and (h.unfixed a)).exists
-  exact h.elim (fun h => h (db.trans da.symm)) (fun h => h (wb.trans wa.symm))
-
-theorem locate [WellFoundedLT I] (p : Ultrafilter (Pt I)) :
-    ∃ x l, AtNode p x l ∨ Near p x l := by
-  let x : Set I := {i | ∀ᶠ a in U p, i ∈ a.bits}
-  have bit (i : I) : ∀ᶠ a in U p, (i ∈ a.bits ↔ i ∈ x) := by
-    by_cases h : i ∈ x
-    · simpa [h] using (show ∀ᶠ a in U p, i ∈ a.bits from h)
-    · simpa [h] using avoid (show ¬ ∀ᶠ a in U p, i ∈ a.bits from h)
-  have exact_d (i : I) (h : ∀ᶠ a in U p, a ∈ cone x i)
-      (e : ∀ᶠ a in U p, a.d = i) : AtNode p x i := by
-    filter_upwards [h,e] with a ha da
-    refine ⟨da, ?_⟩
-    subst i
-    exact bits_eq ha.2
-  by_cases hn : ∃ i, AtNode p x i
-  · obtain ⟨i, hi⟩ := hn
-    exact ⟨x, i, .inl hi⟩
-  let s := {i | ¬ ∀ᶠ a in U p, a ∈ cone x i}
-  have ne : s.Nonempty := by
-    refine ⟨⊤, fun h => hn ⟨⊤, exact_d ⊤ h ?_⟩⟩
-    exact h.mono fun _ ha => top_unique ha.1
-  let l := wellFounded_lt.min s ne
-  have sm : ¬ ∀ᶠ a in U p, a ∈ cone x l := wellFounded_lt.min_mem s ne
-  have start (i) (e : i < l) : ∀ᶠ a in U p, a ∈ cone x i := by
-    by_contra b
-    exact wellFounded_lt.not_lt_min s (show i ∈ s from b) e
-  have low : ∃ i, i < l := by
-    by_contra! h
-    exact sm (Eventually.of_forall fun a => ⟨h a.d, fun i e =>
-      False.elim (e.not_ge (h i))⟩)
-  refine ⟨x, l, .inr ⟨⟨low, ?_⟩, start, avoid sm⟩⟩
-  intro i hi
-  by_contra! bad
-  have neq : ¬ ∀ᶠ a in U p, a.d = i := fun e => hn ⟨i,exact_d i (start _ hi) e⟩
-  apply sm
-  filter_upwards [start i hi, avoid neq, bit i] with a ha da ba
-  refine ⟨bad _ (lt_of_le_of_ne ha.1 (Ne.symm da)), ?_⟩
-  intro j hj
-  obtain h | rfl | h := lt_trichotomy j i
-  · exact ha.2 j h
-  · exact ba
-  · exact False.elim (hj.not_ge (bad j h))
-
-end
-
-/- Abstract combinatorial data and the prescribed limits. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-
-structure Wheel (I : Type) where
-  fire : Set I
-  shade : I → ℕ
-  tag : I → ℕ → I
-  code : I → ℕ → I
-
-variable {F : Wheel I} {m n : ℕ}
-
-def Shows (F : Wheel I) (l : I) (n : ℕ) :=
-  ∀ s, Cof s l → Cof {k | Short k ∧ F.shade k = n ∧ Cof s k} l
-
-structure Hull (F : Wheel I) (x : Set I) (W : Set I) : Prop where
-  closed : ∀ l, Border l → Cof W l → l ∈ W
-  stop : ⊤ ∉ W
-  decode : ∀ j < ⊤, (∀ n, ∃ t ∈ W, F.tag t n = F.code j n) → j ∈ W
-  mark : ∀ u ∈ W, Short u → ∀ i ∈ x, i < ⊤ → u < i → (∀ t, u < t → t < i → t ∉ x) → i ∈ W
-
-structure Ready (F : Wheel I) : Prop where
-  long : Long (⊤ : I)
-  inj : ∀ i j, i < ⊤ → j < ⊤ → F.code i = F.code j → i = j
-  spark : ∀ l ∈ F.fire, Short l
-  reflect : ∀ l, Long l → ∃ n, Shows F l n
-  many : ∀ n, Shows F ⊤ n
-  calibrate : ∀ s, Cof s ⊤ →
-    (∀ i, Short i → Cof s i → i ∉ F.fire → i ∈ s) →
-    Cof {k | k ∈ F.fire ∧ ∀ j < ⊤, ∀ n : ℕ,
-      Cof {t | t ∈ s ∧ ∀ r ≤ n, F.tag t r = F.code j r} k} ⊤
-  chart : ∀ l < ⊤, Long l → ∀ s, Cof s l → ∀ x, ∃ W, Hull F x W ∧ Cof (s ∩ W) l
-
-def Data (p : Ultrafilter (Pt I)) := ∀ᶠ a in U p, a.level = none
-
-def Fixed (p : Ultrafilter (Pt I)) (m : ℕ) := ∀ᶠ a in U p, a.level = some m
-
-def Rising (p : Ultrafilter (Pt I)) :=
-  ∀ n : ℕ, ∀ᶠ a in U p, ∃ m > n, a.level = some m
-
-def Line (p : Ultrafilter (Pt I)) (x : Set I) := ∀ᶠ a in U p, chain x a
-
-def Jumps (F : Wheel I) (p : Ultrafilter (Pt I)) (x : Set I) (l j : I) :=
-  l ∈ F.fire ∧ l < j ∧ j < ⊤ ∧ Line p x ∧
-    ∀ n, ∀ᶠ a in U p, F.tag a.d n = F.code j n
-
-theorem Data.not_fixed (d : Data p) (e : Fixed p m) : False := by
-  obtain ⟨a, ha, ga⟩ := (d.and e).exists
-  simp [ha] at ga
-
-theorem Rising.not_data (r : Rising p) (e : Data p) : False := by
-  obtain ⟨a, ha, m, _, h⟩ := (e.and (r 0)).exists
-  simp [ha] at h
-
-theorem Rising.not_fixed (r : Rising p) (e : Fixed p m) : False := by
-  obtain ⟨a, ha, k, hk, h⟩ := (e.and (r m)).exists
-  exact hk.ne (Option.some.inj (ha.symm.trans h))
-
-theorem Fixed.unique (d : Fixed p m) (e : Fixed p n) : m = n := by
-  obtain ⟨a, ha, ga⟩ := (d.and e).exists
-  exact Option.some.inj (ha.symm.trans ga)
-
-theorem categorize (p : Ultrafilter (Pt I)) : Data p ∨ (∃ n, Fixed p n) ∨ Rising p := by
-  by_cases d : Data p
-  · exact .inl d
-  by_cases e : ∃ n, Fixed p n
-  · exact .inr (.inl e)
-  right; right
-  intro n
-  have b : ∀ k, ∀ᶠ a in U p, ∀ i ≤ k, a.level ≠ some i := by
-    intro k
-    induction k with
-    | zero =>
-      filter_upwards [avoid (show ¬ Fixed p 0 from fun h => e ⟨0,h⟩)] with a ha
-      simpa
-    | succ k ih =>
-      filter_upwards [ih, avoid (show ¬ Fixed p (k+1) from fun h => e ⟨_,h⟩)] with a ha h'
-      intro i hi
-      obtain rfl | l := hi.eq_or_lt
-      · exact h'
-      · exact ha i (Nat.le_of_lt_succ l)
-  filter_upwards [avoid d, b n] with a ha he
-  obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.mp ha
-  exact ⟨m, lt_of_not_ge fun g => he m g hm, hm⟩
-
-theorem Jumps.unique (r : Ready F) (e : Jumps F p x l i) (d : Jumps F p y l j) : i = j := by
-  apply r.inj _ _ e.2.2.1 d.2.2.1
-  funext n
-  obtain ⟨a, ha, ga⟩ := ((e.2.2.2.2 n).and (d.2.2.2.2 n)).exists
-  exact ha.symm.trans ga
-
-theorem Jumps.transfer (e : Jumps F p x l i) (h : Near p x l) (g : Near p y l) :
-    Jumps F p y l i :=
-  ⟨e.1,e.2.1,e.2.2.1,(h.chain_iff g).mp e.2.2.2.1,e.2.2.2.2⟩
-
-inductive Land (F : Wheel I) (p : Ultrafilter (Pt I)) (x : Set I) (l : I) : Pt I → Prop
-  | plain (d : Data p) (u : l < ⊤) (e : ¬ ∃ j, Jumps F p x l j) : Land F p x l (datum x u)
-  | leap (d : Data p) {j : I} (e : Jumps F p x l j) : Land F p x l (datum (signal x l) e.2.2.1)
-  | summit (d : Data p) (t : l = ⊤) (m : ℕ) : Land F p x l (row x l m)
-  | line {m : ℕ} (f : Fixed p m) (c : Line p x) : Land F p x l (row x l m)
-  | low {m : ℕ} (f : Fixed p m) (c : ¬ Line p x) (s : Short l) :
-      Land F p x l (row x l (max m (F.shade l)))
-  | high {m n : ℕ} (f : Fixed p m) (c : ¬ Line p x) (s : Long l) (g : Shows F l n) :
-      Land F p x l (row x l (max m n))
-  | up (r : Rising p) (s : Short l) (u : l < ⊤) : Land F p x l (datum x u)
-  | free (r : Rising p) (s : Long l) (m : ℕ) : Land F p x l (row x l m)
-
-def Rule (F : Wheel I) (p : Ultrafilter (Pt I)) (a : Pt I) : Prop :=
-  (Free p ∧ ∃ x l m, AtNode p x l ∧ a = row x l m) ∨
-    ∃ x l, Near p x l ∧ Land F p x l a
-
-abbrev Good (F : Wheel I) (B : Set (Pt I)) := @IsCompact _ (space (Rule F)) B
-
-theorem free_rule (h : Rule F p a) : Free p := by
-  rcases h with h | ⟨_,_,u,_⟩
-  · exact h.1
-  · exact u.free
-
-theorem Land.above (h : Land F p x l a) : a ∈ cone x l := by
-  cases h with
-  | leap _ e =>
-    exact ⟨e.2.1.le, ((trim_on _ _).mono e.2.1.le).trans (signal_on _ _)⟩
-  | _ => exact ⟨le_rfl,trim_on _ _⟩
-
-theorem cone_stable (F : Wheel I) (x : Set I) (i : I) : Stable (Rule F) (cone x i) := by
-  rintro p a (⟨_,y,l,m,e,rfl⟩ | ⟨y,l,h,g⟩) (ha : ∀ᶠ a in U p, a ∈ cone x i)
-  · obtain ⟨b, ⟨d,w⟩, hb⟩ := (e.and ha).exists
-    exact ⟨d ▸ hb.1, (show EqOn (trim y l) x i from w ▸ hb.2)⟩
-  · obtain ⟨il,c⟩ := h.common ha
-    exact ⟨il.le.trans g.above.1,(g.above.2.mono il.le).trans c⟩
-
-end
-
-/- Control of a prescribed limit when the branch or the ultrafilter varies. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem Land.move (g : Land F p x l a) (h : Near p x l) (e : Near p y l) :
-    Land F p y l a := by
-  have eq := h.compare e
-  have ln : Line p x ↔ Line p y := h.chain_iff e
-  cases g with
-  | plain d u nj =>
-    rw [eq.datum_eq]
-    exact .plain d u fun ⟨_,j⟩ => nj ⟨_, j.transfer e h⟩
-  | leap d r =>
-    rw [eq.signal_eq]
-    exact .leap d (r.transfer h e)
-  | summit d t m => rw [eq.row_eq]; exact .summit d t m
-  | line f c => rw [eq.row_eq]; exact .line f (ln.mp c)
-  | low f c s => rw [eq.row_eq]; exact .low f (mt ln.mpr c) s
-  | high f c s g => rw [eq.row_eq]; exact .high f (mt ln.mpr c) s g
-  | up r s u => rw [eq.datum_eq]; exact .up r s u
-  | free r s m => rw [eq.row_eq]; exact .free r s m
-
-theorem Near.land (h : Near p x l) (g : Rule F p a) : Land F p x l a := by
-  rcases g with ⟨_,_,_,_,u,_⟩ | ⟨y,k,e,f⟩
-  · exact (u.not_near h).elim
-  · have eq := h.uniq e
-    subst k
-    exact f.move e h
-
-theorem Land.data_cases (g : Land F p x l a) (d : Data p) (u : l < ⊤) :
-    ((¬∃ j, Jumps F p x l j) ∧ a = datum x u) ∨
-    (∃ j, ∃ h : Jumps F p x l j, a = datum (signal x l) h.2.2.1) := by
-  cases g with
-  | plain _ _ e => exact .inl ⟨e, rfl⟩
-  | leap _ e => exact .inr ⟨_,e,rfl⟩
-  | summit _ t => exact (u.ne t).elim
-  | line f | low f | high f => exact (d.not_fixed f).elim
-  | up r | free r => exact (r.not_data d).elim
-
-theorem Land.normal (g : Land F p x l a) (d : Data p) (u : l < ⊤)
-    (nj : ¬∃ j, Jumps F p x l j) : a = datum x u := by
-  rcases g.data_cases d u with h | ⟨j,e,_⟩
-  · exact h.2
-  · exact (nj ⟨j,e⟩).elim
-
-theorem Land.coded (r : Ready F) (g : Land F p x l a) (d : Data p)
-    (j : Jumps F p x l i) : a = datum (signal x l) j.2.2.1 := by
-  rcases g.data_cases d (j.2.1.trans j.2.2.1) with h | ⟨k,e,ea⟩
-  · exact (h.1 ⟨i,j⟩).elim
-  have eq := j.unique r e
-  subst k
-  exact ea
-
-theorem Land.sharp (g : Land F p x l a) (f : Fixed p m) (c : ¬ Line p x)
-    (s : Short l) : a = row x l (max m (F.shade l)) := by
-  cases g with
-  | plain d | leap d | summit d => exact (d.not_fixed f).elim
-  | line _ e => exact (c e).elim
-  | low h => rw [f.unique h]
-  | high _ _ t => exact (t.2 s).elim
-  | up r | free r => exact (r.not_fixed f).elim
-
-theorem Land.rises (g : Land F p x l a) (f : Rising p) (s : Short l)
-    (u : l < ⊤) : a = datum x u := by
-  cases g with
-  | plain d | leap d | summit d => exact (f.not_data d).elim
-  | line e | low e | high e => exact (f.not_fixed e).elim
-  | up => rfl
-  | free _ t => exact (t.2 s).elim
-
-structure Shaft (s : ℕ → Pt I) (x : Set I) (l : I) : Prop where
-  lim : Short l
-  starts : ∀ i < l, ∀ᶠ n in atTop, s n ∈ cone x i
-  miss : ∀ n, s n ∉ cone x l
-
-omit [OrderTop I] in
-theorem Short.border (h : Short l) : Border l := by
-  obtain ⟨f,e,g⟩ := h
-  refine ⟨⟨_,e 0⟩, fun i hi => ?_⟩
-  obtain ⟨n, hn⟩ := g i hi
-  exact ⟨_,hn,e n⟩
-
-omit [OrderTop I] in
-theorem Short.ramp (h : Short l) :
-    ∃ t : ℕ → I, (∀ n, t n < l) ∧ ∀ i < l, ∀ᶠ n in atTop, i < t n := by
-  obtain ⟨f,e,g⟩ := h
-  let t (n : ℕ) := (Finset.range (n+1)).sup' (by simp) f
-  refine ⟨t, fun n => by simp [t,e], fun i hi => ?_⟩
-  obtain ⟨k, hk⟩ := g _ hi
-  filter_upwards [eventually_ge_atTop k] with n hn
-  exact hk.trans_le (Finset.le_sup' f (Finset.mem_range.mpr (Nat.lt_succ_of_le hn)))
-
-theorem Shaft.thin {s : ℕ → Pt I} (h : Shaft s x l) (a : Pt I) :
-    ∀ᶠ n in atTop, s n ≠ a := by
-  by_cases e : ∀ i < l, a ∈ cone x i
-  · have ha : a ∈ cone x l := by
-      constructor
-      · by_contra! bad
-        obtain ⟨j,hj,hk⟩ := h.lim.border.2 _ bad
-        exact hj.not_ge (e _ hk).1
-      · intro i hi
-        obtain ⟨j,hj,hk⟩ := h.lim.border.2 _ hi
-        exact (e _ hk).2 i hj
-    exact Eventually.of_forall fun n eq => h.miss n (eq.symm ▸ ha)
-  · push Not at e
-    obtain ⟨i,hi,e⟩ := e
-    exact (h.starts _ hi).mono fun n hn eq => e (eq ▸ hn)
-
-theorem Shaft.force {s : ℕ → Pt I} (h : Shaft s x l) (g : Good F B) (sb : ∀ n, s n ∈ B)
-    (b : Pt I) (uniq : ∀ ⦃q a⦄, Free q → range s ∈ q → Land F q x l a → a = b) :
-    b ∈ B := by
-  apply take_star (R := Rule F) (fun {_ _} r => free_rule r) g s sb h.thin b
-  intro q a r mq
-  have f := free_rule r
-  have ne : Near q x l := ⟨h.lim.border, fun i hi => along f mq (h.starts i hi),
-    along f mq (Eventually.of_forall h.miss)⟩
-  exact uniq f mq (ne.land r)
-
-end
-
-/- Thin a countable approach so that all limits of the resulting star agree on its jump. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem match_seq {A : Type} {q : Ultrafilter A} (P : ℕ → A → Prop)
-    (ev : ∀ i, ∀ᶠ a in U q, P i a) (r : A → A → Prop)
-    (sep : ∀ b, ∀ᶠ a in U q, r b a) :
-    ∃ s : ℕ → A, (∀ n i, i ≤ n → P i (s n)) ∧ ∀ i j, i < j → r (s i) (s j) := by
-  let T (a : ℕ × A) := ∀ i ≤ a.1, P i a.2
-  let D (a b : ℕ × A) := a.1 < b.1 ∧ r a.2 b.2
-  have ex (S : Finset (ℕ × A)) (_ : ∀ x ∈ S, T x) : ∃ y, T y ∧ ∀ x ∈ S, D x y := by
-    let n := S.sup Prod.fst + 1
-    have d : ∀ᶠ a in U q, ∀ i ∈ Finset.range (n+1), P i a :=
-      (eventually_all_finset _).mpr fun i _ => ev i
-    have h : ∀ᶠ a in U q, ∀ b ∈ S, r b.2 a :=
-      (eventually_all_finset _).mpr fun b _ => sep b.2
-    obtain ⟨a, ha, ga⟩ := (d.and h).exists
-    exact ⟨(n,a), fun i hi => ha i (Finset.mem_range.mpr (Nat.lt_succ_of_le hi)),
-      fun x hx => ⟨Nat.lt_succ_of_le (Finset.le_sup (f := Prod.fst) hx), ga x hx⟩⟩
-  obtain ⟨f, hf, g⟩ := exists_seq_of_forall_finset_exists T D ex
-  have st : StrictMono (fun i => (f i).1) := fun i j h => (g i j h).1
-  exact ⟨fun i => (f i).2, fun n i hi => hf n i (hi.trans (st.id_le n)),
-    fun i j h => (g i j h).2⟩
-
-theorem Near.extract (h : Near p x l) (s : Short l) (hB : B ∈ p) (P : ℕ → Pt I → Prop)
-    (ev : ∀ i, ∀ᶠ a in U p, P i a) (r : Pt I → Pt I → Prop)
-    (sep : ∀ b, ∀ᶠ a in U p, r b a) :
-    ∃ t : ℕ → Pt I, Shaft t x l ∧ (∀ n, t n ∈ B) ∧
-      (∀ i, ∀ᶠ n in atTop, P i (t n)) ∧ ∀ i j, i < j → r (t i) (t j) := by
-  obtain ⟨g, lt, hi⟩ := s.ramp
-  have hb : ∀ᶠ a in U p, a ∈ B := hB
-  obtain ⟨t, ht, et⟩ := match_seq (fun i a => a ∈ B ∧ a ∉ cone x l ∧
-      a ∈ cone x (g i) ∧ P i a) (q := p)
-    (fun i => hb.and (h.miss.and ((h.starts _ (lt i)).and (ev i)))) r sep
-  refine ⟨t, ⟨s, ?_, fun n => (ht n n le_rfl).2.1⟩,
-    fun n => (ht n n le_rfl).1, ?_, et⟩
-  · intro j hj
-    exact (hi j hj).mono fun n hn => cone_mono hn.le (ht n n le_rfl).2.2.1
-  · intro i
-    exact (eventually_ge_atTop i).mono fun n hn => (ht n i hn).2.2.2
-
-theorem Near.data_force (h : Near p x l) (s : Short l) (hB : B ∈ p) (g : Good F B)
-    (d : Data p) (a : Pt I)
-    (choose : ∀ q : Ultrafilter (Pt I), (∀ j, Jumps F p x l j ↔ Jumps F q x l j) →
-      Data q → ∀ b, Land F q x l b → b = a) : a ∈ B := by
+namespace Branches
+abbrev Symbol := ℕ × Set ℕ
+abbrev Label (J : Type) := J → Symbol
+abbrev Pt (J : Type) := Label J × ℕ
+
+structure Stem (J : Type) [LinearOrder J] where
+  dom : Set J
+  low : IsLowerSet dom
+  val : Label J
+  zero : ∀ j ∉ dom, val j = (0,∅)
+
+variable {J : Type} [LinearOrder J]
+def cone (s : Stem J) : Set (Pt J) := {x | ∀ j ∈ s.dom, x.1 j = s.val j}
+
+def arm (s : Stem J) (j : J) (k : ℕ) : Set (Pt J) :=
+  {x | x ∈ cone s ∧ (x.1 j).1 = k}
+
+/-- A splitting tree is available above each bounded stem. -/
+structure Tree (J : Type) [LinearOrder J] where
+  active : Set (Set ℕ)
+  start : ∃ t ∈ active, t.Infinite
+  node : Stem J → Set ℕ → Stem J
+  ext : ∀ s t, t ∈ active → cone (node s t) ⊆ cone s
+  compat : ∀ s t u, t ∈ active → u ∈ active → (t ∩ u).Infinite →
+    (cone (node s t) ∩ cone (node s u)).Nonempty
+  split : ∀ s : Stem J, s.dom ≠ univ → ∀ (e : Set ℕ), e.Infinite → ∀ k : ℕ,
+    ∃ (b : Stem J) (j : J) (t : ℕ → Set ℕ),
+      b.dom = Iio j ∧
+      (∀ i, t i ∈ active ∧ (t i ∩ e).Infinite ∧
+        cone (node s (t i)) ⊆ arm b j k) ∧
+      (∀ i l : ℕ, ∀ x ∈ cone (node s (t i)), ∀ y ∈ cone (node s (t l)),
+        x.1 j = y.1 j → i = l)
+
+open Classical in
+def cut (b : Label J) (d : Set J) (h : IsLowerSet d) : Stem J where
+  dom := d
+  low := h
+  val j := if j ∈ d then b j else (0, ∅)
+  zero _ hj := if_neg hj
+
+lemma cut_mem {b : Label J} {d : Set J} {h : IsLowerSet d} {x : Pt J} :
+    x ∈ cone (cut b d h) ↔ ∀ j ∈ d, x.1 j = b j := by
+  change (∀ j, j ∈ d → x.1 j = (cut b d h).val j) ↔ _
+  simp +contextual [cut]
+
+lemma cut_eq (b : Label J) (d : Set J) (h : IsLowerSet d) {i : J} (hi : i ∈ d) :
+    (cut b d h).val i = b i := by simp [cut, hi]
+
+lemma stem_eq {s t : Stem J} (hd : s.dom = t.dom)
+    (he : ∀ j ∈ s.dom, s.val j = t.val j) : s = t := by
+  have hv : s.val = t.val := funext fun j => by
+    by_cases hj : j ∈ s.dom
+    · exact he _ hj
+    · rw [s.zero _ hj, t.zero _ (hd ▸ hj)]
+  cases s; cases t; congr
+
+lemma cone_compat {s t : Stem J} (h : (cone s ∩ cone t).Nonempty) :
+    ∀ j ∈ s.dom, j ∈ t.dom → s.val j = t.val j := by
+  obtain ⟨x,hx,hy⟩ := h
+  exact fun j hj hj' => (hx _ hj).symm.trans (hy _ hj')
+
+/-- Pairwise compatible stems fit together on the union of their domains. -/
+lemma bundle (S : Set (Stem J))
+    (hS : ∀ s ∈ S, ∀ t ∈ S, (cone s ∩ cone t).Nonempty) :
+    ∃ b : Stem J, (∀ s ∈ S, cone b ⊆ cone s) ∧
+      ∀ i ∈ b.dom, ∃ s ∈ S, i ∈ s.dom := by
   classical
-  by_cases sel : ∀ n : ℕ, ∃ t, ∀ᶠ b in U p, F.tag b.d n = t
-  · choose z ez using sel
-    have c : ∀ᶠ b in U p, (chain x b ↔ Line p x) := by
-      by_cases ep : Line p x
-      · simpa [ep] using (show ∀ᶠ b in U p, chain x b from ep)
-      · simpa [ep] using avoid ep
-    obtain ⟨t, st, bt, et, _⟩ := h.extract s hB
-      (fun i b => b.level = none ∧ (chain x b ↔ Line p x) ∧ F.tag b.d i = z i)
-      (fun i => d.and (c.and (ez i))) (fun _ _ => True) (fun _ => Eventually.of_forall fun _ => trivial)
-    apply st.force g bt a
-    intro q b f mq w
-    have e (i : ℕ) : ∀ᶠ b in U q, b.level = none ∧ (chain x b ↔ Line p x) ∧
-        F.tag b.d i = z i := along f mq (et i)
-    apply choose q _ ((e 0).mono fun _ hb => hb.1) _ w
-    have cl : Line p x ↔ Line q x := by
-      constructor
-      · exact fun hp => (e 0).mono fun _ ha => ha.2.1.mpr hp
-      · intro hq
-        obtain ⟨y, hy, cy⟩ := ((e 0).and hq).exists
-        exact hy.2.1.mp cy
-    intro j
-    have eq (i : ℕ) :
-        (∀ᶠ b in U p, F.tag b.d i = F.code j i) ↔ (∀ᶠ b in U q, F.tag b.d i = F.code j i) := by
-      constructor
-      · intro hp
-        obtain ⟨y, hy, cy⟩ := ((ez i).and hp).exists
-        exact (e i).mono fun _ h' => h'.2.2.trans (hy.symm.trans cy)
-      · intro hq
-        obtain ⟨y, hy, cy⟩ := ((e i).and hq).exists
-        exact (ez i).mono fun _ h' => h'.trans (hy.2.2.symm.trans cy)
-    simp only [Jumps, cl, eq]
-  · obtain ⟨n, mn⟩ := not_forall.mp sel
-    have miss := not_exists.mp mn
-    obtain ⟨t, st, bt, et, neq⟩ := h.extract s hB (fun _ b => b.level = none)
-      (fun _ => d) (fun a b => F.tag b.d n ≠ F.tag a.d n)
-      (fun a => avoid (miss _))
-    apply st.force g bt a
-    intro q b f mq w
-    apply choose q _ (along f mq (et 0)) _ w
-    intro j
-    have hp : ¬Jumps F p x l j := fun e => miss _ (e.2.2.2.2 n)
-    have hq : ¬Jumps F q x l j := by
-      intro c
-      have mt : ∀ᶠ y in U q, y ∈ range t := mq
-      have eq := c.2.2.2.2 n
-      obtain ⟨_,⟨i,rfl⟩,hi⟩ := (mt.and eq).exists
-      obtain ⟨_,⟨k,rfl⟩,hk,hne⟩ := (mt.and (eq.and (f (t i)))).exists
-      obtain hlt | rfl | hgt := lt_trichotomy i k
-      · exact neq i k hlt (hk.trans hi.symm)
-      · exact hne rfl
-      · exact neq k i hgt (hi.trans hk.symm)
-    exact iff_of_false hp hq
+  let d := {i | ∃ s ∈ S, i ∈ s.dom}
+  have hd : IsLowerSet d := by
+    rintro i j hji ⟨s,hs,hi⟩
+    exact ⟨s,hs,s.low hji hi⟩
+  have good : ∀ i : J, ∃ z : Symbol, ∀ s ∈ S, i ∈ s.dom → z = s.val i := by
+    intro i
+    by_cases hi : i ∈ d
+    · obtain ⟨s,hs,hsi⟩ := hi
+      exact ⟨s.val i, fun t ht hti => cone_compat (hS s hs t ht) _ hsi hti⟩
+    · exact ⟨(0,∅), fun s hs hsi => (hi ⟨s,hs,hsi⟩).elim⟩
+  choose f hf using good
+  refine ⟨cut f d hd, ?_, fun i hi => hi⟩
+  intro s hs x hx j hj
+  exact (cut_mem.mp hx _ ⟨s,hs,hj⟩).trans (hf _ _ hs hj)
 
-end
-
-/- Limits of rows and capture by closed cones and tracks. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem Near.up_force (h : Near p x l) (s : Short l) (hB : B ∈ p) (g : Good F B)
-    (r : Rising p) (u : l < ⊤) : datum x u ∈ B := by
-  obtain ⟨t, st, bt, et, _⟩ := h.extract s hB
-    (fun n b => ∃ m > n, b.level = some m) r (fun _ _ => True) (fun _ => Eventually.of_forall fun _ => trivial)
-  apply st.force g bt _
-  exact fun q _ f mq e => e.rises (fun n => along f mq (et n)) s u
-
-theorem Near.off_force (h : Near p x l) (s : Short l) (hB : B ∈ p) (g : Good F B)
-    (r : Fixed p m) (c : ¬ Line p x) : row x l (max m (F.shade l)) ∈ B := by
-  obtain ⟨t, st, bt, et, _⟩ := h.extract s hB (fun _ b => b.level = some m ∧ ¬chain x b)
-    (fun _ => r.and (avoid c)) (fun _ _ => True) (fun _ => Eventually.of_forall fun _ => trivial)
-  apply st.force g bt _
-  intro q a f mq e
-  have E : ∀ᶠ b in U q, b.level = some m ∧ ¬chain x b := along f mq (et 0)
-  apply e.sharp (E.mono fun _ he => he.1) _ s
-  intro lq
-  obtain ⟨b, hb, cb⟩ := (E.and lq).exists
-  exact hb.2 cb
-
-theorem cone_all (h : Border l) (e : ∀ i < l, a ∈ cone x i) : a ∈ cone x l := by
-  constructor
-  · by_contra! bad
-    obtain ⟨j,hj,hk⟩ := h.2 _ bad
-    exact hj.not_ge (e _ hk).1
-  · intro i hi
-    obtain ⟨j,hj,hk⟩ := h.2 _ hi
-    exact (e _ hk).2 i hj
-
-theorem meet_tip (g : Good F B) (h : Border l) {S : Set (Pt I)} (hs : Stable (Rule F) S)
-    (f : ∀ i < l, ∃ a ∈ B, a ∈ S ∧ a ∈ cone x i) :
-    ∃ a ∈ B, a ∈ S ∧ a ∈ cone x l := by
-  let _ : Nonempty (Iio l) := by
-    obtain ⟨i,hi⟩ := h.1
-    exact ⟨⟨i,hi⟩⟩
-  choose v bv sv cv using fun i : Iio l => f i.1 i.2
-  let p := (Ultrafilter.of (atTop : Filter (Iio l))).map v
-  have ev : ∀ T : Set (Pt I), (∀ᶠ i in atTop, v i ∈ T) → T ∈ p :=
-    fun _ e => Ultrafilter.mem_map.mpr (Ultrafilter.of_le _ e)
-  obtain ⟨a, ha, e⟩ := capture g p (ev B (Eventually.of_forall bv))
-  refine ⟨a,ha,e S (ev S (Eventually.of_forall sv)) hs, cone_all h ?_⟩
-  intro i hi
-  apply e _ _ (cone_stable _ _ _)
-  apply ev
-  filter_upwards [eventually_ge_atTop (⟨i,hi⟩ : Iio l)] with j hj
-  exact cone_mono (show i ≤ j.1 from hj) (cv j)
-
-theorem span (g : Good F B) (h : Border l)
-    (f : ∀ i < l, ∃ a ∈ B, a ∈ cone x i) : ∃ a ∈ B, a ∈ cone x l := by
-  obtain ⟨a, ha, _, c⟩ := meet_tip (x := x) g h (S := univ) (fun {_ _} _ _ => trivial)
-    (fun i hi => let ⟨a, ha, c⟩ := f i hi; ⟨a,ha,trivial,c⟩)
-  exact ⟨a,ha,c⟩
-
-theorem Near.of_chain (e : Near p y k) (c : Line p x) : EqOn y x k := by
-  intro i hi
-  obtain ⟨a, ⟨d,w⟩, h⟩ := ((e.past hi).and c).exists
-  exact w.symm.trans (h i d)
-
-theorem Near.change (h : Near p x l) (e : EqOn x y l) : Near p y l := by
-  refine ⟨h.lim, fun i hi => ?_, ?_⟩
-  · exact (h.starts _ hi).mono fun _ ha => ⟨ha.1,ha.2.trans (e.mono hi.le)⟩
-  · exact h.miss.mono fun _ ha hy => ha ⟨hy.1,hy.2.trans e.symm⟩
-
-theorem Land.fixed_line (e : Land F p x k a) (f : Fixed p m) (c : Line p x) :
-    a = row x k m := by
-  cases e with
-  | plain d | leap d | summit d => exact (d.not_fixed f).elim
-  | line g => rw [f.unique g]
-  | low _ h | high _ h => exact (h c).elim
-  | up r | free r => exact (r.not_fixed f).elim
-
-theorem track (F : Wheel I) (x : Set I) (l : I) (m : ℕ) :
-    Stable (Rule F) {a | a.d ≤ l ∧ chain x a ∧ a.level = some m} := by
-  intro p a r (e : ∀ᶠ a in U p, a.d ≤ l ∧ chain x a ∧ a.level = some m)
-  have f : Fixed p m := e.mono fun _ h => h.2.2
-  have c : Line p x := e.mono fun _ h => h.2.1
-  rcases r with ⟨fr,y,k,_,u,_⟩ | ⟨y,k,h,t⟩
-  · obtain ⟨a, ⟨d,w⟩, l', ne⟩ := (u.and (f.and (fr (row y k m)))).exists
-    exact (ne (Pt.uniq d w l')).elim
-  · have kl : k ≤ l := by
-      by_contra! b
-      obtain ⟨v,hv,gv⟩ := ((h.past b).and e).exists
-      exact hv.1.not_ge gv.1
-    have H := h.change (h.of_chain c)
-    rw [((H.land (.inr ⟨_,_,h,t⟩ : Rule F p a)).fixed_line f c)]
-    exact ⟨kl,row_chain _ _ _,rfl⟩
-
-theorem track_limit (g : Good F B) (h : Border l)
-    (c : Cof {i | row x i m ∈ B} l) : row x l m ∈ B := by
-  obtain ⟨a, ha, ⟨d,s,t⟩, da, w⟩ := meet_tip (x := x) g h (track F x l m) (by
-    intro i hi
-    obtain ⟨j,hj,e,v⟩ := c i hi
-    exact ⟨_,hj,⟨v.le,row_chain _ _ _,rfl⟩,e.le,(trim_on x j).mono e.le⟩)
-  have e := le_antisymm d da
-  have aeq : a = row x l m := Pt.uniq e (by rw [bits_eq s,e];rfl) t
-  exact aeq ▸ ha
-
-theorem Near.track_force (h : Near p x l) (hB : B ∈ p) (g : Good F B)
-    (r : Fixed p m) (c : Line p x) : row x l m ∈ B := by
-  apply track_limit g h.lim
-  intro i hi
-  have b : ∀ᶠ a in U p, a ∈ B := hB
-  obtain ⟨a,ha,⟨d,_⟩,ca,dl,la⟩ :=
-    (b.and ((h.past hi).and (c.and ((h.on_chain c).and r)))).exists
-  have e : a = row x a.d m := Pt.uniq rfl (bits_eq ca) la
-  exact ⟨a.d, (show row x a.d m ∈ B by rw [← e];exact ha), d, dl⟩
-
-end
-
-/- Off-branch inputs give cofinal on-branch data or rows via reflected shades. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem Short.below (r : Ready F) (s : Short l) : l < ⊤ :=
-  lt_of_le_of_ne le_top fun e => r.long.2 (e ▸ s)
-
-theorem arm.exists_of [WellFoundedLT I] (e : ¬ chain x a) :
-    ∃ i, arm x i a := by
-  let s := {i | i < a.d ∧ ¬(i ∈ a.bits ↔ i ∈ x)}
-  have ne : s.Nonempty := by
+lemma bundleU (u : Ultrafilter (Pt J)) :
+    ∃ b : Stem J, (∀ s, cone s ∈ u → cone b ⊆ cone s) ∧
+      (∀ i ∈ b.dom, {x : Pt J | ∀ j ≤ i, x.1 j = b.val j} ∈ u) ∧
+      ∀ s, cone s ∈ u → s.dom ⊆ b.dom := by
+  obtain ⟨b,hb,hu⟩ := bundle {s : Stem J | cone s ∈ u}
+    (fun _ hs _ ht => Filter.nonempty_of_mem (inter_mem hs ht))
+  have sub : ∀ s, cone s ∈ u → s.dom ⊆ b.dom := by
+    intro s hs i hi
     by_contra h
-    exact e fun i hi => by_contra fun g => h ⟨i,hi,g⟩
-  let i := wellFounded_lt.min s ne
-  have hi : i ∈ s := wellFounded_lt.min_mem s ne
-  refine ⟨i,hi.1,fun j hj => ?_,hi.2⟩
-  exact by_contra fun g => wellFounded_lt.not_lt_min s
-    (show j ∈ s from ⟨hj.trans hi.1,g⟩) hj
-
-theorem arm.before (h : arm x i a) (e : j ≤ i) : a ∈ cone x j :=
-  ⟨e.trans h.1.le, h.2.1.mono e⟩
-
-theorem arm.after (h : arm x i a) (e : i < j) : a ∉ cone x j :=
-  fun hc => h.2.2 (hc.2 _ e)
-
-def wings (x : Set I) (r : Option ℕ) (B : Set (Pt I)) : Set I :=
-  {i | ∃ a ∈ B, a.level = r ∧ arm x i a}
-
-theorem Near.wings [WellFoundedLT I] (h : Near p x l)
-    (hB : B ∈ p) {r : Option ℕ} (f : ∀ᶠ a in U p, a.level = r) (c : ¬ Line p x) :
-    Cof (TallFans.wings x r B) l := by
-  intro i hi
-  obtain ⟨j,ij,jl⟩ := h.lim.2 i hi
-  have b : ∀ᶠ a in U p, a ∈ B := hB
-  obtain ⟨a,ha,la,ca,na,ma⟩ := (b.and (f.and ((h.starts _ jl).and
-    ((avoid c).and h.miss)))).exists
-  obtain ⟨k,ak⟩ := arm.exists_of na
-  exact ⟨k,⟨a,ha,la,ak⟩,ij.trans_le (le_of_not_gt fun e => ak.after e ca),
-    lt_of_not_ge fun e => ma (ak.before e)⟩
-
-theorem wing_shaft {d : Option ℕ} (s : Short l) (e : Cof (wings x d B) l) :
-    ∃ t : ℕ → Pt I, Shaft t x l ∧ (∀ n, t n ∈ B) ∧
-      ∀ n, (t n).level = d ∧ ¬ chain x (t n) := by
-  obtain ⟨g,lt,hi⟩ := s.ramp
-  have data (n : ℕ) : ∃ a ∈ B, a.level = d ∧ ∃ i, g n < i ∧ i < l ∧ arm x i a := by
-    obtain ⟨i,⟨a,ha,da,ia⟩,gi,il⟩ := e _ (lt n)
-    exact ⟨a,ha,da,i,gi,il,ia⟩
-  choose t bt dt i gi il ia using data
-  refine ⟨t, ⟨s,fun j hj => ?_, fun n => (ia n).after (il n)⟩,
-    bt,fun n => ⟨dt n,(ia n).not_chain⟩⟩
-  exact (hi _ hj).mono fun n hn => (ia n).before (hn.trans (gi n)).le
-
-theorem wing_row (g : Good F B) (s : Short l) (e : Cof (wings x (some m) B) l) :
-    row x l (max m (F.shade l)) ∈ B := by
-  obtain ⟨t,st,bt,et⟩ := wing_shaft s e
-  apply st.force g bt _
-  intro q a f mq r
-  have h : ∀ᶠ b in U q, b.level = some m ∧ ¬chain x b :=
-    along f mq (Eventually.of_forall et)
-  apply r.sharp (h.mono fun _ he => he.1) _ s
-  intro lq
-  obtain ⟨b,hb,cb⟩ := (h.and lq).exists
-  exact hb.2 cb
-
-theorem wing_data (g : Good F B) (s : Short l) (e : Cof (wings x none B) l)
-    (u : l < ⊤) : datum x u ∈ B := by
-  obtain ⟨t,st,bt,et⟩ := wing_shaft s e
-  apply st.force g bt _
-  intro q a f mq r
-  have h : ∀ᶠ b in U q, b.level = none ∧ ¬chain x b :=
-    along f mq (Eventually.of_forall et)
-  apply r.normal (h.mono fun _ he => he.1) u
-  rintro ⟨_,j⟩
-  obtain ⟨b,hb,cb⟩ := (h.and j.2.2.2.1).exists
-  exact hb.2 cb
-
-theorem fan_row (g : Good F B) (s : Long l) (e : Cof (wings x (some m) B) l)
-    (v : Shows F l n) : row x l (max m n) ∈ B := by
-  apply track_limit g s.1
-  intro i hi
-  obtain ⟨j,⟨sj,e',cj⟩,ij,jl⟩ := v _ e _ hi
-  exact ⟨j, (show row x j (max m n) ∈ B by rw [← e'];exact wing_row g sj cj),ij,jl⟩
-
-def trunk (x : Set I) (B : Set (Pt I)) := {i : I | ∃ h : i < ⊤, datum x h ∈ B}
-
-theorem fan_data (r : Ready F) (g : Good F B) (s : Long l)
-    (e : Cof (wings x none B) l) : Cof (trunk x B) l := by
-  obtain ⟨_,v⟩ := r.reflect l s
-  intro i hi
-  obtain ⟨j,⟨sj,_,cj⟩,ij,jl⟩ := v _ e _ hi
-  exact ⟨j,⟨sj.below r,wing_data g sj cj _⟩,ij,jl⟩
-
-theorem Near.trunk [WellFoundedLT I] (h : Near p x l)
-    (r : Ready F) (g : Good F B) (s : Long l) (hB : B ∈ p)
-    (d : Data p) : Cof (TallFans.trunk x B) l := by
-  by_cases c : Line p x
-  · intro i hi
-    have b : ∀ᶠ a in U p, a ∈ B := hB
-    obtain ⟨a,ha,⟨ia,_⟩,ca,al,da⟩ :=
-      (b.and ((h.past hi).and (c.and ((h.on_chain c).and d)))).exists
-    have e : a = datum x (a.live da) := Pt.uniq rfl (bits_eq ca) da
-    exact ⟨a.d,⟨a.live da,(show datum x (a.live da) ∈ B by rw [←e];exact ha)⟩,ia,al⟩
-  · exact fan_data r g s (h.wings hB d c)
-
-end
-
-/- Unbounded row indices, unmarked depths and coded jumps. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem Near.sparse [WellFoundedLT I] (h : Near p x l)
-    (r : Ready F) (s : Long l) (hB : B ∈ p) (e : Rising p) :
-    ∃ m, ∀ ⦃A⦄, Good F A → B ⊆ A → row x l m ∈ A := by
-  have ex : ∃ m, ∀ i < l, ∃ a ∈ B, a ∈ cone x i ∧ a ∉ cone x l ∧ a.level = some m := by
-    by_contra! h'
-    choose u hu eu using h'
-    have b : ∃ k < l, ∀ m, u m ≤ k := by
-      by_contra! c
-      exact s.2 ⟨u,hu,c⟩
-    obtain ⟨k,kl,gk⟩ := b
-    have H : ∀ᶠ a in U p, a ∈ B := hB
-    obtain ⟨a,ha,ca,na,m,_,ma⟩ :=
-      (H.and ((h.starts _ kl).and (h.miss.and (e 0)))).exists
-    exact eu m _ ha (cone_mono (gk m) ca) na ma
-  obtain ⟨m,em⟩ := ex
-  let _ : Nonempty (Iio l) := by
-    obtain ⟨i,hi⟩ := s.1.1
-    exact ⟨⟨i,hi⟩⟩
-  choose v bv cv nv mv using fun i : Iio l => em i.1 i.2
-  let q := (Ultrafilter.of (atTop : Filter (Iio l))).map v
-  have ev : ∀ P : Pt I → Prop, (∀ᶠ i in atTop, P (v i)) → ∀ᶠ b in U q, P b :=
-    fun _ e => Ultrafilter.mem_map.mpr (Ultrafilter.of_le _ e)
-  have f : Fixed q m := ev _ (Eventually.of_forall mv)
-  have hb : B ∈ q := ev (· ∈ B) (Eventually.of_forall bv)
-  have n : Near q x l := by
-    refine ⟨s.1,fun i hi => ev _ ?_,ev _ (Eventually.of_forall nv)⟩
-    filter_upwards [eventually_ge_atTop (⟨i,hi⟩ : Iio l)] with j hj
-    exact cone_mono (show i ≤ j.1 from hj) (cv j)
-  by_cases c : Line q x
-  · exact ⟨m,fun {_} g sub => n.track_force (mem_of_superset hb sub) g f c⟩
-  obtain ⟨_,v⟩ := r.reflect l s
-  exact ⟨_,fun {_} g sub => fan_row g s (n.wings (mem_of_superset hb sub) f c) v⟩
-
-theorem data_unlit (g : Good F B) (s : Short l) (e : Cof (trunk x B) l)
-    (nl : l ∉ F.fire) (u : l < ⊤) : datum x u ∈ B := by
-  obtain ⟨v,hv,gv⟩ := s.ramp
-  have ex (n : ℕ) : ∃ i, ∃ h : i < ⊤, datum x h ∈ B ∧ v n < i ∧ i < l := by
-    obtain ⟨i,⟨h,f⟩,ij,jl⟩ := e _ (hv n)
-    exact ⟨i,h,f,ij,jl⟩
-  choose i ih ib vi il using ex
-  let t (n : ℕ) := datum x (ih n)
-  have sh : Shaft t x l := by
-    refine ⟨s,fun j hj => ?_,fun n h => (il n).not_ge h.1⟩
-    exact (gv _ hj).mono fun n hn =>
-      cone_mono (hn.trans (vi n)).le ((chain_iff rfl).mp (datum_chain _ _))
-  apply sh.force g ib _
-  intro q a f mq d
-  exact d.normal (along f mq (Eventually.of_forall fun _ => rfl)) u
-    fun ⟨_,j⟩ => nl j.1
-
-theorem data_coded (r : Ready F) (g : Good F B) (w : l ∈ F.fire)
-    (ij : l < j) (u : j < ⊤)
-    (e : ∀ n : ℕ, Cof {t | t ∈ trunk x B ∧ ∀ k ≤ n, F.tag t k = F.code j k} l) :
-    datum (signal x l) u ∈ B := by
-  have s := r.spark _ w
-  obtain ⟨v,hv,gv⟩ := s.ramp
-  have ex (n : ℕ) : ∃ i, ∃ h : i < ⊤, datum x h ∈ B ∧ v n < i ∧ i < l ∧
-      ∀ k ≤ n, F.tag i k = F.code j k := by
-    obtain ⟨i,⟨⟨h,f⟩,tags⟩,ij,jl⟩ := e n _ (hv n)
-    exact ⟨i,h,f,ij,jl,tags⟩
-  choose i ih ib vi il tags using ex
-  let t (n : ℕ) := datum x (ih n)
-  have sh : Shaft t x l := by
-    refine ⟨s,fun j hj => ?_,fun n h => (il n).not_ge h.1⟩
-    exact (gv _ hj).mono fun n hn =>
-      cone_mono (hn.trans (vi n)).le ((chain_iff rfl).mp (datum_chain _ _))
-  apply sh.force g ib _
-  intro q a f mq d
-  have jump : Jumps F q x l j := by
-    refine ⟨w,ij,u,along f mq (Eventually.of_forall fun _ => datum_chain _ _),fun k => ?_⟩
-    exact along f mq ((eventually_ge_atTop k).mono fun n hn => tags n k hn)
-  exact d.coded r (along f mq (Eventually.of_forall fun _ => rfl)) jump
-
-end
-
-/- At the top, jumps to cofinal lengths on distinct marked branches force a full row tail. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem terminal (r : Ready F) (g : Good F B) (e : Cof (trunk x B) ⊤) :
-    ∃ n, row x ⊤ n ∈ B := by
-  obtain ⟨a,ha,da,wa⟩ := span (x := x) g r.long.1 (by
-    intro i hi
-    obtain ⟨j,⟨u,h⟩,ij,_⟩ := e i hi
-    exact ⟨_,h,ij.le,(trim_on x j).mono ij.le⟩)
-  have d := top_unique da
-  have n : a.level ≠ none := fun h => (a.live h).ne d
-  obtain ⟨m,hm⟩ := Option.ne_none_iff_exists'.mp n
-  have h : a = row x ⊤ m := Pt.uniq d ((inter_eq_self_of_subset_left
-    (show a.bits ⊆ Iio ⊤ from a.sub.trans (Iio_subset_Iio le_top))).symm.trans wa.trim_eq) hm
-  exact ⟨m,h ▸ ha⟩
-
-omit [OrderTop I] in
-theorem signal_inj (x : Set I) (il : i < j) : signal x i ≠ signal x j := by
-  intro h
-  have e : j ∈ signal x i := h.symm ▸ (mem_insert j (trim x j))
-  exact il.not_ge ((show j < i from (e.resolve_left il.ne.symm).2).le)
-
-theorem signal_arm [WellFoundedLT I] (ij : i < j) (u : j < ⊤)
-    (diff : signal x j ≠ x) (t : ⊤ ∉ x) (m : ℕ) :
-    ∃ a : I, i < a ∧ a < ⊤ ∧ arm x a (row (signal x j) ⊤ m) := by
-  have e : ¬ chain x (row (signal x j) ⊤ m) := by
-    intro c
-    apply diff
-    ext k
-    rcases lt_or_eq_of_le (le_top : k ≤ ⊤) with h | rfl
-    · exact (trim_on (signal x j) ⊤ _ h).symm.trans (c k h)
-    · exact iff_of_false (fun h => u.ne.symm (h.resolve_right (fun g => not_lt_of_ge le_top g.2))) t
-  obtain ⟨a,ha⟩ := arm.exists_of e
-  have ja : j ≤ a := by
-    by_contra! h
-    exact ha.2.2 (((trim_on _ _).mono u.le).trans (signal_on x j) _ h)
-  exact ⟨a,ij.trans_le ja,ha.1,ha⟩
-
-theorem tops [WellFoundedLT I] (r : Ready F) (g : Good F B) (e : Cof (trunk x B) ⊤)
-    (t : ⊤ ∉ x) : ∃ m, ∀ n ≥ m, row x ⊤ n ∈ B := by
-  have z := r.calibrate _ e fun i s c nl => ⟨s.below r,data_unlit g s c nl _⟩
-  have wide (i : I) (hi : i < ⊤) : ∃ m j, j ∈ wings x (some m) B ∧ i < j ∧ j < ⊤ := by
-    obtain ⟨k, hk, ik, kt⟩ := z i hi
-    obtain ⟨a,ha,ka,at'⟩ := z k kt
-    have d : ∃ l > i, l < ⊤ ∧ signal x l ≠ x ∧ l ∈ F.fire ∧
-        ∀ j < ⊤, ∀ n : ℕ, Cof {b | b ∈ trunk x B ∧ ∀ u ≤ n, F.tag b u = F.code j u} l := by
-      by_cases h : signal x k = x
-      · exact ⟨a,ik.trans ka,at',fun e => signal_inj x ka (h.trans e.symm),ha⟩
-      · exact ⟨k,ik,kt,h,hk⟩
-    obtain ⟨l,il,u,d,f,cf⟩ := d
-    have b : Cof (trunk (signal x l) B) ⊤ := by
-      intro q hq
-      obtain ⟨j,hj,jt⟩ := r.long.1.2 _ (max_lt hq u)
-      exact ⟨j,⟨jt,data_coded r g f ((le_max_right _ _).trans_lt hj) jt (cf _ jt)⟩,
-        (le_max_left _ _).trans_lt hj,jt⟩
-    obtain ⟨m,hm⟩ := terminal r g b
-    obtain ⟨j,ij,jt,w⟩ := signal_arm il u d t m
-    exact ⟨m,j,⟨_,hm,rfl,w⟩,ij,jt⟩
-  have ex : ∃ m, Cof (wings x (some m) B) ⊤ := by
-    by_contra! no
-    unfold Cof at no
-    push Not at no
-    choose b hb eb using no
-    apply r.long.2
-    refine ⟨b,hb,fun i hi => ?_⟩
-    obtain ⟨j,ij,jt⟩ := r.long.1.2 _ hi
-    obtain ⟨m,k,hk,jk,kt⟩ := wide j jt
-    exact ⟨m,ij.trans_le (jk.le.trans (le_of_not_gt fun h => kt.not_ge (eb m k hk h)))⟩
-  obtain ⟨m,hm⟩ := ex
-  exact ⟨m,fun n h => (max_eq_right h) ▸ fan_row g r.long hm (r.many n)⟩
-
-theorem Near.top_capture [WellFoundedLT I] (h : Near p x ⊤) (r : Ready F) (g : Good F B)
-    (hB : B ∈ p) (d : Data p) : ∃ m, ∀ n ≥ m, row x ⊤ n ∈ B := by
-  let y := trim x ⊤
-  have e : EqOn y x ⊤ := trim_on x _
-  obtain ⟨m,hm⟩ := tops r g ((h.change e.symm).trunk r g r.long hB d)
-    (fun t => lt_irrefl _ t.2)
-  exact ⟨m,fun n hn => (e.row_eq n) ▸ hm n hn⟩
-
-end
-
-/- Below the top, control a closed chart by restricting variation to a small set of depths. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-variable {W : Set I} {d : I}
-
-/- A small chart follows x up to a bounded cut l. Away from the allowed
-coordinates W the next bit is a deterministic function of the earlier
-bits. Consequently every branching coordinate belongs to W. -/
-def Managed (W x y : Set I) (l : I) :=
-  ∀ i < l, i ∉ W → (i ∈ y ↔ i ∈ x ∧ EqOn y x i)
-
-def LastFree (x : Set I) (d l : I) :=
-  ∀ i ∈ x, d ≤ i → i < l → ∃ j ∈ x, i < j ∧ j < l
-
-omit [OrderTop I] in
-theorem get_cut (x : Set I) (s : Border l) : ∃ d < l, LastFree x d l := by
-  by_cases e : ∃ j < l, j ∈ x ∧ ¬∃ k ∈ x, j < k ∧ k < l
-  · obtain ⟨j,hj,hx,h⟩ := e
-    obtain ⟨d,jd,dl⟩ := s.2 _ hj
-    exact ⟨d,dl,fun i hi di il => (h ⟨i,hi,jd.trans_le di,il⟩).elim⟩
-  obtain ⟨d,dl⟩ := s.1
-  exact ⟨d,dl,fun i hi _ il => by_contra fun h => e ⟨i,il,hi,h⟩⟩
-
-omit [OrderTop I] in
-theorem managed_base (W x : Set I) (l : I) : Managed W x x l :=
-  fun _ _ _ => ⟨fun h => ⟨h,fun _ _ => Iff.rfl⟩,fun h => h.1⟩
-
-omit [OrderTop I] in
-theorem Managed.trans {z : Set I} (e : Managed W x y l) (c : EqOn z y l) :
-    Managed W x z l := by
-  intro i hi iw
-  have r := c.mono hi.le
-  exact (c _ hi).trans ((e _ hi iw).trans (and_congr_right fun _ =>
-    ⟨fun cy => r.trans cy,fun cz => r.symm.trans cz⟩))
-
-omit [OrderTop I] in
-theorem Managed.mono (e : Managed W x y l) (c : i ≤ l) : Managed W x y i :=
-  fun _ hj => e _ (hj.trans_le c)
-
-theorem Managed.signal (e : Managed W x y k) (w : Hull F x W) (kw : k ∈ W)
-    (sk : Short k) : Managed W x (TallFans.signal y k) j := by
-  intro i ij iw
-  rcases lt_trichotomy i k with ik | rfl | ki
-  · exact (e.trans (signal_on y k)) _ ik iw
-  · exact (iw kw).elim
-  · have g : i ∉ TallFans.signal y k := fun h =>
-      ki.not_ge (show i < k from (h.resolve_left ki.ne.symm).2).le
-    refine iff_of_false g ?_
-    rintro ⟨ix,eq⟩
-    exact iw (w.mark _ kw sk _ ix (ij.trans_le le_top) ki (by
-      intro t kt ti tx
-      have st := (eq _ ti).mpr tx
-      exact kt.not_ge (show t < k from (st.resolve_left kt.ne.symm).2).le))
-
-def Field (W x : Set I) (d l : I) : Set (Pt I) :=
-  {a | a.level = none ∧ a.d ∈ W ∧ a ∈ cone x d ∧
-    Managed W x a.bits a.d ∧ (l < a.d → ¬ EqOn a.bits x l)}
-
-theorem Near.managed (h : Near p y k) (e : ∀ᶠ a in U p, a ∈ Field W x d l) :
-    Managed W x y k := by
-  intro i hi iw
-  obtain ⟨j,ij,jk⟩ := h.lim.2 _ hi
-  obtain ⟨a,ha,ca⟩ := (e.and (h.starts _ jk)).exists
-  exact (((ha.2.2.2.1).mono ca.1).trans ca.2.symm) _ ij iw
-
-theorem Near.depth_in [WellFoundedLT I] (h : Near p y k) (w : Hull F x W)
-    (e : ∀ᶠ a in U p, a ∈ Field W x d l) : k ∈ W := by
-  apply w.closed _ h.lim
-  intro i hi
-  obtain ⟨j,ij,jk⟩ := h.lim.2 _ hi
-  obtain ⟨a,ha,ca,na⟩ := (e.and ((h.starts _ jk).and h.miss)).exists
-  by_cases c : chain y a
-  · exact ⟨a.d,ha.2.1,ij.trans_le ca.1,lt_of_not_ge
-      (fun b => na (cone_mono b ((TallFans.chain_iff rfl).mp c)))⟩
-  obtain ⟨t,ta⟩ := arm.exists_of c
-  have jt : j ≤ t := le_of_not_gt fun h => ta.after h ca
-  have tk : t < k := lt_of_not_ge fun h => na (ta.before h)
-  refine ⟨t,?_,ij.trans_le jt,tk⟩
-  by_contra tw
-  apply ta.2.2
-  have z := ta.2.1
-  exact (ha.2.2.2.1 _ ta.1 tw).trans
-    ((and_congr_right (a := t ∈ x) fun _ =>
-      ⟨fun az => z.symm.trans az,fun yz => z.trans yz⟩).trans
-    ((h.managed e) _ tk tw).symm)
-
-end
-
-/- Compactness inside the chart forces the unique tip. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-variable {W : Set I} {d : I}
-
-theorem field_stable [WellFoundedLT I] (r : Ready F) (w : Hull F x W)
-    (s : Long l) (cut : LastFree x d l) : Stable (Rule F) (Field W x d l) := by
-  intro p a rule (e : ∀ᶠ a in U p, a ∈ Field W x d l)
-  have f : Data p := e.mono fun _ ha => ha.1
-  have g : a ∈ cone x d := cone_stable F _ _ rule (e.mono fun _ ha => ha.2.2.1)
-  rcases rule with ⟨fr,y,k,_,u,_⟩ | ⟨y,k,h,t⟩
-  · have eq : ∀ᶠ b in U p, b.d = k ∧ b.bits = trim y k ∧ b.level = none :=
-      (u.and f).mono fun _ hb => ⟨hb.1.1,hb.1.2,hb.2⟩
-    obtain ⟨b, hb, wb, db⟩ := eq.exists
-    obtain ⟨a, ⟨ha,wa,da⟩, ab⟩ := (eq.and (fr b)).exists
-    exact (ab (Pt.uniq (ha.trans hb.symm) (wa.trans wb.symm) (da.trans db.symm))).elim
-  have kw := h.depth_in w e
-  have km := h.managed e
-  have kt : k < ⊤ := lt_of_le_of_ne le_top fun v => w.stop (v ▸ kw)
-  have stop (kl : l < k) : ¬ EqOn y x l := by
-    intro z
-    obtain ⟨b, hb, ⟨lb,_⟩, cb⟩ := (e.and ((h.past kl).and (h.starts _ kl))).exists
-    exact hb.2.2.2.2 lb (cb.2.trans z)
-  rcases t.data_cases f kt with ⟨_,rfl⟩ | ⟨j,J,rfl⟩
-  · refine ⟨rfl,kw,g,km.trans (trim_on _ _),fun lk b => stop lk ?_⟩
-    exact ((trim_on y k).symm.mono lk.le).trans b
-  · have jw : j ∈ W := by
-      apply w.decode _ J.2.2.1
-      intro n
-      obtain ⟨b,hb,eb⟩ := (e.and (J.2.2.2.2 n)).exists
-      exact ⟨_,hb.2.1,eb⟩
-    refine ⟨rfl,jw,g,(km.signal w kw (r.spark _ J.1)).trans
-      (trim_on _ _),fun lj eq => ?_⟩
-    have z : EqOn (signal y k) x l := ((trim_on _ j).symm.mono lj.le).trans eq
-    rcases lt_trichotomy k l with kl | rfl | lk
-    · have dk := (h.common (show ∀ᶠ a in U p, a ∈ cone x d from
-        e.mono fun _ ha => ha.2.2.1)).1
-      obtain ⟨i,ix,ki,il⟩ := cut k ((z _ kl).mp (mem_insert _ _)) dk.le kl
-      exact ki.not_ge (show i < k from ((z _ il).mpr ix).resolve_left ki.ne.symm |>.2).le
-    · exact s.2 (r.spark _ J.1)
-    · exact stop lk (((signal_on _ _).symm.mono lk.le).trans z)
-
-theorem close_trunk [WellFoundedLT I] (r : Ready F) (g : Good F B)
-    (s : Long l) (u : l < ⊤) (e : Cof (trunk x B) l) : datum x u ∈ B := by
-  obtain ⟨d,dl,cut⟩ := get_cut x s.1
-  obtain ⟨W,w,co⟩ := r.chart _ u s _ e x
-  obtain ⟨a,ha,⟨da,_,_,_,stop⟩,la,ca⟩ := meet_tip (x := x) g s.1 (field_stable r w s cut) (by
-    intro i hi
-    obtain ⟨k,⟨⟨kt,hk⟩,kw⟩,lt,kl⟩ := co _ (max_lt hi dl)
-    have ik := (le_max_left _ _).trans_lt lt
-    have dk := (le_max_right _ _).trans_lt lt
-    exact ⟨_,hk,⟨rfl,kw,⟨dk.le,(trim_on x k).mono dk.le⟩,
-      (managed_base W x k).trans (trim_on _ _),fun h => (kl.not_ge h.le).elim⟩,
-      ik.le,(trim_on x k).mono ik.le⟩)
-  have d := le_antisymm (le_of_not_gt fun h => stop h ca) la
-  have eq : a = datum x u := Pt.uniq d (by
-    show a.bits = trim x l
-    rw [←d] at ca ⊢
-    exact bits_eq ca) da
-  exact eq ▸ ha
-
-end
-
-/- Verification of the two compactness assertions given Ready. -/
-section
-
-variable {I M : Type} [LinearOrder I] [OrderTop I]
-variable {i j l k : I} {x y : Set I} {a b : Pt I} {p q : Ultrafilter (Pt I)}
-variable {F : Wheel I} {B : Set (Pt I)} {m n : ℕ}
-
-theorem enough [WellFoundedLT I] (e : ∀ (p : Ultrafilter (Pt I)) x l,
-    Near p x l → B ∈ p → ∃ a ∈ B, Land F p x l a) : Good F B := by
-  apply compact_of
-  intro p fr hb
-  obtain ⟨x,l,d|h⟩ := locate p
-  · have g : ∀ᶠ a in U p, a ∈ B := hb
-    obtain ⟨a,ha,da,wa⟩ := (g.and d).exists
-    obtain ⟨b,hb',⟨db,wb⟩,ne⟩ := (g.and (d.and (fr a))).exists
-    rcases la : a.level with _|m
-    · rcases lb : b.level with _|m
-      · exact (ne (Pt.uniq (db.trans da.symm) (wb.trans wa.symm)
-          (lb.trans la.symm))).elim
-      · exact ⟨b,hb',.inl ⟨fr,x,l,m,d,Pt.uniq db wb lb⟩⟩
-    · exact ⟨a,ha,.inl ⟨fr,x,l,m,d,Pt.uniq da wa la⟩⟩
-  · obtain ⟨a,ha,t⟩ := e p x l h hb
-    exact ⟨a,ha,.inr ⟨_,_,h,t⟩⟩
-
-def tier (I : Type) [LinearOrder I] [OrderTop I] (n : ℕ) :=
-  {a : Pt I | ∀ m, a.level = some m → n ≤ m}
-
-theorem tier_row (x : Set I) (l : I) (h : n ≤ m) : row x l m ∈ tier I n :=
-  fun _ e => Option.some.inj e ▸ h
-
-theorem tier_data (x : Set I) (u : l < ⊤) : datum x u ∈ tier I n := by
-  intro m e
-  cases e
-
-theorem tier_compact [WellFoundedLT I] (r : Ready F) (n : ℕ) : Good F (tier I n) := by
-  apply enough
-  intro p x l h hp
-  rcases categorize p with d | ⟨m,f⟩ | rise
-  · by_cases eq : l = ⊤
-    · exact ⟨_,tier_row _ _ le_rfl,.summit d eq n⟩
-    have u := lt_of_le_of_ne le_top eq
-    by_cases J : ∃ j, Jumps F p x l j
-    · obtain ⟨j,J⟩ := J
-      exact ⟨_,tier_data _ _,.leap d J⟩
-    · exact ⟨_,tier_data _ u,.plain d u J⟩
-  · have hp' : ∀ᶠ a in U p, a ∈ tier I n := hp
-    obtain ⟨a,ha,fa⟩ := (hp'.and f).exists
-    have nm := ha _ fa
-    by_cases c : Line p x
-    · exact ⟨_,tier_row _ _ nm,.line f c⟩
-    by_cases s : Short l
-    · exact ⟨_,tier_row _ _ (nm.trans (le_max_left _ _)),.low f c s⟩
-    obtain ⟨k,sk⟩ := r.reflect _ ⟨h.lim,s⟩
-    exact ⟨_,tier_row _ _ (nm.trans (le_max_left _ _)),.high f c ⟨h.lim,s⟩ sk⟩
-  · by_cases s : Short l
-    · exact ⟨_,tier_data _ (s.below r),.up rise s _⟩
-    · exact ⟨_,tier_row _ _ le_rfl,.free rise ⟨h.lim,s⟩ n⟩
-
-theorem binary [WellFoundedLT I] (r : Ready F) {A C : Set (Pt I)}
-    (g : Good F A) (f : Good F C) : Good F (A ∩ C) := by
-  apply enough
-  intro p x l h hp
-  obtain ⟨ha,hc⟩ := inter_mem_iff.mp (show A ∩ C ∈ U p from hp)
-  rcases categorize p with d | ⟨m,u⟩ | rise
-  · by_cases eq : l = ⊤
-    · subst l
-      obtain ⟨m,hm⟩ := h.top_capture r g ha d
-      obtain ⟨n,hn⟩ := h.top_capture r f hc d
-      exact ⟨_,⟨hm _ (le_max_left m n),hn _ (le_max_right m n)⟩,.summit d rfl _⟩
-    have lt := lt_of_le_of_ne le_top eq
-    by_cases J : ∃ j, Jumps F p x l j
-    · obtain ⟨j,J⟩ := J
-      have t := r.spark _ J.1
-      have both : ∀ {B}, Good F B → B ∈ p → datum (signal x l) J.2.2.1 ∈ B := by
-        intro B b hb
-        apply h.data_force t hb b d
-        intro q eq dq a w
-        exact w.coded r dq ((eq _).mp J)
-      exact ⟨_,⟨both g ha,both f hc⟩,.leap d J⟩
-    have both : ∀ {B}, Good F B → B ∈ p → datum x lt ∈ B := by
-      intro B b hb
-      by_cases t : Short l
-      · apply h.data_force t hb b d
-        intro q eq dq a w
-        exact w.normal dq lt fun ⟨j,z⟩ => J ⟨j,(eq j).mpr z⟩
-      have s : Long l := ⟨h.lim,t⟩
-      exact close_trunk r b s lt (h.trunk r b s hb d)
-    exact ⟨_,⟨both g ha,both f hc⟩,.plain d lt J⟩
-  · by_cases c : Line p x
-    · exact ⟨_,⟨h.track_force ha g u c,h.track_force hc f u c⟩,.line u c⟩
-    by_cases t : Short l
-    · exact ⟨_,⟨h.off_force t ha g u c,h.off_force t hc f u c⟩,.low u c t⟩
-    have s : Long l := ⟨h.lim,t⟩
-    obtain ⟨n,v⟩ := r.reflect _ s
-    exact ⟨_,⟨fan_row g s (h.wings ha u c) v,fan_row f s (h.wings hc u c) v⟩,
-      .high u c s v⟩
-  · by_cases t : Short l
-    · have lt := t.below r
-      exact ⟨_,⟨h.up_force t ha g rise lt,h.up_force t hc f rise lt⟩,.up rise t lt⟩
-    have s : Long l := ⟨h.lim,t⟩
-    obtain ⟨m,hm⟩ := h.sparse r s hp rise
-    exact ⟨_,⟨hm g inter_subset_left,hm f inter_subset_right⟩,.free rise s m⟩
-
-theorem tower [WellFoundedLT I] (r : Ready F) : ¬ Good F (⋂ n, tier I n) := by
-  intro g
-  obtain ⟨a,ha,da,_⟩ := span (x := (∅ : Set I)) g r.long.1 (by
-    intro i hi
-    exact ⟨_,mem_iInter.mpr (fun _ => tier_data _ hi),le_rfl,trim_on _ _⟩)
-  rcases e : a.level with _|m
-  · exact (a.live e).not_ge da
-  · exact Nat.not_succ_le_self m (mem_iInter.mp ha (m+1) m e)
-
-end
-
-/- Countable versus uncountable cofinality. -/
-section
-
-variable {I : Type} [LinearOrder I] [WellFoundedLT I] {l i : I} {s : Set I}
-
-omit [WellFoundedLT I] in
-theorem Border.ne (h : Border l) : Nonempty (Iio l) :=
-  let ⟨i,hi⟩ := h.1; ⟨⟨i,hi⟩⟩
-
-omit [WellFoundedLT I] in
-theorem Border.up (h : Border l) : NoMaxOrder (Iio l) :=
-  ⟨fun i => let ⟨j,ij,jl⟩ := h.2 _ i.2; ⟨⟨j,jl⟩,ij⟩⟩
-
-omit [WellFoundedLT I] in
-theorem big_cof (h : Long l) : ℵ₀ < Order.cof (Iio l) := by
-  let _ := h.1.ne
-  let _ := h.1.up
-  by_contra! e
-  obtain ⟨s,hs,ns⟩ := Order.exists_cof_eq (Iio l)
-  have cs : s.Countable := le_aleph0_iff_set_countable.mp (ns.trans_le e)
-  obtain ⟨f,rfl⟩ := cs.exists_eq_range hs.nonempty
-  apply h.2
-  refine ⟨fun n => (f n).1,fun n => (f n).2,fun i hi => ?_⟩
-  obtain ⟨k,ik,kl⟩ := h.1.2 _ hi
-  obtain ⟨j,⟨n,rfl⟩,e⟩ := hs (⟨k,kl⟩ : Iio l)
-  exact ⟨n,ik.trans_le e⟩
-
-omit [WellFoundedLT I] in
-theorem of_big_cof (h : ℵ₀ < Order.cof (Iio l)) : Long l := by
-  have b : Border l := by
-    constructor
-    · by_contra! e
-      have u : IsEmpty (Iio l) := ⟨fun i => i.2.not_ge (e _)⟩
-      simp at h
-    · intro i hi
-      by_contra! e
-      have u : IsTop (⟨i,hi⟩ : Iio l) :=
-        fun j => le_of_not_gt fun g => j.2.not_ge (e _ g)
-      exact h.not_ge ((Order.cof_eq_one_iff.mpr ⟨_,u⟩).trans_le one_lt_aleph0.le)
-  refine ⟨b,fun ⟨f,e,r⟩ => ?_⟩
-  let u (n : ℕ) : Iio l := ⟨f n,e n⟩
-  have c : IsCofinal (range u) := fun i =>
-    let ⟨n,hn⟩ := r _ i.2; ⟨_,mem_range_self n,hn.le⟩
-  exact h.not_ge ((Order.cof_le c).trans (mk_range_le.trans (by simp)))
-
-theorem span_seq (h : Long l) (f : ℕ → I) (sm : StrictMono f)
-    (lt : ∀ n, f n < l) : ∃ k < l, Short k ∧ IsLUB (range f) k := by
-  have : Nonempty I := ⟨l⟩
-  let _ := WellFoundedLT.toOrderBot I
-  let _ := WellFoundedLT.conditionallyCompleteLinearOrderBot I
-  have b : ∃ i < l, ∀ n, f n ≤ i := by
-    by_contra! h'
-    exact h.2 ⟨f,lt,h'⟩
-  obtain ⟨i,il,e⟩ := b
-  have ub : i ∈ upperBounds (range f) := by
-    rintro _ ⟨n,rfl⟩
-    exact e n
-  have g := isLUB_csSup (range_nonempty f) (show BddAbove (range f) from ⟨i,ub⟩)
-  refine ⟨_,(g.2 ub).trans_lt il,⟨f, fun n => ?_, fun k hk => ?_⟩,g⟩
-  · exact (sm (Nat.lt_succ_self n)).trans_le (g.1 (mem_range_self _))
-  · by_contra! ne
-    apply hk.not_ge
-    apply g.2
-    rintro _ ⟨n,rfl⟩
-    exact ne n
-
-end
-
-/- Stationary sets of short points, their clubs of accumulation and reflection. -/
-section
-
-variable {I : Type} [LinearOrder I] [WellFoundedLT I] {l i : I} {s : Set I}
-
-theorem walk (h : Long l) (start : I) (hs : start < l) (e : Cof s l) :
-    ∃ k < l, Short k ∧ start < k ∧ Cof s k ∧
-      ∃ f : ℕ → I, (∀ n, f n ∈ s) ∧ IsLUB (range f) k := by
-  let a : Iio l := ⟨start,hs⟩
-  have move (t : Iio l) : ∃ j : Iio l, j.1 ∈ s ∧ t < j := by
-    obtain ⟨j,hj,tj,jl⟩ := e _ t.2
-    exact ⟨⟨j,jl⟩,hj,tj⟩
-  choose v hv tv using move
-  let f (n : ℕ) := ((v^[n+1]) a).1
-  have fe (n) : f n = (v ((v^[n]) a)).1 := by unfold f; rw [Function.iterate_succ_apply']
-  have st : StrictMono f := strictMono_nat_of_lt_succ fun n => by
-    rw [fe (n+1)]
-    exact tv _
-  obtain ⟨k,kl,⟨u,eu,gu⟩,b⟩ := span_seq h f st (fun n => ((v^[n+1]) a).2)
-  have vf (n) : f n ∈ s := by rw [fe]; exact hv _
-  refine ⟨k,kl,⟨u,eu,gu⟩,?_,?_,f,vf,b⟩
-  · have t0 : start < f 0 := by rw [fe]; exact tv a
-    exact t0.trans_le (b.1 (mem_range_self 0))
-  · intro j jk
-    obtain ⟨_,⟨n,rfl⟩,jn,_⟩ := b.exists_between jk
-    exact ⟨_,vf n,jn,(st (Nat.lt_succ_self n)).trans_le (b.1 (mem_range_self _))⟩
-
-theorem limit_club (h : Long l) (e : Cof s l) :
-    IsClub {t : Iio l | Border t.1 ∧ Cof s t.1} := by
-  constructor
-  · intro T sub ne _ k h
-    obtain ⟨a,ha⟩ := ne
-    obtain ⟨i,hi⟩ := (sub ha).1.1
-    have c : Cof s k.1 := by
-      intro j jk
-      obtain ⟨w,hw,jw,wk⟩ := h.exists_between (show (⟨j,jk.trans k.2⟩ : Iio l) < k from jk)
-      obtain ⟨i,hi,ji,iw⟩ := (sub hw).2 j jw
-      exact ⟨_,hi,ji,iw.trans_le wk⟩
-    exact ⟨⟨⟨i,hi.trans_le (h.1 ha)⟩,fun j jk =>
-      let ⟨a,_,ja,ak⟩ := c j jk; ⟨a,ja,ak⟩⟩,c⟩
-  · intro a
-    obtain ⟨k,kl,sk,ak,ck,_⟩ := walk h _ a.2 e
-    exact ⟨⟨k,kl⟩,⟨sk.border,ck⟩,ak.le⟩
-
-theorem short_stationary (h : Long l) :
-    IsStationary {t : Iio l | Short t.1} := by
-  intro T c
-  obtain ⟨i,hi⟩ := h.1.1
-  let s := (fun k : Iio l => k.1) '' T
-  have cv : Cof s l := by
-    intro j hj
-    obtain ⟨k,jk,kl⟩ := h.1.2 j hj
-    obtain ⟨v,hv,kv⟩ := c.isCofinal (⟨k,kl⟩ : Iio l)
-    exact ⟨v.1,⟨v,hv,rfl⟩,jk.trans_le kv,v.2⟩
-  obtain ⟨k,kl,sk,_,_,f,hf,b⟩ := walk h i hi cv
-  choose v hv ev using hf
-  change ∀ n, (v n).1 = f n at ev
-  refine ⟨⟨k,kl⟩,sk,c.isLUB_mem (t := range v) (range_subset_iff.mpr hv) (range_nonempty _) ?_⟩
-  constructor
-  · rintro _ ⟨n,rfl⟩
-    exact show (v n).1 ≤ k by rw [ev n]; exact b.1 (mem_range_self n)
-  · intro j hj
-    apply b.2
-    rintro _ ⟨n,rfl⟩
-    rw [← ev n]
-    exact hj (mem_range_self n)
-
-theorem stationary_cof (h : Long l) {T : Set (Iio l)} (c : IsStationary T) :
-    IsCofinal T := by
-  intro i
-  have e : Cof (Ioi i.1) l := by
-    intro j hj
-    obtain ⟨k,g,p⟩ := h.1.2 _ (max_lt i.2 hj)
-    exact ⟨k,(le_max_left _ _).trans_lt g,(le_max_right _ _).trans_lt g,p⟩
-  obtain ⟨k,hk,hb,ck⟩ := c (limit_club h e)
-  obtain ⟨a,ha⟩ := hb.1
-  obtain ⟨b,ib,_,bk⟩ := ck a ha
-  exact ⟨k,hk,(show i.1 < b from ib).le.trans bk.le⟩
-
-theorem station_plus (h : Long l) {T : Set (Iio l)} (c : IsStationary T)
-    {G : Set (Iio l)} (g : IsClub G) : IsStationary (T ∩ G) := by
-  intro V v
-  obtain ⟨a,ha,hg,hv⟩ := c (IsClub.inter (big_cof h).ne' g v)
-  exact ⟨a,⟨ha,hg⟩,hv⟩
-
-theorem station_hit (h : Long l) {T : Set (Iio l)} (c : IsStationary T)
-    {G : Set (Iio l)} (g : IsClub G) (hi : i < l) : ∃ t ∈ T ∩ G, i < t.1 := by
-  obtain ⟨j,ij,jl⟩ := h.1.2 _ hi
-  obtain ⟨t,ht,jt⟩ := stationary_cof h (station_plus h c g) (⟨j,jl⟩ : Iio l)
-  exact ⟨t,ht,ij.trans_le jt⟩
-
-variable {F : Wheel I}
-
-theorem seen (h : Long l) (n : ℕ)
-    (e : IsStationary {t : Iio l | Short t.1 ∧ F.shade t.1 = n}) : Shows F l n := by
-  intro s cs i hi
-  obtain ⟨t,⟨⟨st,c⟩,_,ct⟩,it⟩ := station_hit h e (limit_club h cs) hi
-  exact ⟨t.1,⟨st,c,ct⟩,it,t.2⟩
-
-theorem reflection (F : Wheel I) (h : Long l) : ∃ n, Shows F l n := by
-  let S := fun n => {t : Iio l | Short t.1 ∧ F.shade t.1 = n}
-  have e : IsStationary (⋃ n, S n) := (short_stationary h).mono
-    fun t ht => mem_iUnion.mpr ⟨_,ht,rfl⟩
-  obtain ⟨n,hn⟩ := (isStationary_iUnion_iff_of_countable (big_cof h).ne').mp e
-  exact ⟨n,seen h n hn⟩
-
-end
-
-section
-
-variable {I A : Type} [LinearOrder I] [WellFoundedLT I] {l : I}
-
-/- Ulam's matrix, at successor cofinality. -/
-theorem split_colors {μ : Cardinal.{0}} (h : Long l) (co : Order.cof (Iio l) = succ μ)
-    (low : ∀ i : Iio l, #(Iio i) ≤ μ) [Nonempty A] (sz : #A ≤ μ) :
-    ∃ c : Iio l → A, ∀ a, IsStationary {t : Iio l | Short t.1 ∧ c t = a} := by
-  classical
-  let M := μ.out
-  have sm : #M < Order.cof (Iio l) := by
-    change #μ.out < _
-    rw [mk_out,co]
-    exact lt_succ _
-  have f (i : Iio l) : Nonempty (Iio i ↪ M) := by
-    change #(Iio i) ≤ #μ.out
-    rw [mk_out]
-    exact low i
-  let e (j) := (f j).some
-  let C (i : Iio l) (m : M) := {j : Iio l | Short j.1 ∧ ∃ ij : i < j, e j ⟨i,ij⟩ = m}
-  have ext (i : Iio l) : ∃ m, IsStationary (C i m) := by
-    apply (isStationary_iUnion_iff (big_cof h).ne' (by simpa using sm)).mp
-    have e' : Cof (Ioi i.1) l := by
+    let f : Label J := fun j => if j = i then ((s.val i).1+1,∅) else b.val j
+    have hf : (f,0) ∈ cone b := by
       intro j hj
-      obtain ⟨t,tj,tl⟩ := h.1.2 _ (max_lt i.2 hj)
-      exact ⟨t,(le_max_left _ _).trans_lt tj,(le_max_right _ _).trans_lt tj,tl⟩
-    apply (station_plus h (short_stationary h) (limit_club h e')).mono
-    rintro j ⟨sj,bj,cj⟩
-    obtain ⟨k,kl⟩ := bj.1
-    obtain ⟨w,iw,_,wj⟩ := cj k kl
-    have ij : i < j := (show i.1 < w from iw).trans wj
-    exact mem_iUnion.mpr ⟨_,sj,ij,rfl⟩
-  choose m hm using ext
-  have thick : ∃ b : M, IsStationary {i : Iio l | m i = b} := by
-    apply (isStationary_iUnion_iff (big_cof h).ne' (by simpa using sm)).mp
-    exact (short_stationary h).mono fun t _ => mem_iUnion.mpr ⟨m t,rfl⟩
-  obtain ⟨b,hb⟩ := thick
-  let T := {i : Iio l | m i = b}
-  have emb : Nonempty (A ↪ T) := by
-    change #A ≤ #T
-    exact (sz.trans (le_succ _)).trans (co.symm.trans_le (Order.cof_le (stationary_cof h hb)))
-  obtain ⟨g⟩ := emb
-  let Z (a : A) := C (g a).1 b
-  have yes (a) : IsStationary (Z a) := by
-    have ea : m (g a).1 = b := (g a).2
-    unfold Z
-    rw [←ea]
-    exact hm (g a).1
-  have dis (a a' : A) (j : Iio l) (h1 : j ∈ Z a) (h2 : j ∈ Z a') : a = a' := by
-    obtain ⟨h1,e1⟩ := h1.2
-    obtain ⟨h2,e2⟩ := h2.2
-    exact g.injective (Subtype.ext (congrArg (fun v : Iio j => v.1)
-      ((e j).injective (e1.trans e2.symm))))
-  have assign (j : Iio l) : ∃ a : A, ∀ a', j ∈ Z a' → a = a' := by
-    by_cases q : ∃ a, j ∈ Z a
-    · obtain ⟨a,ha⟩ := q
-      exact ⟨a,fun u hu => dis _ _ j ha hu⟩
-    · exact ⟨Classical.arbitrary A,fun u hu => (q ⟨u,hu⟩).elim⟩
-  choose c hc using assign
-  exact ⟨c,fun a => (yes a).mono fun j hj => ⟨hj.1,hc j _ hj⟩⟩
-
-end
-
-/- Turn stationary colors into tags and calibrate all jump codes simultaneously. -/
-section
-
-abbrev Block (M : Type) := Σ n : ℕ, Fin n → M
-
-variable {M I : Type}
-
-theorem blocks (h : ℵ₀ ≤ #M) : #(Block M) ≤ #M := by
-  unfold Block
-  rw [mk_sigma]
-  apply (sum_le_sum _ (fun _ : ℕ => #M) _).trans
-  · rw [sum_const',mk_nat]
-    exact (mul_le_mul' h le_rfl).trans (mul_eq_self h).le
-  · intro n
-    simpa [mk_arrow] using (power_nat_le (n := n) h)
-
-variable [LinearOrder I] [OrderTop I] [WellFoundedLT I]
-
-def paint (c : I → Option (Block M)) (e : M ↪ I) (w : I → ℕ → M) : Wheel I where
-  fire := {i | Short i ∧ c i = none}
-  shade := fun i => (c i).elim 0 Sigma.fst
-  tag := by
-    classical
-    exact fun i n => if Short i then (c i).elim ⊤
-      (fun z => if h : n < z.1 then e (z.2 ⟨n,h⟩) else ⊤) else ⊤
-  code := fun i n => e (w i n)
-
-structure Painted (c : I → Option (Block M)) : Prop where
-  thick : ∀ a, IsStationary {t : Iio (⊤ : I) | Short t.1 ∧ c t.1 = a}
-
-variable {c : I → Option (Block M)} {e : M ↪ I} {w : I → ℕ → M}
-
-omit [WellFoundedLT I] in
-theorem paint_tag {i : I} (s : ¬Short i) (n) : (paint c e w).tag i n = ⊤ := by
-  simp [paint,s]
-
-theorem paint_shade [Nonempty M] (h : Long (⊤ : I)) (g : Painted c) (n : ℕ) :
-    Shows (paint c e w) ⊤ n := by
-  apply seen h
-  let z : Block M := ⟨n,fun _ => Classical.arbitrary M⟩
-  apply (g.thick (some z)).mono
-  rintro t ⟨st,ct⟩
-  exact ⟨st,by simp [paint,ct,z]⟩
-
-theorem lit (e : M ↪ I) (w : I → ℕ → M) (g : Painted c) (h : Long (⊤ : I))
-    (small : #(Block M) < Order.cof (Iio (⊤ : I)))
-    (s : Set I) (co : Cof s ⊤)
-    (close : ∀ i, Short i → Cof s i → i ∉ (paint c e w).fire → i ∈ s) :
-    Cof {k | k ∈ (paint c e w).fire ∧ ∀ j < ⊤, ∀ n : ℕ,
-      Cof {t | t ∈ s ∧ ∀ r ≤ n, (paint c e w).tag t r = (paint c e w).code j r} k} ⊤ := by
-  let A (b : Block M) := {i | i ∈ s ∧ Short i ∧ c i = some b}
-  have stage (b : Block M) : Cof (A b) ⊤ := by
-    intro i hi
-    obtain ⟨t,⟨⟨sh,th⟩,_,ct⟩,it⟩ := station_hit h (g.thick (some b)) (limit_club h co) hi
-    exact ⟨t.1,⟨close _ sh ct (fun a => (Option.some_ne_none b) (th.symm.trans a.2)),
-      sh,th⟩,it,t.2⟩
-  have club := IsClub.iInter (big_cof h).ne' (by simpa using small)
-    (fun b => limit_club h (stage b))
+      simp [f, show j ≠ i from fun e => h (e ▸ hj)]
+    have he := congrArg Prod.fst (hb s hs hf i hi)
+    simp [f] at he
+  refine ⟨b,hb,?_,sub⟩
   intro i hi
-  obtain ⟨t,⟨ht,ct⟩,it⟩ := station_hit h (g.thick none) club hi
-  refine ⟨t.1,⟨ht,fun j _ n => ?_⟩,it,t.2⟩
-  let b : Block M := ⟨n+1, fun k => w j k.1⟩
-  intro u hu
-  obtain ⟨a,⟨sa,sh,ca⟩,ua,at'⟩ := (mem_iInter.mp ct b).2 u hu
-  refine ⟨a,⟨sa,fun r hr => ?_⟩,ua,at'⟩
-  have l : r < n + 1 := Nat.lt_succ_of_le hr
-  simp [paint,sh,ca,b,l]
+  obtain ⟨s,hs,hsi⟩ := hu i hi
+  apply Filter.mem_of_superset (show cone s ∈ u from hs)
+  intro x hx j hj
+  have hs' : (b.val,0) ∈ cone s := hb s hs (show (b.val,0) ∈ cone b from fun _ _ => rfl)
+  exact (hx _ (s.low hj hsi)).trans (hs' _ (s.low hj hsi)).symm
 
-end
+def Free {α : Type} (u : Ultrafilter α) := ∀ z : Set α, z ∈ u → z.Infinite
 
-/- A hull closed under countably many countable-arity operations. -/
-section
+lemma exclude {α : Type} {u : Ultrafilter α} (hu : Free u) {s : Set α} (hs : s.Finite) :
+    sᶜ ∈ u := Ultrafilter.compl_mem_iff_notMem.mpr (fun h => hu _ h hs)
 
-variable {A J : Type} {ρ : Cardinal.{0}}
+lemma mem_or {α : Type} {u : Ultrafilter α} {s t : Set α} (h : s ∪ t ∈ u) :
+    s ∈ u ∨ t ∈ u := by
+  by_cases hs : s ∈ u
+  · exact .inl hs
+  · exact .inr (Filter.mem_of_superset (inter_mem h
+      (Ultrafilter.compl_mem_iff_notMem.mpr hs)) (fun _ hx => hx.1.resolve_left hx.2))
 
-theorem unions_le (h : ℵ₀ ≤ ρ) (j : #J ≤ ρ) (s : Set A) (hs : #s ≤ ρ)
-    (f : J → Set A) (hf : ∀ i, #(f i) ≤ ρ) : #↥(s ∪ ⋃ i, f i) ≤ ρ := by
-  have b : #↥(⋃ i, f i) ≤ ρ := by
-    refine (mk_iUnion_le_sum_mk (f := f)).trans ?_
-    apply (sum_le_sum _ (fun _ : J => ρ) hf).trans
-    rw [sum_const']
-    exact (mul_le_mul' j le_rfl).trans (mul_eq_self h).le
-  exact (mk_union_le _ _).trans ((add_le_add hs b).trans (add_eq_self h).le)
+lemma free_map {α : Type} (f : ℕ → α)
+    (hf : ∀ z, ∀ᶠ n in atTop, f n ≠ z) :
+    Free ((Ultrafilter.of atTop).map f) := by
+  intro s hs hfin
+  obtain ⟨z,_,hz⟩ := Ultrafilter.eq_pure_of_finite_mem hfin hs
+  have hm : {a | a ≠ z} ∈ (Ultrafilter.of atTop).map f :=
+    Ultrafilter.mem_map.mpr (Ultrafilter.of_le atTop (hf z))
+  rw [hz] at hm
+  exact hm rfl
 
-theorem hull_of_countable_ops (h : ℵ₀ < ρ) (exp0 : ρ ^ ℵ₀ ≤ ρ)
-    (s : Set A) (hs : #s ≤ ρ) (G : (ℕ → A) → ℕ → A) :
-    ∃ T : Set A, s ⊆ T ∧ #T ≤ ρ ∧
-      ∀ f : ℕ → A, (∀ i, f i ∈ T) → ∀ n, G f n ∈ T := by
+lemma map_event {α : Type} (f : ℕ → α) {s : Set α}
+    (h : ∀ᶠ n in atTop, f n ∈ s) :
+    s ∈ (Ultrafilter.of atTop).map f :=
+  Ultrafilter.mem_map.mpr (Ultrafilter.of_le atTop h)
+
+lemma inj_event {α : Type} {f : ℕ → α} (hf : Function.Injective f) (z : α) :
+    ∀ᶠ n in atTop, f n ≠ z := by
+  by_cases h : ∃ i, f i = z
+  · obtain ⟨i,rfl⟩ := h
+    exact (eventually_gt_atTop i).mono fun _ hn e => hn.ne' (hf e)
+  exact Eventually.of_forall (fun i hi => h ⟨i,hi⟩)
+
+def front (b : Label J) (i : J) : Set (Pt J) :=
+  {x | ∀ j ≤ i, x.1 j = b j}
+
+def ray (b : Label J) (i : J) : Set (Pt J) :=
+  {x | (∀ j < i, x.1 j = b j) ∧ x.1 i ≠ b i}
+
+/-- The stem recording every initial segment fixed by an ultrafilter. -/
+def Route (u : Ultrafilter (Pt J)) (b : Stem J) : Prop :=
+  (∀ i ∈ b.dom, front b.val i ∈ u) ∧
+  ∀ f i, front f i ∈ u → i ∈ b.dom
+
+lemma route_exists (u : Ultrafilter (Pt J)) : ∃ b, Route u b := by
+  obtain ⟨b,_,h,k⟩ := bundleU u
+  refine ⟨b,h,fun f i hi => k (cut f (Iic i) (isLowerSet_Iic i)) ?_ (le_refl _)⟩
+  exact Filter.mem_of_superset hi (fun _ hx => cut_mem.mpr hx)
+
+lemma route_cone {u : Ultrafilter (Pt J)} {b s : Stem J} (hb : Route u b)
+    (hs : cone s ∈ u) : cone b ⊆ cone s := by
+  intro x hx i hi
+  have h : front s.val i ∈ u :=
+    Filter.mem_of_superset hs fun _ hz j hj => hz j (s.low hj hi)
+  have hib := hb.2 _ _ h
+  obtain ⟨y,hy,hy'⟩ := Filter.nonempty_of_mem (inter_mem (hb.1 _ hib) hs)
+  exact (hx i hib).trans ((hy i le_rfl).symm.trans (hy' i hi))
+
+def level (J : Type) (n : ℕ) := {x : Pt J | x.2 = n}
+
+/-!
+A fan branches at a single position j with a fixed color k, using any
+given symbol there only finitely often. Its extra limit has rank max(n,k).
+A rail branches at varying positions, with only finitely many points having
+any particular first disagreement. It includes the default continuations of
+initial segments as potential limits, all at the original rank.
+
+A data set has distinct ranks and agrees eventually with each shorter
+segment of the stem, yet never extends the full stem. For each active set
+of ranks, attach an entire cone to that part of the data set.
+-/
+structure Fan (s : Stem J) (j : J) (n k : ℕ) (L : Set (Pt J)) : Prop where
+  dom : s.dom = Iio j
+  rank : L ⊆ level J n
+  face : L ⊆ arm s j k
+  thin : ∀ c, {x ∈ L | x.1 j = c}.Finite
+
+def spines (s : Stem J) (n : ℕ) : Set (Pt J) :=
+  {x | x.2 = n ∧ ∃ (d : Set J) (hd : IsLowerSet d), d ⊆ s.dom ∧
+    x.1 = (cut s.val d hd).val}
+
+structure Rail (s : Stem J) (n : ℕ) (L : Set (Pt J)) : Prop where
+  rank : L ⊆ level J n
+  away : ∀ x ∈ L, x ∉ cone s
+  thin : ∀ i, (L ∩ ray s.val i).Finite
+
+structure Data (s : Stem J) (D : Set (Pt J)) : Prop where
+  bounded : s.dom ≠ univ
+  rank : InjOn Prod.snd D
+  away : ∀ x ∈ D, x ∉ cone s
+  near : ∀ i ∈ s.dom, (D \ front s.val i).Finite
+
+def traceD (D : Set (Pt J)) (e : Set ℕ) := {x ∈ D | x.2 ∈ e}
+
+inductive Tag (T : Tree J) : Set (Pt J) → Prop
+  | cyl (s : Stem J) : Tag T (cone s)
+  | line {s j n k L} (h : Fan s j n k L) :
+      Tag T (L ∪ {(s.val,max n k)})
+  | steps {s n L} (h : Rail s n L) :
+      Tag T (L ∪ spines s n)
+  | thread {s D e} (h : Data s D) (he : e ∈ T.active) :
+      Tag T (traceD D e ∪ cone (T.node s e))
+
+abbrev space (T : Tree J) : TopologicalSpace (Pt J) :=
+  TopologicalSpace.generateFrom {a | Tag T aᶜ}
+
+/-- Membership in every closed subbasic set belonging to the ultrafilter. -/
+def Lim (T : Tree J) (u : Ultrafilter (Pt J)) (x : Pt J) : Prop :=
+  ∀ a, Tag T a → a ∈ u → x ∈ a
+
+def Cp (T : Tree J) (C : Set (Pt J)) : Prop :=
+  ∀ u : Ultrafilter (Pt J), Free u → C ∈ u → ∃ x ∈ C, Lim T u x
+
+lemma cp_iff (T : Tree J) (C : Set (Pt J)) :
+    @IsCompact _ (space T) C ↔ Cp T C := by
   classical
-  let β := (succ ℵ₀ : Cardinal.{0}).ord.ToType
-  have bj : #β ≤ ρ := (mk_ord_toType _).trans_le (succ_le_of_lt h)
-  have bc : ℵ₀ < Order.cof β := by
-    unfold β
-    rw [Ordinal.cof_toType,(isRegular_succ le_rfl).cof_ord]
-    exact lt_succ _
-  have : Nonempty β := by
-    by_contra! e
-    simp at bc
-  let stage (X : Set A) := range fun a : (ℕ → X) × ℕ => G (fun n => (a.1 n).1) a.2
-  have size (X : Set A) (hx : #X ≤ ρ) : #(stage X) ≤ ρ := by
-    apply mk_range_le.trans
-    rw [mk_prod,mk_arrow]
-    simp only [lift_id,mk_nat]
-    exact (mul_le_mul' ((power_le_power_right hx).trans exp0) h.le).trans (mul_eq_self h.le).le
-  let g (b : β) (prev : ∀ j : β, j < b → Set A) :=
-    stage (s ∪ ⋃ j : Iio b, prev j.1 j.2)
-  let Y : β → Set A := wellFounded_lt.fix (C := fun _ => Set A) g
-  have fix (b : β) : Y b = stage (s ∪ ⋃ j : Iio b, Y j.1) :=
-    wellFounded_lt.fix_eq g b
-  have sz (b : β) : #(Y b) ≤ ρ := by
-    have wf : WellFounded ((· < ·) : β → β → Prop) := wellFounded_lt
-    induction b using wf.induction with
-    | h b ih =>
-      rw [fix]
-      exact size _ (unions_le h.le (J := Iio b) ((mk_subtype_le _).trans bj)
-        s hs _ (fun j => ih j.1 j.2))
-  refine ⟨s ∪ ⋃ j, Y j, subset_union_left, unions_le h.le bj _ hs _ sz, ?_⟩
-  intro f hf n
-  have ex (i) : ∃ j, f i ∈ s ∨ f i ∈ Y j := by
-    rcases hf i with m | m
-    · exact ⟨Classical.arbitrary β,.inl m⟩
-    · obtain ⟨j,hj⟩ := mem_iUnion.mp m
-      exact ⟨j,.inr hj⟩
-  choose v hv using ex
-  have nb : ¬ IsCofinal (range v) :=
-    fun ht => bc.not_ge ((Order.cof_le ht).trans (mk_range_le.trans (by simp)))
-  obtain ⟨b, hb⟩ := not_isCofinal_iff.mp nb
-  apply Or.inr
-  apply mem_iUnion.mpr
-  refine ⟨b,?_⟩
-  rw [fix]
-  have ok (i) : f i ∈ s ∪ ⋃ j : Iio b, Y j.1 := by
-    exact (hv i).imp_right fun hi => mem_iUnion.mpr
-      ⟨⟨v i,hb _ (mem_range_self i)⟩,hi⟩
-  exact ⟨(fun i => ⟨f i,ok i⟩,n),rfl⟩
+  let := space T
+  rw [isCompact_iff_ultrafilter_le_nhds]
+  constructor
+  · intro h u _ hu
+    obtain ⟨x,hx,hp⟩ := h u (le_principal_iff.mpr hu)
+    refine ⟨x,hx,fun a ha hua => ?_⟩
+    by_contra hn
+    unfold space at hp
+    rw [TopologicalSpace.nhds_generateFrom] at hp
+    have hq : aᶜ ∈ u := le_principal_iff.mp
+      ((le_iInf₂_iff.mp hp) aᶜ ⟨hn,by simpa using ha⟩)
+    exact Ultrafilter.compl_mem_iff_notMem.mp hq hua
+  · intro h u hu
+    by_cases hf : Free u
+    · obtain ⟨x,hx,hp⟩ := h _ hf (le_principal_iff.mp hu)
+      refine ⟨x,hx,?_⟩
+      unfold space
+      rw [TopologicalSpace.nhds_generateFrom]
+      refine le_iInf₂ fun a ha => le_principal_iff.mpr ?_
+      by_contra hn
+      exact (hp aᶜ ha.2 (Ultrafilter.compl_mem_iff_notMem.mpr hn)) ha.1
+    · unfold Free Set.Infinite at hf
+      push Not at hf
+      obtain ⟨a,ha,hf⟩ := hf
+      obtain ⟨x,_,rfl⟩ := Ultrafilter.eq_pure_of_finite_mem hf ha
+      exact ⟨x,le_principal_iff.mp hu,pure_le_nhds _⟩
 
-end
-
-/- A bounded closed set of depths, responsible for decoding and the next nonzero bit. -/
-section
-
-variable {I : Type} [LinearOrder I] [OrderTop I] [WellFoundedLT I] {F : Wheel I}
-variable {ρ : Cardinal.{0}} {l : I}
-
-def NextOne (x : Set I) (u i : I) := i ∈ x ∧ u < i ∧ ∀ t, u < t → t < i → t ∉ x
-
-omit [WellFoundedLT I] [OrderTop I] in
-theorem NextOne.unique {x : Set I} {u i j : I} (a : NextOne x u i) (b : NextOne x u j) :
-    i = j :=
-  le_antisymm (le_of_not_gt fun h => a.2.2 _ b.2.1 h b.1)
-    (le_of_not_gt fun h => b.2.2 _ a.2.1 h a.1)
-
-omit [WellFoundedLT I] in
-theorem sketch_hull (h : ℵ₀ < ρ) (exp0 : ρ ^ ℵ₀ ≤ ρ)
-    (lt : ρ < Order.cof (Iio (⊤ : I))) (x : Set I) (s : Set I) (hs : #s ≤ ρ)
-    (dflt : ∀ i j, ¬Short i → ¬Short j → F.tag i = F.tag j)
-    (inj : ∀ i j, i < ⊤ → j < ⊤ → F.code i = F.code j → i = j)
-    (nl : ¬Short l) :
-    ∃ W, Hull F x W ∧ ∀ i ∈ s, i < ⊤ → i ∈ W := by
-  classical
-  let G (f : ℕ → I) (n : ℕ) : I :=
-    if n = 0 then Classical.epsilon (IsLUB (range f))
-    else if n = 1 then Classical.epsilon (NextOne x (f 0))
-    else Classical.epsilon fun j => j < ⊤ ∧ ∀ n, F.tag (f n) n = F.code j n
-  have si : #↥(s ∪ {l}) ≤ ρ :=
-    (mk_union_le _ _).trans ((add_le_add hs (show #↥({l} : Set I) ≤ ρ by
-      simpa using one_lt_aleph0.le.trans h.le)).trans (add_eq_self h.le).le)
-  obtain ⟨T,st,small,ops⟩ := hull_of_countable_ops h exp0 _ si G
-  let W := {i : I | i < ⊤ ∧ (i ∈ T ∨ (Border i ∧ Cof T i))}
-  have shrink (k) (e : Cof W k) : Cof T k := by
+lemma Data.route {u : Ultrafilter (Pt J)} {s b : Stem J} {D : Set (Pt J)}
+    (h : Data s D) (hu : Free u) (hb : Route u b) (hD : D ∈ u) : s = b := by
+  have all : ∀ i ∈ s.dom, front s.val i ∈ u := by
     intro i hi
-    obtain ⟨j,⟨_,jt⟩,ij,jk⟩ := e i hi
-    rcases jt with jt | ⟨_,c⟩
-    · exact ⟨j,jt,ij,jk⟩
-    · obtain ⟨t,ht,it,tj⟩ := c i ij
-      exact ⟨t,ht,it,tj.trans jk⟩
-  have short (i) (hi : i ∈ W) (p : Short i) : i ∈ T := by
-    rcases hi.2 with m | ⟨_,c⟩
-    · exact m
-    obtain ⟨v,hv,gv⟩ := p
-    choose f tf vf fi using fun n => c _ (hv n)
-    have ub : IsLUB (range f) i := by
-      constructor
-      · rintro _ ⟨n,rfl⟩; exact (fi n).le
-      · intro j hj
-        by_contra! hji
-        obtain ⟨n,hn⟩ := gv _ hji
-        exact (hn.trans (vf n)).not_ge (hj (mem_range_self n))
-    have bs := ops f tf 0
-    have e : IsLUB (range f) (G f 0) := by
-      simpa [G] using (Classical.epsilon_spec (show ∃ a, IsLUB (range f) a from ⟨i,ub⟩))
-    exact e.unique ub ▸ bs
-  refine ⟨W,⟨?_,fun h => lt_irrefl _ h.1,?_,?_⟩,fun i hi it => ⟨it,.inl (st (.inl hi))⟩⟩
-  · intro j b c
-    have a := shrink j c
-    refine ⟨?_,.inr ⟨b,a⟩⟩
-    by_contra! nt
-    have jt : j = ⊤ := top_unique nt
-    subst j
-    let V := {u : Iio (⊤ : I) | u.1 ∈ T}
-    have cofV : IsCofinal V := by
-      intro i
-      obtain ⟨j,hj,ij,jt⟩ := a _ i.2
-      exact ⟨⟨j,jt⟩,hj,ij.le⟩
-    have g : #V ≤ #T := by
-      apply mk_le_of_injective (f := fun u : V => (⟨u.1.1,u.2⟩ : T))
-      exact fun _ _ e => Subtype.ext (Subtype.ext (congrArg (fun t : T => t.1) e))
-    exact lt.not_ge ((Order.cof_le cofV).trans (g.trans small))
-  · intro j jt e
-    have seen (n : ℕ) : ∃ t ∈ T, F.tag t n = F.code j n := by
-      obtain ⟨i,hi,ti⟩ := e n
-      by_cases sh : Short i
-      · exact ⟨i,short i hi sh,ti⟩
-      · exact ⟨l,st (.inr rfl),by rw [dflt l i nl sh];exact ti⟩
-    choose f tf ef using seen
-    have valid : G f 2 < ⊤ ∧ ∀ n, F.tag (f n) n = F.code (G f 2) n := by
-      simpa [G] using (Classical.epsilon_spec
-        (show ∃ k, k < ⊤ ∧ ∀ n, F.tag (f n) n = F.code k n from ⟨j,jt,ef⟩))
-    have eq := inj (G f 2) _ valid.1 jt (funext fun n => (valid.2 n).symm.trans (ef n))
-    exact ⟨jt,.inl (eq ▸ ops f tf 2)⟩
-  · intro u hu sh i ix it ui gap
-    let f : ℕ → I := fun _ => u
-    have p : NextOne x u i := ⟨ix,ui,gap⟩
-    have e : NextOne x u (G f 1) := by
-      simpa [G,f] using (Classical.epsilon_spec (show ∃ k, NextOne x u k from ⟨i,p⟩))
-    exact ⟨it,.inl (e.unique p ▸ ops f (fun _ => short u hu sh) 1)⟩
+    exact Filter.mem_of_superset (inter_mem hD (exclude hu (h.near i hi)))
+      (fun _ ha => by_contra fun ht => ha.2 ⟨ha.1,ht⟩)
+  have sub : s.dom ⊆ b.dom := fun i hi => hb.2 _ _ (all i hi)
+  have he : ∀ i ∈ s.dom, s.val i = b.val i := by
+    intro i hi
+    obtain ⟨x,hx,hy⟩ := Filter.nonempty_of_mem (inter_mem (all i hi) (hb.1 _ (sub hi)))
+    exact (hx i le_rfl).symm.trans (hy i le_rfl)
+  refine stem_eq (Subset.antisymm sub ?_) he
+  intro j hj
+  by_contra hn
+  obtain ⟨x,hx,hy⟩ := Filter.nonempty_of_mem (inter_mem hD (hb.1 _ hj))
+  apply h.away x hx
+  intro i hi
+  exact (hy i (le_of_not_gt fun hji => hn (s.low hji.le hi))).trans (he _ hi).symm
 
-end
+lemma Data.no_level {u : Ultrafilter (Pt J)} {s : Stem J} {D : Set (Pt J)}
+    (h : Data s D) (hu : Free u) (hD : D ∈ u) {n : ℕ} (hn : level J n ∈ u) :
+    False := by
+  apply hu _ (inter_mem hD hn)
+  apply Set.Subsingleton.finite
+  exact fun _ hx _ hy => h.rank hx.1 hy.1
+    ((show _ = n from hx.2).trans (show _ = n from hy.2).symm)
 
-section
+/-!
+Deleting one point from a fan, rail, or data set preserves its defining
+properties. Hence the extra points attached to the tag must contain the
+limit of a free ultrafilter carried by the original set.
+-/
+lemma Fan.force {u : Ultrafilter (Pt J)} {T : Tree J}
+    {s : Stem J} {j : J} {n k : ℕ} {L : Set (Pt J)}
+    (h : Fan s j n k L) (hu : Free u) (hL : L ∈ u)
+    {x} (hx : Lim T u x) : x = (s.val,max n k) := by
+  let M := L ∩ {x}ᶜ
+  have hm : Fan s j n k M :=
+    ⟨h.dom,fun _ ha => h.rank ha.1,fun _ ha => h.face ha.1,
+      fun c => (h.thin c).subset fun _ ha => ⟨ha.1.1,ha.2⟩⟩
+  have he := hx _ (.line hm) (Filter.mem_of_superset
+    (inter_mem hL (exclude hu (finite_singleton x))) subset_union_left)
+  exact he.resolve_left fun h' => h'.2 rfl
 
-/- A strong limit of countable cofinality makes every proper
-subinterval cheap to close, yet admits enough countable words
-to encode the points of the successor cardinal. -/
-abbrev baseCard : Cardinal.{0} := beth Ordinal.omega0
+lemma Rail.force {u : Ultrafilter (Pt J)} {T : Tree J}
+    {s : Stem J} {n : ℕ} {L : Set (Pt J)}
+    (h : Rail s n L) (hu : Free u) (hL : L ∈ u)
+    {x} (hx : Lim T u x) : x ∈ spines s n := by
+  let M := L ∩ {x}ᶜ
+  have hm : Rail s n M :=
+    ⟨fun _ ha => h.rank ha.1,fun _ ha => h.away _ ha.1,
+      fun i => (h.thin i).subset fun _ ha => ⟨ha.1.1,ha.2⟩⟩
+  have he := hx _ (.steps hm) (Filter.mem_of_superset
+    (inter_mem hL (exclude hu (finite_singleton x))) subset_union_left)
+  exact he.resolve_left fun h' => h'.2 rfl
 
-theorem base_big : ℵ₀ < baseCard := by
-  change ℵ₀ < beth Ordinal.omega0
-  rw [← beth_zero, beth_lt_beth]
-  exact Ordinal.omega0_pos
+lemma Data.force {u : Ultrafilter (Pt J)} {T : Tree J}
+    {s : Stem J} {D : Set (Pt J)} {e}
+    (h : Data s D) (hu : Free u) (he : e ∈ T.active) (hL : traceD D e ∈ u)
+    {x} (hx : Lim T u x) : x ∈ cone (T.node s e) := by
+  let M := D ∩ {x}ᶜ
+  have hm : Data s M :=
+    ⟨h.bounded,h.rank.mono inter_subset_left,fun _ ha => h.away _ ha.1,
+      fun i hi => (h.near i hi).subset fun _ ha => ⟨ha.1.1,ha.2⟩⟩
+  have he' := hx _ (.thread hm he) (Filter.mem_of_superset
+    (inter_mem hL (exclude hu (finite_singleton x)))
+      (fun _ ha => Or.inl ⟨⟨ha.1.1,ha.2⟩,ha.1.2⟩))
+  exact he'.resolve_left fun h' => h'.1.2 rfl
 
-theorem base_sing : baseCard.ord.cof = ℵ₀ := by
-  have h := Ordinal.cof_map_of_isNormal (isNormal_ord.comp isNormal_beth)
-    Ordinal.isSuccLimit_omega0
-  simpa [Function.comp_def,baseCard] using h
+lemma Lim.fixed {u : Ultrafilter (Pt J)} {T : Tree J} {s : Stem J} {x}
+    (hx : Lim T u x) (hs : Route u s) : x ∈ cone s := by
+  intro i hi
+  have h : cone (cut s.val (Iic i) (isLowerSet_Iic i)) ∈ u :=
+    Filter.mem_of_superset (hs.1 i hi) (fun _ hy => cut_mem.mpr hy)
+  exact cut_mem.mp (hx _ (.cyl _) h) i le_rfl
 
-theorem base_pwr : baseCard < baseCard ^ ℵ₀ := by
-  have h := lt_power_cof_ord base_big.le
-  rwa [base_sing] at h
+lemma spine_unique {s : Stem J} {n : ℕ} {x}
+    (h : x ∈ spines s n) (hx : x ∈ cone s) : x = (s.val,n) := by
+  refine Prod.ext ?_ h.1
+  obtain ⟨d,hd,hds,hx'⟩ := h.2
+  change x.1 = s.val
+  funext i
+  by_cases hi : i ∈ s.dom
+  · exact hx i hi
+  rw [hx', (cut s.val d hd).zero i (fun hm => hi (hds hm)), s.zero i hi]
 
-theorem base_strong : IsStrongLimit baseCard :=
-  isStrongLimit_beth.mpr Ordinal.isSuccLimit_omega0.isSuccPrelimit
+lemma spine_ray {s : Stem J} {n : ℕ} {x} {i : J}
+    (h : x ∈ spines s n) (hx : x ∈ ray s.val i) :
+    x = ((cut s.val (Iio i) (isLowerSet_Iio i)).val,n) := by
+  refine Prod.ext ?_ h.1
+  obtain ⟨d,hd,_,hxd⟩ := h.2
+  change x.1 = (cut s.val (Iio i) (isLowerSet_Iio i)).val
+  have hi : i ∉ d := fun hh => hx.2 ((congrFun hxd i).trans (cut_eq _ _ _ hh))
+  funext j
+  by_cases hj : j < i
+  · exact (hx.1 j hj).trans (cut_eq s.val (Iio i) (isLowerSet_Iio i) hj).symm
+  rw [hxd,(cut s.val d hd).zero j (fun hm => hi (hd (le_of_not_gt hj) hm)),
+    (cut s.val (Iio i) (isLowerSet_Iio i)).zero j hj]
 
-variable {I : Type} [LinearOrder I] [OrderTop I] [WellFoundedLT I] {F : Wheel I}
+lemma steps_rail {u : Ultrafilter (Pt J)} {s : Stem J} {n : ℕ} {L}
+    (h : Rail s n L) (hu : Free u) (ha : L ∪ spines s n ∈ u) :
+    ∃ M, Rail s n M ∧ M ∈ u := by
+  rcases mem_or ha with h'|h'
+  · exact ⟨_,h,h'⟩
+  let M := spines s n ∩ {(s.val,n)}ᶜ
+  refine ⟨M,⟨fun _ hm => hm.1.1,fun _ hm he => hm.2 (spine_unique hm.1 he),?_⟩,
+    inter_mem h' (exclude hu (finite_singleton _))⟩
+  intro i
+  apply Set.Subsingleton.finite
+  exact fun _ hx _ hy => (spine_ray hx.1.1 hx.2).trans (spine_ray hy.1.1 hy.2).symm
 
-theorem chart_gen (co : Order.cof (Iio (⊤ : I)) = succ baseCard)
-    (low : ∀ l < (⊤ : I), #(Iio l) ≤ baseCard)
-    (dflt : ∀ i j, ¬Short i → ¬Short j → F.tag i = F.tag j)
-    (inj : ∀ i j, i < ⊤ → j < ⊤ → F.code i = F.code j → i = j)
-    (l : I) (lt : l < ⊤) (h : Long l) (s : Set I) (cs : Cof s l) (x : Set I) :
-    ∃ W, Hull F x W ∧ Cof (s ∩ W) l := by
-  let ν := Order.cof (Iio l)
-  have high : ℵ₀ < ν := big_cof h
-  have lo : ν < baseCard := by
-    have le : ν ≤ baseCard := (Order.cof_le_cardinalMk _).trans (low l lt)
-    apply lt_of_le_of_ne le
-    intro eq
-    have clash := Order.cof_ord_cof (Iio l)
-    change ν.ord.cof = ν at clash
-    rw [eq, base_sing] at clash
-    exact base_big.ne clash
-  let ρ := (2 : Cardinal.{0}) ^ ν
-  have hi : ℵ₀ < ρ := high.trans (Cardinal.cantor ν)
-  have exp0 : ρ ^ ℵ₀ ≤ ρ := by
-    unfold ρ
-    rw [← Cardinal.power_mul]
-    apply Cardinal.power_le_power_left (by norm_num)
-    exact (mul_le_mul' le_rfl high.le).trans (Cardinal.mul_eq_self high.le).le
-  have ltρ : ρ < Order.cof (Iio (⊤ : I)) := by
-    rw [co]
-    exact (base_strong.isStrongPrelimit lo).trans (lt_succ _)
-  obtain ⟨A,ca,sz⟩ := Order.exists_cof_eq (Iio l)
-  choose f sf jf fl using fun i : A => cs i.1.1 i.1.2
-  have bound : #(range f) ≤ ρ := mk_range_le.trans (sz.trans_le (cantor ν).le)
-  obtain ⟨W,hw,sw⟩ := sketch_hull hi exp0 ltρ x (range f) bound dflt inj h.2
-  refine ⟨W,hw,fun i il => ?_⟩
-  obtain ⟨j,hj,ij⟩ := ca (⟨i,il⟩ : Iio l)
-  let u : A := ⟨j,hj⟩
-  exact ⟨f u,⟨sf u,sw _ (mem_range_self u) ((fl u).trans lt)⟩,
-    (show i ≤ j.val from ij).trans_lt (jf u), fl u⟩
+lemma Fan.route {u : Ultrafilter (Pt J)} {s b : Stem J} {j : J} {n k : ℕ} {L}
+    (h : Fan s j n k L) (hu : Free u) (hb : Route u b) (hL : L ∈ u) : s = b := by
+  have hc : cone s ∈ u := Filter.mem_of_superset hL fun _ hx => (h.face hx).1
+  have hd : s.dom ⊆ b.dom := fun i hi => hb.2 s.val i
+    (Filter.mem_of_superset hc fun _ hx l hl => hx l (s.low hl hi))
+  refine stem_eq (Subset.antisymm hd ?_) (fun i hi => (route_cone hb hc
+    (show (b.val,0) ∈ cone b from fun _ _ => rfl) i hi).symm)
+  intro i hi
+  rw [h.dom]
+  by_contra hn
+  have hj : j ∈ b.dom := b.low (le_of_not_gt hn) hi
+  exact hu _ (inter_mem hL (hb.1 _ hj)) ((h.thin (b.val j)).subset
+    fun _ hx => ⟨hx.1,hx.2 _ le_rfl⟩)
 
-end
+variable [WellFoundedLT J]
 
-/- Assemble the combinatorial data. -/
-section
+lemma first_bad {s : Stem J} {x : Pt J} (h : x ∉ cone s) :
+    ∃ i ∈ s.dom, x ∈ ray s.val i := by
+  have hn : {i ∈ s.dom | x.1 i ≠ s.val i}.Nonempty := by
+    by_contra hf
+    exact h fun i hi => by_contra fun e => hf ⟨i,hi,e⟩
+  let i := wellFounded_lt.min _ hn
+  have hi := wellFounded_lt.min_mem _ hn
+  refine ⟨i,hi.1,fun j hj => ?_,hi.2⟩
+  by_contra he
+  exact wellFounded_lt.not_lt_min {i ∈ s.dom | x.1 i ≠ s.val i} ⟨s.low hj.le hi.1,he⟩ hj
 
-variable {I : Type} [LinearOrder I] [OrderTop I] [WellFoundedLT I]
+/-- A rail determines a limit at its original rank. Its route agrees with
+the given stem as far as it goes. The rail can be restricted to one based
+at this route because no whole cone of the route lies in the ultrafilter. -/
+lemma Rail.route {u : Ultrafilter (Pt J)} {s b : Stem J} {n : ℕ} {L}
+    (h : Rail s n L) (hu : Free u) (hb : Route u b) (hL : L ∈ u) :
+    (b.val,n) ∈ spines s n ∧ cone b ∉ u ∧ ∃ M, Rail b n M ∧ M ∈ u := by
+  have hdiff : ∀ i ∈ b.dom, i ∈ s.dom ∧ b.val i = s.val i := by
+    intro i hi
+    have hsub : i ∈ s.dom := by
+      by_contra hn
+      obtain ⟨x,hx,hf⟩ := Filter.nonempty_of_mem (inter_mem hL (hb.1 _ hi))
+      obtain ⟨j,hj,hj'⟩ := first_bad (h.away _ hx)
+      have hji : j < i := lt_of_not_ge fun hge => hn (s.low hge hj)
+      apply hu _ (inter_mem hL (hb.1 _ hi))
+      apply (h.thin j).subset
+      intro y hy
+      have he : ∀ l ≤ j, y.1 l = x.1 l :=
+        fun l hl => (hy.2 l (hl.trans hji.le)).trans (hf l (hl.trans hji.le)).symm
+      exact ⟨hy.1,fun l hl => (he l hl.le).trans (hj'.1 _ hl),
+        fun e => hj'.2 ((he _ le_rfl).symm.trans e)⟩
+    refine ⟨hsub,?_⟩
+    by_contra hn
+    obtain ⟨j,hj,hj'⟩ := first_bad
+      (s := cut s.val (Iic i) (isLowerSet_Iic i)) (x := (b.val,n))
+      (fun he => hn (cut_mem.mp he i le_rfl))
+    have hji : j ≤ i := hj
+    apply hu _ (inter_mem hL (hb.1 _ hi))
+    exact (h.thin j).subset fun _ hy =>
+      ⟨hy.1,fun l hl => (hy.2 l (hl.le.trans hji)).trans
+        ((hj'.1 l hl).trans (cut_eq s.val (Iic i) (isLowerSet_Iic i) (hl.le.trans hji))),
+        fun e => hj'.2 (((hy.2 _ hji).symm.trans e).trans (cut_eq s.val (Iic i) (isLowerSet_Iic i) hji).symm)⟩
+  have hn : cone b ∉ u := by
+    intro he
+    obtain ⟨x,hx,hf⟩ := Filter.nonempty_of_mem (inter_mem hL he)
+    obtain ⟨j,hj,hj'⟩ := first_bad (h.away _ hx)
+    have hjb : j ∉ b.dom := fun h' => hj'.2 ((hf j h').trans (hdiff _ h').2)
+    have hz : {l ∈ s.dom | l ∉ b.dom}.Nonempty := ⟨j,hj,hjb⟩
+    let k := wellFounded_lt.min _ hz
+    have hk := wellFounded_lt.min_mem _ hz
+    have hpre : {y : Pt J | ∀ l < k, y.1 l = s.val l} ∈ u :=
+      Filter.mem_of_superset he fun _ hy l hlt => by
+        have h' : l ∈ b.dom := by_contra fun hz' =>
+          wellFounded_lt.not_lt_min {l ∈ s.dom | l ∉ b.dom} ⟨s.low hlt.le hk.1,hz'⟩ hlt
+        exact (hy _ h').trans (hdiff _ h').2
+    apply hk.2
+    apply hb.2 s.val k
+    apply Filter.mem_of_superset (inter_mem (inter_mem hL hpre) (exclude hu (h.thin k)))
+    intro y hy i hi
+    rcases hi.eq_or_lt with rfl|hl'
+    · exact by_contra fun hz' => hy.2 ⟨hy.1.1,hy.1.2,hz'⟩
+    exact hy.1.2 _ hl'
+  refine ⟨⟨rfl,b.dom,b.low,fun i hi => (hdiff i hi).1,?_⟩,hn,
+    L ∩ (cone b)ᶜ,⟨fun _ hy => h.rank hy.1,fun _ hy => hy.2,?_⟩,
+    inter_mem hL (Ultrafilter.compl_mem_iff_notMem.mpr hn)⟩
+  · change b.val = _
+    funext i
+    by_cases hi : i ∈ b.dom
+    · exact (hdiff _ hi).2.trans (cut_eq _ _ _ hi).symm
+    rw [b.zero i hi,(cut s.val b.dom b.low).zero i hi]
+  intro i
+  by_cases hi : i ∈ b.dom
+  · exact (h.thin i).subset fun _ hy =>
+      ⟨hy.1.1,fun l hl => (hy.2.1 _ hl).trans (hdiff _ (b.low hl.le hi)).2,
+        fun he => hy.2.2 (he.trans (hdiff _ hi).2.symm)⟩
+  apply (Set.finite_empty).subset
+  intro x hx
+  exact (hx.1.2 fun j hj => hx.2.1 j (lt_of_not_ge fun he => hi (b.low he hj))).elim
 
-theorem design (co : Order.cof (Iio (⊤ : I)) = succ baseCard)
-    (sz : #(Iio (⊤ : I)) = succ baseCard)
-    (low : ∀ l < (⊤ : I), #(Iio l) ≤ baseCard) : ∃ F : Wheel I, Ready F := by
+def HasFan (u : Ultrafilter (Pt J)) (k : ℕ) : Prop :=
+  ∃ s j n L, Fan s j n k L ∧ L ∈ u
+
+def HasRail (u : Ultrafilter (Pt J)) : Prop :=
+  ∃ s n L, Rail s n L ∧ L ∈ u
+
+omit [WellFoundedLT J] in
+lemma HasFan.joint {u : Ultrafilter (Pt J)} {k} (h : HasFan u k) (hu : Free u)
+    {b} (hb : Route u b) : cone b ∈ u := by
+  obtain ⟨s,j,n,L,h,hL⟩ := h
+  rw [← h.route hu hb hL]
+  exact Filter.mem_of_superset hL fun _ hx => (h.face hx).1
+
+omit [WellFoundedLT J] in
+lemma HasFan.unique {u : Ultrafilter (Pt J)} {k l} (h : HasFan u k) (g : HasFan u l)
+    (hu : Free u) : k = l := by
+  obtain ⟨b,hb⟩ := route_exists u
+  obtain ⟨s,i,n,L,h,hL⟩ := h
+  obtain ⟨t,j,m,M,g,hM⟩ := g
+  have hij : Iio i = Iio j := by
+    rw [← h.dom,← g.dom,h.route hu hb hL,g.route hu hb hM]
+  obtain rfl : i = j := by
+    rcases lt_trichotomy i j with hh|hh|hh
+    · exact absurd (show i ∈ Iio j from hh) (by rw [← hij]; simp)
+    · exact hh
+    exact absurd (show j ∈ Iio i from hh) (by rw [hij]; simp)
+  obtain ⟨x,hx,hy⟩ := Filter.nonempty_of_mem (inter_mem hL hM)
+  exact (h.face hx).2.symm.trans (g.face hy).2
+
+lemma level_limit {T : Tree J} {u : Ultrafilter (Pt J)} {n : ℕ}
+    (hu : Free u) (hn : level J n ∈ u) :
+    ∃ x, n ≤ x.2 ∧ Lim T u x := by
+  obtain ⟨b,hb⟩ := route_exists u
+  have select : ∃ r : ℕ, n ≤ r ∧ (∀ k, HasFan u k → r = max n k) ∧
+      (HasRail u → r = n) := by
+    by_cases h : ∃ k, HasFan u k
+    · obtain ⟨k,hk⟩ := h
+      refine ⟨max n k,le_max_left _ _,fun l hl => by rw [hk.unique hl hu],?_⟩
+      rintro ⟨s,m,M,hm,hM⟩
+      exact ((hm.route hu hb hM).2.1 (hk.joint hu hb)).elim
+    · exact ⟨n,le_rfl,fun k hk => (h ⟨k,hk⟩).elim,fun _ => rfl⟩
+  obtain ⟨r,hr,hf,hs⟩ := select
+  refine ⟨(b.val,r),hr,fun A hA he => ?_⟩
+  have rank : ∀ {m : ℕ} {L}, L ⊆ level J m → L ∈ u → n = m := by
+    intro m L h hL
+    obtain ⟨x,hx,hy⟩ := Filter.nonempty_of_mem (inter_mem hn hL)
+    exact (show x.2 = n from hx).symm.trans (h hy)
+  cases hA with
+  | cyl s => exact route_cone hb he (fun _ _ => rfl)
+  | @line s j m k L h =>
+    have hL := (mem_or he).resolve_right fun hh => hu _ hh (finite_singleton _)
+    right
+    exact Prod.ext (congrArg Stem.val (h.route hu hb hL).symm)
+      ((hf k ⟨s,j,m,L,h,hL⟩).trans (congrArg (fun z => max z k) (rank h.rank hL)))
+  | @steps s m L h =>
+    obtain ⟨M,hm,hM⟩ := steps_rail h hu he
+    right
+    rw [hs ⟨s,m,M,hm,hM⟩,rank hm.rank hM]
+    exact (hm.route hu hb hM).1
+  | thread h ht =>
+    rcases mem_or he with h'|h'
+    · exact (h.no_level hu (Filter.mem_of_superset h' fun _ hx => hx.1) hn).elim
+    right; exact route_cone hb h' (show (b.val,r) ∈ cone b from fun _ _ => rfl)
+
+/-- All cones required by the ordinary cylinder tags and the data tags. -/
+def wants (T : Tree J) (u : Ultrafilter (Pt J)) (b : Stem J) : Set (Stem J) :=
+  {s | cone s ∈ u ∨ ∃ (D : Set (Pt J)) (e : Set ℕ),
+    Data b D ∧ e ∈ T.active ∧ traceD D e ∈ u ∧ s = T.node b e}
+
+omit [WellFoundedLT J] in
+lemma wants_compat (T : Tree J) {u : Ultrafilter (Pt J)} {b}
+    (hu : Free u) (hb : Route u b) :
+    ∀ s ∈ wants T u b, ∀ t ∈ wants T u b, (cone s ∩ cone t).Nonempty := by
+  have sub : ∀ s ∈ wants T u b, cone s ∈ u ∨ cone s ⊆ cone b := by
+    rintro s (hs|⟨D,e,_,he,_,rfl⟩)
+    · exact .inl hs
+    · exact .inr (T.ext b e he)
+  have ne : ∀ s : Stem J, (cone s).Nonempty := fun s => ⟨(s.val,0),fun _ _ => rfl⟩
+  intro s hs t ht
+  rcases hs with hs|⟨D,e,hd,he,hD,rfl⟩
+  · rcases sub t ht with ht|ht
+    · exact Filter.nonempty_of_mem (inter_mem hs ht)
+    obtain ⟨x,hx⟩ := ne t
+    exact ⟨x,route_cone hb hs (ht hx),hx⟩
+  rcases ht with ht|⟨F,g,_,hg,hF,rfl⟩
+  · obtain ⟨x,hx⟩ := ne (T.node b e)
+    exact ⟨x,hx,route_cone hb ht (T.ext _ _ he hx)⟩
+  apply T.compat b e g he hg
+  have hi := (hu _ (inter_mem hD hF)).image (hd.rank.mono (fun _ h => h.1.1))
+  exact hi.mono (by rintro n ⟨x,hx,rfl⟩; exact ⟨hx.1.2,hx.2.2⟩)
+
+omit [WellFoundedLT J] in
+lemma limit_of_wants (T : Tree J) {u : Ultrafilter (Pt J)} {b} {x : Pt J}
+    (hu : Free u) (hb : Route u b) (hf : ∀ k, ¬HasFan u k) (hr : ¬HasRail u)
+    (hx : ∀ s ∈ wants T u b, x ∈ cone s) : Lim T u x := by
+  intro A hA he
+  cases hA with
+  | cyl s => exact hx _ (.inl he)
+  | line h =>
+    exact (hf _ ⟨_,_,_,_,h,(mem_or he).resolve_right
+      fun hh => hu _ hh (finite_singleton _)⟩).elim
+  | steps h =>
+    obtain ⟨M,hm,hM⟩ := steps_rail h hu he
+    exact (hr ⟨_,_,_,hm,hM⟩).elim
+  | @thread s D e h ht =>
+    right
+    rcases mem_or he with h'|h'
+    · have hsb := h.route hu hb (Filter.mem_of_superset h' fun _ hy => hy.1)
+      subst s
+      exact hx _ (.inr ⟨D,e,h,ht,h',rfl⟩)
+    · exact hx _ (.inl h')
+
+/-- At stage N keep the diagonal Y and every point of rank at least N. -/
+def tower (Y : Set (Pt J)) (N : ℕ) := {x : Pt J | N ≤ x.2} ∪ Y
+
+lemma cp_tower (T : Tree J) {Y : Set (Pt J)} (hy : InjOn Prod.snd Y)
+    (N : ℕ) : Cp T (tower Y N) := by
+  intro u hu h
+  by_cases hlev : ∃ n, level J n ∈ u
+  · obtain ⟨n,hn⟩ := hlev
+    obtain ⟨x,hx,hlim⟩ := level_limit (T := T) hu hn
+    refine ⟨x,.inl (le_trans ?_ hx),hlim⟩
+    rcases mem_or h with h|h
+    · obtain ⟨y,h1,h2⟩ := Filter.nonempty_of_mem (inter_mem h hn)
+      exact (show y.2 = n from h2) ▸ (show N ≤ y.2 from h1)
+    · exfalso
+      apply hu _ (inter_mem h hn)
+      exact Set.Subsingleton.finite fun _ ha _ hb => hy ha.1 hb.1
+        ((show _ = n from ha.2).trans (show _ = n from hb.2).symm)
+  obtain ⟨b,hb⟩ := route_exists u
+  obtain ⟨s,hs,_⟩ := bundle _ (wants_compat T hu hb)
+  refine ⟨(s.val,N),.inl (show N ≤ N from le_rfl),limit_of_wants T hu hb ?_ ?_
+    (fun t ht => hs t ht (show (s.val,N) ∈ cone s from fun _ _ => rfl))⟩
+  · rintro k ⟨s,j,n,L,h,hL⟩
+    exact hlev ⟨n,Filter.mem_of_superset hL h.rank⟩
+  · rintro ⟨s,n,L,h,hL⟩
+    exact hlev ⟨n,Filter.mem_of_superset hL h.rank⟩
+
+/-!
+## Binary intersections
+
+If a compact set has points of bounded rank in infinitely many arms with
+the same color k, and all those ranks are at most k, the default continuation
+at rank k belongs to that compact set. Take an infinite subfamily at one rank
+and use the fan condition.
+-/
+omit [WellFoundedLT J] in
+lemma Cp.fan {T : Tree J} {H : Set (Pt J)} (hH : Cp T H)
+    {s : Stem J} {j : J} {k} (hj : s.dom = Iio j)
+    (f : ℕ → Pt J) (hf : ∀ i, f i ∈ H)
+    (hc : ∀ i, f i ∈ arm s j k)
+    (hr : ∀ i, (f i).2 ≤ k)
+    (hd : ∀ i l, (f i).1 j = (f l).1 j → i = l) :
+    (s.val,k) ∈ H := by
+  let r : ℕ → Fin (k+1) := fun i => ⟨(f i).2,Nat.lt_succ_of_le (hr i)⟩
+  obtain ⟨n,hn⟩ := Finite.exists_infinite_fiber r
+  let e := Set.Infinite.natEmbedding _ (infinite_coe_iff.mp hn)
+  let g := fun i => f (e i).val
+  have dg : ∀ i l, (g i).1 j = (g l).1 j → i = l :=
+    fun _ _ h => e.injective (Subtype.ext (hd _ _ h))
+  have hg : Function.Injective g := fun _ _ h => dg _ _ (congrArg (fun x : Pt J => x.1 j) h)
+  have hl : Fan s j n.val k (range g) := by
+    refine ⟨hj,?_,?_,?_⟩
+    · rintro _ ⟨i,rfl⟩
+      exact congrArg Fin.val (show r (e i).val = n from (e i).property)
+    · rintro _ ⟨i,rfl⟩
+      exact hc _
+    intro c
+    apply Set.Subsingleton.finite
+    rintro _ ⟨⟨i,rfl⟩,hi⟩ _ ⟨⟨l,rfl⟩,hl⟩
+    exact congrArg g (dg _ _ (hi.trans hl.symm))
+  have hu := free_map g (inj_event hg)
+  obtain ⟨x,hx,hy⟩ := hH _ hu (map_event _ (Eventually.of_forall (fun _ => hf _)))
+  have he := hl.force hu (map_event _ (Eventually.of_forall mem_range_self)) hy
+  rw [he,max_eq_right (Nat.le_of_lt_succ n.isLt)] at hx
+  exact hx
+
+/- If the compact sets have no common point in a given cone, one can refine
+the infinite set of data ranks so that one compact set has no low ranks
+in the cone attached to this refinement. -/
+omit [WellFoundedLT J] in
+lemma Cp.filter_step {T : Tree J} {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G)
+    {s : Stem J} (hs : s.dom ≠ univ)
+    {e : Set ℕ} (he : e.Infinite) (k : ℕ)
+    {w : Stem J} (comp : ∀ t ∈ T.active, (t ∩ e).Infinite →
+      (cone (T.node s t) ∩ cone w).Nonempty)
+    (bad : ∀ x ∈ H ∩ G, x ∉ cone w) :
+    ∃ t ∈ T.active, (t ∩ e).Infinite ∧
+      ((∀ x ∈ H, x ∈ cone (T.node s t) → k < x.2) ∨
+       (∀ x ∈ G, x ∈ cone (T.node s t) → k < x.2)) := by
+  obtain ⟨b,j,a,hb,ha,hd⟩ := T.split s hs e he k
+  by_contra h
+  have force : ∀ K, Cp T K →
+      (∀ i, ¬∀ x ∈ K, x ∈ cone (T.node s (a i)) → k < x.2) → (b.val,k) ∈ K := by
+    intro K hK hm
+    push Not at hm
+    choose f hf hc hr using hm
+    exact hK.fan hb f hf (fun i => (ha i).2.2 (hc i)) hr
+      (fun i l => hd i l _ (hc i) _ (hc l))
+  have h' : (b.val,k) ∈ H ∩ G :=
+    ⟨force _ hH (fun i hi => h ⟨a i,(ha i).1,(ha i).2.1,Or.inl hi⟩),
+     force _ hG (fun i hi => h ⟨a i,(ha i).1,(ha i).2.1,Or.inr hi⟩)⟩
+  have hm : ∀ i, (cone (T.node s (a i)) ∩ cone w).Nonempty :=
+    fun i => comp _ (ha i).1 (ha i).2.1
+  obtain ⟨x,hx,hx'⟩ := hm 0
+  obtain ⟨y,hy,hy'⟩ := hm 1
+  apply bad _ h'
+  intro i hi
+  have hlt : i < j := by
+    by_contra hn
+    have hwj := w.low (show j ≤ i from le_of_not_gt hn) hi
+    exact Nat.zero_ne_one (hd 0 1 _ hx _ hy ((hx' j hwj).trans (hy' j hwj).symm))
+  exact (((ha 0).2.2 hx).1 i (by rw [hb]; exact hlt)).symm.trans (hx' i hi)
+
+omit [WellFoundedLT J] [LinearOrder J] in
+lemma rank_free {f : ℕ → Pt J} (hf : ∀ k, k < (f k).2) :
+    Free ((Ultrafilter.of atTop).map f) := by
+  apply free_map
+  intro z
+  exact (eventually_ge_atTop z.2).mono fun k hk he =>
+    (hk.trans_lt (hf k)).ne (congrArg Prod.snd he.symm)
+
+/- Refine successively with increasing bounds k. A diagonal sequence gives
+a free ultrafilter on the common data. A limit in H and a limit in G would
+have to lie in every selected cone, contradicting the step with k at least
+as large as both of their ranks. -/
+omit [WellFoundedLT J] in
+lemma Cp.joint {T : Tree J} {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G)
+    {s : Stem J} {D : Set (Pt J)} (hD : Data s D) {w : Stem J}
+    {e : Set ℕ} (he : e.Infinite)
+    (hits : ∀ n ∈ e, ∃ x ∈ H ∩ G, x ∈ D ∧ x.2 = n)
+    (comp : ∀ t ∈ T.active, (t ∩ e).Infinite →
+      (cone (T.node s t) ∩ cone w).Nonempty) :
+    ∃ x ∈ H ∩ G, x ∈ cone w := by
+  by_contra hn
+  let Q := {A : Set ℕ // A.Infinite ∧ A ⊆ e}
+  have step : ∀ (k : ℕ) (A : Q), ∃ t ∈ T.active, (t ∩ A.val).Infinite ∧
+      ((∀ x ∈ H, x ∈ cone (T.node s t) → k < x.2) ∨
+       (∀ x ∈ G, x ∈ cone (T.node s t) → k < x.2)) :=
+    fun k A => hH.filter_step hG hD.bounded A.property.1 k
+      (fun t ht hi => comp t ht (hi.mono (inter_subset_inter_right t A.property.2)))
+      (fun x hx h => hn ⟨x,hx,h⟩)
+  choose t ht hi hl using step
+  let A : ℕ → Q := Nat.rec ⟨e,he,Subset.rfl⟩
+    (fun k z => ⟨t k z ∩ z.val,hi k z,inter_subset_right.trans z.property.2⟩)
+  have ha : Antitone (fun n => (A n).val) :=
+    antitone_nat_of_succ_le (fun _ => inter_subset_right)
+  have grab : ∀ k : ℕ, ∃ x ∈ H ∩ G, x ∈ D ∧ x.2 ∈ (A k).val ∧ k < x.2 := by
+    intro k
+    obtain ⟨n,hk,hkn⟩ := (A k).property.1.exists_gt k
+    obtain ⟨x,hx,hx',rfl⟩ := hits n ((A k).property.2 hk)
+    exact ⟨x,hx,hx',hk,hkn⟩
+  choose f hf hd hm hr using grab
+  have hu := rank_free hr
+  have hall : ∀ k, traceD D (t k (A k)) ∈ (Ultrafilter.of atTop).map f := by
+    intro k
+    apply map_event
+    filter_upwards [eventually_ge_atTop (k+1)] with n hn'
+    exact ⟨hd n,(show (f n).2 ∈ t k (A k) ∩ (A k).val from ha hn' (hm n)).1⟩
+  obtain ⟨x,hx,hx'⟩ := hH _ hu (map_event _ (Eventually.of_forall fun i => (hf i).1))
+  obtain ⟨y,hy,hy'⟩ := hG _ hu (map_event _ (Eventually.of_forall fun i => (hf i).2))
+  let k := max x.2 y.2
+  rcases hl k (A k) with h|h
+  · exact (not_lt_of_ge (le_max_left _ _)) (h _ hx (hD.force hu (ht _ _) (hall k) hx'))
+  · exact (not_lt_of_ge (le_max_right _ _)) (h _ hy (hD.force hu (ht _ _) (hall k) hy'))
+
+omit [WellFoundedLT J] in
+lemma Cp.want_hit {T : Tree J} {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G)
+    {u : Ultrafilter (Pt J)} (hu : Free u) (hc : H ∩ G ∈ u) {b s : Stem J}
+    (hs : s ∈ wants T u b) :
+    ∃ x ∈ H ∩ G, x ∈ cone s := by
+  rcases hs with hs|⟨D,e,hD,he,h,rfl⟩
+  · exact Filter.nonempty_of_mem (inter_mem hc hs)
+  have hi := (hu _ (inter_mem h hc)).image
+    (hD.rank.mono fun _ ha => ha.1.1)
+  apply hH.joint hG hD hi
+  · rintro _ ⟨x,hx,rfl⟩
+    exact ⟨x,hx.2,hx.1.1,rfl⟩
+  intro t ht hm
+  apply T.compat b _ _ ht he
+  apply hm.mono
+  rintro _ ⟨hx,⟨x,hy,rfl⟩⟩
+  exact ⟨hx,hy.1.2⟩
+
+omit [WellFoundedLT J] in
+lemma ray_single {b : Label J} {i j : J} {x : Pt J}
+    (hi : x ∈ ray b i) (hj : x ∈ ray b j) : i = j := by
+  rcases lt_trichotomy i j with h|h|h
+  · exact (hi.2 (hj.1 _ h)).elim
+  · exact h
+  exact (hj.2 (hi.1 _ h)).elim
+
+/-- If a fixed rank suffices arbitrarily far along a stem, one representative
+per first disagreement forms a rail forcing a common limit. -/
+lemma Cp.bounded_branch {T : Tree J} {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G)
+    {s : Stem J} (hs : s.dom.Nonempty)
+    (bad : ∀ x ∈ H ∩ G, x ∉ cone s)
+    {n : ℕ} (hits : ∀ i ∈ s.dom, ∃ x ∈ H ∩ G, x ∈ front s.val i ∧ x.2 = n) :
+    False := by
   classical
-  let M := baseCard.out
-  have m : #M = baseCard := mk_out _
-  have mx : ℵ₀ ≤ #M := by rw [m]; exact base_big.le
-  have : Nonempty M := by
-    by_contra! e
-    exact aleph0_ne_zero (by simpa using mx)
-  have coLong : Long (⊤ : I) := of_big_cof (by rw [co]; exact base_big.trans (lt_succ _))
-  have low' (i : Iio (⊤ : I)) : #(Iio i) ≤ baseCard := by
-    apply le_trans _ (low _ i.2)
-    apply mk_le_of_injective (f := fun a : Iio i => (⟨a.1.1,a.2⟩ : Iio i.1))
-    exact fun _ _ e => Subtype.ext (Subtype.ext (congrArg (fun u : Iio i.1 => u.1) e))
-  have bl : #(Block M) ≤ baseCard := (blocks mx).trans m.le
-  have opt : #(Option (Block M)) ≤ baseCard := by
-    rw [mk_option]
-    exact (add_le_add bl (one_lt_aleph0.le.trans base_big.le)).trans
-      (add_eq_self base_big.le).le
-  obtain ⟨v,hv⟩ := split_colors coLong co low' opt
-  let c (i : I) := if h : i < ⊤ then v ⟨i,h⟩ else none
-  have pc : Painted c := by
-    refine ⟨fun a => (hv a).mono fun t ht => ⟨ht.1,?_⟩⟩
-    unfold c
-    rw [dif_pos (show ↑t < (⊤ : I) from t.2)]
-    exact ht.2
-  have e' : Nonempty (M ↪ Iio (⊤ : I)) := by
-    change #M ≤ #(Iio (⊤ : I))
-    rw [m,sz]
-    exact le_succ _
-  let e : M ↪ I := e'.some.trans (Function.Embedding.subtype _)
-  have w' : Nonempty (Iio (⊤ : I) ↪ (ℕ → M)) := by
-    change #(Iio (⊤ : I)) ≤ #(ℕ → M)
-    rw [sz,mk_arrow]
-    simp only [lift_id,mk_nat,m]
-    exact succ_le_of_lt base_pwr
-  let w (i : I) := if h : i < ⊤ then w'.some ⟨i,h⟩ else Classical.arbitrary (ℕ → M)
-  let F := paint c e w
-  have inj : ∀ i j, i < ⊤ → j < ⊤ → F.code i = F.code j → i = j := by
-    intro i j hi hj eq
-    have ew : w i = w j := funext fun n => e.injective (congrFun eq n)
-    have ew' : w'.some ⟨i,hi⟩ = w'.some ⟨j,hj⟩ := by simpa [w,hi,hj] using ew
-    exact congrArg (fun t : Iio (⊤ : I) => t.1) (w'.some.injective ew')
-  have dflt : ∀ i j, ¬Short i → ¬Short j → F.tag i = F.tag j :=
-    fun i j ni nj => funext fun n => (paint_tag ni n).trans (paint_tag nj n).symm
-  exact ⟨F,⟨coLong,inj,fun _ e => e.1, fun _ h => reflection F h,
-    paint_shade coLong pc, lit e w pc coLong (by rw [co]; exact bl.trans_lt (lt_succ _)),
-    chart_gen co low dflt inj⟩⟩
+  let C := H ∩ G ∩ level J n
+  let d := {i ∈ s.dom | (C ∩ ray s.val i).Nonempty}
+  have cofinal : ∀ i ∈ s.dom, ∃ j ∈ d, i < j := by
+    intro i hi
+    obtain ⟨x,hx,hf,hr⟩ := hits i hi
+    obtain ⟨j,hj,hj'⟩ := first_bad (bad _ hx)
+    exact ⟨j,⟨hj,x,⟨hx,hr⟩,hj'⟩,lt_of_not_ge fun he => hj'.2 (hf _ he)⟩
+  have sel : ∀ j : d, ∃ x ∈ C, x ∈ ray s.val j.val :=
+    fun j => j.property.2
+  choose f hf hg using sel
+  have hr : Rail s n (range f) := by
+    constructor
+    · rintro _ ⟨j,rfl⟩; exact (hf j).2
+    · rintro _ ⟨j,rfl⟩; exact bad _ (hf j).1
+    intro i
+    apply Set.Subsingleton.finite
+    rintro _ ⟨⟨j,rfl⟩,hj⟩ _ ⟨⟨k,rfl⟩,hk⟩
+    exact congrArg f (Subtype.ext ((ray_single (hg j) hj).trans (ray_single hk (hg k))))
+  obtain ⟨i,hi⟩ := hs
+  obtain ⟨j,hj,_⟩ := cofinal i hi
+  let : Nonempty d := ⟨⟨j,hj⟩⟩
+  let u := (Ultrafilter.of (atTop : Filter d)).map f
+  have hm : range f ∈ u := Ultrafilter.mem_map.mpr
+    (Filter.univ_mem' fun i => mem_range_self i)
+  have ha : ∀ i ∈ s.dom, front s.val i ∈ u := by
+    intro i hi
+    obtain ⟨j,hj,hij⟩ := cofinal i hi
+    apply Ultrafilter.mem_map.mpr
+    apply Ultrafilter.of_le atTop
+    filter_upwards [eventually_ge_atTop (⟨j,hj⟩ : d)] with l hl
+    exact fun k hk => (hg l).1 k (hk.trans_lt (hij.trans_le hl))
+  have hu : Free u := by
+    intro a h hf'
+    obtain ⟨x,_,he⟩ := Ultrafilter.eq_pure_of_finite_mem hf' h
+    have hx : x ∈ range f := by have heq := hm; rw [he] at heq; exact heq
+    refine hr.away x hx fun i hi => ?_
+    have hf'' := ha i hi
+    rw [he] at hf''
+    exact hf'' i le_rfl
+  have force : ∀ K, Cp T K → H ∩ G ⊆ K → (s.val,n) ∈ K := by
+    intro K hK he
+    have hk : K ∈ u := Filter.mem_of_superset hm (by
+      rintro _ ⟨l,rfl⟩; exact he (hf l).1)
+    obtain ⟨x,hx,hx'⟩ := hK u hu hk
+    have hc : x ∈ cone s := by
+      intro l hl
+      have hf' : cone (cut s.val (Iic l) (isLowerSet_Iic l)) ∈ u :=
+        Filter.mem_of_superset (ha _ hl) fun _ hy => cut_mem.mpr hy
+      exact cut_mem.mp (hx' _ (.cyl _) hf') l le_rfl
+    rwa [spine_unique (hr.force hu hm hx') hc] at hx
+  exact bad _ ⟨force _ hH inter_subset_left,force _ hG inter_subset_right⟩ (fun _ _ => rfl)
 
+/-- Otherwise a countable sequence of coordinates suffices. Each coordinate
+excludes another rank. Extract data of distinct ranks and apply Cp.joint. -/
+lemma Cp.close_branch {T : Tree J} (big : ∀ f : ℕ → J, ∃ j, ∀ n, f n < j)
+    {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G) (hne : (H ∩ G).Nonempty)
+    {s : Stem J} (hits : ∀ i ∈ s.dom, ∃ x ∈ H ∩ G, x ∈ front s.val i) :
+    ∃ x ∈ H ∩ G, x ∈ cone s := by
+  classical
+  by_contra hn
+  have bad : ∀ x ∈ H ∩ G, x ∉ cone s := fun _ hx he => hn ⟨_,hx,he⟩
+  obtain ⟨x,hx⟩ := hne
+  obtain ⟨i,hi,_⟩ := first_bad (bad _ hx)
+  have miss : ∀ n : ℕ, ∃ j ∈ s.dom, ∀ x ∈ H ∩ G, x ∈ front s.val j → x.2 ≠ n := by
+    intro n
+    have hh : ¬∀ j ∈ s.dom, ∃ x ∈ H ∩ G, x ∈ front s.val j ∧ x.2 = n := hH.bounded_branch hG ⟨i,hi⟩ bad (n := n)
+    push Not at hh
+    exact hh
+  choose b hb hm using miss
+  have bco : ∀ i ∈ s.dom, ∃ n, i < b n := by
+    intro i hi
+    obtain ⟨x,hx,hf⟩ := hits i hi
+    exact ⟨x.2,lt_of_not_ge fun he => hm x.2 _ hx (fun l hl => hf l (hl.trans he)) rfl⟩
+  have bounded : s.dom ≠ univ := by
+    obtain ⟨j,hj⟩ := big b
+    intro he
+    obtain ⟨n,hn⟩ := bco j (he.symm ▸ mem_univ j)
+    exact hn.not_ge (hj n).le
+  have chooseF : ∀ k : ℕ, ∃ x ∈ H ∩ G, ∀ n ≤ k, x ∈ front s.val (b n) := by
+    intro k
+    obtain ⟨j,_,hj⟩ := Finset.exists_max_image (Finset.range (k+1)) b
+      ⟨0,Finset.mem_range.mpr (Nat.zero_lt_succ k)⟩
+    obtain ⟨x,hx,hf⟩ := hits _ (hb j)
+    exact ⟨x,hx,fun n hn l hl => hf l (hl.trans (hj n
+      (Finset.mem_range.mpr (Nat.lt_succ_of_le hn))))⟩
+  choose f hf hg using chooseF
+  have hr : ∀ k, k < (f k).2 := fun k => lt_of_not_ge fun hle =>
+    hm _ _ (hf k) (hg k _ hle) rfl
+  obtain ⟨D,hd,hd',heq⟩ := ((range f).surjOn_image Prod.snd).exists_subset_injOn_image_eq
+  have hD : Data s D := by
+    refine ⟨bounded,hd',?_,?_⟩
+    · intro x hx
+      obtain ⟨k,rfl⟩ := hd hx
+      exact bad _ (hf k)
+    intro i hi
+    obtain ⟨n,hn⟩ := bco i hi
+    apply ((Set.finite_Iio n).image f).subset
+    intro x hx
+    obtain ⟨k,rfl⟩ := hd hx.1
+    exact ⟨k,lt_of_not_ge fun hle => hx.2 (fun j hj => hg k n hle j (hj.trans hn.le)),rfl⟩
+  have hi' : (Prod.snd '' D).Infinite := by
+    rw [heq]
+    apply Set.infinite_of_not_bddAbove
+    rintro ⟨n,hn⟩
+    exact (hr n).not_ge (hn ⟨f n,mem_range_self _,rfl⟩)
+  have joint : ∃ x ∈ H ∩ G, x ∈ cone s := by
+    apply hH.joint hG hD hi'
+    · rintro _ ⟨x,hx,rfl⟩
+      obtain ⟨k,rfl⟩ := hd hx
+      exact ⟨_,hf k,hx,rfl⟩
+    intro t ht _
+    have hh : ((T.node s t).val,0) ∈ cone (T.node s t) := fun _ _ => rfl
+    exact ⟨_,hh,T.ext _ _ ht hh⟩
+  exact hn joint
+
+lemma Cp.inter {T : Tree J} (big : ∀ f : ℕ → J, ∃ j, ∀ n, f n < j)
+    {H G : Set (Pt J)} (hH : Cp T H) (hG : Cp T G) : Cp T (H ∩ G) := by
+  intro u hu hc
+  obtain ⟨b,hb⟩ := route_exists u
+  have uniq : (∀ x y, Lim T u x → Lim T u y → x = y) →
+      ∃ x ∈ H ∩ G, Lim T u x := by
+    intro h
+    obtain ⟨x,hx,hx'⟩ := hH u hu (Filter.mem_of_superset hc inter_subset_left)
+    obtain ⟨y,hy,hy'⟩ := hG u hu (Filter.mem_of_superset hc inter_subset_right)
+    obtain rfl := h _ _ hx' hy'
+    exact ⟨x,⟨hx,hy⟩,hx'⟩
+  by_cases hf : ∃ k, HasFan u k
+  · obtain ⟨k,s,j,n,L,h,hL⟩ := hf
+    exact uniq fun _ _ hx hy => (h.force hu hL hx).trans (h.force hu hL hy).symm
+  by_cases hr : HasRail u
+  · obtain ⟨s,n,L,h,hL⟩ := hr
+    obtain ⟨M,hm,hM⟩ := (h.route hu hb hL).2.2
+    exact uniq fun _ _ hx hy =>
+      (spine_unique (hm.force hu hM hx) (hx.fixed hb)).trans
+        (spine_unique (hm.force hu hM hy) (hy.fixed hb)).symm
+  obtain ⟨s,hs,hd⟩ := bundle _ (wants_compat T hu hb)
+  have hh : ∀ i ∈ s.dom, ∃ x ∈ H ∩ G, x ∈ front s.val i := by
+    intro i hi
+    obtain ⟨t,ht,hit⟩ := hd i hi
+    obtain ⟨x,hx,hx'⟩ := hH.want_hit hG hu hc ht
+    have ht' : (s.val,0) ∈ cone t := hs t ht (fun _ _ => rfl)
+    exact ⟨x,hx,fun j hj => (hx' _ (t.low hj hit)).trans (ht' _ (t.low hj hit)).symm⟩
+  obtain ⟨x,hx,hy⟩ := hH.close_branch big hG (Filter.nonempty_of_mem hc) hh
+  exact ⟨x,hx,limit_of_wants T hu hb (fun k hk => hf ⟨k,hk⟩) hr
+    (fun t ht => hs t ht hy)⟩
+
+/-!
+## Failure of closure under countable intersections
+
+The diagonal Y uses one point of each rank. Its words differ from the
+zero word at single positions in a strictly increasing sequence. The
+data condition forces a limit outside Y, whereas every tower stage
+still contains points of arbitrarily high rank above every word.
+-/
+def marker (a i : J) : Symbol := if i = a then (1,∅) else (0,∅)
+
+omit [WellFoundedLT J] in
+lemma example_data [Nonempty J] (big : ∀ f : ℕ → J, ∃ j, ∀ n, f n < j) :
+    ∃ (s : Stem J) (Y : Set (Pt J)), Data s Y ∧ ∀ n, ∃ x ∈ Y, x.2 = n := by
+  classical
+  have step : ∀ i : J, ∃ j, i < j := fun i =>
+    let ⟨j,h⟩ := big (fun _ => i)
+    ⟨j,h 0⟩
+  choose g hg using step
+  let f : ℕ → J := Nat.rec (motive := fun _ => J) (Classical.arbitrary J) (fun _ i => g i)
+  have hmono : StrictMono f := strictMono_nat_of_lt_succ (fun i => hg (f i))
+  let d := {i | ∃ n, i < f n}
+  have hd : IsLowerSet d := by
+    rintro i j hj ⟨n,hn⟩
+    exact ⟨n,hj.trans_lt hn⟩
+  let b := cut (fun _ : J => ((0 : ℕ),(∅ : Set ℕ))) d hd
+  have hb : ∀ i ∈ b.dom, b.val i = (0,∅) := fun _ hi => cut_eq _ _ _ hi
+  let y : ℕ → Pt J := fun n => (marker (f n),n)
+  refine ⟨b,range y,⟨?_,?_,?_,?_⟩,fun n => ⟨y n,mem_range_self _,rfl⟩⟩
+  · obtain ⟨j,hj⟩ := big f
+    intro he
+    have h : j ∈ b.dom := by rw [he]; exact mem_univ _
+    obtain ⟨n,hn⟩ := h
+    exact hn.not_ge (hj n).le
+  · rintro _ ⟨n,rfl⟩ _ ⟨m,rfl⟩ he
+    exact congrArg y (show n = m from he)
+  · rintro _ ⟨n,rfl⟩ he
+    have hi : f n ∈ b.dom := ⟨n+1,hmono (Nat.lt_succ_self n)⟩
+    have hn := (he _ hi).trans (hb _ hi)
+    simp [y,marker] at hn
+  intro i hi
+  obtain ⟨n,hn⟩ := (show i ∈ d from hi)
+  apply ((Set.finite_Iio n).image y).subset
+  rintro _ ⟨⟨m,rfl⟩,hm⟩
+  refine ⟨m,mem_Iio.mpr (lt_of_not_ge fun he => hm ?_),rfl⟩
+  intro j hj
+  have hji := hj.trans_lt (hn.trans_le (hmono.monotone he))
+  change marker (f m) j = b.val j
+  rw [marker,if_neg hji.ne,hb _ (b.low hj hi)]
+
+omit [WellFoundedLT J] in
+lemma not_cp (T : Tree J) {s : Stem J} {Y : Set (Pt J)} (hY : Data s Y)
+    (full : ∀ n, ∃ x ∈ Y, x.2 = n) : ¬ Cp T Y := by
+  obtain ⟨t,ht,hi⟩ := T.start
+  choose f hf hr using full
+  let e := hi.natEmbedding t
+  let g := fun n => f (e n).val
+  have inj : Function.Injective g := by
+    intro a b h
+    exact e.injective (Subtype.ext
+      ((hr _).symm.trans ((congrArg Prod.snd h).trans (hr _))))
+  have hu := free_map g (inj_event inj)
+  intro hc
+  obtain ⟨x,hx,hy⟩ := hc _ hu (map_event _ (Eventually.of_forall fun _ => hf _))
+  have hm : traceD Y t ∈ (Ultrafilter.of atTop).map g := by
+    apply map_event
+    apply Eventually.of_forall
+    intro i
+    exact ⟨hf _,(hr _).symm ▸ (e i).property⟩
+  exact hY.away _ hx (T.ext _ _ ht (hY.force hu ht hm hy))
+
+lemma counterexample [Nonempty J] (big : ∀ f : ℕ → J, ∃ j, ∀ n, f n < j)
+    (T : Tree J) : type_of% @OMA.S_mo_512896.main := by
+  obtain ⟨s,Y,hY,hfull⟩ := example_data big
+  refine ⟨Pt J,space T,?_,tower Y,?_,?_⟩
+  · intro A B hA hB
+    exact (cp_iff T _).mpr (((cp_iff T _).mp hA).inter big ((cp_iff T _).mp hB))
+  · exact fun n => (cp_iff T _).mpr (cp_tower T hY.rank n)
+  have eq : (⋂ n, tower Y n) = Y := by
+    ext x
+    rw [mem_iInter]
+    exact ⟨fun h => (h (x.2+1)).resolve_left (Nat.not_succ_le_self _),fun h _ => .inr h⟩
+  rw [eq]
+  exact fun h => not_cp T hY hfull ((cp_iff T _).mp h)
+
+end Branches
 end
+/-
+Construction of the splitting system. We give a direct ZFC argument.
+The goal is related to the base tree theorem (Balcar, Pelant and
+Simon, see also Balcar, Doucha and Hrušák, arXiv:1211.3350).
+Only the fan property is needed here.
 
-/- Use the initial ordinal of the successor cardinal, with an endpoint adjoined. -/
+Mark each of a family of subsets of the naturals by a string. Require
+that infinite intersection implies agreement on the shared domain.
+Suppose fewer than continuum many sets are marked. Inside any infinite
+set e we can find an infinite d meeting only mutually compatible marks
+in infinite sets. Otherwise recursively split into two subconditions
+meeting incompatible marks, and take a diagonal set on each branch.
+A conflicting pair meeting such a diagonal set must extend every decision
+on that branch. Its first member therefore identifies the entire branch,
+contradicting the cardinal bound.
+
+Now enumerate all infinite sets, repeating the universal set as needed,
+in continuum many steps. At each step partition an infinite subset of d
+into countably many infinite pieces, one per color and index. Extend the
+jointly consistent old requirements by one fresh symbol for each piece.
+Use the union of the requirements if a piece occurs repeatedly. Finally
+apply this same construction in a fresh block above each proper stem in
+the lexicographic sum of omega-one many copies of the index order.
+-/
 section
+/- # An extension lemma for small families of labelled infinite sets -/
+open Set Cardinal
+open scoped Classical
+noncomputable section
+namespace Fan512
 
-open scoped Ordinal
+abbrev W := (𝔠 : Cardinal.{0}).ord.ToType
+abbrev I := ℕ × ℕ
 
-abbrev Rank := (succ baseCard).ord.ToType
+structure Mark where
+  endpt : W
+  bits : W → I
+  pts : Set ℕ
 
-theorem joined : ∃ F : Wheel (WithTop Rank), Ready F := by
-  let I := WithTop Rank
-  have eq : typeLT (Iio (⊤ : I)) = (succ baseCard).ord := by
-    rw [← WithTop.range_coe]
-    have sm : StrictMono (WithTop.some : Rank → I) :=
-      fun _ _ h => WithTop.coe_lt_coe.mpr h
-    exact sm.orderIso.ordinalType_congr.symm.trans (Ordinal.type_toType _)
-  apply design
-  · rw [← Ordinal.cof_type,eq,(isRegular_succ base_big.le).cof_ord]
-  · rw [← Ordinal.card_type LT.lt,eq,card_ord]
-  intro l lt
-  obtain ⟨j,rfl⟩ := WithTop.ne_top_iff_exists.mp lt.ne
-  rw [WithTop.Iio_coe]
-  apply mk_image_le.trans
-  have ord : (#Rank).ord = typeLT Rank := by
-    unfold Rank
-    rw [mk_ord_toType,Ordinal.type_toType]
-  have e := mk_Iio_lt j ord
-  unfold Rank at e
-  rw [mk_ord_toType] at e
-  exact lt_succ_iff.mp e
+def agree (a b : Mark) := ∀ l, l ≤ a.endpt → l ≤ b.endpt → a.bits l = b.bits l
 
+lemma agree.sym {a b : Mark} (h : agree a b) : agree b a :=
+  fun _ ha hb => (h _ hb ha).symm
+
+/-- Two conflicting strings cannot both agree with a string at least as
+long as one of them. -/
+lemma longer {a b c : Mark} (h : ¬agree a b) (ha : agree a c) (hb : agree b c) :
+    c.endpt < a.endpt ∧ c.endpt < b.endpt := by
+  have hnone : ¬ (a.endpt ≤ c.endpt ∨ b.endpt ≤ c.endpt) := by
+    intro hh
+    apply h
+    intro i hi hj
+    have hc := hh.elim (hi.trans ·) (hj.trans ·)
+    exact (ha i hi hc).trans (hb i hj hc).symm
+  exact ⟨lt_of_not_ge (fun h' => hnone (.inl h')),lt_of_not_ge (fun h' => hnone (.inr h'))⟩
+
+def coherent {α : Type} (F : α → Mark) : Prop :=
+  ∀ a b, ((F a).pts ∩ (F b).pts).Infinite → agree (F a) (F b)
+
+def hit (e : Set ℕ) (a : Mark) := (e ∩ a.pts).Infinite
+
+lemma pseudo (f : ℕ → Set ℕ) (h : Antitone f) (hi : ∀ n, (f n).Infinite) :
+    ∃ d : Set ℕ, d.Infinite ∧ d ⊆ f 0 ∧ ∀ n, (d \ f n).Finite := by
+  choose g hg hgt using fun n => (hi n).exists_gt n
+  refine ⟨range g,infinite_of_forall_exists_gt (fun n => ⟨g n,mem_range_self n,hgt n⟩),?_,?_⟩
+  · rintro _ ⟨n,rfl⟩
+    exact h (Nat.zero_le _) (hg n)
+  intro n
+  apply ((finite_Iio n).image g).subset
+  rintro _ ⟨⟨i,rfl⟩,he⟩
+  exact ⟨i,show i < n from lt_of_not_ge (fun h' => he (h h' (hg i))),rfl⟩
+
+/-- A perfect binary splitting argument. A conflicting pair above a branch
+must be longer than all the decisions on that branch. -/
+theorem thin {α : Type} (small : #α < 𝔠) (F : α → Mark) (hf : coherent F)
+    (e : Set ℕ) (he : e.Infinite) :
+    ∃ d : Set ℕ, d ⊆ e ∧ d.Infinite ∧
+      ∀ a b, hit d (F a) → hit d (F b) → agree (F a) (F b) := by
+  by_contra! bad
+  let D := {d : Set ℕ // d ⊆ e ∧ d.Infinite}
+  have many (d : D) : ∃ f : Bool → α, (∀ b, hit d.val (F (f b))) ∧
+      ∀ i j, i ≠ j → ¬agree (F (f i)) (F (f j)) := by
+    obtain ⟨a,b,ha,hb,h⟩ := bad d.val d.property.1 d.property.2
+    refine ⟨fun i => if i then a else b,?_,?_⟩
+    · intro i; cases i <;> simp only [Bool.false_eq_true,if_false,if_true] <;> assumption
+    intro i j hij
+    cases i <;> cases j <;> simp_all only [ne_eq,not_true_eq_false,
+      Bool.false_eq_true,if_false,if_true]
+    · exact fun g => h g.sym
+    · exact not_false
+  choose fork good disagree using many
+  let step (d : D) (b : Bool) : D := ⟨d.val ∩ (F (fork d b)).pts,
+    inter_subset_left.trans d.property.1,good d b⟩
+  let path (w : ℕ → Bool) : ℕ → D := fun n =>
+    Nat.rec (motive := fun _ => D) ⟨e,Subset.rfl,he⟩ (fun m t => step t (w m)) n
+  have next (w n) : path w (n+1) = step (path w n) (w n) := rfl
+  have prefix_eq {w v} (n : ℕ) (h : ∀ m < n, w m = v m) : path w n = path v n := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [next,next, ih (fun m hm => h m (by omega)),h n (by omega)]
+  have chain (w) : Antitone (fun n => (path w n).val) :=
+    antitone_nat_of_succ_le fun _ => inter_subset_left
+  choose d hd hsub htail using fun w =>
+    pseudo _ (chain w) (fun n => (path w n).property.2)
+  choose a b ha hb no using fun w => bad (d w) (hsub w) (hd w)
+  let kid (w : ℕ → Bool) (n : ℕ) := fork (path w n) (w n)
+  have ok (w n i) (h : hit (d w) (F i)) : agree (F i) (F (kid w n)) := by
+    apply hf
+    apply (show (((d w) ∩ (F i).pts) \ (d w \ (path w (n+1)).val)).Infinite from
+      Infinite.sdiff h (htail w (n+1))).mono
+    rintro x ⟨⟨hx,hy⟩,hz⟩
+    have hx' : x ∈ (path w (n+1)).val := by
+      by_contra h'
+      exact hz ⟨hx,h'⟩
+    exact ⟨hy,hx'.2⟩
+  have tall (w n) := (longer (no w) (ok w n _ (ha w)) (ok w n _ (hb w))).1
+  have inj : Function.Injective a := by
+    intro w v heq
+    by_contra hne
+    have hh : ∃ n, w n ≠ v n := Function.ne_iff.mp hne
+    let n := Nat.find hh
+    have hp : path w n = path v n := prefix_eq n (fun m hm => not_not.mp (Nat.find_min hh hm))
+    have hc : ¬agree (F (kid w n)) (F (kid v n)) := by
+      unfold kid
+      rw [hp]
+      exact disagree _ _ _ (Nat.find_spec hh)
+    have hw := (ok w n _ (ha w)).sym
+    exact (tall w n).asymm (longer hc hw (by rw [heq]; exact (ok v n _ (ha v)).sym)).1
+  have hc := (mk_le_of_injective inj).trans_lt small
+  rw [mk_arrow, mk_bool,mk_nat,lift_id,lift_id] at hc
+  exact lt_irrefl (𝔠 : Cardinal.{0}) hc
+
+end Fan512
+end
 end
 
-end TallFans
+section
+/- # Put one fan into every infinite set -/
+open Set Cardinal
+open scoped Classical
+noncomputable section
+namespace Fan512
+
+def enum : W ≃ Set ℕ :=
+  Classical.choice (Cardinal.eq.mp (by rw [mk_set_nat]; exact mk_ord_toType _))
+
+def target (w : W) := if (enum w).Infinite then enum w else univ
+
+lemma big (w) : (target w).Infinite := by
+  unfold target; split
+  · assumption
+  exact infinite_univ
+
+structure Fan where
+  root : W → I
+  piece : I → Set ℕ
+
+def Fan.atKey (R : Fan) (w : W) (i : I) : Mark where
+  endpt := w
+  bits l := if l = w then i else R.root l
+  pts := R.piece i
+
+abbrev Past (w : W) := (Iio w) × I
+
+lemma smallInitial {c : Cardinal.{0}} (i : c.ord.ToType) : #(Iio i) < c := by
+  have he : (#c.ord.ToType).ord = Ordinal.type (fun x y : c.ord.ToType => x < y) := by
+    rw [mk_ord_toType]
+    exact (Ordinal.type_toType _).symm
+  simpa only [mk_ord_toType] using mk_Iio_lt i he
+
+lemma little (w : W) : #(Past w) < 𝔠 := by
+  unfold Past I
+  rw [mk_prod,lift_id,lift_id]
+  apply mul_lt_of_lt aleph0_lt_continuum.le (smallInitial w)
+  exact mk_le_aleph0.trans_lt aleph0_lt_continuum
+
+lemma parts (d : Set ℕ) (hd : d.Infinite) :
+    ∃ f : I → Set ℕ, (∀ i, f i ⊆ d ∧ (f i).Infinite) ∧
+      ∀ i j, (f i ∩ f j).Infinite → i = j := by
+  let g : I × ℕ → ℕ := fun a => (hd.natEmbedding d (Nat.pair (Nat.pair a.1.1 a.1.2) a.2)).val
+  have inj : Function.Injective g := by
+    rintro ⟨⟨a,b⟩,c⟩ ⟨⟨u,v⟩,w⟩ h
+    have h' := (hd.natEmbedding d).injective (Subtype.ext h)
+    simpa only [Nat.pair_eq_pair,Prod.mk.injEq] using h'
+  refine ⟨fun i => range (fun n => g (i,n)),?_,?_⟩
+  · intro i
+    refine ⟨?_,infinite_range_of_injective (fun a b e => congrArg Prod.snd (inj e))⟩
+    rintro _ ⟨n,rfl⟩
+    exact (hd.natEmbedding d _).property
+  intro i j h
+  obtain ⟨x,⟨m,hm⟩,⟨n,hn⟩⟩ := h.nonempty
+  exact congrArg Prod.fst (inj (hm.trans hn.symm))
+
+def extendsPast (w : W) (F : Past w → Mark) (R : Fan) :=
+  (∀ i, R.piece i ⊆ target w ∧ (R.piece i).Infinite) ∧
+  (∀ i j, (R.piece i ∩ R.piece j).Infinite → i = j) ∧
+  ∀ i a, hit (R.piece i) (F a) → agree (R.atKey w i) (F a)
+
+def earlier (w : W) (P : ∀ v, v < w → Fan) (a : Past w) : Mark :=
+  (P a.1 a.1.property).atKey a.1 a.2
+
+lemma stage (w : W) (P : ∀ v, v < w → Fan) :
+    ∃ R, coherent (earlier w P) → extendsPast w (earlier w P) R := by
+  let F := earlier w P
+  by_cases h : coherent F
+  swap
+  · exact ⟨⟨fun _ => (0,0),fun _ => ∅⟩,fun he => (h he).elim⟩
+  obtain ⟨d,hs,hd,hc⟩ := thin (little w) _ h _ (big w)
+  obtain ⟨f,hf,hin⟩ := parts d hd
+  let Good (l : W) (a : Past w) := hit d (F a) ∧ l ≤ (F a).endpt
+  let val (l : W) := if h' : ∃ a, Good l a then (F h'.choose).bits l else (0,0)
+  refine ⟨⟨val,f⟩,fun _ => ⟨fun i => ⟨(hf i).1.trans hs,(hf i).2⟩,hin,?_⟩⟩
+  intro i a ha l _ hl
+  have hd' : hit d (F a) := Infinite.mono (inter_subset_inter_left _ (hf i).1) ha
+  have hlt : l < w := lt_of_le_of_lt hl a.1.property
+  have he : ∃ b, Good l b := ⟨a,hd',hl⟩
+  change (if l = w then i else val l) = (F a).bits l
+  rw [if_neg hlt.ne,show val l = _ from dif_pos he]
+  exact hc _ a he.choose_spec.1 hd' l he.choose_spec.2 hl
+
+def fan : W → Fan := (wellFounded_lt (α := W)).fix (fun w p => (stage w p).choose)
+
+def allPast (w : W) := earlier w (fun v _ => fan v)
+
+lemma full (w : W) : extendsPast w (allPast w) (fan w) := by
+  induction w using WellFoundedLT.induction with
+  | ind w ih =>
+    have h : coherent (allPast w) := by
+      have sorted (a b : Past w) (h : b.1 ≤ a.1)
+          (hit' : ((allPast w a).pts ∩ (allPast w b).pts).Infinite) :
+          agree (allPast w a) (allPast w b) := by
+        rcases h.eq_or_lt with h|h
+        · have hh := ih _ a.1.property
+          obtain ⟨a,i⟩ := a
+          obtain ⟨b,j⟩ := b
+          change b = a at h
+          subst b
+          have hij := hh.2.1 i j hit'
+          subst j
+          exact fun _ _ _ => rfl
+        exact (ih _ a.1.property).2.2 a.2 (⟨b.1,h⟩,b.2) hit'
+      intro a b hab
+      rcases le_total b.1 a.1 with h|h
+      · exact sorted a b h hab
+      · exact (sorted b a h (by rwa [inter_comm])).sym
+    have he : fan w = (stage w (fun v _ => fan v)).choose := by
+      unfold fan
+      rw [WellFounded.fix_eq]
+    rw [he]
+    exact (stage w _).choose_spec h
+
+def mark (a : W × I) := (fan a.1).atKey a.1 a.2
+
+lemma consistent : coherent mark := by
+  have sorted (a b : W × I) (h : b.1 ≤ a.1) (hab : hit (mark a).pts (mark b)) :
+      agree (mark a) (mark b) := by
+    rcases h.eq_or_lt with h|h
+    · obtain ⟨a,i⟩ := a
+      obtain ⟨b,j⟩ := b
+      change b = a at h
+      subst b
+      have hij := (full a).2.1 i j hab
+      subst j
+      exact fun _ _ _ => rfl
+    exact (full a.1).2.2 a.2 (⟨b.1,h⟩,b.2) hab
+  intro a b hab
+  rcases le_total b.1 a.1 with h|h
+  · exact sorted _ _ h hab
+  · exact (sorted b a h (by unfold hit; rwa [inter_comm])).sym
+end Fan512
+end
 end
 
-open TallFans
+section
+/- # A fresh ordinal block above each proper stem -/
+open Set Cardinal Branches
+open scoped Classical
+noncomputable section
+namespace Fan512
+
+abbrev L := (ℵ₁ : Cardinal.{0}).ord.ToType
+abbrev J := Lex (L × W)
+
+lemma above (f : ℕ → L) : ∃ j, ∀ n, f n < j := by
+  have hf (n) : (Iic (f n)).Countable := by
+    have h : (Iio (f n)).Countable :=
+      mk_le_aleph0_iff.mp (lt_aleph_one_iff.mp (smallInitial _))
+    simpa [Set.Iio_insert] using h.insert (f n)
+  have hs := countable_iUnion hf
+  by_contra! h
+  have he : (⋃ n, Iic (f n)) = Set.univ := eq_univ_of_forall fun j => by
+    obtain ⟨n,hn⟩ := h j
+    exact mem_iUnion.mpr ⟨n,hn⟩
+  rw [he] at hs
+  have hc := mk_le_aleph0_iff.mpr hs
+  rw [mk_univ, mk_ord_toType] at hc
+  exact aleph0_lt_aleph_one.not_ge hc
+
+def w0 := enum.symm ∅
+lemma pointL : Nonempty L := by
+  by_contra h
+  have : IsEmpty L := not_nonempty_iff.mp h
+  have hu := mk_ord_toType (ℵ₁ : Cardinal.{0})
+  have hz : #L = 0 := mk_eq_zero_iff.mpr inferInstance
+  exact aleph0_lt_aleph_one.not_ge (hu ▸ hz.le.trans zero_le)
+
+lemma unbounded (f : ℕ → J) : ∃ j, ∀ n, f n < j := by
+  obtain ⟨l,h⟩ := above (fun n => (ofLex (f n)).1)
+  exact ⟨toLex (l,w0), fun n => Prod.Lex.lt_iff.mpr (.inl (h n))⟩
+
+lemma after (s : Stem J) (h : s.dom ≠ Set.univ) :
+    ∃ l : L, ∀ i ∈ s.dom, (ofLex i).1 < l := by
+  obtain ⟨j,hj⟩ := nonempty_compl.mpr h
+  obtain ⟨l,hl⟩ := above (fun _ => (ofLex j).1)
+  refine ⟨l,fun i hi => ?_⟩
+  have hlt : i < j := lt_of_not_ge (fun hle => hj (s.low hle hi))
+  exact (show (ofLex i).1 ≤ (ofLex j).1 from
+    (Prod.Lex.lt_iff.mp hlt).elim (·.le) (fun h => h.1.le)).trans_lt (hl 0)
+
+def sym (a : I) : Symbol := (a.1,{a.2})
+
+def dom (t : Set ℕ) : Set W :=
+  {w | ∃ a, (mark a).pts = t ∧ w ≤ (mark a).endpt}
+
+def dig (t : Set ℕ) (w : W) : Symbol :=
+  if h : w ∈ dom t then sym ((mark h.choose).bits w) else (0,∅)
+
+lemma dom_mem (a) (w) (h : w ≤ a.1) : w ∈ dom (mark a).pts := ⟨a,rfl,h⟩
+
+lemma dig_read (a) (w) (h : w ≤ a.1) : dig (mark a).pts w = sym ((mark a).bits w) := by
+  let hc := dom_mem a w h
+  rw [dig,dif_pos hc]
+  have hi : (mark a).pts.Infinite := ((full a.1).1 a.2).2
+  have hf : ((mark hc.choose).pts ∩ (mark a).pts).Infinite := by
+    rw [hc.choose_spec.1,inter_self]; exact hi
+  exact congrArg sym (consistent _ _ hf w hc.choose_spec.2 h)
+
+lemma dig_eq {t u} (hu : (t ∩ u : Set ℕ).Infinite) (w) (ht : w ∈ dom t) (hw : w ∈ dom u) :
+    dig t w = dig u w := by
+  obtain ⟨a,rfl,ha⟩ := ht
+  obtain ⟨b,rfl,hb⟩ := hw
+  rw [dig_read a _ ha,dig_read b _ hb,consistent a b hu w ha hb]
+
+def clip (d : Set J) (hd : IsLowerSet d) (g : Label J) : Stem J where
+  dom := d
+  low := hd
+  val i := if i ∈ d then g i else (0,∅)
+  zero _ h := if_neg h
+
+def extent (l : L) (t : Set ℕ) : Set J :=
+  {i | (ofLex i).1 < l ∨ (ofLex i).1 = l ∧ (ofLex i).2 ∈ dom t}
+
+lemma down (l t) : IsLowerSet (extent l t) := by
+  intro i j h hj
+  unfold extent at hj ⊢
+  simp only [mem_ofPred_eq] at hj ⊢
+  rcases Prod.Lex.le_iff.mp h with h|⟨hx,hy⟩
+  · exact .inl (h.trans_le (hj.elim (·.le) (fun e => e.1.le)))
+  rcases hj with h'|⟨he,a,ha,hb⟩
+  · exact .inl (hx.trans_lt h')
+  exact .inr ⟨hx.trans he,a,ha,hy.trans hb⟩
+
+def lab (s : Stem J) (l : L) (g : W → Symbol) (i : J) :=
+  if (ofLex i).1 = l then g (ofLex i).2 else s.val i
+
+def node (s : Stem J) (t : Set ℕ) : Stem J :=
+  if h : s.dom ≠ Set.univ then
+    let l := (after s h).choose
+    clip (extent l t) (down l t) (lab s l (dig t))
+  else s
+
+lemma extnode (s : Stem J) (t : Set ℕ) : cone (node s t) ⊆ cone s := by
+  unfold node
+  split
+  next h =>
+    intro x hx i hi
+    have hlt := (after s h).choose_spec i hi
+    have hm : i ∈ extent (after s h).choose t := .inl hlt
+    have he := hx i hm
+    simp only [clip,if_pos hm,lab,if_neg hlt.ne] at he
+    exact he
+  exact Subset.rfl
+
+lemma compat (s : Stem J) (t u : Set ℕ) (hu : (t ∩ u).Infinite) :
+    (cone (node s t) ∩ cone (node s u)).Nonempty := by
+  by_cases h : s.dom ≠ Set.univ
+  swap
+  · simp only [node,dif_neg h,inter_self]
+    exact ⟨(s.val,0),fun _ _ => rfl⟩
+  let l := (after s h).choose
+  let g (i : J) := if i ∈ extent l t then lab s l (dig t) i else lab s l (dig u) i
+  refine ⟨(g,0),?_,?_⟩
+  · rw [node,dif_pos h]
+    intro i hi
+    change i ∈ extent l t at hi
+    change g i = if i ∈ extent l t then lab s l (dig t) i else (0,∅)
+    simp only [g,if_pos hi]
+  rw [node,dif_pos h]
+  intro i hi
+  change i ∈ extent l u at hi
+  change g i = if i ∈ extent l u then lab s l (dig u) i else (0,∅)
+  rw [if_pos hi]
+  unfold g
+  split
+  next hj =>
+    unfold lab
+    split
+    next he =>
+      exact dig_eq hu _ ((hj.resolve_left (not_lt_of_ge he.ge)).2)
+        ((hi.resolve_left (not_lt_of_ge he.ge)).2)
+    rfl
+  rfl
+
+end Fan512
+end
+end
+
+section
+/- # Realization of all fan requests -/
+open Set Branches
+open scoped Classical
+noncomputable section
+namespace Fan512
+
+lemma witness {s : Stem J} (h : s.dom ≠ univ) (w : W) (i : I) (x : Pt J)
+    (hx : x ∈ cone (node s (mark (w,i)).pts)) :
+    let l := (after s h).choose
+    let j := toLex (l,w)
+    x ∈ cone (clip (Iio j) (isLowerSet_Iio j) (lab s l (fun k => sym ((fan w).root k)))) ∧
+      x.1 j = sym i := by
+  let l := (after s h).choose
+  let j := toLex (l,w)
+  let t := (mark (w,i)).pts
+  have he (a : J) (ha : a ≤ j) : x.1 a = lab s l (dig t) a := by
+    have hd : a ∈ extent l t := by
+      rcases Prod.Lex.le_iff.mp ha with h|⟨hl,hw⟩
+      · exact .inl h
+      exact .inr ⟨hl,dom_mem (w,i) _ hw⟩
+    rw [node,dif_pos h] at hx
+    have ht := hx a hd
+    change x.1 a = if a ∈ extent l t then lab s l (dig t) a else (0,∅) at ht
+    rwa [if_pos hd] at ht
+  constructor
+  · intro a ha
+    change a ∈ Iio j at ha
+    have cv (d : Set J) (hd : IsLowerSet d) (g : Label J) (h : a ∈ d) :
+        (clip d hd g).val a = g a := if_pos h
+    rw [cv _ _ _ ha,he a (le_of_lt ha)]
+    unfold lab
+    split
+    next he =>
+      have ht : (ofLex a).2 < w := ((Prod.Lex.lt_iff.mp (show a < j from ha)).resolve_left
+        (not_lt_of_ge he.ge)).2
+      rw [show t = (mark (w,i)).pts from rfl, dig_read (w,i) _ ht.le]
+      exact congrArg sym (if_neg ht.ne)
+    rfl
+  · change x.1 j = sym i
+    rw [he j le_rfl]
+    change (if l = l then dig (mark (w,i)).pts w else s.val j) = sym i
+    rw [if_pos rfl,dig_read (w,i) _ le_rfl]
+    exact congrArg sym (if_pos rfl)
+
+def tree : Branches.Tree J where
+  active := range (fun a => (mark a).pts)
+  start := ⟨_,mem_range_self (w0,(0,0)),((full w0).1 _).2⟩
+  node := node
+  ext s t _ := extnode s t
+  compat s t u _ _ := compat s t u
+  split s h e he k := by
+    let w := enum.symm e
+    let l := (after s h).choose
+    let j := toLex (l,w)
+    have ht : target w = e := by simp [target,w,he]
+    refine ⟨clip (Iio j) (isLowerSet_Iio j) (lab s l (fun r => sym ((fan w).root r))),
+      j,fun i => (mark (w,k,i)).pts,rfl,?_,?_⟩
+    · intro i
+      refine ⟨mem_range_self (w,k,i),?_,?_⟩
+      · have hs : (mark (w,k,i)).pts ⊆ e := ht ▸ ((full w).1 (k,i)).1
+        rw [inter_eq_left.mpr hs]
+        exact ((full w).1 (k,i)).2
+      intro x hx
+      obtain ⟨hm,hd⟩ := witness h w (k,i) x hx
+      exact ⟨hm,congrArg Prod.fst hd⟩
+    intro i u x hx y hy hxy
+    have ha : sym (k,i) = sym (k,u) :=
+      (witness h w (k,i) x hx).2.symm.trans (hxy.trans (witness h w (k,u) y hy).2)
+    simpa [sym] using ha
+
+theorem exists_tree : ∃ (J : Type) (_ : LinearOrder J) (_ : WellFoundedLT J),
+    Nonempty J ∧ (∀ f : ℕ → J, ∃ j, ∀ n, f n < j) ∧ Nonempty (Branches.Tree J) := by
+  obtain ⟨a⟩ := pointL
+  exact ⟨J,inferInstance,inferInstance,⟨toLex (a,w0)⟩,unbounded,⟨tree⟩⟩
+
+end Fan512
+end
+end
+
 theorem OMA.solution : type_of% @OMA.S_mo_512896.main := by
-  obtain ⟨F,h⟩ := joined
-  exact ⟨Pt (WithTop Rank), space (Rule F), fun _ _ a b => binary h a b,
-    tier (WithTop Rank), tier_compact h, tower h⟩
+  obtain ⟨J,o,h,w,b,⟨T⟩⟩ := Fan512.exists_tree
+  exact Branches.counterexample b T

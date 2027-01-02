@@ -2,21 +2,11 @@ import OMAStatements.S_oeis_a202457
 
 namespace OMA.S_oeis_a202457
 
-open PowerSeries
+open PowerSeries Finset
 
 /-- The 11 good rows. -/
-def R : Fin 11 → Fin 6 → Bool :=
-  ![![false, false, false, false, false, false],
-    ![false, false, false, false, false, true],
-    ![false, false, false, false, true, false],
-    ![false, false, false, false, true, true],
-    ![false, false, false, true, false, false],
-    ![false, false, false, true, false, true],
-    ![false, false, false, true, true, false],
-    ![false, false, false, true, true, true],
-    ![false, false, true, true, true, true],
-    ![false, true, true, true, true, true],
-    ![true, true, true, true, true, true]]
+def R (i : Fin 11) (j : Fin 6) : Bool :=
+  ((![0,1,2,3,4,5,6,7,15,31,63] : Fin 11 → ℕ) i).testBit (5-j.val)
 
 lemma rowR : ∀ r : Fin 6 → Bool, windowsOK (List.ofFn r) = true ↔ ∃ c, R c = r := by
   decide +kernel
@@ -83,12 +73,12 @@ theorem chain_map : ∀ l : List (Fin 11), chain (l.map R) = chainC l
 
 /-- The count over codes of rows. -/
 theorem a_codes (n : ℕ) :
-    a n = (Finset.univ.filter fun y : Fin (n + 2) → Fin 11 => chainC (List.ofFn y) = true).card := by
+    a n = (univ.filter fun y : Fin (n + 2) → Fin 11 => chainC (List.ofFn y) = true).card := by
   symm
   unfold a
-  apply Finset.card_bij (fun y _ => fun i => R (y i))
+  apply card_bij (fun y _ => fun i => R (y i))
   · intro y hy
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
+    simp only [mem_filter, mem_univ, true_and] at hy ⊢
     rw [good_iff]
     refine ⟨fun i => ⟨y i, rfl⟩, ?_⟩
     rw [show List.ofFn (fun i => R (y i)) = (List.ofFn y).map R by rw [List.map_ofFn]; rfl, chain_map]
@@ -97,12 +87,12 @@ theorem a_codes (n : ℕ) :
     funext i
     exact R_inj (congrFun h i)
   · intro x hx
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx
+    simp only [mem_filter, mem_univ, true_and] at hx
     rw [good_iff] at hx
     obtain ⟨h1, h2⟩ := hx
     choose y hy using h1
     refine ⟨y, ?_, funext hy⟩
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+    simp only [mem_filter, mem_univ, true_and]
     rw [← chain_map, show (List.ofFn y).map R = List.ofFn x by rw [List.map_ofFn]; exact congrArg _ (funext hy)]
     exact h2
 
@@ -142,10 +132,7 @@ lemma peel (a b c d e : Fin 11) (l : List (Fin 11)) :
     chainC (a :: b :: c :: d :: e :: l) = (subT a b && chainC (b :: c :: d :: e :: l)) := by
   rw [chainC, chainC,step4C_eq,step4C_eq, Bool.eq_iff_iff]
   simp only [Bool.and_eq_true]
-  constructor
-  · exact fun h => ⟨h.1.1.1,h.2⟩
-  · rintro ⟨u,⟨⟨v,w⟩,x⟩,y⟩
-    exact ⟨⟨⟨u,sub_trans u v⟩,sub_trans u w⟩,⟨⟨v,w⟩,x⟩,y⟩
+  grind [sub_trans]
 
 /-- For a fixed first row, the last three rows are independent at the base case. -/
 def W : ℕ → Fin 11 → ℕ
@@ -160,25 +147,25 @@ lemma W_count (m : ℕ) (a : Fin 11) :
   induction m generalizing a with
   | zero =>
     rw [sum_cons 2 (fun l => if chainC (a :: l) then 1 else 0), W, pow_succ,pow_two,
-      mul_assoc, Finset.sum_mul]
-    apply Finset.sum_congr rfl
+      mul_assoc, sum_mul]
+    apply sum_congr rfl
     intro b _
     rw [sum_cons 1 (fun l => if chainC (a :: b :: l) then 1 else 0)]
     by_cases u : subT a b
-    · rw [if_pos u,one_mul,Finset.sum_mul]
-      apply Finset.sum_congr rfl
+    · rw [if_pos u,one_mul,sum_mul]
+      apply sum_congr rfl
       intro c _
       rw [sum_cons 0 (fun l => if chainC (a :: b :: c :: l) then 1 else 0)]
       by_cases v : subT a c <;> simp [chainC,step4C_eq,u,v]
     · simp [List.ofFn_succ,chainC,step4C_eq,u]
   | succ m ih =>
     rw [sum_cons (m+3) (fun l => if chainC (a :: l) then 1 else 0), W]
-    apply Finset.sum_congr rfl
+    apply sum_congr rfl
     intro b _
     rw [← ih b]
     by_cases u : subT a b
     · rw [if_pos u]
-      apply Finset.sum_congr rfl
+      apply sum_congr rfl
       intro x _
       simp only [List.ofFn_succ, peel,u,Bool.true_and]
     · simp [List.ofFn_succ,peel,u]
@@ -188,12 +175,12 @@ def T : ℕ → ℕ
   | m+1 => ∑ a, W m a
 
 theorem a_T (m : ℕ) : a (m + 1) = T m := by
-  rw [a_codes, Finset.card_filter]
+  rw [a_codes, card_filter]
   cases m with
   | zero => simp [T,List.ofFn_succ,chainC]
   | succ m =>
     rw [sum_cons (m+3) (fun l => if chainC l then 1 else 0), T]
-    exact Finset.sum_congr rfl (fun a _ => W_count m a)
+    exact sum_congr rfl (fun a _ => W_count m a)
 
 set_option maxHeartbeats 1800000 in
 theorem W_rec (m : ℕ) : ∀ a : Fin 11, (W (m + 7) a : ℤ) = 7 * W (m + 6) a - 21 * W (m + 5) a + 35 * W (m + 4) a - 35 * W (m + 3) a + 21 * W (m + 2) a - 7 * W (m + 1) a + W m a := by
@@ -203,8 +190,8 @@ theorem W_rec (m : ℕ) : ∀ a : Fin 11, (W (m + 7) a : ℤ) = 7 * W (m + 6) a 
     intro a
     rw [W_step (m + 7) a, W_step (m + 6) a, W_step (m + 5) a, W_step (m + 4) a, W_step (m + 3) a, W_step (m + 2) a, W_step (m + 1) a, W_step m a]
     push_cast
-    simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun b _ => ?_)
+    simp only [mul_sum, ← sum_sub_distrib, ← sum_add_distrib]
+    refine sum_congr rfl (fun b _ => ?_)
     split_ifs
     · exact ih b
     · simp
@@ -218,8 +205,8 @@ theorem T_rec (m : ℕ) : (T (m + 7) : ℤ) = 7 * T (m + 6) - 21 * T (m + 5) + 3
   | succ m =>
     simp only [T]
     push_cast
-    simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl (fun a _ => W_rec m a)
+    simp only [mul_sum, ← sum_sub_distrib, ← sum_add_distrib]
+    exact sum_congr rfl (fun a _ => W_rec m a)
 
 end OMA.S_oeis_a202457
 
