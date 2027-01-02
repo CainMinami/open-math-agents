@@ -25,6 +25,1125 @@
    ],
    "date": "2027-01-02",
    "from": "2027-01-02T18:00:00Z"
+  },
+  "opg-finding-k-edge-outerplanar-graph-embeddings": {
+   "reason": "Theorem 1.1: for every finite loopless planar graph an embedding with the least edge-outerplanarity is found in polynomial time, which is the question. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2607.08110",
+   "evidence": [
+    "https://arxiv.org/abs/2607.08110"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2009.08622": {
+   "reason": "Conjecture 1.1 of the source is this statement (average rank tends to 0 for every m, n >= 1), and the paper proves it in the introduction's main result. Average rank tending to 0 gives rank 0 for 100%. The Lean statement takes exact degrees, a positive share of the paper's family.",
+   "source": "https://arxiv.org/abs/2204.12102",
+   "evidence": [
+    "https://arxiv.org/abs/2204.12102"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a118286": {
+   "reason": "Theorems 3.4, 3.5 and the proof of Theorem 1.1 give the numbers that are sums of three squares from one residue class. Completing the square turns them into the statement: for n odd or n = 6, 10 mod 12 only finitely many numbers are not sums of three generalized n-gonal numbers; for n = 2 mod 12 and for 4 | n infinitely many are not. Checked by computer for n from 5 to 27 up to 200,000. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2508.08106",
+   "evidence": [
+    "https://arxiv.org/abs/2508.08106"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a020744": {
+   "reason": "The sequence is 8, 10, 12, ... Every odd number from 7 on is a sum of three primes (main theorem), so every even number from 10 on is 3 plus three primes, and 8 = 2+2+2+2.",
+   "source": "https://arxiv.org/abs/1312.7748",
+   "evidence": [
+    "https://arxiv.org/abs/1312.7748"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a139043": {
+   "reason": "Formula (1.4): the sum of the primes up to x is x^2/(2 log x) + x^2/(4 log^2 x) + x^2/(4 log^3 x) + ... The approximation x^2/(2 log x - 1) has x^2/(8 log^3 x) as its third term, so the difference grows without bound and the Lean statement (difference tends to 0) is false. The ratio does tend to 1.",
+   "source": "https://www.numdam.org/item/10.5802/jtnb.1081.pdf",
+   "evidence": [
+    "https://www.numdam.org/item/10.5802/jtnb.1081.pdf"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a111499": {
+   "reason": "The source proves x/(ln x - 1) <= pi(x) for x >= 5393 and pi(x) <= x/(ln x - 1.1) for x >= 60184 (Theorem 6.9). So 10^(n+1)/pi(10^(n+1)) - 10^n/pi(10^n) lies between 2.20 and 2.41 for n >= 5, and the difference of the integer parts is 2 or 3. For n = 3, 4 it is 3 and 2.",
+   "source": "https://arxiv.org/abs/1002.0442",
+   "evidence": [
+    "https://arxiv.org/abs/1002.0442"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a088104": {
+   "reason": "Proposition 6.8: for x >= 396738 there is a prime between x and x(1 + 1/(25 ln^2 x)). With x = p_n * 10^k of n digits this stays below (p_n + 1) * 10^k as soon as p_n < 25 ln^2 x, which holds for n >= 7. n = 1 to 6 checked by computer.",
+   "source": "https://arxiv.org/abs/1002.0442",
+   "evidence": [
+    "https://arxiv.org/abs/1002.0442"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-469093": {
+   "reason": "Theorem 1.3 (1): for a compact symplectic manifold with a Hamiltonian action of a product of unitary groups, so of a torus, the equivariant cohomology over any commutative ring is the tensor product, as modules. So no example exists: the Lean statement is false.",
+   "source": "https://doi.org/10.1017/fms.2026.10267",
+   "evidence": [
+    "https://doi.org/10.1017/fms.2026.10267"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-199378": {
+   "reason": "Theorem 1.5 bounds the monic integer polynomials of degree n and height below H whose discriminant is divisible by m^2 for some m > M, with a power saving in M and in H. Translating x spreads each polynomial without x^(d-1) term over about H others, so the same saving holds for the polynomials of the question.",
+   "source": "https://www.cambridge.org/core/journals/forum-of-mathematics-sigma/article/an-improvement-on-schmidts-bound-on-the-number-of-number-fields-of-bounded-discriminant-and-small-degree/A32C902D4F5DD8E1132E1A216903DC9A",
+   "evidence": [
+    "https://www.cambridge.org/core/journals/forum-of-mathematics-sigma/article/an-improvement-on-schmidts-bound-on-the-number-of-number-fields-of-bounded-discriminant-and-small-degree/A32C902D4F5DD8E1132E1A216903DC9A"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-227786": {
+   "reason": "No volume is asked, so hyperbolic 4-space and an exotic R^4 (Donaldson, Freedman) already answer yes. The source cited (Farrell and Jones 1993, Theorem 0.1, also named in our Lean file) gives examples of finite volume; its text was not opened.",
+   "source": "https://doi.org/10.4310/jdg/1214454295",
+   "evidence": [
+    "https://doi.org/10.4310/jdg/1214454295"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-141757": {
+   "reason": "The conclusion is Mathlib's RiemannHypothesis, which the Lean proof certified by the Lean and Mathlib teams proves. The implication asked for holds.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-98144": {
+   "reason": "The conclusion is Mathlib's RiemannHypothesis, which the Lean proof certified by the Lean and Mathlib teams proves. The implication asked for holds.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-212093": {
+   "reason": "The conclusion is, word for word, LFunction_eq_zero_re, the statement for all Dirichlet L-functions in the Lean proof whose checks are listed in the source. The implication asked for holds.",
+   "source": "https://math.mit.edu/~drew/grh/",
+   "evidence": [
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-515310": {
+   "reason": "The Riemann hypothesis, proved in Lean, puts all zeros of xi on the critical line, so the proportion asked about is 1. The Lean statement (proportion 1 for xi' gives proportion 1 for xi) holds.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-226014": {
+   "reason": "By Euler-Maclaurin the sum is n^(1/2+z) zeta(1/2+z) times a nonzero constant, plus the same with -z, plus a bounded term. For Re z > 0 it is unbounded as soon as zeta(1/2+z) is not 0, which is the Riemann hypothesis, proved in Lean. Re z < 0 is symmetric.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-154661": {
+   "reason": "The Riemann hypothesis, proved in Lean, puts every multiple zero on the critical line. There zeta(1/2+it) = Z(t) exp(-i theta(t)) with Z real; at a zero of order exactly 2 the third derivative is, up to a factor of modulus 1, Z''' - 3i theta' Z'', and theta' is not 0 for |t| > 7. So it is not 0.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a180000": {
+   "reason": "lcm(1..n) = exp(psi(n)), and the swinging factorial has logarithm n log 2 + O(log n). So the statement is psi(n) = n + O(n^(1/2+eps)), which von Koch (1901) showed to follow from the Riemann hypothesis, proved in Lean.",
+   "source": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+   "evidence": [
+    "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a019334": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Theorem 2 with g = 3, f = 12 gives the densities of the question.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a105875": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Hooley's density for g = -3 (discriminant -3) is 6/5 of Artin's constant. A count up to 3,000,000 gives 1.2009.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a307627": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 3 with primitive root 2; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 2/5 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a307628": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 5 with primitive root 2; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 4/19 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a323577": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 11 with primitive root 2; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 10/109 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a323590": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 13 with primitive root 2; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 12/155 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a323594": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 3 with primitive root 3; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 2/5 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a323617": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 5 with primitive root 3; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 4/19 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a323628": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). The terms are the primes p = 1 mod 7 with primitive root 3; the density formula (Theorem 2; for base 3 and 3, sum over the classes mod 12) gives 6/41 of Artin's constant. A count up to 3,000,000 agrees to 1%.",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a320384": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = 3/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377172": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = -3/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377174": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = 5/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377175": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = -5/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377176": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = 7/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377177": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = -7/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377178": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = 9/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a377179": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formulas (9) and (10) give Artin's constant as the density for g = -9/2: it is not a perfect power and the squarefree part of g is not 1 mod 4. A count up to 3,000,000 agrees to 0.5%.",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a399880": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Formula (10), Hooley's density for a general g, is the factor of the statement written out (compared by hand, both cases).",
+   "source": "https://arxiv.org/abs/math/0412262",
+   "evidence": [
+    "https://arxiv.org/abs/math/0412262",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a399926": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Theorem 2 with the discriminant dividing the modulus gives 2 or 0 times the local factor; the normalisation of the entry is the same number (compared by hand).",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a306198": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Theorem 2 with the discriminant dividing the modulus gives 2 or 0 times the local factor; the normalisation of the entry is the same number (compared by hand).",
+   "source": "https://arxiv.org/abs/0707.3062",
+   "evidence": [
+    "https://arxiv.org/abs/0707.3062",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a101208": {
+   "reason": "Both the source and Hooley assume the Riemann hypothesis for the Dedekind zeta functions of number fields, since proved in Lean (judged identical to our ERH.extended_riemann_hypothesis by this site's own review). Theorem 1 and Conjecture 1 with g = 2: for every t there are infinitely many primes for which 2 has index t.",
+   "source": "https://arxiv.org/abs/1112.5090",
+   "evidence": [
+    "https://arxiv.org/abs/1112.5090",
+    "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-92421": {
+   "reason": "Theorem 1.1: graphs embedded in the plane are well-quasi-ordered by embedded minors, with the same minor steps (deletion, contraction inside a disc, ambient isotopy). The paper names this question. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2512.04074",
+   "evidence": [
+    "https://arxiv.org/abs/2512.04074"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a145017": {
+   "reason": "The introduction quotes Ricci: every interval of angles longer than X^(-3/10+eps) holds the expected number of Gaussian primes of norm about X. Here s*p is a square plus a square with small remainder when the angle of the prime is within about p^(-1/4) of minus the angle of s, which is a longer interval. As s is squarefree, no smaller s' has the same angle, so s is the least one.",
+   "source": "https://arxiv.org/abs/1903.04005",
+   "evidence": [
+    "https://arxiv.org/abs/1903.04005"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a096380": {
+   "reason": "A decrease means that a prime gap is larger than the sum of the three before it. Theorem 1 with k = 3: infinitely often the next gap is larger than any fixed multiple of the largest of the three before it.",
+   "source": "https://arxiv.org/abs/1406.2658",
+   "evidence": [
+    "https://arxiv.org/abs/1406.2658"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a223942": {
+   "reason": "Theorem 1: under GRH for Dirichlet L-functions the least prime primitive root modulo p is below sqrt(p) - 2 for p > 2791. GRH for these functions is proved in Lean. Primes up to 3000 checked by computer against sqrt(7p).",
+   "source": "https://arxiv.org/abs/1508.05182",
+   "evidence": [
+    "https://arxiv.org/abs/1508.05182",
+    "https://math.mit.edu/~drew/grh/"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a124168": {
+   "reason": "Theorem 1 proves the Noe-Post conjecture: beyond the first powers of 2 the only common values are 13 (2 and 3 steps) and 504 (3 and 7 steps). Conjecture 2 there, its rewording, also has the 8 of the 2-step sequence, which comes from the theorem of Bravo and Luca on powers of 2 that the proof uses.",
+   "source": "https://arxiv.org/abs/1208.5058",
+   "evidence": [
+    "https://arxiv.org/abs/1208.5058"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-341926": {
+   "reason": "Theorem 1.1: R(5,5) <= 46, so every graph on 47 vertices has a clique or an independent set of size 5. Proof by linear programming and computer checking, done twice with independent programs.",
+   "source": "https://arxiv.org/abs/2409.15709",
+   "evidence": [
+    "https://arxiv.org/abs/2409.15709"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2012.09787": {
+   "reason": "Theorem 1.2: for every number field K the integers are Diophantine over the ring of integers of K. This gives the interpretation by systems of equations directly, with the usual addition, product and equality.",
+   "source": "https://arxiv.org/abs/2412.01768",
+   "evidence": [
+    "https://arxiv.org/abs/2412.01768"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2007.14716": {
+   "reason": "Theorem 1.1: for every r >= 5 the threshold is asymptotic to (gamma n)^(-1/lambda), lambda = (C(r,2)-2)/(r-2), with the same definition of the threshold (probability 1/2). This is stronger than the order of magnitude asked for.",
+   "source": "https://arxiv.org/abs/2510.26724",
+   "evidence": [
+    "https://arxiv.org/abs/2510.26724"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-1802.04227": {
+   "reason": "Theorem 1.6 proves the High Girth Existence Conjecture (Conjecture 1.5) for all q > r >= 2, and names this conjecture as its origin. Girth there excludes the same configurations as sparseness in the statement.",
+   "source": "https://arxiv.org/abs/2402.17856",
+   "evidence": [
+    "https://arxiv.org/abs/2402.17856"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-278218": {
+   "reason": "Theorem 1 with its Table 1 and Table 3 lists every finite simple group with a chain 1 < L < M < G that cannot be refined, and its subgroups M. Two different types in one group could only come from L2(q) or Sz(q); there the subgroup of order (q-1)/2 (or q-1) also lies in a Borel subgroup, and both (q-1)/2 and (q+1)/2 are prime only for q = 5, where the subgroup of order 3 also lies in A4. So the type is determined by G.",
+   "source": "https://arxiv.org/abs/1708.00825",
+   "evidence": [
+    "https://arxiv.org/abs/1708.00825"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-178851": {
+   "reason": "The introduction gives the example: Olshanskii's infinite group G(oo), all of whose proper subgroups have prime order, has a free abelian Schur multiplier of infinite rank. Such a group is Noetherian (two elements that do not commute generate it) and its H_2 is not finitely generated, so the answer is no and the Lean statement is false.",
+   "source": "https://arxiv.org/abs/1204.4641",
+   "evidence": [
+    "https://arxiv.org/abs/1204.4641"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-382047": {
+   "reason": "Proof of Theorem 6.2: the group N0(7,4) of normal bundles of smooth embeddings of the 7-sphere in the 11-sphere is not trivial (stated by Levine in 1965, proved there). So such an embedding exists.",
+   "source": "https://arxiv.org/abs/0912.4869",
+   "evidence": [
+    "https://arxiv.org/abs/0912.4869"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a272615": {
+   "reason": "A number with descending digits in base 2 is 2^a - 2^b and in base 3 is (2*3^x - 3^y - 3^z)/2. Setting twice the two equal gives a sum of five signed products of powers of 2 and 3 that is zero and has no common factor. Theorem 8 lists all of these without a vanishing part and bounds every term by 531441; the vanishing cases give only 0. A search up to 1,200,000 finds no term after 240.",
+   "source": "https://arxiv.org/abs/2308.05162",
+   "evidence": [
+    "https://arxiv.org/abs/2308.05162"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-459066": {
+   "reason": "The weak Grunwald-Wang theorem, as quoted in the introduction: for every finite set S of places and every m there is a cyclic extension of degree m with full local degree at each place of S. Cyclic is normal, and full local degree is the condition of the question. No special case arises in the weak form.",
+   "source": "https://arxiv.org/abs/math/0702693",
+   "evidence": [
+    "https://arxiv.org/abs/math/0702693"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-338180": {
+   "reason": "Lemma 2.4: smooth Riemannian surfaces with Gauss curvature at least k are dense, for the Gromov-Hausdorff distance, among closed Alexandrov surfaces with curvature at least k. With k = -1 this is more than asked. Near the limit the surfaces are homeomorphic to S (stability).",
+   "source": "https://arxiv.org/abs/1308.3862",
+   "evidence": [
+    "https://arxiv.org/abs/1308.3862"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-294612": {
+   "reason": "Theorem 1.3: integrals over a parameter of such functions are constructible, that is, finite sums of products of globally subanalytic functions and logarithms of them. Each of these is analytic outside a subanalytic set of smaller dimension, so the marginal is too.",
+   "source": "https://arxiv.org/abs/0911.4373",
+   "evidence": [
+    "https://arxiv.org/abs/0911.4373"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-439695": {
+   "reason": "Lemma 3.5: if a finite group has a nilpotent Hall subgroup for every pair of a set of primes, it has one for the whole set. Here each prime divides the order once, so an element of order pq is a nilpotent Hall subgroup for p and q, and the three pairs give a cyclic subgroup of order pqr. That the elements are real is not needed.",
+   "source": "https://arxiv.org/abs/1310.8413",
+   "evidence": [
+    "https://arxiv.org/abs/1310.8413"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-497012": {
+   "reason": "Theorem 4.4.3: for all dominant x and y the degree of n_{y,x} is at most the length of the longest element of the finite Weyl group, in Soergel's normalisation. This answers the question and the secondary one. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2511.08859",
+   "evidence": [
+    "https://arxiv.org/abs/2511.08859"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-337837": {
+   "reason": "The background section quotes Pogorelov: an isometry between the boundaries of two compact convex bodies extends to an isometry of space (Theorem 1.4 for Euclidean space, and the sentence after it for hyperbolic space). The bodies may be the same one. Only this quotation is used: the paper's own main theorem, on sets that are not compact, is withdrawn by its author.",
+   "source": "https://arxiv.org/abs/2606.15402",
+   "evidence": [
+    "https://arxiv.org/abs/2606.15402"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-253815": {
+   "reason": "Theorem C: there are closed hyperbolic manifolds M with many isometries and exotic spheres such that the connected sum, homeomorphic to M, has no smooth action of a finite group. It still has the topological actions that come from the isometries of M. So the answer is no and the Lean statement is false.",
+   "source": "https://arxiv.org/abs/2109.09196",
+   "evidence": [
+    "https://arxiv.org/abs/2109.09196"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-335917": {
+   "reason": "Section 1.2, formula (3), quoting Markman (survey, Theorem 1.3, and the paper on universal families, Lemma 2.1): for every variety of this deformation type the restriction from the monodromy group of the whole integral cohomology to that of H^2 is an isomorphism. This is the conjecture, for all n. The side question on other deformation types is not covered.",
+   "source": "https://arxiv.org/abs/2102.11622",
+   "evidence": [
+    "https://arxiv.org/abs/2102.11622"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-175931": {
+   "reason": "The norm residue theorem (Theorem 6.16 and the comparison results) gives K-theory mod l of the function field F from etale cohomology. F has dimension 1, so even groups are constant and odd ones are H^1(F). A class from C has no residues, so it is an unramified cover of C of degree l and becomes trivial over the maximal unramified extension. The answer is yes.",
+   "source": "https://arxiv.org/abs/0805.4430",
+   "evidence": [
+    "https://arxiv.org/abs/0805.4430"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a355039": {
+   "reason": "Theorem 1: for every large enough R there is a Carmichael number with exactly R prime factors. Taking R prime gives infinitely many, as the introduction says in these words, with no unproved hypothesis.",
+   "source": "https://arxiv.org/abs/2510.16632",
+   "evidence": [
+    "https://arxiv.org/abs/2510.16632"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-450198": {
+   "reason": "For a commutative noetherian ring, localization at a prime is exact and keeps injective modules injective. Proposition 2.7 and the abstract give a K-injective complex of injectives whose localization is not K-injective. So the answer is no and the Lean statement is false.",
+   "source": "https://arxiv.org/abs/0905.1969",
+   "evidence": [
+    "https://arxiv.org/abs/0905.1969"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-301595": {
+   "reason": "Section 2: Chen's constant 7.8342 was lowered to 7.8209 in 2004, and Proposition 2 gives 6.7814 for the number of prime pairs with a given difference h, uniformly for h below N. This is the constant of our Lean statement. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2605.17825",
+   "evidence": [
+    "https://arxiv.org/abs/2605.17825"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-111047": {
+   "reason": "Theorem A proves the Farrell-Jones conjecture for mapping class groups of surfaces, and the class of groups used is closed under subgroups and finite index overgroups. So a torsion-free group G as in the question satisfies Serre's conjecture, FP implies FF. G is of type FP because the surface group and its extension are of finite type and G has finite cohomological dimension. The answer is yes.",
+   "source": "https://arxiv.org/abs/1606.02844",
+   "evidence": [
+    "https://arxiv.org/abs/1606.02844"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-373348": {
+   "reason": "Theorems 1.1 and 1.2: for 3-sphere bundles over the 4-sphere with Euler number 5, every total space has an orientation reversing self homotopy equivalence, but a homeomorphism reversing orientation needs 2m = 2am mod 5 with a = 2 or 3, which fails for m = 1. This simply connected 7-manifold is a counterexample, so the answer is no.",
+   "source": "https://arxiv.org/abs/math/0004147",
+   "evidence": [
+    "https://arxiv.org/abs/math/0004147"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-327917": {
+   "reason": "Introduction, page 2: every topological 3-manifold has an essentially unique smooth structure, with the references asked for (Moise, Bing, Munkres, Whitehead). The paper is about 3-manifolds with boundary and uses this for them.",
+   "source": "https://arxiv.org/abs/2404.12748",
+   "evidence": [
+    "https://arxiv.org/abs/2404.12748"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-295919": {
+   "reason": "Theorem 1.2: a braid-pattern satellite of a knot with epsilon invariant not 0 has the same epsilon. Slice knots have epsilon 0, and the trefoil does not. So no braid-pattern satellite of the trefoil is smoothly slice: the answer is yes.",
+   "source": "https://arxiv.org/abs/2606.10351",
+   "evidence": [
+    "https://arxiv.org/abs/2606.10351"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-420826": {
+   "reason": "Lemma 5.2: for a tame link L there is a homeomorphism of space taking L to a smooth link and smooth outside L. The preimage of a smooth Seifert surface is then a Seifert surface of L with smooth interior. The answer is yes, and this is the kind of reference asked for.",
+   "source": "https://arxiv.org/abs/math/9712205",
+   "evidence": [
+    "https://arxiv.org/abs/math/9712205"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2602.04383": {
+   "reason": "Theorem 1.1 proves replica symmetry for all temperatures and positive fields that satisfy the condition, and the introduction recalls the earlier proof that symmetry breaks when it fails. Together they show that the condition characterizes the regime, as the page asks and as our Lean statement says. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2604.11921",
+   "evidence": [
+    "https://arxiv.org/abs/2604.11921"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-48174": {
+   "reason": "Theorem 1.1 and its proof: there is no nonconstant cone-stable harmonic map from the 2-sphere to SU(N), for any N. By the usual dimension reduction, energy-minimizing maps from a domain of dimension three into SU(N) have no singular point, so the answer is yes. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2605.03809",
+   "evidence": [
+    "https://arxiv.org/abs/2605.03809"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a082447": {
+   "reason": "Theorem 9: the least number of stones s(k) that needs k pits is k^2/pi + O(k). The sequence of the page counts these thresholds (2, 4, 6, 10, 12, 18, 22, ...; compared by computer up to 400), so inverting gives a(n) = sqrt(pi n) + O(1). Proved in 1995.",
+   "source": "https://arxiv.org/abs/math/9502225",
+   "evidence": [
+    "https://arxiv.org/abs/math/9502225"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a129759": {
+   "reason": "Theorem 5.1: for every n from 4 on the quotient is at most its value at n = 215, 1.26542463..., reached only there. This is the statement.",
+   "source": "https://arxiv.org/abs/1009.2944",
+   "evidence": [
+    "https://arxiv.org/abs/1009.2944"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a328936": {
+   "reason": "Section 6, page 18: the imprimitive Carmichael numbers up to B are o(B^(1/3)) by an earlier theorem, and all Carmichael numbers up to B are more than B^(1/3) by two others, so the share of imprimitive ones tends to 0. This is the statement, with no unproved hypothesis.",
+   "source": "https://arxiv.org/abs/2506.09903",
+   "evidence": [
+    "https://arxiv.org/abs/2506.09903"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2412.09797": {
+   "reason": "Settled: no. Brittenham and Hermiller show that the sum of the knot 7_1 and its mirror image has unknotting number at most 5, while each part has unknotting number 3 (Annals of Mathematics 204, 2026, 795–817, Theorem 1.2). So the unknotting number is not additive.",
+   "source": "https://annals.math.princeton.edu/2026/204-2/p07",
+   "evidence": [
+    "https://arxiv.org/abs/2506.24088",
+    "https://arxiv.org/abs/2412.09797"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2006.10209": {
+   "reason": "Settled: proved for every matroid by Braden, Huh, Matherne, Proudfoot and Wang (Singular Hodge theory for combinatorial geometries, Journal of the American Mathematical Society, Theorem 1.2(1); arXiv:2010.06088).",
+   "source": "https://doi.org/10.1090/jams/1083",
+   "evidence": [
+    "https://arxiv.org/abs/2010.06088",
+    "https://arxiv.org/abs/2006.10209"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-1903.03998": {
+   "reason": "Settled: the formula is proved by Alexandersson and Sulzgruber (A combinatorial expansion of vertical-strip LLT polynomials in the basis of elementary symmetric functions, Advances in Mathematics, 2022, Corollary 2.10; arXiv:2004.09198).",
+   "source": "https://doi.org/10.1016/j.aim.2022.108256",
+   "evidence": [
+    "https://arxiv.org/abs/2004.09198",
+    "https://arxiv.org/abs/1903.03998"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2507.15096": {
+   "reason": "Settled, in the negative: Ballard, Duncan and Zhang show that the group PSL_2(F_11) has essential dimension 3 and Cremona dimension 4 (arXiv:2610.09962, Theorem 1.1 and Corollary 1.2), so the inequality fails.",
+   "source": "https://arxiv.org/abs/2610.09962",
+   "evidence": [
+    "https://arxiv.org/abs/2507.15096"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2606.08257": {
+   "reason": "Settled: proved by Xu for every planar domain (arXiv:2607.06698, Theorem 1.1).",
+   "source": "https://arxiv.org/abs/2607.06698",
+   "evidence": [
+    "https://arxiv.org/abs/2606.08257"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2607.11225": {
+   "reason": "Settled, both parts. Circular fences: Huang, arXiv:2607.22767, Corollary 4.6, and the second version of the source says so. Skew shapes: Tilèpe, arXiv:2611.14506, Theorem 5.4.",
+   "source": "https://arxiv.org/abs/2611.14506",
+   "evidence": [
+    "https://arxiv.org/abs/2607.22767",
+    "https://arxiv.org/abs/2607.11225"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2608.21507": {
+   "reason": "Settled: no. Ferroni gives a 40-dimensional lattice polytope with the integer decomposition property whose h*-vector goes down at place 19 and up again at place 20 (arXiv:2609.10513, Theorem 1.2).",
+   "source": "https://arxiv.org/abs/2609.10513",
+   "evidence": [
+    "https://arxiv.org/abs/2608.21507"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2610.05068": {
+   "reason": "Settled: proved by Kazazi under the weaker condition that any two non-adjacent vertices have degrees adding up to at least n (arXiv:2612.06842, Theorem 1.1). The second version of the source says the same (Theorem 1.4).",
+   "source": "https://arxiv.org/abs/2612.06842",
+   "evidence": [
+    "https://arxiv.org/abs/2610.05068"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "opg-signing-a-graph-to-have-small-magnitude-eigenvalues": {
+   "reason": "Settled, in the negative: for every d ≥ 3 there is a d-regular graph for which every signing has an eigenvalue larger than 2√(d−1) in absolute value (Beiruty, arXiv:2611.37383, Theorem 1). The case d = 3 was also disproved by Xu (arXiv:2609.15591, Theorem 1.1).",
+   "source": "https://arxiv.org/abs/2611.37383",
+   "evidence": [
+    "https://arxiv.org/abs/2609.15591",
+    "https://www.openproblemgarden.org/op/signing_a_graph_to_have_small_magnitude_eigenvalues"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "wp-woodin": {
+   "reason": "Settled: yes. You proves that if κ is strongly compact and the generalized continuum hypothesis holds below κ, then it holds everywhere (arXiv:2610.07537, Theorem A).",
+   "source": "https://arxiv.org/abs/2610.07537",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics#Set_theory"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2105.11042": {
+   "reason": "Settled: no. Chu and Zhang show that this process does not have the law of a 5-dimensional Bessel process (Electronic Journal of Probability, 2025, Theorem 1.4; arXiv:2410.04051, where another version numbers it 1.2).",
+   "source": "https://doi.org/10.1214/25-ejp1447",
+   "evidence": [
+    "https://arxiv.org/abs/2410.04051",
+    "https://arxiv.org/abs/2105.11042"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2209.07056": {
+   "reason": "Settled: Banerjee, Bringmann and Rolen prove that the sign is that of (−1)^(r+1) for all large n, for every k and r (arXiv:2609.14295, Theorem 1.21). This is the conjecture as it was meant. With the sign (−1)^r as printed, the statement is false.",
+   "source": "https://arxiv.org/abs/2609.14295",
+   "evidence": [
+    "https://arxiv.org/abs/2209.07056"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2212.02496": {
+   "reason": "Settled: proved by Zang, Zhao, Zhao and Zhou (arXiv:2610.33190, Theorem 1.1).",
+   "source": "https://arxiv.org/abs/2610.33190",
+   "evidence": [
+    "https://arxiv.org/abs/2212.02496"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2401.14927": {
+   "reason": "Settled: Gao and Yuan prove that the absolute values of the coefficients are positive and log-concave, hence trapezoidal (arXiv:2609.33651, Corollary 7.1, which names Conjecture 1.6 of the source).",
+   "source": "https://arxiv.org/abs/2609.33651",
+   "evidence": [
+    "https://arxiv.org/abs/2401.14927"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2407.06008": {
+   "reason": "Settled: proved by Eberhardt and Mautner, the authors of the source (arXiv:2611.13050, Theorem 1.4).",
+   "source": "https://arxiv.org/abs/2611.13050",
+   "evidence": [
+    "https://arxiv.org/abs/2407.06008"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2010.08343": {
+   "reason": "Settled: yes. Dyshko proves, for every finite ring with identity, every finite module and every group of automorphisms, that the extension property holds if and only if the socle is cyclic (When the extension property does not hold, Journal of Algebra and Its Applications, 2017, Theorem 2 and Corollary 1; arXiv:1512.05486).",
+   "source": "https://doi.org/10.1142/S0219498817500980",
+   "evidence": [
+    "https://arxiv.org/abs/1512.05486",
+    "https://arxiv.org/abs/2010.08343"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-1910.05932": {
+   "reason": "Settled: no, not always. In part IV of the same series, Johnson gives a field (with extra structure) of dp-rank 2 and characteristic 0 whose canonical topology is not a V-topology (arXiv:2003.09130, Theorem 1.4).",
+   "source": "https://arxiv.org/abs/2003.09130",
+   "evidence": [
+    "https://arxiv.org/abs/1910.05932",
+    "https://arxiv.org/abs/2004.14732"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2410.04069": {
+   "reason": "Settled: yes, by the source itself. Lin and Ye construct such a homeomorphism with positive entropy (Journal of Nonlinear Functional Analysis 2025, article 20, Theorem 1.1; arXiv:2410.04069).",
+   "source": "https://doi.org/10.23952/jnfa.2025.20",
+   "evidence": [
+    "https://arxiv.org/abs/2410.04069",
+    "https://jnfa.mathres.org/archives/3486"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2505.18108": {
+   "reason": "Settled by the source itself: Palmer-Anghel constructs a link invariant, for all links, that recovers the coloured Alexander (ADO) invariants at every level (arXiv:2505.18108, Theorem 1.1, proved as Theorem 7.3).",
+   "source": "https://arxiv.org/abs/2505.18108",
+   "evidence": [
+    "https://arxiv.org/abs/2505.18108v2"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-1806.02753": {
+   "reason": "Settled: yes, for every n. Schneider and Thom prove it for strongly transitive actions that preserve a linear order on a countable set, in particular for the action of Thompson's group F on the dyadic rationals (The Liouville property and random walks on topological groups, Commentarii Mathematici Helvetici 95, 2020, 483–513, Corollaries 6.3 and 6.4; arXiv:1902.10243).",
+   "source": "https://arxiv.org/abs/1902.10243",
+   "evidence": [
+    "https://arxiv.org/abs/1806.02753"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2502.16227": {
+   "reason": "Settled: the expected Lovász number is (1+o(1))√n, so the log log factor can be removed (Chen, Hu, Hu, Wang and Yang, arXiv:2610.22971, Theorem 1.1). The theorem is for odd n, which is the only case in which the source defines its model.",
+   "source": "https://arxiv.org/abs/2610.22971",
+   "evidence": [
+    "https://arxiv.org/abs/2502.16227"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2406.05067": {
+   "reason": "Settled: type AI is proved in the source, and Regelskis proves the isomorphism for the split types BI, CI and DI (arXiv:2607.14692, Corollary 5.15 in version 1; version 2 renumbers Section 5). These are all the split types for which the source compares with an RTT presentation (its Section 1.4).",
+   "source": "https://arxiv.org/abs/2607.14692",
+   "evidence": [
+    "https://arxiv.org/abs/2406.05067"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "wp-deligne-s-conjecture-on-hochschild-cohomology": {
+   "reason": "Settled: proved by several authors around 2000. Kontsevich and Soibelman show that the Hochschild complex carries an action of the chains on the little disks operad and that it gives the usual Gerstenhaber structure on cohomology (arXiv:math/0001151, Theorem 3 and Corollary 1). McClure and Smith prove it over any ring for normalized cochains (Contemporary Mathematics 293, 2002, 153–193, Theorem 1.1).",
+   "source": "https://arxiv.org/abs/math/0001151",
+   "evidence": [
+    "https://doi.org/10.1090/conm/293/04948",
+    "https://arxiv.org/abs/math/9910126",
+    "https://en.wikipedia.org/wiki/Deligne's_conjecture_on_Hochschild_cohomology"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "wp-spherical-bernstein-s-problem-a-generalization-of-bernstein-s-problem": {
+   "reason": "Settled: this is a published theorem of Tomter (The spherical Bernstein problem in even dimensions and related problems, Acta Mathematica 158, 1987, 189–212, Theorem 7).",
+   "source": "https://doi.org/10.1007/BF02392259",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/spherical_Bernstein's_problem"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2607.19172": {
+   "reason": "Settled by the source itself: Santonastaso and Zhou classify all finite cyclic semifields up to isotopy and determine their autotopism groups, including the case that was open (arXiv:2607.19172, Theorem 5.10 for isotopy, Theorems 6.5 and 6.11 for the groups). One small exceptional case was already known from work of Sandler.",
+   "source": "https://arxiv.org/abs/2607.19172",
+   "evidence": [
+    "https://arxiv.org/abs/2607.19172v1"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2611.33646": {
+   "reason": "Theorem 1.1 of the paper the problem was taken from is the statement, in all three ranges of n, with the metric, the blow-up and the volumes below the round sphere. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2611.33646",
+   "evidence": [
+    "https://arxiv.org/abs/2611.33646"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2001.07356": {
+   "reason": "The main theorem: for every m >= 4 the saddle-shaped solution of Cabre and Terra in dimension 2m is a global minimizer, with the same equation, energy and definition. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2611.13435",
+   "evidence": [
+    "https://arxiv.org/abs/2611.13435"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a072908": {
+   "reason": "Theorems 1 and 2 with Table 1: for every k the random k-SAT threshold is at most the survey propagation value, which for k = 4 is below 9.93238906. This is less than Dubois' 9.96955802, so formulas between the two are unsatisfiable with high probability and the Lean statement is false. Clauses drawn with or without repetition have the same threshold (section 2). Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2611.40512",
+   "evidence": [
+    "https://arxiv.org/abs/2611.40512"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "opg-the-large-sets-conjecture": {
+   "reason": "Corollary 4.5 gives a set that is 2-large but not 3-large, which disproves the conjecture of Brown, Graham and Landman. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2610.16605",
+   "evidence": [
+    "https://arxiv.org/abs/2610.16605"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a046747": {
+   "reason": "Corollary 1.2: a random n by n matrix with entries 0 and 1 is singular with probability (1+o(1)) n^2 2^(-n), which is the asymptotic formula of the question. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2609.39463",
+   "evidence": [
+    "https://arxiv.org/abs/2609.39463"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a072907": {
+   "reason": "The random 3-SAT threshold is determined: 4.26678429..., which is not Dubois' 4.251844. So the conjecture is false. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.21251",
+   "evidence": [
+    "https://arxiv.org/abs/2612.21251"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "opg-limiting-subsequence-sums-in-z-n-x-z-n": {
+   "reason": "The paper proves the conjecture of Bollobas and Leader in full: the minimum for length n + k is (k+2)n - 1, which is the value (t+1)n - 1 of the page with t = k + 1. The case t = 0 holds because the partial sums are distinct. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.33339",
+   "evidence": [
+    "https://arxiv.org/abs/2612.33339"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "ConjugacyClassSizes.conjClassSizes_iff_sym_three": {
+   "reason": "Theorem 1 is the statement: a finite group whose distinct conjugacy classes have distinct sizes is trivial or isomorphic to S3. The proof uses computer checks. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.05453",
+   "evidence": [
+    "https://arxiv.org/abs/2612.05453"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "flatness-constant-dimension-three": {
+   "reason": "Theorem 1: every hollow convex body in dimension three has lattice width at most 2 + sqrt 2, so the flatness constant is 2 + sqrt 2 as conjectured. The proof is partly by computer. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.23622",
+   "evidence": [
+    "https://arxiv.org/abs/2612.23622"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-1905.00814": {
+   "reason": "Theorem 1.1 gives a compactly supported continuous function, smooth away from 0, that is not the Jacobian of any W^{1,n} map near 0. It lies in every L^p, so the equation has no solution for it and the conjecture is false. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.11999",
+   "evidence": [
+    "https://arxiv.org/abs/2612.11999"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "DiophantineTuple.hasUniqueExtension_of_forall": {
+   "reason": "The paper proves the regularity conjecture: in every Diophantine quadruple a < b < c < d the largest element is the regular one, so a triple has exactly one extension above its maximum. Part of the proof is by computer. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.32603",
+   "evidence": [
+    "https://arxiv.org/abs/2612.32603"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a399970": {
+   "reason": "The paper proves that every Diophantine quadruple a < b < c < d is regular, which is the statement. Part of the proof is by computer. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.32603",
+   "evidence": [
+    "https://arxiv.org/abs/2612.32603"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "opg-bouchets-6-flow-conjecture": {
+   "reason": "Theorem 1.1: every flow-admissible signed graph has a nowhere-zero 6-flow, which is Bouchet's conjecture (signed graphs are the bidirected graphs of the page). Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.40142",
+   "evidence": [
+    "https://arxiv.org/abs/2612.40142"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2308.16794": {
+   "reason": "Theorem 1: for every s between 0 and 1/2 the best constant is 4s/(3+2s), it is not attained, and every minimizing sequence tends to the set of optimizers. This is the conjecture and our Lean statement. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.20528",
+   "evidence": [
+    "https://arxiv.org/abs/2612.20528"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "arxiv-2607.05997": {
+   "reason": "Complete characterization of cyclic polynomials on products of balls, the unit ball included: a stable polynomial is cyclic exactly up to a critical index that depends only on the real dimension of its zero set on the sphere. This is the problem, and for the ball the index is the one of our Lean statement. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2611.37886",
+   "evidence": [
+    "https://arxiv.org/abs/2611.37886"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-262603": {
+   "reason": "Theorem 1 is the conjecture of Hakimi, Schmeichel and Thomassen: at least 2(n-2)(n-4) Hamiltonian cycles, with equality only for the double wheel. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.37713",
+   "evidence": [
+    "https://arxiv.org/abs/2612.37713"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "sirs-codimension-six-hopf": {
+   "reason": "The second version (24 December 2026) proves in Theorem 5.9 what the first version stated as Conjecture 5.9: the first five focus values never vanish together, in case A or case B. Partly by validated interval computation. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2609.38874",
+   "evidence": [
+    "https://arxiv.org/abs/2609.38874"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "uniformly-bounded-lattice-point-counts-on-short-circular-arc-p-0082": {
+   "reason": "Theorem 1.1 and its corollaries: for every epsilon, an arc of length R^(1-epsilon) of the circle of radius R holds a number of lattice points bounded in terms of epsilon only. This is the conjecture of Cilleruelo and Granville. It uses a radical inequality proved in Lean elsewhere. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.26799",
+   "evidence": [
+    "https://arxiv.org/abs/2612.26799"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-259618": {
+   "reason": "Theorem 1.6 (Corollary 5.8): for every n there is a smooth projective variety over k with a non-zero differential on page n of the Hodge-to-de Rham spectral sequence. The paper answers this very question for perfect k; base change from the prime field gives every k. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2610.35243",
+   "evidence": [
+    "https://arxiv.org/abs/2610.35243"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-235191": {
+   "reason": "Proves a weak-type (1,1) estimate for the Ornstein-Uhlenbeck maximal operator in infinite dimensions, which answers both parts of the question with yes. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.15441",
+   "evidence": [
+    "https://arxiv.org/abs/2612.15441"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "mo-315266": {
+   "reason": "Theorem 1.1 and the text after Theorem 1.2: on X_0(N), for every N, each cuspidal class fixed by Galois comes from a degree-0 cuspidal divisor that is itself fixed by Galois. This is the question, answered yes. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.16634",
+   "evidence": [
+    "https://arxiv.org/abs/2612.16634"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
+  },
+  "oeis-a385118": {
+   "reason": "Proves for every prime p from 5 on that all nonzero solutions of x^2+y^2+z^2 = xyz mod p are reached from (3,3,3) by the Vieta moves, so each one lifts; dividing by 3 gives the equation of the page. For p = 2 and 3 the triples (1,1,1), (1,1,2), (2,5,29) and sign changes are enough. Preprint, not refereed yet.",
+   "source": "https://arxiv.org/abs/2612.36937",
+   "evidence": [
+    "https://arxiv.org/abs/2612.36937"
+   ],
+   "date": "2027-01-02",
+   "from": "2027-01-04T00:00:00Z"
   }
  }
 }
