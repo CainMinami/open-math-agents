@@ -1,1259 +1,909 @@
 import OMAStatements.S_arxiv_2608_24702_c2
-import Mathlib
 
-/-!
-Proof of arxiv-2608.24702-c2.
-
-The theorem is the Malliavin--Sobolev norm equivalence of Zhouzhe Wang, https://arxiv.org/abs/2608.24702 (version 1).
-The global strategy is that of the paper: subtract a polynomial that matches the means of the derivatives, control the
-remainder by the dimension-free `L^p` Gaussian Poincare inequality (Maurey--Pisier rotation argument), and compare the
-derivatives of the polynomial with the polynomial itself. Two steps are done differently here. The derivative of a
-polynomial `P` of degree at most `r` is bounded, without hypercontractivity, through the identity
-`DP(x) y = ∑ c_t P(cos t x + sin t y)` with finitely many nodes `t` and weights `c_t` that depend only on `r`, and the
-rotation invariance of the Gaussian measure. All estimates are proved directly for functions with values in a Hilbert
-space, so no randomization is needed.
--/
+open OMA.S_arxiv_2608_24702_c2
 
 open MeasureTheory ProbabilityTheory
-open scoped ENNReal NNReal RealInnerProductSpace ContDiff
+open scoped ENNReal NNReal RealInnerProductSpace
 
-namespace MSob
+namespace OMA.P_arxiv_2608_24702_c2
 
-lemma hasDerivAt_cos_sin (a b : ℕ) :
-    HasDerivAt (fun t : ℝ => Real.cos t ^ a * Real.sin t ^ b) (if b = 1 then 1 else 0) 0 := by
-  have h := ((Real.hasDerivAt_cos 0).pow a).mul ((Real.hasDerivAt_sin 0).pow b)
-  refine (h.congr_deriv ?_)
-  rcases b with _ | _ | b
-  · simp
-  · simp
-  · simp
+noncomputable def cg (q : ℝ≥0∞) : ℝ≥0 := (eLpNorm (id : ℝ → ℝ) q (gaussianReal 0 1)).toNNReal
 
-lemma exists_quadrature (R : ℕ) : ∃ c : ℝ →₀ ℝ, ∀ a b : ℕ, a ≤ R → b ≤ R →
-    ∑ t ∈ c.support, c t * (Real.cos t ^ a * Real.sin t ^ b) = if b = 1 then 1 else 0 := by
-  classical
-  let v : ℝ → (Fin (R+1) × Fin (R+1) → ℝ) := fun t i => Real.cos t ^ (i.1:ℕ) * Real.sin t ^ (i.2:ℕ)
-  let d : Fin (R+1) × Fin (R+1) → ℝ := fun i => if (i.2:ℕ) = 1 then 1 else 0
-  have hd : d ∈ Submodule.span ℝ (Set.range v) := by
-    by_contra hd
-    obtain ⟨f, hf1, hf2⟩ := Submodule.exists_le_ker_of_notMem hd
-    have hf : ∀ w : Fin (R+1) × Fin (R+1) → ℝ, f w = ∑ i, w i * f (Pi.single i 1) := by
-      intro w
-      conv_lhs => rw [← Finset.univ_sum_single w]
-      rw [map_sum]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [← smul_eq_mul, ← map_smul]
-      congr 1
-      ext j
-      by_cases h : j = i
-      · subst h; simp
-      · simp [h]
-    have h0 : ∀ t : ℝ, ∑ i, v t i * f (Pi.single i 1) = 0 := by
-      intro t
-      rw [← hf]
-      exact hf2 (Submodule.subset_span ⟨t, rfl⟩)
-    have h1 : HasDerivAt (fun t : ℝ => ∑ i, v t i * f (Pi.single i 1))
-        (∑ i, d i * f (Pi.single i 1)) 0 := by
-      refine HasDerivAt.fun_sum fun i _ => ?_
-      exact (hasDerivAt_cos_sin i.1 i.2).mul_const _
-    have h2 : HasDerivAt (fun t : ℝ => ∑ i, v t i * f (Pi.single i 1)) 0 0 := by
-      simp_rw [h0]; exact hasDerivAt_const _ _
-    apply hf1
-    rw [hf]
-    exact h1.unique h2
-  obtain ⟨c, hc⟩ := Finsupp.mem_span_range_iff_exists_finsupp.mp hd
-  refine ⟨c, fun a b ha hb => ?_⟩
-  have := congrFun hc (⟨a, by omega⟩, ⟨b, by omega⟩)
-  simpa [Finsupp.sum, v, d] using this
-
-section
-variable {E V : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup V] [NormedSpace ℝ V]
-
-lemma differentiable_iter {f : E → V} (hf : ContDiff ℝ ∞ f) (n : ℕ) :
-    Differentiable ℝ (iteratedFDeriv ℝ n f) :=
-  hf.differentiable_iteratedFDeriv (by exact_mod_cast WithTop.coe_lt_top _)
-
-lemma symm_iter {f : E → V} (hf : ContDiff ℝ ∞ f) (n : ℕ) :
-    ∀ (x : E) (σ : Equiv.Perm (Fin n)) (v : Fin n → E),
-      iteratedFDeriv ℝ n f x (v ∘ σ) = iteratedFDeriv ℝ n f x v := by
-  induction n with
-  | zero => intro x σ v; congr 1; exact Subsingleton.elim _ _
-  | succ n ih =>
-    intro x σ
-    have hσ : σ ∈ Submonoid.closure
-        (Set.range fun i : Fin n ↦ Equiv.swap i.castSucc i.succ) := by
-      rw [Equiv.Perm.mclosure_swap_castSucc_succ]; trivial
-    induction hσ using Submonoid.closure_induction with
-    | one => intro v; rfl
-    | mul σ τ _ _ h1 h2 =>
-      intro v
-      have : v ∘ ⇑(σ * τ) = (v ∘ σ) ∘ τ := rfl
-      rw [this, h2, h1]
-    | mem σ hσ =>
-      obtain ⟨i, rfl⟩ := hσ
-      intro v
-      rcases n with _ | n
-      · exact i.elim0
-      refine Fin.cases ?_ (fun j => ?_) i
-      · -- second derivative
-        have key : ∀ v : Fin (n+2) → E, iteratedFDeriv ℝ (n+2) f x v =
-            (fderiv ℝ (fderiv ℝ (iteratedFDeriv ℝ n f)) x (v 0) (v 1)) (fun k => v k.succ.succ) := by
-          intro v
-          rw [iteratedFDeriv_succ_apply_left]
-          rw [← fderiv_continuousMultilinear_apply_const_apply (differentiable_iter hf (n+1) x)]
-          have h1 : (fun y => iteratedFDeriv ℝ (n+1) f y (Fin.tail v)) =
-              fun y => (fderiv ℝ (iteratedFDeriv ℝ n f) y (v 1)) (fun k => v k.succ.succ) := by
-            funext y
-            rw [iteratedFDeriv_succ_apply_left]
-            rfl
-          rw [h1]
-          have hd : DifferentiableAt ℝ (fderiv ℝ (iteratedFDeriv ℝ n f)) x := by
-            have h3 : ContDiff ℝ ∞ (iteratedFDeriv ℝ n f) :=
-              hf.iteratedFDeriv_right (by exact_mod_cast le_top)
-            exact (h3.fderiv_right (m := ∞) (by simp)).differentiable (by simp) x
-          rw [fderiv_continuousMultilinear_apply_const_apply (by fun_prop)]
-          rw [fderiv_clm_apply hd (by fun_prop)]
-          simp
-        rw [key, key]
-        have hs : IsSymmSndFDerivAt ℝ (iteratedFDeriv ℝ n f) x := by
-          have h3 : ContDiff ℝ ∞ (iteratedFDeriv ℝ n f) := hf.iteratedFDeriv_right (by exact_mod_cast le_top)
-          have h4 : ContDiff ℝ ((2:ℕ):ℕ∞ω) (iteratedFDeriv ℝ n f) := contDiff_infty.mp h3 2
-          exact h4.contDiffAt.isSymmSndFDerivAt (by simp)
-        have e0 : (Equiv.swap (0 : Fin (n+1)).castSucc (0 : Fin (n+1)).succ) 0 = 1 := by
-          simp
-        have e1 : (Equiv.swap (0 : Fin (n+1)).castSucc (0 : Fin (n+1)).succ) 1 = 0 := by
-          simp
-        have e2 : ∀ k : Fin n, (Equiv.swap (0 : Fin (n+1)).castSucc (0 : Fin (n+1)).succ)
-            k.succ.succ = k.succ.succ := by
-          intro k
-          apply Equiv.swap_apply_of_ne_of_ne
-          · simp [Fin.ext_iff]
-          · simp [Fin.ext_iff]
-        simp only [Function.comp, e0, e1, e2]
-        rw [hs.eq]
-      · rw [iteratedFDeriv_succ_apply_left, iteratedFDeriv_succ_apply_left]
-        have e0 : (Equiv.swap (j.succ).castSucc (j.succ).succ) (0 : Fin (n+2)) = 0 := by
-          apply Equiv.swap_apply_of_ne_of_ne
-          · simp [Fin.ext_iff]
-          · simp [Fin.ext_iff]
-        have e1 : Fin.tail (v ∘ (Equiv.swap (j.succ).castSucc (j.succ).succ)) =
-            Fin.tail v ∘ (Equiv.swap j.castSucc j.succ) := by
-          funext k
-          simp only [Fin.tail, Function.comp]
-          congr 1
-          rw [Fin.castSucc_succ, Equiv.swap_apply_def, Equiv.swap_apply_def]
-          simp only [Fin.succ_inj]
-          split_ifs <;> rfl
-        rw [e1]
-        simp only [Function.comp, e0]
-        rw [← fderiv_continuousMultilinear_apply_const_apply (differentiable_iter hf (n+1) x),
-          ← fderiv_continuousMultilinear_apply_const_apply (differentiable_iter hf (n+1) x)]
-        congr 2
-        funext y
-        exact ih y _ _
-
-lemma homog_expand {m : ℕ} (T : E [×m]→L[ℝ] V) (x y : E) (s t : ℝ) :
-    T (fun _ => s • x + t • y) = ∑ S : Finset (Fin m),
-      (s ^ S.card * t ^ (m - S.card)) • T (S.piecewise (fun _ => x) (fun _ => y)) := by
-  classical
-  have h := T.map_add_univ (fun _ => s • x) (fun _ => t • y)
-  have h2 : (fun _ : Fin m => s • x + t • y) = (fun _ => s • x) + (fun _ => t • y) := rfl
-  rw [h2, h]
-  refine Finset.sum_congr rfl fun S _ => ?_
-  have h3 : S.piecewise (fun _ : Fin m => s • x) (fun _ => t • y) =
-      fun i => (if i ∈ S then s else t) • (S.piecewise (fun _ => x) (fun _ => y) i) := by
-    funext i
-    by_cases hi : i ∈ S <;> simp [hi]
-  rw [h3, T.map_smul_univ]
-  congr 1
-  rw [Finset.prod_ite]
-  simp only [Finset.prod_const]
-  congr 2
-  · simp
-  · rw [Finset.filter_not]
-    simp [Finset.card_sdiff]
-
-lemma contDiff_homog {m : ℕ} (T : E [×m]→L[ℝ] V) : ContDiff ℝ ∞ (fun z : E => T (fun _ => z)) :=
-  T.contDiff.comp (contDiff_pi.2 fun _ => contDiff_id)
-
-lemma homog_identity {R : ℕ} {c : ℝ →₀ ℝ} (hc : ∀ a b : ℕ, a ≤ R → b ≤ R →
-    ∑ t ∈ c.support, c t * (Real.cos t ^ a * Real.sin t ^ b) = if b = 1 then 1 else 0)
-    {m : ℕ} (hm : m ≤ R) (T : E [×m]→L[ℝ] V) (x y : E) :
-    fderiv ℝ (fun z => T (fun _ => z)) x y =
-      ∑ t ∈ c.support, c t • T (fun _ => Real.cos t • x + Real.sin t • y) := by
-  have h1 : HasDerivAt (fun θ : ℝ => T (fun _ => Real.cos θ • x + Real.sin θ • y))
-      (fderiv ℝ (fun z => T (fun _ => z)) x y) 0 := by
-    have hcurve : HasDerivAt (fun θ : ℝ => Real.cos θ • x + Real.sin θ • y) y 0 := by
-      have := ((Real.hasDerivAt_cos 0).smul_const x).fun_add ((Real.hasDerivAt_sin 0).smul_const y)
-      simpa using this
-    have hd : HasFDerivAt (fun z : E => T (fun _ => z)) (fderiv ℝ (fun z => T (fun _ => z)) x)
-        (Real.cos 0 • x + Real.sin 0 • y) := by
-      have : Real.cos 0 • x + Real.sin 0 • y = x := by simp
-      rw [this]
-      exact ((contDiff_homog T).differentiable (by simp) x).hasFDerivAt
-    exact hd.comp_hasDerivAt 0 hcurve
-  have h2 : HasDerivAt (fun θ : ℝ => T (fun _ => Real.cos θ • x + Real.sin θ • y))
-      (∑ S : Finset (Fin m), (if m - S.card = 1 then (1:ℝ) else 0) •
-        T (S.piecewise (fun _ => x) (fun _ => y))) 0 := by
-    simp_rw [homog_expand]
-    refine HasDerivAt.fun_sum fun S _ => ?_
-    exact (hasDerivAt_cos_sin _ _).smul_const _
-  rw [h1.unique h2]
-  simp_rw [homog_expand, Finset.smul_sum, smul_smul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun S _ => ?_
-  rw [← Finset.sum_smul, hc _ _ ((Finset.card_le_univ S).trans (by simpa using hm)) (by omega)]
-
-lemma const_of_iter_succ {f : E → V} (hf : ContDiff ℝ ∞ f) {r : ℕ}
-    (h : ∀ x, iteratedFDeriv ℝ (r+1) f x = 0) (x y : E) :
-    iteratedFDeriv ℝ r f x = iteratedFDeriv ℝ r f y := by
-  apply is_const_of_fderiv_eq_zero (𝕜 := ℝ) (differentiable_iter hf r)
-  intro x
-  ext v w
-  have := congrArg (fun T => T (Fin.cons v w)) (h x)
-  simp only [iteratedFDeriv_succ_apply_left] at this
-  simpa using this
-
-lemma iter_homog {m : ℕ} (T : E [×m]→L[ℝ] V) (hT : ∀ (σ : Equiv.Perm (Fin m)) v, T (v ∘ σ) = T v)
-    (x : E) : iteratedFDeriv ℝ m (fun z : E => ((m.factorial : ℝ)⁻¹) • T (fun _ => z)) x = T := by
-  have h1 := iteratedFDeriv_const_smul_apply (𝕜 := ℝ) (a := ((m.factorial : ℝ)⁻¹)) (i := m)
-    (f := fun z : E => T (fun _ => z)) (x := x) ((contDiff_homog T).contDiffAt.of_le (by exact_mod_cast le_top))
-  ext v
-  have h2 := T.iteratedFDeriv_comp_diagonal x v
-  have h3 : iteratedFDeriv ℝ m (fun z : E => ((m.factorial : ℝ)⁻¹) • T (fun _ => z)) x =
-    ((m.factorial : ℝ)⁻¹) • iteratedFDeriv ℝ m (fun z : E => T (fun _ => z)) x := h1
-  rw [h3, smul_apply, h2]
-  have h4 : ∀ σ : Equiv.Perm (Fin m), T (fun i => v (σ i)) = T v := fun σ => hT σ v
-  simp only [h4, Finset.sum_const, Finset.card_univ, Fintype.card_perm, Fintype.card_fin]
-  rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul, inv_mul_cancel₀ (by positivity), one_smul]
-
-lemma poly_identity {R : ℕ} {c : ℝ →₀ ℝ} (hc : ∀ a b : ℕ, a ≤ R → b ≤ R →
-    ∑ t ∈ c.support, c t * (Real.cos t ^ a * Real.sin t ^ b) = if b = 1 then 1 else 0)
-    (r : ℕ) : r ≤ R → ∀ P : E → V, ContDiff ℝ ∞ P → (∀ x, iteratedFDeriv ℝ (r+1) P x = 0) →
-    ∀ x y, fderiv ℝ P x y = ∑ t ∈ c.support, c t • P (Real.cos t • x + Real.sin t • y) := by
-  induction r with
-  | zero =>
-    intro _ P hP h x y
-    have h1 : ∀ z, P z = P 0 := by
-      intro z
-      have := congrArg (fun T => T (fun _ => (0:E))) (const_of_iter_succ hP h z 0)
-      simpa using this
-    have h2 : P = fun _ => P 0 := funext h1
-    have h3 := hc 0 0 (by omega) (by omega)
-    simp only [pow_zero, mul_one] at h3
-    rw [h2]
-    simp [← Finset.sum_smul, h3]
-  | succ r ih =>
-    intro hr P hP h x y
-    let T := iteratedFDeriv ℝ (r+1) P 0
-    have hT : ∀ z, iteratedFDeriv ℝ (r+1) P z = T := fun z => const_of_iter_succ hP h z 0
-    have hh : ContDiff ℝ ∞ (fun z : E => (((r+1).factorial : ℝ)⁻¹) • T (fun _ => z)) :=
-      contDiff_const.smul (contDiff_homog T)
-    have hQ := ih (by omega) (P - fun z : E => (((r+1).factorial : ℝ)⁻¹) • T (fun _ => z))
-      (hP.sub hh) (by
-        intro z
-        rw [iteratedFDeriv_sub_apply (hP.contDiffAt.of_le (by exact_mod_cast le_top))
-          (hh.contDiffAt.of_le (by exact_mod_cast le_top)), hT, iter_homog T (symm_iter hP (r+1) 0), sub_self])
-      x y
-    have hH := homog_identity hc hr T x y
-    have hd : fderiv ℝ (P - fun z : E => (((r+1).factorial : ℝ)⁻¹) • T (fun _ => z)) x =
-        fderiv ℝ P x - (((r+1).factorial : ℝ)⁻¹) • fderiv ℝ (fun z => T (fun _ => z)) x := by
-      rw [fderiv_sub (hP.differentiable (by simp) x) (hh.differentiable (by simp) x)]
-      congr 1
-      exact fderiv_const_smul ((contDiff_homog T).differentiable (by simp) x) _
-    rw [hd] at hQ
-    simp only [sub_apply, smul_apply, Pi.sub_apply, smul_sub,
-      Finset.sum_sub_distrib] at hQ
-    rw [hH, Finset.smul_sum] at hQ
-    have hz : ∀ t, c t • (((r+1).factorial : ℝ)⁻¹) • T (fun _ => Real.cos t • x + Real.sin t • y) =
-      (((r+1).factorial : ℝ)⁻¹) • c t • T (fun _ => Real.cos t • x + Real.sin t • y) :=
-      fun t => smul_comm _ _ _
-    simp only [hz] at hQ
-    exact sub_left_inj.mp hQ
-end
-end MSob
-
-namespace MSob
-abbrev E (n : ℕ) := EuclideanSpace ℝ (Fin n)
-noncomputable def e {n : ℕ} (a : Fin n) : E n := EuclideanSpace.single a (1 : ℝ)
-noncomputable abbrev μ (n : ℕ) : Measure (E n) := stdGaussian (E n)
-
-section
-variable {n : ℕ} {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-
-noncomputable def grad (A : E n →L[ℝ] V) : PiLp 2 (fun _ : Fin n => V) :=
-  WithLp.toLp 2 (fun a => A (e a))
-
-lemma grad_sq (A : E n →L[ℝ] V) : ‖grad A‖ ^ 2 = ∑ a, ‖A (e a)‖ ^ 2 := by
-  rw [PiLp.norm_sq_eq_of_L2]; rfl
-
-lemma dual_sq (L : StrongDual ℝ (E n)) : ‖L‖ ^ 2 = ∑ a, (L (e a)) ^ 2 := by
-  let z := (InnerProductSpace.toDual ℝ (E n)).symm L
-  have h1 : ‖z‖ = ‖L‖ := LinearIsometryEquiv.norm_map _ _
-  have h2 : ∀ a, L (e a) = z a := by
-    intro a
-    have : ⟪z, e a⟫ = L (e a) := InnerProductSpace.toDual_symm_apply
-    rw [← this, e, EuclideanSpace.inner_single_right]
-    simp
-  rw [← h1, EuclideanSpace.norm_sq_eq]
-  simp [h2]
-
-lemma eLpNorm_dual (L : StrongDual ℝ (E n)) (q : ℝ≥0∞) :
-    eLpNorm L q (μ n) = ‖L‖ₑ * eLpNorm (id : ℝ → ℝ) q (gaussianReal 0 1) := by
-  have h1 : (μ n).map L = (gaussianReal 0 1).map (fun x => ‖L‖ * x) := by
-    rw [IsGaussian.map_eq_gaussianReal, integral_strongDual_stdGaussian, variance_dual_stdGaussian,
-      gaussianReal_map_const_mul]
+lemma gauss_moment (q : ℝ≥0∞) (hq : q ≠ ⊤) (v : ℝ) (hv : 0 ≤ v) :
+    eLpNorm (id : ℝ → ℝ) q (gaussianReal 0 v.toNNReal) = cg q * ENNReal.ofReal (Real.sqrt v) := by
+  have h1 : gaussianReal 0 v.toNNReal = (gaussianReal 0 1).map (Real.sqrt v * ·) := by
+    rw [gaussianReal_map_const_mul]
     congr 1
     · simp
-    · ext; simp [Real.toNNReal_of_nonneg (sq_nonneg ‖L‖)]
-  have h2 : eLpNorm L q (μ n) = eLpNorm (id : ℝ → ℝ) q ((μ n).map L) := by
-    rw [eLpNorm_map_measure aestronglyMeasurable_id L.continuous.aemeasurable]; rfl
-  rw [h2, h1, eLpNorm_map_measure aestronglyMeasurable_id (by fun_prop)]
-  have h3 : (id : ℝ → ℝ) ∘ (fun x => ‖L‖ * x) = ‖L‖ • (id : ℝ → ℝ) := by ext; simp
-  rw [h3, eLpNorm_const_smul, enorm_norm]
+    · ext
+      simp [Real.sq_sqrt hv, Real.coe_toNNReal _ hv]
+  rw [h1, eLpNorm_map_measure (by fun_prop) (by fun_prop)]
+  have h2 : ((id : ℝ → ℝ) ∘ (Real.sqrt v * ·)) = Real.sqrt v • (id : ℝ → ℝ) := by
+    ext x; simp
+  rw [h2, eLpNorm_const_smul, cg, ENNReal.coe_toNNReal (memLp_id_gaussianReal' q hq).2.ne,
+    mul_comm, Real.enorm_eq_ofReal (Real.sqrt_nonneg v)]
 
-/-- decomposition of the norm of `A y` along an orthonormal basis of the range -/
-lemma exists_duals (A : E n →L[ℝ] V) : ∃ (N : ℕ) (L : Fin N → StrongDual ℝ (E n)),
-    (∀ y, ‖A y‖ ^ 2 = ∑ v, (L v y) ^ 2) ∧ ∑ v, ‖L v‖ ^ 2 = ‖grad A‖ ^ 2 := by
-  let R := LinearMap.range (A : E n →ₗ[ℝ] V)
-  let b := stdOrthonormalBasis ℝ R
-  refine ⟨_, fun v => (innerSL ℝ ((b v : R) : V)).comp A, ?_, ?_⟩
-  · intro y
-    let z : R := ⟨A y, ⟨y, rfl⟩⟩
-    have h := b.sum_sq_inner_right z
-    have hz : ‖z‖ = ‖A y‖ := rfl
-    rw [← hz, ← h]
-    rfl
-  · rw [grad_sq]
-    simp_rw [dual_sq]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    let z : R := ⟨A (e a), ⟨e a, rfl⟩⟩
-    have h := b.sum_sq_inner_right z
-    have hz : ‖z‖ = ‖A (e a)‖ := rfl
-    rw [← hz, ← h]
-    rfl
+section
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  [MeasurableSpace E] [BorelSpace E] [SecondCountableTopology E] [CompleteSpace E]
+  {n : ℕ} {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
 
-noncomputable def Kq (q : ℝ≥0∞) : ℝ≥0∞ := eLpNorm (id : ℝ → ℝ) q (gaussianReal 0 1)
+def GB (μ : Measure E) (b : Fin n → E) : Prop :=
+  ∀ l : E →L[ℝ] ℝ, μ.map l = gaussianReal 0 (∑ i, l (b i) ^ 2).toNNReal
 
-lemma Kq_lt_top {q : ℝ≥0∞} (hq : q ≠ ⊤) : Kq q < ⊤ :=
-  (IsGaussian.memLp_id (gaussianReal 0 1) q hq).2
+noncomputable def Tm (b : Fin n → E) : (E →L[ℝ] V) →L[ℝ] PiLp 2 (fun _ : Fin n => V) :=
+  ((PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin n => V)).symm :
+    (Fin n → V) →L[ℝ] PiLp 2 (fun _ : Fin n => V)).comp
+  (ContinuousLinearMap.pi (fun i => ContinuousLinearMap.apply ℝ V (b i)))
 
-lemma kk_upper_two (q : ℝ≥0∞) (hq : 1 ≤ q) (A : E n →L[ℝ] V) :
-    eLpNorm A (q * 2) (μ n) ≤ Kq (q * 2) * ‖grad A‖ₑ := by
-  obtain ⟨N, L, h1, h2⟩ := exists_duals A
-  have h3 : eLpNorm (fun y => ‖A y‖ ^ (2:ℝ)) q (μ n) = eLpNorm A (q * 2) (μ n) ^ (2:ℝ) := by
-    rw [eLpNorm_norm_rpow _ (by norm_num)]; norm_num
-  have h4 : ∀ v, eLpNorm (fun y => ‖L v y‖ ^ (2:ℝ)) q (μ n) = eLpNorm (L v) (q * 2) (μ n) ^ (2:ℝ) := by
-    intro v
-    rw [eLpNorm_norm_rpow _ (by norm_num)]; norm_num
-  have h5 : (fun y => ‖A y‖ ^ (2:ℝ)) = ∑ v, fun y => ‖L v y‖ ^ (2:ℝ) := by
-    funext y
-    simp [h1]
-  have h6 : eLpNorm A (q * 2) (μ n) ^ (2:ℝ) ≤ (Kq (q * 2) * ‖grad A‖ₑ) ^ (2:ℝ) := by
-    rw [← h3, h5]
-    refine (eLpNorm_sum_le (fun v _ => ?_) hq).trans ?_
-    · exact Continuous.aestronglyMeasurable (by
-        have := (L v).continuous
-        simp only [Real.rpow_two]
-        fun_prop)
-    · simp_rw [h4, eLpNorm_dual]
-      have : ∀ v, (‖L v‖ₑ * eLpNorm (id : ℝ → ℝ) (q * 2) (gaussianReal 0 1)) ^ (2:ℝ) =
-          Kq (q*2) ^ (2:ℝ) * ‖L v‖ₑ ^ (2:ℝ) := by
-        intro v
-        rw [mul_comm, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num)]; rfl
-      simp_rw [this]
-      rw [← Finset.mul_sum, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num)]
-      gcongr
-      have h8 : ∑ v, ‖L v‖ₑ ^ (2:ℝ) = ENNReal.ofReal (∑ v, ‖L v‖ ^ 2) := by
-        rw [ENNReal.ofReal_sum_of_nonneg (fun _ _ => by positivity)]
-        refine Finset.sum_congr rfl fun v _ => ?_
-        rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num)]
-        simp
-      rw [h8, h2]
-      rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num)]
-      simp
-  exact (ENNReal.rpow_le_rpow_iff (by norm_num)).mp h6
+lemma Tm_apply (b : Fin n → E) (L : E →L[ℝ] V) (i : Fin n) : Tm b L i = L (b i) := rfl
 
-lemma kk_upper (p : ℝ≥0∞) (hp : 1 ≤ p) (A : E n →L[ℝ] V) :
-    eLpNorm A p (μ n) ≤ Kq (p * 2) * ‖grad A‖ₑ := by
-  refine le_trans (eLpNorm_le_eLpNorm_of_exponent_le ?_ A.continuous.aestronglyMeasurable) (kk_upper_two p hp A)
+lemma Tm_norm (b : Fin n → E) (L : E →L[ℝ] V) : ‖Tm b L‖ ^ 2 = ∑ i, ‖L (b i)‖ ^ 2 := by
+  rw [PiLp.norm_sq_eq_of_L2]; rfl
+
+variable {μ : Measure E} {b : Fin n → E}
+
+lemma GB.scalar (h : GB μ b) (q : ℝ≥0∞) (hq : q ≠ ⊤) (l : E →L[ℝ] ℝ) :
+    eLpNorm l q μ = cg q * ENNReal.ofReal (Real.sqrt (∑ i, l (b i) ^ 2)) := by
+  rw [← gauss_moment q hq _ (Finset.sum_nonneg fun i _ => sq_nonneg _), ← h l,
+    eLpNorm_map_measure (by fun_prop) (by fun_prop)]
+  rfl
+
+lemma GB.sq (h : GB μ b) (l : E →L[ℝ] ℝ) : ∫ y, l y ^ 2 ∂μ = ∑ i, l (b i) ^ 2 := by
+  have h0 : ∫ y, l y ^ 2 ∂μ = ∫ x, x ^ 2 ∂(μ.map l) := by
+    rw [integral_map (by fun_prop) (by fun_prop)]
+  have h1 := variance_of_integral_eq_zero (μ := gaussianReal 0 (∑ i, l (b i) ^ 2).toNNReal)
+    (X := fun x : ℝ => x) (by fun_prop) integral_id_gaussianReal
+  rw [variance_fun_id_gaussianReal] at h1
+  rw [h0, h l, ← h1, Real.coe_toNNReal _ (Finset.sum_nonneg fun i _ => sq_nonneg _)]
+
+lemma GB.prob (h : GB μ b) : IsProbabilityMeasure μ := by
+  have h1 := h 0
+  have h2 : IsProbabilityMeasure (μ.map (0 : E →L[ℝ] ℝ)) := by rw [h1]; infer_instance
+  constructor
+  have h3 := h2.measure_univ
+  rwa [Measure.map_apply (by fun_prop) MeasurableSet.univ, Set.preimage_univ] at h3
+
+lemma GB.gaussian (h : GB μ b) : IsGaussian μ := by
+  constructor
+  intro l
+  have := h.prob
+  have h1 : ∫ y, l y ∂μ = 0 := by
+    have h0 : ∫ y, l y ∂μ = ∫ x, x ∂(μ.map l) := by
+      rw [integral_map (by fun_prop) (by fun_prop)]
+    rw [h0, h l, integral_id_gaussianReal]
+  have h2 : Var[l; μ] = ∑ i, l (b i) ^ 2 := by
+    rw [variance_of_integral_eq_zero (by fun_prop) h1, h.sq]
+  rw [h l, h2]; congr 1; exact h1.symm
+
+lemma GB.rot (h : GB μ b) (θ : ℝ) : MeasurePreserving
+    (fun z : E × E => (Real.cos θ • z.1 + Real.sin θ • z.2, -Real.sin θ • z.1 + Real.cos θ • z.2))
+    (μ.prod μ) (μ.prod μ) := by
+  have := h.gaussian
+  refine ⟨by fun_prop, ?_⟩
+  refine Eq.trans ?_ (IsGaussian.map_rotation_eq_self_of_forall_strongDual_eq_zero (μ := μ) ?_ θ)
+  · rfl
+  · intro l
+    have h0 : ∫ y, l y ∂μ = ∫ x, x ∂(μ.map l) := by
+      rw [integral_map (by fun_prop) (by fun_prop)]
+    rw [h0, h l, integral_id_gaussianReal]
+
+/-- finitely many coordinates of a finite rank map -/
+lemma coords (L : E →L[ℝ] V) : ∃ (d : ℕ) (l : Fin d → (E →L[ℝ] ℝ)),
+    ∀ y, ‖L y‖ ^ 2 = ∑ a, l a y ^ 2 := by
+  let S := LinearMap.range (L : E →ₗ[ℝ] V)
+  have : FiniteDimensional ℝ S := inferInstance
+  let e := stdOrthonormalBasis ℝ S
+  refine ⟨_, fun a => (innerSL ℝ ((e a : S) : V)).comp L, fun y => ?_⟩
+  have h1 := e.sum_sq_inner_right ⟨L y, LinearMap.mem_range_self (L : E →ₗ[ℝ] V) y⟩
+  have h2 : ‖(⟨L y, LinearMap.mem_range_self (L : E →ₗ[ℝ] V) y⟩ : S)‖ = ‖L y‖ := rfl
+  rw [← h2, ← h1]
+  rfl
+
+lemma GB.sqV (h : GB μ b) (L : E →L[ℝ] V) (hi : ∀ l : E →L[ℝ] ℝ, Integrable (fun y => l y ^ 2) μ) :
+    ∫ y, ‖L y‖ ^ 2 ∂μ = ‖Tm b L‖ ^ 2 := by
+  obtain ⟨d, l, hl⟩ := coords L
+  simp_rw [Tm_norm, hl]
+  rw [integral_finsetSum _ (fun a _ => hi (l a)), Finset.sum_comm]
+  exact Finset.sum_congr rfl fun a _ => h.sq (l a)
+
+lemma GB.upper2 (h : GB μ b) (r : ℝ≥0∞) (hr : 1 ≤ r) (hr' : r ≠ ⊤) (L : E →L[ℝ] V) :
+    eLpNorm L (r * 2) μ ≤ cg (r * 2) * ‖Tm b L‖ₑ := by
+  obtain ⟨d, l, hl⟩ := coords L
+  have h2t : r * 2 ≠ ⊤ := ENNReal.mul_ne_top hr' (by simp)
+  have e2 : ENNReal.ofReal (2 : ℝ) = 2 := by simp
+  have key : eLpNorm L (r * 2) μ ^ (2 : ℝ) ≤ (cg (r * 2) * ‖Tm b L‖ₑ) ^ (2 : ℝ) := by
+    have h1 := eLpNorm_norm_rpow (μ := μ) (p := r) (L : E → V) (q := 2) (by norm_num)
+    rw [e2] at h1
+    rw [← h1]
+    have h3 : (fun x => ‖L x‖ ^ (2 : ℝ)) = ∑ a, fun x => ‖l a x‖ ^ (2 : ℝ) := by
+      ext x
+      simp only [Finset.sum_apply, Real.rpow_two, Real.norm_eq_abs, sq_abs]
+      exact hl x
+    rw [h3]
+    refine (eLpNorm_sum_le (fun a _ => ((l a).continuous.norm.rpow_const
+      (fun _ => Or.inr (by norm_num))).aestronglyMeasurable) hr).trans ?_
+    have h4 : ∀ a, eLpNorm (fun x => ‖l a x‖ ^ (2 : ℝ)) r μ
+        = (cg (r * 2) : ℝ≥0∞) ^ (2 : ℝ) * ENNReal.ofReal (∑ i, l a (b i) ^ 2) := by
+      intro a
+      have h5 := eLpNorm_norm_rpow (μ := μ) (p := r) (l a : E → ℝ) (q := 2) (by norm_num)
+      rw [e2] at h5
+      rw [h5, h.scalar _ h2t, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num),
+        ENNReal.ofReal_rpow_of_nonneg (Real.sqrt_nonneg _) (by norm_num), Real.rpow_two,
+        Real.sq_sqrt (Finset.sum_nonneg fun i _ => sq_nonneg _)]
+    simp_rw [h4]
+    rw [← Finset.mul_sum, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num),
+      ← ENNReal.ofReal_sum_of_nonneg (fun a _ => Finset.sum_nonneg fun i _ => sq_nonneg _)]
+    gcongr
+    rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num), Real.rpow_two,
+      Tm_norm, Finset.sum_comm]
+    simp_rw [hl]
+    exact le_rfl
+  exact (ENNReal.rpow_le_rpow_iff (by norm_num)).1 key
+
+lemma GB.upper (h : GB μ b) (p : ℝ≥0∞) (hr : 1 ≤ p) (hr' : p ≠ ⊤) (L : E →L[ℝ] V) :
+    eLpNorm L p μ ≤ cg (p * 2) * ‖Tm b L‖ₑ := by
+  have := h.prob
+  refine le_trans (eLpNorm_le_eLpNorm_of_exponent_le ?_ (by fun_prop)) (h.upper2 p hr hr' L)
   calc p = p * 1 := (mul_one p).symm
     _ ≤ p * 2 := by gcongr; norm_num
 
-lemma second_moment (A : E n →L[ℝ] V) : ∫ y, ‖A y‖ ^ 2 ∂(μ n) = ‖grad A‖ ^ 2 := by
-  obtain ⟨N, L, h1, h2⟩ := exists_duals A
-  simp_rw [h1]
-  rw [integral_finsetSum, ← h2]
-  · refine Finset.sum_congr rfl fun v _ => ?_
-    rw [← variance_dual_stdGaussian, variance_of_integral_eq_zero]
-    · exact L v |>.continuous.aemeasurable
-    · exact integral_strongDual_stdGaussian _
-  · intro v _
-    exact (IsGaussian.memLp_dual (μ n) (L v) 2 (by norm_num)).integrable_sq
+noncomputable def cl : ℝ≥0 := 4 * (cg (2 * 2) + 1) ^ 2
 
-lemma kk_lower : ∃ C : ℝ≥0, ∀ (n : ℕ) (V : Type*) [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-    (A : E n →L[ℝ] V) (p : ℝ≥0∞), 1 ≤ p → ‖grad A‖ₑ ≤ C * eLpNorm A p (μ n) := by
-  let K : ℝ := max 1 (Kq (2 * 2)).toReal
-  have hK : 1 ≤ K := le_max_left _ _
-  have hKq : Kq (2*2) ≤ ENNReal.ofReal K := by
-    have hne : Kq (2*2) ≠ ⊤ := (Kq_lt_top (ENNReal.mul_ne_top (by simp) (by simp))).ne
-    rw [← ENNReal.ofReal_toReal hne]
-    exact ENNReal.ofReal_le_ofReal (le_max_right _ _)
-  refine ⟨Real.toNNReal (3 * K ^ 2), fun n V _ _ A p hp => ?_⟩
-  have hmA : AEStronglyMeasurable A (μ n) := A.continuous.aestronglyMeasurable
-  have hM4 : MemLp A (2 * 2) (μ n) := ⟨hmA, (kk_upper_two 2 (by norm_num) A).trans_lt
-    (ENNReal.mul_lt_top (Kq_lt_top (ENNReal.mul_ne_top (by simp) (by simp))) (by simp))⟩
-  have hM2 : MemLp A 2 (μ n) := hM4.mono_exponent (by norm_num)
-  have hM1 : MemLp A 1 (μ n) := hM4.mono_exponent (by norm_num)
-  have hI4 : ∫ y, ‖A y‖ ^ 4 ∂(μ n) ≤ (K * ‖grad A‖) ^ 4 := by
-    have h1 := kk_upper_two 2 (by norm_num) A
-    have h2 : eLpNorm A (2*2) (μ n) ≤ ENNReal.ofReal (K * ‖grad A‖) := by
-      refine h1.trans ?_
-      rw [ENNReal.ofReal_mul (by positivity), ofReal_norm]
+lemma GB.lower (h : GB μ b) (p : ℝ≥0∞) (hr : 1 ≤ p) (L : E →L[ℝ] V) :
+    ‖Tm b L‖ₑ ≤ cl * eLpNorm L p μ := by
+  have := h.prob
+  have := h.gaussian
+  refine le_trans ?_ (mul_le_mul_right (eLpNorm_le_eLpNorm_of_exponent_le hr (by fun_prop)) _)
+  have hL : ∀ q : ℝ≥0∞, q ≠ ⊤ → MemLp L q μ := fun q hq => L.comp_memLp' (IsGaussian.memLp_id μ q hq)
+  have i1 : Integrable (fun y => ‖L y‖) μ := ((hL 1 (by simp)).integrable le_rfl).norm
+  have i2 : Integrable (fun y => ‖L y‖ ^ 2) μ :=
+    (hL (2 : ℕ) (by simp)).integrable_norm_pow (by norm_num)
+  have i4 : Integrable (fun y => ‖L y‖ ^ 4) μ :=
+    (hL (4 : ℕ) (by simp)).integrable_norm_pow (by norm_num)
+  have hS := h.sqV L (fun l => by
+    have := (l.comp_memLp' (IsGaussian.memLp_id μ (2 : ℕ) (by simp))).integrable_norm_pow
+      (by norm_num)
+    simpa using this)
+  set S := ‖Tm b L‖ with hSdef
+  have hS0 : 0 ≤ S := norm_nonneg _
+  set C : ℝ := (cg (2 * 2) : ℝ) + 1 with hC
+  have hC1 : 1 ≤ C := by have := (cg (2 * 2)).2; simp [hC]
+  have h4 : ∫ y, ‖L y‖ ^ 4 ∂μ ≤ C ^ 4 * S ^ 4 := by
+    have h5 := h.upper2 2 (by norm_num) (by simp) L
+    have e4 : (2 * 2 : ℝ≥0∞) = (4 : ℕ) := by norm_num
+    have h6 : eLpNorm L (4 : ℕ) μ ≤ ENNReal.ofReal (C * S) := by
+      rw [← e4]
+      refine h5.trans ?_
+      rw [ENNReal.ofReal_mul (by linarith), ← ofReal_norm]
       gcongr
-    rw [hM4.eLpNorm_eq_integral_rpow_norm (by norm_num) (by norm_num)] at h2
-    have h3 := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp h2
-    have h4 : ((2 * 2 : ℝ≥0∞)).toReal = 4 := by norm_num
-    rw [h4] at h3
-    have h5 : (∫ y, ‖A y‖ ^ (4:ℝ) ∂(μ n)) = ∫ y, ‖A y‖ ^ 4 ∂(μ n) := by
-      congr 1; funext y; exact_mod_cast Real.rpow_natCast _ 4
-    rw [h5] at h3
-    have h6 : 0 ≤ ∫ y, ‖A y‖ ^ 4 ∂(μ n) := integral_nonneg fun _ => by positivity
-    have h7 := pow_le_pow_left₀ (by positivity) h3 4
-    rwa [← Real.rpow_natCast, ← Real.rpow_mul h6, show ((4:ℝ)⁻¹ * ((4:ℕ):ℝ)) = 1 by norm_num, Real.rpow_one] at h7
-  have hint4 : Integrable (fun y => ‖A y‖ ^ 4) (μ n) := by
-    have := hM4.integrable_norm_rpow (by norm_num) (by norm_num)
-    have h4 : ((2 * 2 : ℝ≥0∞)).toReal = 4 := by norm_num
-    rw [h4] at this
-    refine this.congr (Filter.Eventually.of_forall fun y => ?_)
-    exact_mod_cast Real.rpow_natCast _ 4
-  have hI2 := second_moment A
-  set S := ‖grad A‖ with hS
-  have hmain : S ≤ 3 * K ^ 2 * ∫ y, ‖A y‖ ∂(μ n) := by
-    have hI1 : 0 ≤ ∫ y, ‖A y‖ ∂(μ n) := integral_nonneg fun _ => norm_nonneg _
-    rcases (norm_nonneg (grad A)).eq_or_lt with h0 | h0
-    · rw [hS, ← h0]; positivity
-    have hpt : ∀ y, ‖A y‖ ^ 2 * (2 * K^2 * S) ^ 2 ≤ ‖A y‖ * (2 * K^2 * S) ^ 3 + ‖A y‖ ^ 4 := by
+      rw [hC, ← ENNReal.ofReal_coe_nnreal]
+      exact ENNReal.ofReal_le_ofReal (by linarith)
+    rw [(hL (4 : ℕ) (by simp)).eLpNorm_eq_integral_rpow_norm (by simp) (by simp)] at h6
+    have h7 := (ENNReal.ofReal_le_ofReal_iff (by positivity)).1 h6
+    have h8 : 0 ≤ ∫ y, ‖L y‖ ^ 4 ∂μ := integral_nonneg fun y => by positivity
+    simp only [ENNReal.toReal_natCast, Real.rpow_natCast] at h7
+    have h9 := pow_le_pow_left₀ (by positivity) h7 4
+    rw [Real.rpow_inv_natCast_pow h8 (by norm_num)] at h9
+    linarith [mul_pow C S 4]
+  have h1e : eLpNorm L 1 μ = ENNReal.ofReal (∫ y, ‖L y‖ ∂μ) := by
+    rw [eLpNorm_one_eq_lintegral_enorm,
+      ofReal_integral_norm_eq_lintegral_enorm ((hL 1 (by simp)).integrable le_rfl)]
+  set A := ∫ y, ‖L y‖ ∂μ with hA
+  have hA0 : 0 ≤ A := integral_nonneg fun y => norm_nonneg _
+  have hmain : S ≤ 4 * C ^ 2 * A := by
+    rcases hS0.eq_or_lt with h0 | h0
+    · rw [← h0]; positivity
+    set t := 2 * C ^ 2 * S with ht
+    have ht0 : 0 < t := by positivity
+    have hp : ∀ y, ‖L y‖ ^ 2 ≤ t * ‖L y‖ + (t ^ 2)⁻¹ * ‖L y‖ ^ 4 := by
       intro y
-      have ht : 0 ≤ ‖A y‖ := norm_nonneg _
-      have hM : 0 ≤ 2 * K^2 * S := by positivity
-      generalize ‖A y‖ = t at *
-      generalize 2 * K^2 * S = M at *
-      rcases le_total t M with h | h
-      · have : t ^ 2 * M ^ 2 ≤ t * M ^ 3 := by
-          have := mul_le_mul_of_nonneg_left h (by positivity : 0 ≤ t * M ^ 2)
-          nlinarith
-        have : 0 ≤ t ^ 4 := by positivity
+      have hz := norm_nonneg (L y)
+      set z := ‖L y‖
+      rcases le_total z t with hzt | hzt
+      · have : 0 ≤ (t ^ 2)⁻¹ * z ^ 4 := by positivity
+        nlinarith
+      · have h1 : z ^ 2 ≤ (t ^ 2)⁻¹ * z ^ 4 := by
+          rw [inv_mul_eq_div, le_div_iff₀ (by positivity)]
+          have := pow_le_pow_left₀ ht0.le hzt 2
+          nlinarith [sq_nonneg z]
+        have : 0 ≤ t * z := by positivity
         linarith
-      · have : t ^ 2 * M ^ 2 ≤ t ^ 4 := by
-          have := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hM h 2) (by positivity : 0 ≤ t ^ 2)
-          nlinarith
-        have : 0 ≤ t * M ^ 3 := by positivity
-        linarith
-    have hint := integral_mono (f := fun y => ‖A y‖ ^ 2 * (2 * K^2 * S) ^ 2)
-      (g := fun y => ‖A y‖ * (2 * K^2 * S) ^ 3 + ‖A y‖ ^ 4) ((hM2.integrable_norm_pow (by norm_num)).mul_const _)
-      (((hM1.integrable le_rfl).norm.mul_const _).add hint4) hpt
-    rw [integral_add ((hM1.integrable le_rfl).norm.mul_const _) hint4, integral_mul_const,
-      integral_mul_const, hI2] at hint
-    have h8 : 3 * K ^ 4 * S ^ 4 ≤ (∫ y, ‖A y‖ ∂(μ n)) * (8 * K ^ 6 * S ^ 3) := by nlinarith
-    have hS3 : 0 < K ^ 4 * S ^ 3 := by positivity
-    have h9 : 3 * S ≤ 8 * K ^ 2 * ∫ y, ‖A y‖ ∂(μ n) := by
-      refine le_of_mul_le_mul_left ?_ hS3
-      nlinarith
-    have : 0 ≤ K ^ 2 * ∫ y, ‖A y‖ ∂(μ n) := by positivity
-    nlinarith
-  calc ‖grad A‖ₑ = ENNReal.ofReal S := (ofReal_norm _).symm
-    _ ≤ ENNReal.ofReal (3 * K ^ 2 * ∫ y, ‖A y‖ ∂(μ n)) := ENNReal.ofReal_le_ofReal hmain
-    _ = ENNReal.ofReal (3 * K^2) * eLpNorm A 1 (μ n) := by
-        rw [ENNReal.ofReal_mul (by positivity), eLpNorm_one_eq_lintegral_enorm,
-          ofReal_integral_norm_eq_lintegral_enorm (hM1.integrable le_rfl)]
-    _ ≤ _ := by
-        gcongr
-        · exact le_rfl
-        · exact eLpNorm_le_eLpNorm_of_exponent_le hp hmA
-end
-end MSob
+    have hI := integral_mono i2 ((i1.const_mul t).add (i4.const_mul (t ^ 2)⁻¹)) hp
+    simp only [Pi.add_apply] at hI
+    rw [integral_add (i1.const_mul t) (i4.const_mul (t ^ 2)⁻¹), integral_const_mul,
+      integral_const_mul, hS, ← hA] at hI
+    have h10 : (t ^ 2)⁻¹ * ∫ y, ‖L y‖ ^ 4 ∂μ ≤ S ^ 2 / 4 := by
+      rw [inv_mul_eq_div, div_le_iff₀ (by positivity), ht]
+      calc _ ≤ C ^ 4 * S ^ 4 := h4
+        _ = _ := by ring
+    have h11 : S ^ 2 * (3 / 4) ≤ 2 * C ^ 2 * S * A := by rw [← ht]; linarith
+    have h12 : S * (3 / 4) ≤ 2 * C ^ 2 * A := by
+      have : S * (S * (3 / 4)) ≤ S * (2 * C ^ 2 * A) := by nlinarith
+      exact le_of_mul_le_mul_left this h0
+    have : 0 ≤ C ^ 2 * A := by positivity
+    linarith
+  rw [h1e, ← ofReal_norm, ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul (by positivity)]
+  refine ENNReal.ofReal_le_ofReal (hmain.trans (le_of_eq ?_))
+  simp [cl, hC]
 
-namespace MSob
-universe u
-section
-variable {n : ℕ} {V : Type u} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
 
-noncomputable def gradL : (E n →L[ℝ] V) →L[ℝ] PiLp 2 (fun _ : Fin n => V) :=
-  ((PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin n => V)).symm.toContinuousLinearMap).comp
-    (ContinuousLinearMap.pi fun a => ContinuousLinearMap.apply ℝ V (e a))
-
-lemma gradL_apply (A : E n →L[ℝ] V) : gradL A = grad A := rfl
-
-noncomputable def D1 (f : E n → V) : E n → PiLp 2 (fun _ : Fin n => V) := fun x => grad (fderiv ℝ f x)
-
-lemma D1_eq (f : E n → V) : D1 f = gradL ∘ fderiv ℝ f := rfl
-
-lemma memLp_of_growth {W : Type*} [NormedAddCommGroup W] {g : E n → W} (hg : Continuous g)
-    {C : ℝ} {k : ℕ} (h : ∀ x, ‖g x‖ ≤ C * (1 + ‖x‖) ^ k) (p : ℝ≥0∞) (hp : p ≠ ⊤) :
-    MemLp g p (μ n) := by
-  have h0 : MemLp (fun x : E n => ‖x‖) (p * ENNReal.ofReal ((k+1 : ℕ):ℝ)) (μ n) :=
-    (IsGaussian.memLp_id (μ n) _ (ENNReal.mul_ne_top hp ENNReal.ofReal_ne_top)).norm
-  have hc1 : MemLp (fun _ : E n => (1:ℝ)) (p * ENNReal.ofReal ((k+1 : ℕ):ℝ)) (μ n) := memLp_const 1
-  have h1 : MemLp (fun x : E n => 1 + ‖x‖) (p * ENNReal.ofReal ((k+1 : ℕ):ℝ)) (μ n) := hc1.add h0
-  have h2 : MemLp (fun x : E n => ‖(1 + ‖x‖)‖ ^ ((k+1 : ℕ):ℝ)) p (μ n) := by
-    refine ⟨Continuous.aestronglyMeasurable ?_, ?_⟩
-    · simp only [Real.rpow_natCast]; fun_prop
-    · rw [eLpNorm_norm_rpow _ (by positivity)]
-      exact ENNReal.rpow_lt_top_of_nonneg (by positivity) h1.2.ne
-  refine (h2.const_mul |C|).mono hg.aestronglyMeasurable (Filter.Eventually.of_forall fun x => ?_)
-  refine (h x).trans ?_
-  have hx : 1 ≤ 1 + ‖x‖ := by linarith [norm_nonneg x]
-  have hx0 : 0 ≤ 1 + ‖x‖ := by linarith
-  rw [Real.rpow_natCast, norm_mul, norm_pow, norm_norm, Real.norm_eq_abs, Real.norm_eq_abs, abs_abs,
-    abs_of_nonneg hx0]
-  calc C * (1 + ‖x‖) ^ k ≤ |C| * (1 + ‖x‖) ^ k := by gcongr; exact le_abs_self C
-    _ ≤ |C| * (1 + ‖x‖) ^ (k+1) := by gcongr <;> omega
-
-lemma TG.cont_iter {f : E n → V} (hf : f.HasTemperateGrowth) (j : ℕ) :
-    Continuous (iteratedFDeriv ℝ j f) :=
-  hf.1.continuous_iteratedFDeriv (by exact_mod_cast le_top)
-
-lemma TG.memLp_iter {f : E n → V} (hf : f.HasTemperateGrowth) (j : ℕ) (p : ℝ≥0∞) (hp : p ≠ ⊤) :
-    MemLp (iteratedFDeriv ℝ j f) p (μ n) := by
-  obtain ⟨k, C, h⟩ := hf.2 j
-  exact memLp_of_growth (TG.cont_iter hf j) h p hp
-
-lemma TG.integrable_iter {f : E n → V} (hf : f.HasTemperateGrowth) (j : ℕ) :
-    Integrable (iteratedFDeriv ℝ j f) (μ n) :=
-  (TG.memLp_iter hf j 1 (by simp)).integrable le_rfl
-
-lemma TG.integrable {f : E n → V} (hf : f.HasTemperateGrowth) : Integrable f (μ n) := by
-  obtain ⟨k, C, h⟩ := hf.2 0
-  simp only [norm_iteratedFDeriv_zero] at h
-  exact (memLp_of_growth hf.1.continuous h 1 (by simp)).integrable le_rfl
-
-lemma tg_clm_comp {X W Z : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup W]
-    [NormedSpace ℝ W] [NormedAddCommGroup Z] [NormedSpace ℝ Z] (L : W →L[ℝ] Z) {f : X → W}
-    (hf : f.HasTemperateGrowth) : (L ∘ f).HasTemperateGrowth := by
-  refine ⟨L.contDiff.comp hf.1, fun j => ?_⟩
-  obtain ⟨k, C, h⟩ := hf.2 j
-  refine ⟨k, ‖L‖ * C, fun x => ?_⟩
-  refine (ContinuousLinearMap.norm_iteratedFDeriv_comp_left L (hf.1.contDiffAt (x := x))
-    (n := j) (by exact_mod_cast le_top)).trans ?_
-  rw [mul_assoc]
-  gcongr
-  exact h x
-
-lemma tg_fderiv {X W : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup W]
-    [NormedSpace ℝ W] {f : X → W} (hf : f.HasTemperateGrowth) : (fderiv ℝ f).HasTemperateGrowth := by
-  refine ⟨hf.1.fderiv_right (by exact_mod_cast le_top), fun j => ?_⟩
-  obtain ⟨k, C, h⟩ := hf.2 (j+1)
-  refine ⟨k, C, fun x => ?_⟩
-  rw [norm_iteratedFDeriv_fderiv]
-  exact h x
-
-lemma tgD1 {f : E n → V} (hf : f.HasTemperateGrowth) : (D1 f).HasTemperateGrowth :=
-  tg_clm_comp (gradL (n := n) (V := V)) (tg_fderiv hf)
-
-lemma iter_D1 {f : E n → V} (hf : ContDiff ℝ ∞ f) (j : ℕ) (x : E n) (w : Fin j → E n) :
-    iteratedFDeriv ℝ j (D1 f) x w = grad (iteratedFDeriv ℝ j (fderiv ℝ f) x w) := by
-  have h1 : ContDiff ℝ ∞ (fderiv ℝ f) := hf.fderiv_right (by exact_mod_cast le_top)
-  rw [D1_eq, ContinuousLinearMap.iteratedFDeriv_comp_left gradL (h1.contDiffAt (x := x))
-    (i := j) (by exact_mod_cast le_top)]
-  rfl
-
-lemma iter_D1_apply {f : E n → V} (hf : ContDiff ℝ ∞ f) (j : ℕ) (x : E n) (w : Fin j → E n) (a : Fin n) :
-    iteratedFDeriv ℝ j (D1 f) x w a = iteratedFDeriv ℝ (j+1) f x (Fin.snoc (α := fun _ => E n) w (e a)) := by
-  rw [iter_D1 hf, iteratedFDeriv_succ_apply_right]
-  simp [grad]
-
-lemma iter_D1_zero {f : E n → V} (hf : ContDiff ℝ ∞ f) {r : ℕ}
-    (h : ∀ x, iteratedFDeriv ℝ (r+1) f x = 0) (x : E n) : iteratedFDeriv ℝ (r+1) (D1 f) x = 0 := by
-  ext w a
-  rw [iter_D1_apply hf, iteratedFDeriv_succ_apply_left]
-  have h2 : iteratedFDeriv ℝ (r+1) f = fun _ => 0 := funext h
-  rw [h2]; simp
-
-noncomputable def hsn (j : ℕ) (f : E n → V) (x : E n) : ℝ :=
-  Real.sqrt (∑ α : Fin j → Fin n, ‖iteratedFDeriv ℝ j f x (fun i => e (α i))‖ ^ 2)
-
-lemma hsn_zero (f : E n → V) (x : E n) : hsn 0 f x = ‖f x‖ := by
-  simp [hsn, Real.sqrt_sq]
-
-lemma hsn_succ {f : E n → V} (hf : ContDiff ℝ ∞ f) (j : ℕ) (x : E n) :
-    hsn (j+1) f x = hsn j (D1 f) x := by
-  unfold hsn
-  congr 1
-  have h1 : ∀ α : Fin j → Fin n, ‖iteratedFDeriv ℝ j (D1 f) x (fun i => e (α i))‖ ^ 2 =
-      ∑ a, ‖iteratedFDeriv ℝ (j+1) f x (Fin.snoc (α := fun _ => E n) (fun i => e (α i)) (e a))‖ ^ 2 := by
-    intro α
-    rw [PiLp.norm_sq_eq_of_L2]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    rw [iter_D1_apply hf]
-  simp_rw [h1]
-  rw [Finset.sum_comm, ← Fintype.sum_prod_type']
-  refine (Fintype.sum_equiv (Fin.snocEquiv fun _ => Fin n) _ _ ?_).symm
-  rintro ⟨a, α⟩
-  congr 3
-  funext i
-  refine Fin.lastCases ?_ (fun i => ?_) i <;> simp [Fin.snocEquiv]
-
-lemma hsn_cont {f : E n → V} (hf : ContDiff ℝ ∞ f) (j : ℕ) : Continuous (hsn j f) := by
-  have : Continuous (iteratedFDeriv ℝ j f) := hf.continuous_iteratedFDeriv (by exact_mod_cast le_top)
-  unfold hsn
-  have h2 : ∀ v, Continuous fun x => iteratedFDeriv ℝ j f x v := fun v =>
-    (ContinuousMultilinearMap.apply ℝ (fun _ : Fin j => E n) V v).continuous.comp this
-  fun_prop
-
-lemma hsn_sub_le {f g : E n → V} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g) (j : ℕ) (x : E n) :
-    hsn j (f + g) x ≤ hsn j f x + hsn j g x := by
-  let G : (E n → V) → PiLp 2 (fun _ : Fin j → Fin n => V) := fun f =>
-    WithLp.toLp 2 (fun α => iteratedFDeriv ℝ j f x (fun i => e (α i)))
-  have h : ∀ f, hsn j f x = ‖G f‖ := by
-    intro f
-    rw [PiLp.norm_eq_of_L2]; rfl
-  rw [h, h, h]
-  have : G (f + g) = G f + G g := by
-    ext α
-    simp only [G, PiLp.add_apply]
-    rw [iteratedFDeriv_add_apply (hf.contDiffAt.of_le (by exact_mod_cast le_top))
-      (hg.contDiffAt.of_le (by exact_mod_cast le_top))]
-    rfl
-  rw [this]
-  exact norm_add_le _ _
-
-lemma hsn_congr {f g : E n → V} {j : ℕ} {x : E n} (h : iteratedFDeriv ℝ j f x = iteratedFDeriv ℝ j g x) :
-    hsn j f x = hsn j g x := by unfold hsn; rw [h]
-end
-
-section Lp
-
-lemma eLpNorm_rpow' {α W : Type*} [MeasurableSpace α] [NormedAddCommGroup W] (ν : Measure α) (f : α → W)
-    {p : ℝ} (hp : 1 ≤ p) : eLpNorm f (ENNReal.ofReal p) ν ^ p = ∫⁻ x, ‖f x‖ₑ ^ p ∂ν := by
+lemma path_le {Ω : Type*} [MeasurableSpace Ω] [TopologicalSpace Ω] [OpensMeasurableSpace Ω]
+    [SecondCountableTopology Ω] (P : Measure Ω) [IsProbabilityMeasure P] (G : ℝ → Ω → V)
+    (hG : Continuous (Function.uncurry G)) (p : ℝ) (hp : 1 ≤ p) (K : ℝ≥0∞) (a c : ℝ) (hac : a ≤ c)
+    (h : ∀ s, eLpNorm (G s) (ENNReal.ofReal p) P ≤ K) :
+    eLpNorm (fun ω => ∫ s in a..c, G s ω) (ENNReal.ofReal p) P ≤ ENNReal.ofReal (c - a) * K := by
   have hp0 : 0 < p := by linarith
-  rw [eLpNorm_eq_lintegral_rpow_enorm_toReal (by simpa using hp0) (by simp), ENNReal.toReal_ofReal hp0.le,
-    ← ENNReal.rpow_mul, one_div, inv_mul_cancel₀ hp0.ne', ENNReal.rpow_one]
+  have e0 : ENNReal.ofReal p ≠ 0 := by simpa using hp0
+  have et : ENNReal.ofReal p ≠ ⊤ := ENNReal.ofReal_ne_top
+  have er : (ENNReal.ofReal p).toReal = p := ENNReal.toReal_ofReal hp0.le
+  have hm : Measurable (fun z : Ω × ℝ => ‖G z.2 z.1‖ₑ ^ p) := by
+    have : Continuous (fun z : Ω × ℝ => ‖G z.2 z.1‖ₑ) :=
+      (hG.comp (continuous_snd.prodMk continuous_fst)).enorm
+    exact this.measurable.pow_const p
+  have hK : ∀ s, ∫⁻ ω, ‖G s ω‖ₑ ^ p ∂P ≤ K ^ p := by
+    intro s
+    have h1 := h s
+    rw [eLpNorm_eq_lintegral_rpow_enorm_toReal e0 et, er, one_div] at h1
+    exact (ENNReal.rpow_inv_le_iff hp0).1 h1
+  rw [eLpNorm_eq_lintegral_rpow_enorm_toReal e0 et, er, one_div, ENNReal.rpow_inv_le_iff hp0]
+  have hvol : volume (Set.Ioc a c) = ENNReal.ofReal (c - a) := Real.volume_Ioc
+  have step : ∀ ω, ‖∫ s in a..c, G s ω‖ₑ ^ p ≤
+      ENNReal.ofReal (c - a) ^ (p - 1) * ∫⁻ s in Set.Ioc a c, ‖G s ω‖ₑ ^ p := by
+    intro ω
+    have hc : Continuous (fun s => G s ω) := hG.comp (continuous_id.prodMk continuous_const)
+    have h1 : ‖∫ s in a..c, G s ω‖ₑ ≤ ∫⁻ s in Set.Ioc a c, ‖G s ω‖ₑ := by
+      rw [intervalIntegral.integral_of_le hac]
+      exact enorm_integral_le_lintegral_enorm _
+    have h2 := eLpNorm'_le_eLpNorm'_mul_rpow_measure_univ (μ := volume.restrict (Set.Ioc a c))
+      (f := fun s => G s ω) (p := 1) (q := p) one_pos hp hc.aestronglyMeasurable
+    simp only [eLpNorm'_eq_lintegral_enorm, ENNReal.rpow_one, div_one,
+      Measure.restrict_apply_univ, hvol] at h2
+    have h3 := ENNReal.rpow_le_rpow (h1.trans h2) hp0.le
+    refine h3.trans (le_of_eq ?_)
+    rw [ENNReal.mul_rpow_of_nonneg _ _ hp0.le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
+      one_div_mul_cancel hp0.ne', ENNReal.rpow_one, mul_comm]
+    congr 2
+    field_simp
+  calc ∫⁻ ω, ‖∫ s in a..c, G s ω‖ₑ ^ p ∂P
+      ≤ ∫⁻ ω, (ENNReal.ofReal (c - a) ^ (p - 1) * ∫⁻ s in Set.Ioc a c, ‖G s ω‖ₑ ^ p) ∂P :=
+        lintegral_mono step
+    _ = ENNReal.ofReal (c - a) ^ (p - 1) * ∫⁻ ω, (∫⁻ s in Set.Ioc a c, ‖G s ω‖ₑ ^ p) ∂P := by
+        rw [lintegral_const_mul]
+        exact hm.lintegral_prod_right'
+    _ = ENNReal.ofReal (c - a) ^ (p - 1) * ∫⁻ s : ℝ in Set.Ioc a c, ∫⁻ ω : Ω, ‖G s ω‖ₑ ^ p ∂P := by
+        rw [lintegral_lintegral_swap hm.aemeasurable]
+    _ ≤ ENNReal.ofReal (c - a) ^ (p - 1) * ∫⁻ _ : ℝ in Set.Ioc a c, K ^ p := by
+        gcongr with s
+        exact hK s
+    _ = (ENNReal.ofReal (c - a) * K) ^ p := by
+        rw [setLIntegral_const, hvol, ENNReal.mul_rpow_of_nonneg _ _ hp0.le, mul_comm (K ^ p),
+          ← mul_assoc]
+        congr 1
+        nth_rw 2 [← ENNReal.rpow_one (ENNReal.ofReal (c - a))]
+        rw [← ENNReal.rpow_add_of_nonneg _ _ (by linarith) (by norm_num)]
+        congr 1; ring
 
-lemma jensen {α W : Type*} [MeasurableSpace α] [NormedAddCommGroup W] (ν : Measure α)
-    [IsProbabilityMeasure ν] {f : α → W} (hf : AEStronglyMeasurable f ν)
-    {p : ℝ} (hp : 1 ≤ p) : (∫⁻ x, ‖f x‖ₑ ∂ν) ^ p ≤ ∫⁻ x, ‖f x‖ₑ ^ p ∂ν := by
-  rw [← eLpNorm_rpow' ν f hp, ← eLpNorm_one_eq_lintegral_enorm]
-  gcongr
-  exact eLpNorm_le_eLpNorm_of_exponent_le (by simpa using hp) hf
+section prod
+variable {X : Type*} [MeasurableSpace X] [TopologicalSpace X] [OpensMeasurableSpace X]
+  [SecondCountableTopology X]
 
-variable {n : ℕ} {V : Type u} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-
-lemma prod_rpow {Φ : E n → (E n →L[ℝ] V)} (hΦ : Continuous Φ) {p : ℝ} (hp : 1 ≤ p) :
-    eLpNorm (fun z : E n × E n => Φ z.1 z.2) (ENNReal.ofReal p) ((μ n).prod (μ n)) ^ p =
-      ∫⁻ x, eLpNorm (Φ x) (ENNReal.ofReal p) (μ n) ^ p ∂(μ n) := by
-  rw [eLpNorm_rpow' _ _ hp, lintegral_prod]
-  · refine lintegral_congr fun x => ?_
-    rw [eLpNorm_rpow' _ _ hp]
-  · have : Continuous (fun z : E n × E n => Φ z.1 z.2) := by fun_prop
-    exact (this.enorm.measurable.pow_const p).aemeasurable
-
-lemma grad_cont {Φ : E n → (E n →L[ℝ] V)} (hΦ : Continuous Φ) : Continuous fun x => grad (Φ x) :=
-  (gradL (n := n) (V := V)).continuous.comp hΦ
-
-lemma prod_upper {Φ : E n → (E n →L[ℝ] V)} (hΦ : Continuous Φ) {p : ℝ} (hp : 1 ≤ p) :
-    eLpNorm (fun z : E n × E n => Φ z.1 z.2) (ENNReal.ofReal p) ((μ n).prod (μ n)) ≤
-      Kq (ENNReal.ofReal p * 2) * eLpNorm (fun x => grad (Φ x)) (ENNReal.ofReal p) (μ n) := by
+lemma prod_eq (ν : Measure X) [IsProbabilityMeasure ν] [IsProbabilityMeasure μ]
+    (A : X → E →L[ℝ] V) (hA : Continuous A) (p : ℝ) (hp : 1 ≤ p) :
+    eLpNorm (fun z : X × E => A z.1 z.2) (ENNReal.ofReal p) (ν.prod μ) ^ p =
+      ∫⁻ x, eLpNorm (A x) (ENNReal.ofReal p) μ ^ p ∂ν := by
   have hp0 : 0 < p := by linarith
-  rw [← ENNReal.rpow_le_rpow_iff hp0, prod_rpow hΦ hp, ENNReal.mul_rpow_of_nonneg _ _ hp0.le,
-    eLpNorm_rpow' _ _ hp, ← lintegral_const_mul]
-  · refine lintegral_mono fun x => ?_
-    rw [← ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
-    gcongr
-    exact kk_upper _ (by simpa using hp) _
-  · exact (grad_cont hΦ).enorm.measurable.pow_const p
+  have e0 : ENNReal.ofReal p ≠ 0 := by simpa using hp0
+  have et : ENNReal.ofReal p ≠ ⊤ := ENNReal.ofReal_ne_top
+  have er : (ENNReal.ofReal p).toReal = p := ENNReal.toReal_ofReal hp0.le
+  have hc : Continuous (fun z : X × E => A z.1 z.2) := by fun_prop
+  simp_rw [eLpNorm_eq_lintegral_rpow_enorm_toReal e0 et, er, one_div, ENNReal.rpow_inv_rpow hp0.ne']
+  rw [lintegral_prod _ (hc.enorm.measurable.pow_const p).aemeasurable]
 
-lemma prod_lower {C : ℝ≥0} (hC : ∀ (n : ℕ) (V : Type u) [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-    (A : E n →L[ℝ] V) (p : ℝ≥0∞), 1 ≤ p → ‖grad A‖ₑ ≤ C * eLpNorm A p (μ n))
-    {Φ : E n → (E n →L[ℝ] V)} (hΦ : Continuous Φ) {p : ℝ} (hp : 1 ≤ p) :
-    eLpNorm (fun x => grad (Φ x)) (ENNReal.ofReal p) (μ n) ≤
-      C * eLpNorm (fun z : E n × E n => Φ z.1 z.2) (ENNReal.ofReal p) ((μ n).prod (μ n)) := by
+lemma GB.prod_upper (h : GB μ b) (ν : Measure X) [IsProbabilityMeasure ν]
+    (A : X → E →L[ℝ] V) (hA : Continuous A) (p : ℝ) (hp : 1 ≤ p) :
+    eLpNorm (fun z : X × E => A z.1 z.2) (ENNReal.ofReal p) (ν.prod μ) ≤
+      cg (ENNReal.ofReal p * 2) * eLpNorm (fun x => Tm b (A x)) (ENNReal.ofReal p) ν := by
+  have := h.prob
   have hp0 : 0 < p := by linarith
-  rw [← ENNReal.rpow_le_rpow_iff hp0, ENNReal.mul_rpow_of_nonneg _ _ hp0.le, prod_rpow hΦ hp,
-    eLpNorm_rpow' _ _ hp, ← lintegral_const_mul' _ _ (ENNReal.rpow_ne_top_of_nonneg hp0.le (by simp))]
+  have e0 : ENNReal.ofReal p ≠ 0 := by simpa using hp0
+  have et : ENNReal.ofReal p ≠ ⊤ := ENNReal.ofReal_ne_top
+  have er : (ENNReal.ofReal p).toReal = p := ENNReal.toReal_ofReal hp0.le
+  rw [← ENNReal.rpow_le_rpow_iff hp0, prod_eq ν A hA p hp, ENNReal.mul_rpow_of_nonneg _ _ hp0.le,
+    eLpNorm_eq_lintegral_rpow_enorm_toReal (f := fun x => Tm b (A x)) e0 et, er, one_div,
+    ENNReal.rpow_inv_rpow hp0.ne', ← lintegral_const_mul' _ _ (by simp [hp0.le])]
   refine lintegral_mono fun x => ?_
   rw [← ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
-  gcongr
-  exact hC _ _ _ _ (by simpa using hp)
+  exact ENNReal.rpow_le_rpow (h.upper _ (by simpa using hp) et _) hp0.le
 
-lemma mp_rot (n : ℕ) (θ : ℝ) : MeasurePreserving (ContinuousLinearMap.rotation θ : E n × E n → E n × E n)
-    ((μ n).prod (μ n)) ((μ n).prod (μ n)) :=
-  ⟨(ContinuousLinearMap.rotation θ).continuous.measurable,
-    IsGaussian.map_rotation_eq_self (by simp) θ⟩
-
-lemma bernstein (p : ℝ) (hp : 1 ≤ p) (r : ℕ) : ∃ B : ℝ≥0, ∀ (n : ℕ) (V : Type u) [NormedAddCommGroup V]
-    [InnerProductSpace ℝ V] (P : E n → V), ContDiff ℝ ∞ P → (∀ x, iteratedFDeriv ℝ (r+1) P x = 0) →
-    eLpNorm (D1 P) (ENNReal.ofReal p) (μ n) ≤ B * eLpNorm P (ENNReal.ofReal p) (μ n) := by
-  obtain ⟨C, hC⟩ := kk_lower.{u}
-  obtain ⟨c, hc⟩ := exists_quadrature r
-  have hp' : 1 ≤ ENNReal.ofReal p := by simpa using hp
-  refine ⟨C * ∑ t ∈ c.support, ‖c t‖₊, fun n V _ _ P hP h => ?_⟩
-  have hcont : Continuous (fderiv ℝ P) := hP.continuous_fderiv (by simp)
-  refine (prod_lower hC hcont hp).trans ?_
-  rw [ENNReal.coe_mul, mul_assoc]
-  gcongr
-  have h1 : (fun z : E n × E n => fderiv ℝ P z.1 z.2) =
-      ∑ t ∈ c.support, c t • (fun z : E n × E n => P (ContinuousLinearMap.rotation t z).1) := by
-    funext z
-    rw [poly_identity hc r le_rfl P hP h]
-    simp [ContinuousLinearMap.rotation_apply]
-  rw [h1]
-  refine (eLpNorm_sum_le (fun t _ => ?_) hp').trans ?_
-  · refine AEStronglyMeasurable.const_smul (Continuous.aestronglyMeasurable ?_) _
-    exact hP.continuous.comp (continuous_fst.comp (ContinuousLinearMap.rotation t).continuous)
-  · rw [ENNReal.ofNNReal_finsetSum, Finset.sum_mul]
-    refine Finset.sum_le_sum fun t _ => ?_
-    rw [eLpNorm_const_smul]
-    have h2 : eLpNorm (fun z : E n × E n => P (ContinuousLinearMap.rotation t z).1) (ENNReal.ofReal p)
-        ((μ n).prod (μ n)) = eLpNorm P (ENNReal.ofReal p) (μ n) := by
-      have hm : MeasurePreserving (fun z : E n × E n => (ContinuousLinearMap.rotation t z).1)
-          ((μ n).prod (μ n)) (μ n) := measurePreserving_fst.comp (mp_rot n t)
-      exact eLpNorm_comp_measurePreserving hP.continuous.aestronglyMeasurable hm
-    rw [h2]; rfl
-
-noncomputable def KP (p : ℝ) : ℝ≥0∞ := ENNReal.ofReal (Real.pi / 2) * Kq (ENNReal.ofReal p * 2)
-
-lemma KP_lt_top (p : ℝ) : KP p < ⊤ :=
-  ENNReal.mul_lt_top (by simp) (Kq_lt_top (ENNReal.mul_ne_top (by simp) (by simp)))
-
-variable [CompleteSpace V]
-
-lemma ftc_rot {g : E n → V} (hg : ContDiff ℝ ∞ g) (z : E n × E n) :
-    g z.2 - g z.1 = ∫ s in Set.Ioc (0:ℝ) 1, (Real.pi / 2) •
-      (fderiv ℝ g (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).1)
-        (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).2 := by
-  have hcont : Continuous (fderiv ℝ g) := hg.continuous_fderiv (by simp)
-  have hd : ∀ s ∈ Set.uIcc (0:ℝ) 1, HasDerivAt
-      (fun s : ℝ => g (Real.cos (Real.pi / 2 * s) • z.1 + Real.sin (Real.pi / 2 * s) • z.2))
-      ((Real.pi / 2) • (fderiv ℝ g (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).1)
-        (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).2) s := by
-    intro s _
-    have hl : HasDerivAt (fun s : ℝ => Real.pi / 2 * s) (Real.pi / 2) s := by
-      simpa using (hasDerivAt_id s).const_mul (Real.pi / 2)
-    have hcurve := (hl.cos.smul_const z.1).fun_add (hl.sin.smul_const z.2)
-    have hfd := ((hg.differentiable (by simp))
-      (Real.cos (Real.pi / 2 * s) • z.1 + Real.sin (Real.pi / 2 * s) • z.2)).hasFDerivAt
-    have := hfd.comp_hasDerivAt s hcurve
-    refine this.congr_deriv ?_
-    rw [← ContinuousLinearMap.map_smul]
-    simp only [ContinuousLinearMap.rotation_apply]
-    congr 1
-    rw [smul_add, smul_smul, smul_smul]
-    congr 2 <;> ring
-  have hint := intervalIntegral.integral_eq_sub_of_hasDerivAt hd (by
-    apply Continuous.intervalIntegrable
-    simp only [ContinuousLinearMap.rotation_apply]
-    fun_prop)
-  rw [intervalIntegral.integral_of_le zero_le_one] at hint
-  rw [hint]
-  simp
-
-lemma poincare {g : E n → V} (hg : g.HasTemperateGrowth) {p : ℝ} (hp : 1 ≤ p) :
-    eLpNorm (fun x => g x - ∫ y, g y ∂(μ n)) (ENNReal.ofReal p) (μ n) ≤
-      KP p * eLpNorm (D1 g) (ENNReal.ofReal p) (μ n) := by
+lemma GB.prod_lower (h : GB μ b) (ν : Measure X) [IsProbabilityMeasure ν]
+    (A : X → E →L[ℝ] V) (hA : Continuous A) (p : ℝ) (hp : 1 ≤ p) :
+    eLpNorm (fun x => Tm b (A x)) (ENNReal.ofReal p) ν ≤
+      cl * eLpNorm (fun z : X × E => A z.1 z.2) (ENNReal.ofReal p) (ν.prod μ) := by
+  have := h.prob
   have hp0 : 0 < p := by linarith
-  have hgc : Continuous g := hg.1.continuous
-  have hcont : Continuous (fderiv ℝ g) := hg.1.continuous_fderiv (by simp)
-  have hi := TG.integrable hg
-  let ν : Measure ℝ := volume.restrict (Set.Ioc (0:ℝ) 1)
-  have : IsProbabilityMeasure ν := ⟨by simp [ν]⟩
-  have hΨ : Continuous (fun z : E n × E n => (Real.pi / 2) • (fderiv ℝ g z.1) z.2) := by fun_prop
-  obtain ⟨F, hF, hFint, hFrot⟩ : ∃ F : ℝ → E n × E n → V,
-      Continuous (fun q : ℝ × (E n × E n) => F q.1 q.2) ∧
-      (∀ z, g z.2 - g z.1 = ∫ s in Set.Ioc (0:ℝ) 1, F s z) ∧
-      ∀ s, ∫⁻ z, ‖F s z‖ₑ ^ p ∂((μ n).prod (μ n)) =
-        ∫⁻ z : E n × E n, ‖(Real.pi / 2) • (fderiv ℝ g z.1) z.2‖ₑ ^ p ∂((μ n).prod (μ n)) := by
-    refine ⟨fun s z => (Real.pi / 2) •
-      (fderiv ℝ g (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).1)
-        (ContinuousLinearMap.rotation (Real.pi / 2 * s) z).2, ?_, ftc_rot hg.1, ?_⟩
-    · simp only [ContinuousLinearMap.rotation_apply]
-      fun_prop
-    · intro s
-      exact (mp_rot n (Real.pi / 2 * s)).lintegral_comp (hΨ.enorm.measurable.pow_const p)
-  -- step 1
-  have s1 : ∫⁻ x, ‖g x - ∫ y, g y ∂(μ n)‖ₑ ^ p ∂(μ n) ≤
-      ∫⁻ z : E n × E n, ‖g z.2 - g z.1‖ₑ ^ p ∂((μ n).prod (μ n)) := by
-    have hm : AEMeasurable (fun z : E n × E n => ‖g z.2 - g z.1‖ₑ ^ p) ((μ n).prod (μ n)) := by
-      have : Continuous (fun z : E n × E n => g z.2 - g z.1) := by fun_prop
-      exact (this.enorm.measurable.pow_const p).aemeasurable
-    rw [lintegral_prod _ hm]
-    refine lintegral_mono fun x => ?_
-    have h1 : g x - ∫ y, g y ∂(μ n) = ∫ y, (g x - g y) ∂(μ n) := by
-      rw [integral_sub (integrable_const _) hi]; simp
-    rw [h1]
-    calc ‖∫ y, (g x - g y) ∂(μ n)‖ₑ ^ p ≤ (∫⁻ y, ‖g x - g y‖ₑ ∂(μ n)) ^ p := by
-          gcongr; exact enorm_integral_le_lintegral_enorm _
-      _ ≤ ∫⁻ y, ‖g x - g y‖ₑ ^ p ∂(μ n) := jensen _ (by
-          exact Continuous.aestronglyMeasurable (by fun_prop)) hp
-      _ = _ := by
-          refine lintegral_congr fun y => ?_
-          rw [← enorm_neg, neg_sub]
-  have s2 : ∀ z : E n × E n, ‖g z.2 - g z.1‖ₑ ^ p ≤ ∫⁻ s, ‖F s z‖ₑ ^ p ∂ν := by
+  have e0 : ENNReal.ofReal p ≠ 0 := by simpa using hp0
+  have et : ENNReal.ofReal p ≠ ⊤ := ENNReal.ofReal_ne_top
+  have er : (ENNReal.ofReal p).toReal = p := ENNReal.toReal_ofReal hp0.le
+  rw [← ENNReal.rpow_le_rpow_iff hp0, ENNReal.mul_rpow_of_nonneg _ _ hp0.le, prod_eq ν A hA p hp,
+    eLpNorm_eq_lintegral_rpow_enorm_toReal (f := fun x => Tm b (A x)) e0 et, er, one_div,
+    ENNReal.rpow_inv_rpow hp0.ne', ← lintegral_const_mul' _ _ (by simp [hp0.le])]
+  refine lintegral_mono fun x => ?_
+  rw [← ENNReal.mul_rpow_of_nonneg _ _ hp0.le]
+  exact ENNReal.rpow_le_rpow (h.lower _ (by simpa using hp) _) hp0.le
+
+end prod
+
+noncomputable def dT (b : Fin n → E) (f : E → V) : E → PiLp 2 (fun _ : Fin n => V) :=
+  fun x => Tm b (fderiv ℝ f x)
+
+set_option maxHeartbeats 1000000 in
+lemma rot_sub (h : GB μ b) [CompleteSpace V] (g : E → V) (hg : ContDiff ℝ 1 g) (p : ℝ) (hp : 1 ≤ p)
+    (θ : ℝ) (hθ : 0 ≤ θ) :
+    eLpNorm (fun z : E × E => g (Real.cos θ • z.1 + Real.sin θ • z.2) - g z.1)
+      (ENNReal.ofReal p) (μ.prod μ) ≤
+      ENNReal.ofReal θ * (cg (ENNReal.ofReal p * 2) * eLpNorm (dT b g) (ENNReal.ofReal p) μ) := by
+  have := h.prob
+  have hd : Continuous (fderiv ℝ g) := hg.continuous_fderiv one_ne_zero
+  let G : ℝ → E × E → V := fun s z =>
+    fderiv ℝ g (Real.cos s • z.1 + Real.sin s • z.2) (-Real.sin s • z.1 + Real.cos s • z.2)
+  have hG : Continuous (Function.uncurry G) := by
+    refine Continuous.clm_apply (hd.comp ?_) ?_ <;> fun_prop
+  have hF : ∀ z : E × E, g (Real.cos θ • z.1 + Real.sin θ • z.2) - g z.1 = ∫ s in (0 : ℝ)..θ, G s z := by
     intro z
-    have hz : g z.2 - g z.1 = ∫ s, F s z ∂ν := hFint z
-    have hFz : Continuous (fun s : ℝ => F s z) :=
-      hF.comp (by fun_prop : Continuous fun s : ℝ => (s, z))
-    have hj := jensen ν (f := fun s => F s z) hFz.aestronglyMeasurable hp
-    have hn : ‖∫ s, F s z ∂ν‖ₑ ≤ ∫⁻ s, ‖F s z‖ₑ ∂ν := enorm_integral_le_lintegral_enorm _
-    rw [hz]
-    exact (ENNReal.rpow_le_rpow hn hp0.le).trans hj
-  have s3 : ∫⁻ z, ∫⁻ s, ‖F s z‖ₑ ^ p ∂ν ∂((μ n).prod (μ n)) =
-      ∫⁻ z : E n × E n, ‖(Real.pi / 2) • (fderiv ℝ g z.1) z.2‖ₑ ^ p ∂((μ n).prod (μ n)) := by
-    rw [lintegral_lintegral_swap (by
-      have : Continuous (fun q : (E n × E n) × ℝ => F q.2 q.1) := hF.comp continuous_swap
-      exact (this.enorm.measurable.pow_const p).aemeasurable)]
-    simp_rw [hFrot]
+    have hder : ∀ s ∈ Set.uIcc 0 θ,
+        HasDerivAt (fun s : ℝ => g (Real.cos s • z.1 + Real.sin s • z.2)) (G s z) s := by
+      intro s _
+      have h1 : HasDerivAt (fun s : ℝ => Real.cos s • z.1 + Real.sin s • z.2)
+          (-Real.sin s • z.1 + Real.cos s • z.2) s :=
+        ((Real.hasDerivAt_cos s).smul_const z.1).add ((Real.hasDerivAt_sin s).smul_const z.2)
+      have h2 := ((hg.differentiable one_ne_zero
+        (Real.cos s • z.1 + Real.sin s • z.2)).hasFDerivAt).comp_hasDerivAt s h1
+      exact h2
+    have hc : Continuous (fun s => G s z) :=
+      hG.comp (by fun_prop : Continuous (fun s : ℝ => (s, z)))
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hder (hc.intervalIntegrable _ _)]
     simp
-  have s4 : eLpNorm (fun x => g x - ∫ y, g y ∂(μ n)) (ENNReal.ofReal p) (μ n) ≤
-      eLpNorm (fun z : E n × E n => (Real.pi / 2) • (fderiv ℝ g z.1) z.2) (ENNReal.ofReal p)
-        ((μ n).prod (μ n)) := by
-    rw [← ENNReal.rpow_le_rpow_iff hp0, eLpNorm_rpow' _ _ hp, eLpNorm_rpow' _ _ hp, ← s3]
-    exact s1.trans (lintegral_mono s2)
-  refine s4.trans ?_
-  have h5 : (fun z : E n × E n => (Real.pi / 2) • (fderiv ℝ g z.1) z.2) =
-      (Real.pi / 2) • (fun z : E n × E n => (fderiv ℝ g z.1) z.2) := rfl
-  rw [h5, eLpNorm_const_smul, KP, mul_assoc]
-  have h6 : ‖Real.pi / 2‖ₑ = ENNReal.ofReal (Real.pi / 2) := by
-    rw [Real.enorm_eq_ofReal (by positivity)]
-  rw [h6]
-  gcongr
-  exact prod_upper hcont hp
-end Lp
-end MSob
+  simp_rw [hF]
+  have := path_le (μ.prod μ) G hG p hp
+    (cg (ENNReal.ofReal p * 2) * eLpNorm (dT b g) (ENNReal.ofReal p) μ) 0 θ hθ ?_
+  · simpa using this
+  intro s
+  have hc : Continuous (fun z : E × E => fderiv ℝ g z.1 z.2) := by fun_prop
+  have h2 := eLpNorm_comp_measurePreserving (p := ENNReal.ofReal p)
+    (hc.aestronglyMeasurable (μ := μ.prod μ)) (h.rot s)
+  refine le_trans (le_of_eq h2) ?_
+  exact h.prod_upper μ (fderiv ℝ g) hd p hp
 
-namespace MSob
-section
-variable {n : ℕ} {V : Type u} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-
-lemma iter_succ_zero_of_const {f : E n → V} {r : ℕ} {T : E n [×r]→L[ℝ] V}
-    (h : ∀ x, iteratedFDeriv ℝ r f x = T) (x : E n) : iteratedFDeriv ℝ (r+1) f x = 0 := by
-  have h2 : iteratedFDeriv ℝ r f = fun _ => T := funext h
-  ext v
-  rw [iteratedFDeriv_succ_apply_left, h2]
-  simp
-
-lemma tg_homog {m : ℕ} (T : E n [×m]→L[ℝ] V) (c : ℝ) :
-    Function.HasTemperateGrowth (fun z : E n => c • T (fun _ => z)) := by
-  have hT : Function.HasTemperateGrowth (fun w : Fin m → E n => T w) := by
-    refine ⟨T.contDiff, fun j => ?_⟩
-    refine ⟨m - j, m.descFactorial j * ‖T‖, fun x => ?_⟩
-    have h := T.norm_iteratedFDeriv_le j x
-    simp only [Fintype.card_fin] at h
-    refine h.trans ?_
+set_option maxHeartbeats 2000000 in
+lemma interp (h : GB μ b) [CompleteSpace V] (f : E → V) (hf : ContDiff ℝ 2 f) (p : ℝ) (hp : 1 ≤ p)
+    (φ : ℝ) (hφ : 0 < φ) (hφ1 : φ ≤ 1) :
+    ENNReal.ofReal (2 * Real.sin φ) * eLpNorm (dT b f) (ENNReal.ofReal p) μ ≤
+      cl * (2 * eLpNorm f (ENNReal.ofReal p) μ +
+        ENNReal.ofReal Real.pi * (ENNReal.ofReal (Real.sin φ) * (cg (ENNReal.ofReal p * 2) *
+          (ENNReal.ofReal φ * (cg (ENNReal.ofReal p * 2) *
+            eLpNorm (dT b (dT b f)) (ENNReal.ofReal p) μ))))) := by
+  have := h.prob
+  have hp0 : 0 < p := by linarith
+  have hp1 : 1 ≤ ENNReal.ofReal p := by simpa using hp
+  have hpi := Real.pi_gt_three
+  have hs0 : 0 < Real.sin φ := Real.sin_pos_of_pos_of_lt_pi hφ (by linarith)
+  have hd : ContDiff ℝ 1 (fderiv ℝ f) := hf.fderiv_right (by norm_num)
+  have hdc := hd.continuous
+  have hfc := hf.continuous
+  have hdT : ContDiff ℝ 1 (dT b f) := (Tm (V := V) b).contDiff.comp hd
+  set α := Real.cos φ with hα
+  set β := Real.sin φ with hβ
+  set Cu := (cg (ENNReal.ofReal p * 2) : ℝ≥0∞)
+  set a2 := eLpNorm (dT b (dT b f)) (ENNReal.ofReal p) μ
+  set P := μ.prod (μ.prod μ) with hP
+  -- the integrand after rotation
+  let H : E × E × E → V := fun z =>
+    β • (fderiv ℝ f (α • z.1 + β • z.2.1) - fderiv ℝ f z.1) z.2.2
+  have hHc : Continuous H := by
+    refine Continuous.const_smul (Continuous.clm_apply ((hdc.comp ?_).sub (hdc.comp ?_)) ?_) β <;>
+      fun_prop
+  have hH : eLpNorm H (ENNReal.ofReal p) P ≤
+      ENNReal.ofReal β * (Cu * (ENNReal.ofReal φ * (Cu * a2))) := by
+    have h1 := eLpNorm_comp_measurePreserving (p := ENNReal.ofReal p)
+      (hHc.aestronglyMeasurable (μ := P)) (measurePreserving_prodAssoc μ μ μ)
+    rw [← h1]
+    let A : E × E → E →L[ℝ] V := fun x => fderiv ℝ f (α • x.1 + β • x.2) - fderiv ℝ f x.1
+    have hA : Continuous A := by
+      refine (hdc.comp ?_).sub (hdc.comp ?_) <;> fun_prop
+    have h2 : (H ∘ (MeasurableEquiv.prodAssoc : (E × E) × E ≃ᵐ E × E × E)) =
+        β • (fun z : (E × E) × E => A z.1 z.2) := rfl
+    rw [h2, eLpNorm_const_smul, Real.enorm_eq_ofReal hs0.le]
     gcongr
-    linarith
-  have hg : Function.HasTemperateGrowth (fun z : E n => (fun _ : Fin m => z)) :=
-    (ContinuousLinearMap.pi (fun _ : Fin m => ContinuousLinearMap.id ℝ (E n))).hasTemperateGrowth
-  have h1 : Function.HasTemperateGrowth (fun z : E n => T (fun _ => z)) := hT.comp hg
-  exact tg_clm_comp (c • ContinuousLinearMap.id ℝ V) h1
-
-variable [CompleteSpace V]
-
-lemma poin_j {p : ℝ} (hp : 1 ≤ p) (j : ℕ) : ∀ (V : Type u) [NormedAddCommGroup V]
-    [InnerProductSpace ℝ V] [CompleteSpace V] (f : E n → V), f.HasTemperateGrowth →
-    (∀ v, ∫ x, iteratedFDeriv ℝ j f x v ∂(μ n) = 0) →
-    eLpNorm (hsn j f) (ENNReal.ofReal p) (μ n) ≤ KP p * eLpNorm (hsn (j+1) f) (ENNReal.ofReal p) (μ n) := by
-  induction j with
-  | zero =>
-    intro V _ _ _ f hf h
-    have h0 : ∫ x, f x ∂(μ n) = 0 := by simpa using h 0
-    have h1 := poincare hf hp
-    simp only [h0, sub_zero] at h1
-    have h2 : hsn 0 f = fun x => ‖f x‖ := funext (hsn_zero f)
-    have h3 : hsn 1 f = fun x => ‖D1 f x‖ := by
-      funext x; rw [hsn_succ hf.1, hsn_zero]
-    rw [h2, h3, eLpNorm_norm, eLpNorm_norm]
-    exact h1
-  | succ j ih =>
-    intro V _ _ _ f hf h
-    have h1 : ∀ j, hsn (j+1) f = hsn j (D1 f) := fun j => funext (hsn_succ hf.1 j)
-    rw [h1, h1]
-    refine ih _ (D1 f) (tgD1 hf) fun v => ?_
-    have hint : Integrable (fun x => iteratedFDeriv ℝ j (D1 f) x v) (μ n) :=
-      (ContinuousMultilinearMap.apply ℝ (fun _ : Fin j => E n) _ v).integrable_comp
-        (TG.integrable_iter (tgD1 hf) j)
-    ext a
-    have h3 := (PiLp.proj (𝕜 := ℝ) 2 (fun _ : Fin n => V) a).integral_comp_comm hint
-    have h4 : (∫ x, iteratedFDeriv ℝ j (D1 f) x v ∂(μ n)) a =
-      ∫ x, (iteratedFDeriv ℝ j (D1 f) x v) a ∂(μ n) := h3.symm
-    rw [h4]
-    simp_rw [iter_D1_apply hf.1]
-    exact h _
-
-lemma approx {p : ℝ} (hp : 1 ≤ p) (r : ℕ) : ∀ (f : E n → V), f.HasTemperateGrowth →
-    ∃ P : E n → V, P.HasTemperateGrowth ∧ (∀ x, iteratedFDeriv ℝ (r+1) P x = 0) ∧
-      ∀ j ≤ r, eLpNorm (hsn j (f - P)) (ENNReal.ofReal p) (μ n) ≤
-        KP p ^ (r+1-j) * eLpNorm (hsn (r+1) f) (ENNReal.ofReal p) (μ n) := by
-  induction r with
-  | zero =>
-    intro f hf
-    have hP : Function.HasTemperateGrowth (fun _ : E n => ∫ y, f y ∂(μ n)) := .const _
-    have hz : ∀ x, iteratedFDeriv ℝ (0+1) (fun _ : E n => ∫ y, f y ∂(μ n)) x = 0 := by
-      intro x; rw [iteratedFDeriv_succ_const]; rfl
-    refine ⟨_, hP, hz, fun j hj => ?_⟩
-    obtain rfl : j = 0 := by omega
-    have h1 := poin_j hp 0 V (f - fun _ : E n => ∫ y, f y ∂(μ n)) (hf.sub hP) (fun v => by
-      simp only [iteratedFDeriv_zero_apply, Pi.sub_apply]
-      rw [integral_sub (TG.integrable hf) (integrable_const _)]; simp)
-    have h2 : hsn (0+1) (f - fun _ : E n => ∫ y, f y ∂(μ n)) = hsn (0+1) f := by
-      funext x
-      apply hsn_congr
-      rw [iteratedFDeriv_sub_apply (hf.1.contDiffAt.of_le (by exact_mod_cast le_top))
-        (hP.1.contDiffAt.of_le (by exact_mod_cast le_top)), hz, sub_zero]
-    rw [h2] at h1
-    simpa using h1
-  | succ r ih =>
-    intro f hf
-    let T : E n [×(r+1)]→L[ℝ] V := ∫ x, iteratedFDeriv ℝ (r+1) f x ∂(μ n)
-    have hTa : ∀ v, T v = ∫ x, iteratedFDeriv ℝ (r+1) f x v ∂(μ n) := fun v =>
-      ContinuousMultilinearMap.integral_apply (TG.integrable_iter hf (r+1)) v
-    have hTs : ∀ (σ : Equiv.Perm (Fin (r+1))) v, T (v ∘ σ) = T v := by
-      intro σ v
-      rw [hTa, hTa]
-      refine integral_congr_ae (Filter.Eventually.of_forall fun x => ?_)
-      exact symm_iter hf.1 (r+1) x σ v
-    let h : E n → V := fun z => (((r+1).factorial : ℝ)⁻¹) • T (fun _ => z)
-    have hh : h.HasTemperateGrowth := tg_homog T _
-    have hhT : ∀ x, iteratedFDeriv ℝ (r+1) h x = T := iter_homog T hTs
-    have hf1 : (f - h).HasTemperateGrowth := hf.sub hh
-    obtain ⟨P, hP, hPz, hPb⟩ := ih (f - h) hf1
-    have hst : ∀ (g k : E n → V) (i : ℕ) (x : E n), ContDiff ℝ ∞ g → ContDiff ℝ ∞ k →
-        iteratedFDeriv ℝ i (g - k) x = iteratedFDeriv ℝ i g x - iteratedFDeriv ℝ i k x := by
-      intro g k i x hg hk
-      exact iteratedFDeriv_sub_apply (hg.contDiffAt.of_le (by exact_mod_cast le_top))
-        (hk.contDiffAt.of_le (by exact_mod_cast le_top))
-    have hm := poin_j hp (r+1) V (f - h) hf1 (fun v => by
-      have : ∀ x, iteratedFDeriv ℝ (r+1) (f - h) x v = iteratedFDeriv ℝ (r+1) f x v - T v := by
-        intro x; rw [hst f h _ x hf.1 hh.1, hhT]; rfl
-      simp_rw [this]
-      have hint : Integrable (fun x => iteratedFDeriv ℝ (r+1) f x v) (μ n) :=
-        (ContinuousMultilinearMap.apply ℝ (fun _ : Fin (r+1) => E n) _ v).integrable_comp
-          (TG.integrable_iter hf (r+1))
-      rw [integral_sub hint (integrable_const _), ← hTa]; simp)
-    have h2 : hsn (r+1+1) (f - h) = hsn (r+1+1) f := by
-      funext x
-      apply hsn_congr
-      rw [hst f h _ x hf.1 hh.1, iter_succ_zero_of_const hhT, sub_zero]
-    rw [h2] at hm
-    have h3 : f - (h + P) = (f - h) - P := by funext x; simp [sub_sub]
-    refine ⟨h + P, hh.add hP, fun x => ?_, fun j hj => ?_⟩
-    · rw [iteratedFDeriv_add_apply (hh.1.contDiffAt.of_le (by exact_mod_cast le_top))
-        (hP.1.contDiffAt.of_le (by exact_mod_cast le_top)), iter_succ_zero_of_const hhT,
-        iter_succ_zero_of_const hPz, add_zero]
-    · rw [h3]
-      rcases Nat.lt_or_ge j (r+1) with hj1 | hj1
-      · refine (hPb j (by omega)).trans ?_
-        rw [show r+1+1-j = (r+1-j) + 1 by omega, pow_succ, mul_assoc]
+    refine (h.prod_upper (μ.prod μ) A hA p hp).trans ?_
+    gcongr
+    have h3 : (fun x => Tm b (A x)) = fun z : E × E => dT b f (α • z.1 + β • z.2) - dT b f z.1 := by
+      ext1 z; simp only [A, dT, map_sub]
+    rw [h3]
+    exact rot_sub h (dT b f) hdT p hp φ hφ.le
+  let G : ℝ → E × E × E → V := fun s z =>
+    H (z.1, (Real.cos s • z.2.1 + Real.sin s • z.2.2, -Real.sin s • z.2.1 + Real.cos s • z.2.2))
+  have hG : Continuous (Function.uncurry G) := hHc.comp (by fun_prop)
+  have hGle : ∀ s, eLpNorm (G s) (ENNReal.ofReal p) P ≤
+      ENNReal.ofReal β * (Cu * (ENNReal.ofReal φ * (Cu * a2))) := by
+    intro s
+    refine le_trans (le_of_eq ?_) hH
+    exact eLpNorm_comp_measurePreserving (p := ENNReal.ofReal p)
+      (hHc.aestronglyMeasurable (μ := P)) ((MeasurePreserving.id μ).prod (h.rot s))
+  have hpath := path_le P G hG p hp _ (-(Real.pi / 2)) (Real.pi / 2) (by linarith) hGle
+  have hF : ∀ z : E × E × E, (2 * β) • fderiv ℝ f z.1 z.2.2 =
+      f (α • z.1 + β • z.2.2) - f (α • z.1 + (-β) • z.2.2) -
+        ∫ s in (-(Real.pi / 2))..(Real.pi / 2), G s z := by
+    intro z
+    have hder : ∀ s ∈ Set.uIcc (-(Real.pi / 2)) (Real.pi / 2),
+        HasDerivAt (fun s : ℝ => f (α • z.1 + β • (Real.cos s • z.2.1 + Real.sin s • z.2.2)) -
+          β • fderiv ℝ f z.1 (Real.cos s • z.2.1 + Real.sin s • z.2.2)) (G s z) s := by
+      intro s _
+      have h1 : HasDerivAt (fun s : ℝ => Real.cos s • z.2.1 + Real.sin s • z.2.2)
+          (-Real.sin s • z.2.1 + Real.cos s • z.2.2) s :=
+        ((Real.hasDerivAt_cos s).smul_const z.2.1).add ((Real.hasDerivAt_sin s).smul_const z.2.2)
+      have h2 := (h1.const_smul β).const_add (α • z.1)
+      have h3 := ((hf.differentiable two_ne_zero _).hasFDerivAt).comp_hasDerivAt s h2
+      have h4 := ((fderiv ℝ f z.1).hasFDerivAt.comp_hasDerivAt s h1).const_smul β
+      refine (h3.sub h4).congr_deriv ?_
+      change _ = β • (fderiv ℝ f (α • z.1 + β • (Real.cos s • z.2.1 + Real.sin s • z.2.2)) -
+        fderiv ℝ f z.1) (-Real.sin s • z.2.1 + Real.cos s • z.2.2)
+      rw [sub_apply, smul_sub, map_smul]
+      rfl
+    have hc : Continuous (fun s => G s z) :=
+      hG.comp (by fun_prop : Continuous (fun s : ℝ => (s, z)))
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hder (hc.intervalIntegrable _ _)]
+    simp only [Real.cos_neg, Real.sin_neg, Real.cos_pi_div_two, Real.sin_pi_div_two, zero_smul,
+      one_smul, zero_add, neg_smul, map_neg, smul_neg, two_mul, add_smul]
+    abel
+  have hpair : ∀ θ : ℝ, eLpNorm (fun z : E × E × E => f (Real.cos θ • z.1 + Real.sin θ • z.2.2))
+      (ENNReal.ofReal p) P = eLpNorm f (ENNReal.ofReal p) μ := by
+    intro θ
+    have m1 : MeasurePreserving (Prod.map id Prod.snd : E × E × E → E × E) P (μ.prod μ) :=
+      (MeasurePreserving.id μ).prod measurePreserving_snd
+    have m2 := (measurePreserving_fst (μ := μ) (ν := μ)).comp ((h.rot θ).comp m1)
+    exact eLpNorm_comp_measurePreserving (p := ENNReal.ofReal p)
+      (hfc.aestronglyMeasurable (μ := μ)) m2
+  have hp1' := hpair φ
+  have hp2' := hpair (-φ)
+  rw [Real.cos_neg, Real.sin_neg] at hp2'
+  have hI : Continuous (fun z => ∫ s in (-(Real.pi / 2))..(Real.pi / 2), G s z) :=
+    intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
+      (f := fun z s => G s z) (hG.comp continuous_swap) _ _
+  have hL : eLpNorm (fun z : E × E × E => (2 * β) • fderiv ℝ f z.1 z.2.2) (ENNReal.ofReal p) P ≤
+      2 * eLpNorm f (ENNReal.ofReal p) μ + ENNReal.ofReal Real.pi *
+        (ENNReal.ofReal β * (Cu * (ENNReal.ofReal φ * (Cu * a2)))) := by
+    simp_rw [hF]
+    refine (eLpNorm_sub_le (Continuous.aestronglyMeasurable (by fun_prop))
+      hI.aestronglyMeasurable hp1).trans ?_
+    refine add_le_add ?_ ?_
+    · refine (eLpNorm_sub_le (Continuous.aestronglyMeasurable (by fun_prop))
+        (Continuous.aestronglyMeasurable (by fun_prop)) hp1).trans ?_
+      rw [hp1', hp2', two_mul]
+    · refine hpath.trans (le_of_eq ?_)
+      congr 2; ring
+  have hE : eLpNorm (fun z : E × E × E => (2 * β) • fderiv ℝ f z.1 z.2.2) (ENNReal.ofReal p) P =
+      ENNReal.ofReal (2 * β) * eLpNorm (fun z : E × E => fderiv ℝ f z.1 z.2) (ENNReal.ofReal p)
+        (μ.prod μ) := by
+    have m1 : MeasurePreserving (Prod.map id Prod.snd : E × E × E → E × E) P (μ.prod μ) :=
+      (MeasurePreserving.id μ).prod measurePreserving_snd
+    have hc : Continuous (fun z : E × E => fderiv ℝ f z.1 z.2) := by fun_prop
+    have h1 := eLpNorm_comp_measurePreserving (p := ENNReal.ofReal p)
+      (hc.aestronglyMeasurable (μ := μ.prod μ)) m1
+    have e1 : ENNReal.ofReal (2 * β) = ‖2 * β‖ₑ := (Real.enorm_eq_ofReal (by positivity)).symm
+    rw [← h1, e1, ← eLpNorm_const_smul]
+    rfl
+  calc _ ≤ ENNReal.ofReal (2 * β) * (cl * eLpNorm (fun z : E × E => fderiv ℝ f z.1 z.2)
+        (ENNReal.ofReal p) (μ.prod μ)) := by
         gcongr
-      · obtain rfl : j = r+1 := by omega
-        have h4 : hsn (r+1) (f - h - P) = hsn (r+1) (f - h) := by
-          funext x
-          apply hsn_congr
-          rw [hst _ P _ x hf1.1 hP.1, hPz, sub_zero]
-        rw [h4]
-        simpa using hm
+        exact h.prod_lower μ (fderiv ℝ f) hdc p hp
+    _ = cl * eLpNorm (fun z : E × E × E => (2 * β) • fderiv ℝ f z.1 z.2.2) (ENNReal.ofReal p) P := by
+        rw [hE]; ring
+    _ ≤ _ := by gcongr
 
-lemma poly_j {p : ℝ} {r : ℕ} {B : ℝ≥0} (hB : ∀ (n : ℕ) (V : Type u) [NormedAddCommGroup V]
-    [InnerProductSpace ℝ V] (P : E n → V), ContDiff ℝ ∞ P → (∀ x, iteratedFDeriv ℝ (r+1) P x = 0) →
-    eLpNorm (D1 P) (ENNReal.ofReal p) (μ n) ≤ B * eLpNorm P (ENNReal.ofReal p) (μ n)) (j : ℕ) :
-    ∀ (V : Type u) [NormedAddCommGroup V] [InnerProductSpace ℝ V] (P : E n → V),
-    P.HasTemperateGrowth → (∀ x, iteratedFDeriv ℝ (r+1) P x = 0) →
-    eLpNorm (hsn j P) (ENNReal.ofReal p) (μ n) ≤ (B:ℝ≥0∞) ^ j * eLpNorm P (ENNReal.ofReal p) (μ n) := by
-  induction j with
-  | zero =>
-    intro V _ _ P hP h
-    have h2 : hsn 0 P = fun x => ‖P x‖ := funext (hsn_zero P)
-    rw [h2, eLpNorm_norm]; simp
-  | succ j ih =>
-    intro V _ _ P hP h
-    have h1 : hsn (j+1) P = hsn j (D1 P) := funext (hsn_succ hP.1 j)
-    rw [h1, pow_succ, mul_assoc]
-    refine (ih _ (D1 P) (tgD1 hP) (iter_D1_zero hP.1 h)).trans ?_
-    gcongr
-    exact hB _ _ _ hP.1 h
+
+lemma dT_temp (b : Fin n → E) (f : E → V) (hf : f.HasTemperateGrowth) :
+    (dT b f).HasTemperateGrowth := by
+  have hd : ContDiff ℝ (⊤ : ℕ∞) (fderiv ℝ f) := hf.1.fderiv_right (by simp)
+  refine ⟨(Tm (V := V) b).contDiff.comp hd, fun m => ?_⟩
+  obtain ⟨k, C, hC⟩ := hf.2 (m + 1)
+  refine ⟨k, ‖Tm (V := V) b‖ * C, fun x => ?_⟩
+  have h1 : iteratedFDeriv ℝ m (dT b f) x =
+      (Tm (V := V) b).compContinuousMultilinearMap (iteratedFDeriv ℝ m (fderiv ℝ f) x) :=
+    (Tm (V := V) b).iteratedFDeriv_comp_left hd.contDiffAt (by exact_mod_cast le_top)
+  rw [h1, mul_assoc]
+  refine (ContinuousLinearMap.norm_compContinuousMultilinearMap_le _ _).trans ?_
+  rw [norm_iteratedFDeriv_fderiv]
+  exact mul_le_mul_of_nonneg_left (hC x) (norm_nonneg _)
+
+lemma temp_fin (h : GB μ b) (f : E → V) (hf : f.HasTemperateGrowth) (q : ℝ≥0∞) (hq : q ≠ ⊤) :
+    eLpNorm f q μ ≠ ⊤ := by
+  have := h.prob
+  have := h.gaussian
+  obtain ⟨k, C, hC⟩ := hf.2 0
+  have h1 : ∀ x, ‖f x‖ ≤ |C| * ‖‖(1 + ‖x‖ : ℝ)‖ ^ ((k : ℝ) + 1)‖ := by
+    intro x
+    have h2 := hC x
+    rw [norm_iteratedFDeriv_zero] at h2
+    have h3 : (1 : ℝ) ≤ 1 + ‖x‖ := by linarith [norm_nonneg x]
+    have h4 : ‖‖(1 + ‖x‖ : ℝ)‖ ^ ((k : ℝ) + 1)‖ = (1 + ‖x‖) ^ (k + 1) := by
+      rw [Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
+      exact_mod_cast Real.rpow_natCast (1 + ‖x‖) (k + 1)
+    rw [h4]
+    calc ‖f x‖ ≤ C * (1 + ‖x‖) ^ k := h2
+      _ ≤ |C| * (1 + ‖x‖) ^ k := by gcongr; exact le_abs_self C
+      _ ≤ |C| * (1 + ‖x‖) ^ (k + 1) := by gcongr <;> simp
+  have hk : (0 : ℝ) < (k : ℝ) + 1 := by positivity
+  have hM : MemLp (fun x : E => 1 + ‖x‖) (q * ENNReal.ofReal ((k : ℝ) + 1)) μ :=
+    (memLp_const (1 : ℝ)).add
+      (IsGaussian.memLp_id μ _ (ENNReal.mul_ne_top hq ENNReal.ofReal_ne_top)).norm
+  have h5 := eLpNorm_norm_rpow (μ := μ) (p := q) (fun x : E => 1 + ‖x‖) hk
+  refine ne_top_of_le_ne_top ?_ (eLpNorm_le_mul_eLpNorm_of_ae_le_mul (Filter.Eventually.of_forall h1) q)
+  rw [h5]
+  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top (ENNReal.rpow_ne_top_of_nonneg hk.le hM.2.ne)
+
+noncomputable def KK (p : ℝ) : ℝ := cl * (2 + Real.pi * (cg (ENNReal.ofReal p * 2) : ℝ) ^ 2) + 1
+
+lemma KK_pos (p : ℝ) : 0 < KK p := by unfold KK; positivity
+
+lemma interpR (h : GB μ b) [CompleteSpace V] (f : E → V) (hf : f.HasTemperateGrowth) (p : ℝ)
+    (hp : 1 ≤ p) (φ : ℝ) (hφ : 0 < φ) (hφ1 : φ ≤ 1) :
+    φ * (eLpNorm (dT b f) (ENNReal.ofReal p) μ).toReal ≤
+      KK p * ((eLpNorm f (ENNReal.ofReal p) μ).toReal +
+        φ ^ 2 * (eLpNorm (dT b (dT b f)) (ENNReal.ofReal p) μ).toReal) := by
+  have h1 := interp h f (by exact_mod_cast contDiff_infty.1 hf.1 2) p hp φ hφ hφ1
+  have f0 := temp_fin h f hf (ENNReal.ofReal p) ENNReal.ofReal_ne_top
+  have f2 := temp_fin h _ (dT_temp b _ (dT_temp b f hf)) (ENNReal.ofReal p) ENNReal.ofReal_ne_top
+  have hpi := Real.pi_gt_three
+  have hpi4 := Real.pi_le_four
+  have hs0 : 0 < Real.sin φ := Real.sin_pos_of_pos_of_lt_pi hφ (by linarith)
+  have hs1 : Real.sin φ ≤ φ := Real.sin_le hφ.le
+  have hs2 := Real.mul_le_sin hφ.le (by linarith)
+  have hs3 : φ ≤ 2 * Real.sin φ := by
+    have : 1 / 2 * φ ≤ 2 / Real.pi * φ := by
+      refine mul_le_mul_of_nonneg_right ?_ hφ.le
+      rw [div_le_div_iff₀ (by norm_num) (by positivity)]; linarith
+    linarith
+  have h2 := ENNReal.toReal_mono (by finiteness) h1
+  rw [ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_add (by finiteness) (by finiteness)]
+    at h2
+  simp only [ENNReal.toReal_mul, ENNReal.coe_toReal, ENNReal.toReal_ofNat] at h2
+  rw [ENNReal.toReal_ofReal (by positivity), ENNReal.toReal_ofReal (by positivity),
+    ENNReal.toReal_ofReal (by positivity), ENNReal.toReal_ofReal (by positivity)] at h2
+  set a0 := (eLpNorm f (ENNReal.ofReal p) μ).toReal
+  set a1 := (eLpNorm (dT b f) (ENNReal.ofReal p) μ).toReal
+  set a2 := (eLpNorm (dT b (dT b f)) (ENNReal.ofReal p) μ).toReal
+  have p0 : 0 ≤ a0 := ENNReal.toReal_nonneg
+  have p1 : 0 ≤ a1 := ENNReal.toReal_nonneg
+  have p2 : 0 ≤ a2 := ENNReal.toReal_nonneg
+  set c : ℝ := (cg (ENNReal.ofReal p * 2) : ℝ) with hc
+  have hc0 : 0 ≤ c := NNReal.coe_nonneg _
+  have hl0 : 0 ≤ (cl : ℝ) := NNReal.coe_nonneg _
+  have u1 : φ * a1 ≤ cl * (2 * a0 + Real.pi * (φ * (c * (φ * (c * a2))))) := by
+    calc φ * a1 ≤ 2 * Real.sin φ * a1 := by gcongr
+      _ ≤ _ := h2
+      _ ≤ _ := by gcongr
+  refine u1.trans ?_
+  have e : KK p * (a0 + φ ^ 2 * a2) - cl * (2 * a0 + Real.pi * (φ * (c * (φ * (c * a2))))) =
+      cl * (Real.pi * c ^ 2) * a0 + cl * 2 * (φ ^ 2 * a2) + (a0 + φ ^ 2 * a2) := by
+    simp only [KK, ← hc]; ring
+  have : 0 ≤ KK p * (a0 + φ ^ 2 * a2) - cl * (2 * a0 + Real.pi * (φ * (c * (φ * (c * a2))))) := by
+    rw [e]; positivity
+  linarith
+
 end
 
-/-- the dimension-free estimate in finite dimensions -/
-lemma main_fin (p : ℝ) (hp : 1 ≤ p) (k : ℕ) (hk : 1 ≤ k) : ∃ K : ℝ≥0, ∀ (n : ℕ) (V : Type u)
-    [NormedAddCommGroup V] [InnerProductSpace ℝ V] [CompleteSpace V] (f : E n → V), f.HasTemperateGrowth →
-    ∀ j < k, eLpNorm (hsn j f) (ENNReal.ofReal p) (μ n) ≤
-      K * (eLpNorm f (ENNReal.ofReal p) (μ n) + eLpNorm (hsn k f) (ENNReal.ofReal p) (μ n)) := by
-  obtain ⟨r, rfl⟩ : ∃ r, k = r + 1 := ⟨k - 1, by omega⟩
-  obtain ⟨B, hB⟩ := bernstein.{u} p hp r
-  have hp' : 1 ≤ ENNReal.ofReal p := by simpa using hp
-  let M : ℝ≥0 := 1 + (KP p).toNNReal
-  have hM1 : (1 : ℝ≥0∞) ≤ M := by exact_mod_cast (le_self_add : (1:ℝ≥0) ≤ 1 + (KP p).toNNReal)
-  have hKM : KP p ≤ M := by
-    rw [← ENNReal.coe_toNNReal (KP_lt_top p).ne]
-    exact_mod_cast (le_add_self : (KP p).toNNReal ≤ 1 + (KP p).toNNReal)
-  have hpow : ∀ i ≤ r+1, KP p ^ i ≤ (M:ℝ≥0∞) ^ (r+1) := fun i hi =>
-    (pow_le_pow_left' hKM i).trans (pow_le_pow_right' hM1 hi)
-  have hB1 : (1:ℝ≥0∞) ≤ ((1 + B : ℝ≥0) : ℝ≥0∞) := by exact_mod_cast (le_self_add : (1:ℝ≥0) ≤ 1 + B)
-  refine ⟨M ^ (r+1) + (1 + B) ^ (r+1) * (1 + M ^ (r+1)), fun n V _ _ _ f hf j hj => ?_⟩
-  obtain ⟨P, hP, hPz, hPb⟩ := approx hp r f hf
-  have hfP : (f - P).HasTemperateGrowth := hf.sub hP
-  set a := eLpNorm f (ENNReal.ofReal p) (μ n)
-  set b := eLpNorm (hsn (r+1) f) (ENNReal.ofReal p) (μ n)
-  have h1 : eLpNorm (hsn j f) (ENNReal.ofReal p) (μ n) ≤
-      eLpNorm (hsn j (f - P)) (ENNReal.ofReal p) (μ n) + eLpNorm (hsn j P) (ENNReal.ofReal p) (μ n) := by
-    refine le_trans (eLpNorm_mono_real (g := hsn j (f - P) + hsn j P) fun x => ?_)
-      (eLpNorm_add_le (hsn_cont hfP.1 j).aestronglyMeasurable (hsn_cont hP.1 j).aestronglyMeasurable hp')
-    have h := hsn_sub_le hfP.1 hP.1 j x
-    rw [sub_add_cancel] at h
-    have h0 : 0 ≤ hsn j f x := Real.sqrt_nonneg _
-    rw [Real.norm_of_nonneg h0]
-    exact h
-  have h2 : eLpNorm (hsn j (f - P)) (ENNReal.ofReal p) (μ n) ≤ (M:ℝ≥0∞) ^ (r+1) * b :=
-    (hPb j (by omega)).trans (mul_le_mul' (hpow _ (by omega)) le_rfl)
-  have h3 : eLpNorm P (ENNReal.ofReal p) (μ n) ≤ a + (M:ℝ≥0∞) ^ (r+1) * b := by
-    have h4 : P = f - (f - P) := by simp
-    have h5 : eLpNorm (f - P) (ENNReal.ofReal p) (μ n) ≤ (M:ℝ≥0∞) ^ (r+1) * b := by
-      have h6 := hPb 0 (by omega)
-      have h7 : hsn 0 (f - P) = fun x => ‖(f - P) x‖ := funext (hsn_zero _)
-      rw [h7, eLpNorm_norm] at h6
-      exact h6.trans (mul_le_mul' (hpow _ (by omega)) le_rfl)
-    calc eLpNorm P (ENNReal.ofReal p) (μ n) = eLpNorm (f - (f - P)) (ENNReal.ofReal p) (μ n) := by rw [← h4]
-      _ ≤ a + eLpNorm (f - P) (ENNReal.ofReal p) (μ n) :=
-        eLpNorm_sub_le hf.1.continuous.aestronglyMeasurable hfP.1.continuous.aestronglyMeasurable hp'
-      _ ≤ _ := by gcongr
-  have h8 : eLpNorm (hsn j P) (ENNReal.ofReal p) (μ n) ≤
-      ((1 + B : ℝ≥0) : ℝ≥0∞) ^ (r+1) * (a + (M:ℝ≥0∞) ^ (r+1) * b) := by
-    refine (poly_j hB j V P hP hPz).trans ?_
-    have hBB : (B:ℝ≥0∞) ≤ ((1 + B : ℝ≥0) : ℝ≥0∞) := by exact_mod_cast (le_add_self : B ≤ 1 + B)
-    exact mul_le_mul' ((pow_le_pow_left' hBB j).trans (pow_le_pow_right' hB1 (by omega))) h3
-  refine (h1.trans (add_le_add h2 h8)).trans ?_
-  push_cast
-  set m := (M:ℝ≥0∞) ^ (r+1)
-  set c := ((1:ℝ≥0∞) + B) ^ (r+1)
-  calc m * b + c * (a + m * b) ≤ m * (a + b) + c * ((a + b) + m * (a + b)) := by
-        gcongr <;> first | exact le_add_self | exact le_self_add
-    _ = (m + c * (1 + m)) * (a + b) := by ring
-end MSob
+section alg
 
-namespace MSob
+lemma alg1 (K : ℝ) (hK : 0 < K) (k : ℕ) : ∀ η : ℝ, 0 < η → ∃ C : ℝ, 0 ≤ C ∧ ∀ a : ℕ → ℝ,
+    (∀ j, 0 ≤ a j) → (∀ j φ, 0 < φ → φ ≤ 1 → φ * a (j + 1) ≤ K * (a j + φ ^ 2 * a (j + 2))) →
+    a k ≤ C * a 0 + η * a (k + 1) := by
+  induction k with
+  | zero =>
+    intro η hη
+    refine ⟨1, zero_le_one, fun a ha _ => ?_⟩
+    have := mul_nonneg hη.le (ha 1)
+    simpa using this
+  | succ k ih =>
+    intro η hη
+    set φ := min 1 (η / (2 * K)) with hφ
+    have hφ0 : 0 < φ := lt_min one_pos (by positivity)
+    have hφ1 : φ ≤ 1 := min_le_left _ _
+    have hφ2 : 2 * K * φ ≤ η := by
+      have : φ ≤ η / (2 * K) := min_le_right _ _
+      rw [le_div_iff₀ (by positivity)] at this
+      linarith
+    obtain ⟨C, hC, h⟩ := ih (φ / (2 * K)) (by positivity)
+    refine ⟨2 * K * C / φ, by positivity, fun a ha hi => ?_⟩
+    have h1 := h a ha hi
+    have h2 := hi k φ hφ0 hφ1
+    have h3 : K * a k ≤ K * C * a 0 + φ / 2 * a (k + 1) := by
+      calc K * a k ≤ K * (C * a 0 + φ / (2 * K) * a (k + 1)) := by gcongr
+        _ = _ := by field_simp
+    have h4 : φ * a (k + 1) ≤ 2 * K * C * a 0 + φ * (2 * K * φ * a (k + 2)) := by nlinarith
+    have h5 : a (k + 1) ≤ 2 * K * C / φ * a 0 + 2 * K * φ * a (k + 2) := by
+      refine le_of_mul_le_mul_left (h4.trans (le_of_eq ?_)) hφ0
+      field_simp
+    have h6 := mul_le_mul_of_nonneg_right hφ2 (ha (k + 2))
+    show a (k + 1) ≤ _ + η * a (k + 2)
+    linarith
+
+lemma alg2 (K : ℝ) (hK : 0 < K) (k : ℕ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ a : ℕ → ℝ,
+    (∀ j, 0 ≤ a j) → (∀ j φ, 0 < φ → φ ≤ 1 → φ * a (j + 1) ≤ K * (a j + φ ^ 2 * a (j + 2))) →
+    ∀ j ≤ k, a j ≤ C * (a 0 + a k) := by
+  induction k with
+  | zero =>
+    refine ⟨1, zero_le_one, fun a ha _ j hj => ?_⟩
+    obtain rfl : j = 0 := by omega
+    linarith [ha 0]
+  | succ k ih =>
+    obtain ⟨C0, hC0, h0⟩ := ih
+    obtain ⟨C1, hC1, h1⟩ := alg1 K hK k 1 one_pos
+    refine ⟨C0 * (1 + C1) + 1, by positivity, fun a ha hi j hj => ?_⟩
+    have p0 := ha 0
+    have p1 := ha (k + 1)
+    rcases Nat.lt_or_ge j (k + 1) with h | h
+    · have h2 := h0 a ha hi j (by omega)
+      have h3 := h1 a ha hi
+      have h4 : a 0 + a k ≤ (1 + C1) * (a 0 + a (k + 1)) := by
+        have := mul_nonneg hC1 p1
+        nlinarith
+      calc a j ≤ C0 * (a 0 + a k) := h2
+        _ ≤ C0 * ((1 + C1) * (a 0 + a (k + 1))) := by gcongr
+        _ ≤ _ := by nlinarith
+    · obtain rfl : j = k + 1 := by omega
+      have : 0 ≤ C0 * (1 + C1) * (a 0 + a (k + 1)) := by positivity
+      nlinarith
+
+end alg
+
+section nrm
+universe v
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  [MeasurableSpace E] [BorelSpace E] [SecondCountableTopology E] [CompleteSpace E] {n : ℕ}
+
+noncomputable def Nrm (b : Fin n → E) : (j : ℕ) → {V : Type v} → [NormedAddCommGroup V] →
+    [InnerProductSpace ℝ V] → (E → V) → E → ℝ
+  | 0, _, _, _, f, x => ‖f x‖
+  | j + 1, _, _, _, f, x => Nrm b j (dT b f) x
+
+lemma Nrm_nonneg (b : Fin n → E) (j : ℕ) : ∀ {V : Type v} [NormedAddCommGroup V]
+    [InnerProductSpace ℝ V] (f : E → V) (x : E), 0 ≤ Nrm b j f x := by
+  induction j with
+  | zero => intro V _ _ f x; exact norm_nonneg _
+  | succ j ih => intro V _ _ f x; exact ih (dT b f) x
+
+lemma Nrm_fin {μ : Measure E} {b : Fin n → E} (h : GB μ b) (q : ℝ≥0∞) (hq : q ≠ ⊤) (j : ℕ) :
+    ∀ {V : Type v} [NormedAddCommGroup V] [InnerProductSpace ℝ V] (f : E → V)
+    (_ : f.HasTemperateGrowth), eLpNorm (Nrm b j f) q μ ≠ ⊤ ∧ Continuous (Nrm b j f) := by
+  induction j with
+  | zero =>
+    intro V _ _ f hf
+    refine ⟨?_, hf.1.continuous.norm⟩
+    have := temp_fin h f hf q hq
+    rw [← eLpNorm_norm] at this
+    exact this
+  | succ j ih => intro V _ _ f hf; exact ih (dT b f) (dT_temp b f hf)
+
+lemma Nrm_interp {μ : Measure E} {b : Fin n → E} (h : GB μ b) (p : ℝ) (hp : 1 ≤ p) (φ : ℝ)
+    (hφ : 0 < φ) (hφ1 : φ ≤ 1) (j : ℕ) :
+    ∀ {V : Type v} [NormedAddCommGroup V] [InnerProductSpace ℝ V] [CompleteSpace V] (f : E → V)
+    (_ : f.HasTemperateGrowth),
+    φ * (eLpNorm (Nrm b (j + 1) f) (ENNReal.ofReal p) μ).toReal ≤
+      KK p * ((eLpNorm (Nrm b j f) (ENNReal.ofReal p) μ).toReal +
+        φ ^ 2 * (eLpNorm (Nrm b (j + 2) f) (ENNReal.ofReal p) μ).toReal) := by
+  induction j with
+  | zero =>
+    intro V _ _ _ f hf
+    have := interpR h f hf p hp φ hφ hφ1
+    rw [← eLpNorm_norm f, ← eLpNorm_norm (dT b f), ← eLpNorm_norm (dT b (dT b f))] at this
+    exact this
+  | succ j ih => intro V _ _ _ f hf; exact ih (dT b f) (dT_temp b f hf)
+
+def snocE (j n : ℕ) : (Fin j → Fin n) × Fin n ≃ (Fin (j + 1) → Fin n) where
+  toFun q := Fin.snoc (α := fun _ => Fin n) q.1 q.2
+  invFun m := (Fin.init m, m (Fin.last j))
+  left_inv q := by simp
+  right_inv m := by simp
+
+lemma Nrm_sq (b : Fin n → E) (j : ℕ) : ∀ {V : Type v} [NormedAddCommGroup V]
+    [InnerProductSpace ℝ V] (f : E → V) (_ : ContDiff ℝ (⊤ : ℕ∞) f) (x : E),
+    Nrm b j f x ^ 2 = ∑ l : Fin j → Fin n, ‖iteratedFDeriv ℝ j f x (fun a => b (l a))‖ ^ 2 := by
+  induction j with
+  | zero => intro V _ _ f hf x; simp [Nrm]
+  | succ j ih =>
+    intro V _ _ f hf x
+    have hd : ContDiff ℝ (⊤ : ℕ∞) (fderiv ℝ f) := hf.fderiv_right (by simp)
+    have h1 : iteratedFDeriv ℝ j (dT b f) x =
+        (Tm (V := V) b).compContinuousMultilinearMap (iteratedFDeriv ℝ j (fderiv ℝ f) x) :=
+      (Tm (V := V) b).iteratedFDeriv_comp_left hd.contDiffAt (by exact_mod_cast le_top)
+    have h2 := ih (dT b f) ((Tm (V := V) b).contDiff.comp hd) x
+    have h3 : Nrm b (j + 1) f x = Nrm b j (dT b f) x := rfl
+    rw [h3, h2, h1, ← (snocE j n).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun l _ => ?_
+    rw [ContinuousLinearMap.compContinuousMultilinearMap_coe, Function.comp_apply, Tm_norm]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [iteratedFDeriv_succ_apply_right]
+    have e1 : Fin.init (fun a => b (snocE j n (l, i) a)) = fun a => b (l a) := by
+      ext1 a; simp [Fin.init, snocE]
+    have e2 : b (snocE j n (l, i) (Fin.last j)) = b i := by simp [snocE]
+    rw [e1, e2]
+
+end nrm
+
+section final
 open OMA.S_arxiv_2608_24702_c2
-universe v w
-section
-variable {H : Type v} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+universe u v w
+variable {H : Type u} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+  {V : Type v} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  {Ξ : Type w} [MeasurableSpace Ξ]
 
-lemma exists_ortho {m : ℕ} (h : Fin m → H) : ∃ (n : ℕ) (u : Fin n → H),
-    ∀ i i', ∑ a, ⟪h i, u a⟫ * ⟪h i', u a⟫ = ⟪h i, h i'⟫ := by
-  let R := Submodule.span ℝ (Set.range h)
-  have : FiniteDimensional ℝ R := FiniteDimensional.span_of_finite ℝ (Set.finite_range h)
-  let b := stdOrthonormalBasis ℝ R
-  refine ⟨_, fun a => ((b a : R) : H), fun i i' => ?_⟩
-  let x : R := ⟨h i, Submodule.subset_span ⟨i, rfl⟩⟩
-  let y : R := ⟨h i', Submodule.subset_span ⟨i', rfl⟩⟩
-  have := b.sum_inner_mul_inner x y
-  have hxy : ⟪x, y⟫ = ⟪h i, h i'⟫ := rfl
-  rw [← hxy, ← this]
-  refine Finset.sum_congr rfl fun a _ => ?_
+lemma exists_b {m : ℕ} (h : Fin m → H) : ∃ (n : ℕ) (b : Fin n → EuclideanSpace ℝ (Fin m)),
+    ∀ i i', ∑ l, b l i * b l i' = ⟪h i, h i'⟫ := by
+  let S := Submodule.span ℝ (Set.range h)
+  have : FiniteDimensional ℝ S := FiniteDimensional.span_of_finite ℝ (Set.finite_range h)
+  let e := stdOrthonormalBasis ℝ S
+  let g : Fin m → S := fun i => ⟨h i, Submodule.subset_span ⟨i, rfl⟩⟩
+  refine ⟨_, fun l => WithLp.toLp 2 (fun i => ⟪e l, g i⟫), fun i i' => ?_⟩
+  have h1 := e.sum_inner_mul_inner (g i) (g i')
+  have h2 : ⟪g i, g i'⟫ = ⟪h i, h i'⟫ := rfl
+  rw [← h2, ← h1]
+  refine Finset.sum_congr rfl fun l _ => ?_
+  show ⟪e l, g i⟫ * ⟪e l, g i'⟫ = _
+  rw [real_inner_comm (e l) (g i)]
+
+lemma vec_eq {m : ℕ} (x : EuclideanSpace ℝ (Fin m)) :
+    x = ∑ i, x i • EuclideanSpace.single i (1 : ℝ) := by
+  ext j
+  simp [Finset.sum_apply, Pi.single_apply]
+
+lemma normD_eq (F : Cylindrical H V) (W : H → Ξ → ℝ) {n : ℕ}
+    (b : Fin n → EuclideanSpace ℝ (Fin F.m)) (hb : ∀ i i', ∑ l, b l i * b l i' = ⟪F.h i, F.h i'⟫)
+    (j : ℕ) (ω : Ξ) : F.normD W j ω = Nrm b j F.f (F.coords W ω) := by
+  rw [← Real.sqrt_sq (Nrm_nonneg b j F.f (F.coords W ω)), Nrm_sq b j F.f F.smooth.1]
+  unfold Cylindrical.normD
   congr 1
-  exact real_inner_comm _ _
-
-/-- the linear map `ℝ^n → ℝ^m` with matrix `⟪h i, u a⟫` -/
-noncomputable def TT {m n : ℕ} (h : Fin m → H) (u : Fin n → H) : E n →L[ℝ] E m :=
-  ((PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin m => ℝ)).symm.toContinuousLinearMap).comp
-    (ContinuousLinearMap.pi fun i => ∑ a, ⟪h i, u a⟫ • (EuclideanSpace.proj a : E n →L[ℝ] ℝ))
-
-lemma TT_apply {m n : ℕ} (h : Fin m → H) (u : Fin n → H) (y : E n) (i : Fin m) :
-    TT h u y i = ∑ a, ⟪h i, u a⟫ * y a := by
-  simp [TT]
-
-lemma TT_e {m n : ℕ} (h : Fin m → H) (u : Fin n → H) (a : Fin n) :
-    TT h u (e a) = ∑ i, ⟪h i, u a⟫ • EuclideanSpace.single i (1:ℝ) := by
-  ext i
-  rw [TT_apply]
-  simp [e, PiLp.single_apply, Pi.single_apply]
-
-variable {Ξ : Type w} [MeasurableSpace Ξ]
-
-lemma coords_law {W : H → Ξ → ℝ} {P : Measure Ξ} (hW : IsIsonormal W P) {m n : ℕ}
-    (h : Fin m → H) (u : Fin n → H) (hu : ∀ i i', ∑ a, ⟪h i, u a⟫ * ⟪h i', u a⟫ = ⟪h i, h i'⟫) :
-    HasGaussianLaw (fun o => (WithLp.toLp 2 (fun i => W (h i) o) : E m)) P ∧
-    P.map (fun o => (WithLp.toLp 2 (fun i => W (h i) o) : E m)) = (μ n).map (TT h u) := by
-  classical
-  have hX : HasGaussianLaw (fun o => (WithLp.toLp 2 (fun i => W (h i) o) : E m)) P := by
-    let I : Finset H := Finset.univ.image h
-    let L : (I → ℝ) →L[ℝ] E m :=
-      ((PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin m => ℝ)).symm.toContinuousLinearMap).comp
-        (ContinuousLinearMap.pi fun i => ContinuousLinearMap.proj (⟨h i, by simp [I]⟩ : I))
-    exact (hW.gaussian.hasGaussianLaw I).map L
-  refine ⟨hX, ?_⟩
-  have := hX.isProbabilityMeasure
-  have hT : HasGaussianLaw (TT h u) (μ n) := IsGaussian.hasGaussianLaw_id.map (TT h u)
-  have hG1 := hX.isGaussian_map
-  have hG2 := hT.isGaussian_map
-  apply Measure.ext_of_charFun
-  funext t
-  rw [hX.charFun_map_eq, hT.charFun_map_eq]
-  have hm2 : ∀ i, MemLp (W (h i)) 2 P := fun i => (hW.gaussian.hasGaussianLaw_eval (h i)).memLp_two
-  have hin : ∀ o, ⟪t, (WithLp.toLp 2 (fun i => W (h i) o) : E m)⟫ = ∑ i, t i * W (h i) o := by
-    intro o
-    rw [PiLp.inner_apply]
+  have h1 : ∀ l : Fin j → Fin n, iteratedFDeriv ℝ j F.f (F.coords W ω) (fun a => b (l a)) =
+      ∑ i : Fin j → Fin F.m, (∏ a, b (l a) (i a)) • F.partialDeriv i (F.coords W ω) := by
+    intro l
+    have h2 : (fun a => b (l a)) =
+        fun a => ∑ i, b (l a) i • EuclideanSpace.single i (1 : ℝ) := by
+      ext1 a; exact vec_eq _
+    rw [h2, ContinuousMultilinearMap.map_sum]
     refine Finset.sum_congr rfl fun i _ => ?_
-    simp [mul_comm]
-  have e1 : ∫ o, ⟪t, (WithLp.toLp 2 (fun i => W (h i) o) : E m)⟫ ∂P = 0 := by
-    simp_rw [hin]
-    rw [integral_finsetSum _ (fun i _ => ((hm2 i).integrable (by norm_num)).const_mul _)]
-    simp [integral_const_mul, hW.mean_zero]
-  let L : StrongDual ℝ (E n) := (innerSL ℝ t).comp (TT h u)
-  have e2 : ∫ y, ⟪t, TT h u y⟫ ∂(μ n) = 0 := integral_strongDual_stdGaussian L
-  have v2 : Var[fun y => ⟪t, TT h u y⟫; μ n] = ∑ i, ∑ i', t i * t i' * ⟪h i, h i'⟫ := by
-    have h1 : Var[fun y => ⟪t, TT h u y⟫; μ n] = ‖L‖ ^ 2 := variance_dual_stdGaussian L
-    rw [h1, dual_sq]
-    have h2 : ∀ a, L (e a) = ∑ i, t i * ⟪h i, u a⟫ := by
-      intro a
-      have : L (e a) = ⟪t, TT h u (e a)⟫ := rfl
-      rw [this, PiLp.inner_apply]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [TT_apply]
-      simp [e, PiLp.single_apply, mul_comm]
-    simp_rw [h2, sq, Finset.sum_mul_sum]
-    rw [Finset.sum_comm]
+    exact ContinuousMultilinearMap.map_smul_univ _ _ _
+  have h3 : ∀ l : Fin j → Fin n,
+      ‖iteratedFDeriv ℝ j F.f (F.coords W ω) (fun a => b (l a))‖ ^ 2 =
+      ∑ i : Fin j → Fin F.m, ∑ i' : Fin j → Fin F.m, (∏ a, b (l a) (i a) * b (l a) (i' a)) *
+        ⟪F.partialDeriv i (F.coords W ω), F.partialDeriv i' (F.coords W ω)⟫ := by
+    intro l
+    rw [h1, ← real_inner_self_eq_norm_sq, sum_inner]
     refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun i' _ => ?_
-    rw [← hu, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    ring
-  have v1 : Var[fun o => ⟪t, (WithLp.toLp 2 (fun i => W (h i) o) : E m)⟫; P] =
-      ∑ i, ∑ i', t i * t i' * ⟪h i, h i'⟫ := by
-    have hae : AEMeasurable (fun o => ⟪t, (WithLp.toLp 2 (fun i => W (h i) o) : E m)⟫) P := by
-      have := hX.aemeasurable
-      fun_prop
-    rw [variance_of_integral_eq_zero hae e1]
-    have h3 : ∀ o, ⟪t, (WithLp.toLp 2 (fun i => W (h i) o) : E m)⟫ ^ 2 =
-        ∑ i, ∑ i', t i * t i' * (W (h i) o * W (h i') o) := by
-      intro o
-      rw [hin, sq, Finset.sum_mul_sum]
-      refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun i' _ => ?_
-      ring
-    have hi : ∀ i i', Integrable (fun o => t i * t i' * (W (h i) o * W (h i') o)) P := fun i i' =>
-      ((hm2 i).integrable_mul (hm2 i')).const_mul _
-    have h4 : ∫ o, ∑ i, ∑ i', t i * t i' * (W (h i) o * W (h i') o) ∂P =
-        ∑ i, ∑ i', t i * t i' * ⟪h i, h i'⟫ := by
-      rw [integral_finsetSum _ (fun i _ => integrable_finsetSum _ fun i' _ => hi i i')]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [integral_finsetSum _ (fun i' _ => hi i i')]
-      refine Finset.sum_congr rfl fun i' _ => ?_
-      rw [integral_const_mul, hW.covariance]
-    rw [← h4]
-    refine integral_congr_ae (Filter.Eventually.of_forall fun o => ?_)
-    exact h3 o
-  rw [e1, e2, v1, v2]
-
-variable {V : Type u} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-
-/-- the norm of the Malliavin derivative as a function on `ℝ^m` -/
-noncomputable def NN (F : Cylindrical H V) (j : ℕ) (x : E F.m) : ℝ :=
-  Real.sqrt (∑ i : Fin j → Fin F.m, ∑ i' : Fin j → Fin F.m,
-    (∏ a : Fin j, ⟪F.h (i a), F.h (i' a)⟫) * ⟪F.partialDeriv i x, F.partialDeriv i' x⟫)
-
-lemma NN_cont (F : Cylindrical H V) (j : ℕ) : Continuous (NN F j) := by
-  have h : ∀ i : Fin j → Fin F.m, Continuous (fun x => F.partialDeriv i x) := by
-    intro i
-    have h1 : Continuous (iteratedFDeriv ℝ j F.f) :=
-      F.smooth.1.continuous_iteratedFDeriv (by exact_mod_cast le_top)
-    exact (ContinuousMultilinearMap.apply ℝ (fun _ : Fin j => E F.m) V _).continuous.comp h1
-  unfold NN
-  refine Real.continuous_sqrt.comp ?_
-  refine continuous_finsetSum _ fun i _ => continuous_finsetSum _ fun i' _ => ?_
-  exact continuous_const.mul ((h i).inner (h i'))
-
-lemma NN_TT (F : Cylindrical H V) (j : ℕ) {n : ℕ} (u : Fin n → H)
-    (hu : ∀ i i', ∑ a, ⟪F.h i, u a⟫ * ⟪F.h i', u a⟫ = ⟪F.h i, F.h i'⟫) (y : E n) :
-    hsn j (F.f ∘ TT F.h u) y = NN F j (TT F.h u y) := by
-  classical
-  unfold hsn NN
-  congr 1
-  have h1 : ∀ α : Fin j → Fin n, iteratedFDeriv ℝ j (F.f ∘ TT F.h u) y (fun i => e (α i)) =
-      ∑ r : Fin j → Fin F.m, (∏ b, ⟪F.h (r b), u (α b)⟫) • F.partialDeriv r (TT F.h u y) := by
-    intro α
-    rw [ContinuousLinearMap.iteratedFDeriv_comp_right (TT F.h u) F.smooth.1 y (i := j)
-      (by exact_mod_cast le_top)]
-    rw [ContinuousMultilinearMap.compContinuousLinearMap_apply]
-    simp_rw [TT_e]
-    rw [ContinuousMultilinearMap.map_sum]
-    refine Finset.sum_congr rfl fun r _ => ?_
-    rw [ContinuousMultilinearMap.map_smul_univ]
-    rfl
-  simp_rw [h1]
-  have h2 : ∀ α : Fin j → Fin n,
-      ‖∑ r : Fin j → Fin F.m, (∏ b, ⟪F.h (r b), u (α b)⟫) • F.partialDeriv r (TT F.h u y)‖ ^ 2 =
-      ∑ r : Fin j → Fin F.m, ∑ r' : Fin j → Fin F.m,
-        (∏ b, ⟪F.h (r b), u (α b)⟫ * ⟪F.h (r' b), u (α b)⟫) *
-          ⟪F.partialDeriv r (TT F.h u y), F.partialDeriv r' (TT F.h u y)⟫ := by
-    intro α
-    rw [← real_inner_self_eq_norm_sq, sum_inner]
-    refine Finset.sum_congr rfl fun r _ => ?_
     rw [inner_sum]
-    refine Finset.sum_congr rfl fun r' _ => ?_
-    rw [real_inner_smul_left, real_inner_smul_right, Finset.prod_mul_distrib]
-    ring
-  simp_rw [h2]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun r _ => ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun r' _ => ?_
+    refine Finset.sum_congr rfl fun i' _ => ?_
+    rw [real_inner_smul_left, real_inner_smul_right, Finset.prod_mul_distrib, mul_assoc]
+  simp_rw [h3]
+  refine Eq.trans ?_ Finset.sum_comm
+  refine Finset.sum_congr rfl fun i _ => ?_
+  refine Eq.trans ?_ Finset.sum_comm
+  refine Finset.sum_congr rfl fun i' _ => ?_
   rw [← Finset.sum_mul]
   congr 1
-  simp_rw [← hu]
-  rw [Finset.prod_univ_sum]
-  simp
+  simp_rw [← hb]
+  rw [Finset.prod_univ_sum, Fintype.piFinset_univ]
 
-lemma norms_eq {W : H → Ξ → ℝ} {P : Measure Ξ} (hW : IsIsonormal W P) (F : Cylindrical H V) :
-    ∃ (n : ℕ) (g : E n → V), g.HasTemperateGrowth ∧ ∀ p : ℝ≥0∞,
-      eLpNorm (F.eval W) p P = eLpNorm g p (μ n) ∧
-      ∀ j, eLpNorm (F.normD W j) p P = eLpNorm (hsn j g) p (μ n) := by
-  obtain ⟨n, u, hu⟩ := exists_ortho F.h
-  obtain ⟨hX, hlaw⟩ := coords_law hW F.h u hu
-  refine ⟨n, F.f ∘ TT F.h u, F.smooth.comp (TT F.h u).hasTemperateGrowth, fun p => ⟨?_, fun j => ?_⟩⟩
-  · have h1 : F.eval W = F.f ∘ (fun o => (WithLp.toLp 2 (fun i => W (F.h i) o) : E F.m)) := rfl
-    rw [h1, ← eLpNorm_map_measure F.smooth.1.continuous.aestronglyMeasurable hX.aemeasurable, hlaw,
-      eLpNorm_map_measure F.smooth.1.continuous.aestronglyMeasurable (TT F.h u).continuous.aemeasurable]
-  · have h1 : F.normD W j = NN F j ∘ (fun o => (WithLp.toLp 2 (fun i => W (F.h i) o) : E F.m)) := rfl
-    have h2 : hsn j (F.f ∘ TT F.h u) = NN F j ∘ TT F.h u := funext (NN_TT F j u hu)
-    rw [h1, h2, ← eLpNorm_map_measure (NN_cont F j).aestronglyMeasurable hX.aemeasurable, hlaw,
-      eLpNorm_map_measure (NN_cont F j).aestronglyMeasurable (TT F.h u).continuous.aemeasurable]
-end
+lemma law (P : Measure Ξ) [IsProbabilityMeasure P] (W : H → Ξ → ℝ) (hW : IsIsonormal W P)
+    (F : Cylindrical H V) {n : ℕ} (b : Fin n → EuclideanSpace ℝ (Fin F.m))
+    (hb : ∀ i i', ∑ l, b l i * b l i' = ⟪F.h i, F.h i'⟫) :
+    AEMeasurable (F.coords W) P ∧ GB (P.map (F.coords W)) b := by
+  have hae : ∀ h, AEMeasurable (W h) P := fun h => hW.gaussian.aemeasurable h
+  have hcm : AEMeasurable (F.coords W) P :=
+    (WithLp.measurable_toLp 2 _).comp_aemeasurable (aemeasurable_pi_lambda _ fun i => hae (F.h i))
+  refine ⟨hcm, fun l => ?_⟩
+  have hG : HasGaussianLaw (F.coords W) P :=
+    (hW.gaussian.comp_right F.h |>.hasGaussianLaw Finset.univ).map
+      (((PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin F.m => ℝ)).symm :
+        (Fin F.m → ℝ) →L[ℝ] EuclideanSpace ℝ (Fin F.m)).comp
+        (ContinuousLinearMap.pi fun i => ContinuousLinearMap.proj
+          (R := ℝ) (φ := fun _ : (Finset.univ : Finset (Fin F.m)) => ℝ) ⟨i, Finset.mem_univ i⟩))
+  have hL : HasGaussianLaw (fun ω => l (F.coords W ω)) P := hG.map l
+  have := hL.isGaussian_map
+  set c : Fin F.m → ℝ := fun i => l (EuclideanSpace.single i 1) with hc
+  have hl : ∀ x : EuclideanSpace ℝ (Fin F.m), l x = ∑ i, x i * c i := by
+    intro x
+    conv_lhs => rw [vec_eq x]
+    rw [map_sum]
+    exact Finset.sum_congr rfl fun i _ => by rw [map_smul, smul_eq_mul]
+  have h2 : ∀ h, MemLp (W h) 2 P := fun h => (hW.gaussian.hasGaussianLaw_eval h).memLp_two
+  have hm : ∫ ω, l (F.coords W ω) ∂P = 0 := by
+    simp_rw [hl]
+    change ∫ ω, ∑ i, W (F.h i) ω * c i ∂P = 0
+    rw [integral_finsetSum _ fun i _ => ((h2 (F.h i)).integrable (by norm_num)).mul_const _]
+    refine Finset.sum_eq_zero fun i _ => ?_
+    rw [integral_mul_const]
+    have := hW.mean_zero (F.h i)
+    change (∫ ω, W (F.h i) ω ∂P) * _ = 0
+    rw [this, zero_mul]
+  have hv : ∫ ω, l (F.coords W ω) ^ 2 ∂P = ∑ a, l (b a) ^ 2 := by
+    have e1 : ∀ x : EuclideanSpace ℝ (Fin F.m), l x ^ 2 =
+        ∑ i, ∑ i', x i * x i' * (c i * c i') := by
+      intro x
+      rw [hl, sq, Finset.sum_mul_sum]
+      exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun i' _ => by ring
+    have hint : ∀ i i', Integrable (fun ω => W (F.h i) ω * W (F.h i') ω * (c i * c i')) P :=
+      fun i i' => ((h2 (F.h i)).integrable_mul (h2 (F.h i'))).mul_const _
+    simp_rw [e1]
+    change ∫ ω, ∑ i, ∑ i', W (F.h i) ω * W (F.h i') ω * (c i * c i') ∂P = _
+    rw [integral_finsetSum _ fun i _ => integrable_finsetSum _ fun i' _ => hint i i']
+    refine Eq.trans ?_ Finset.sum_comm
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [integral_finsetSum _ fun i' _ => hint i i']
+    refine Eq.trans ?_ Finset.sum_comm
+    refine Finset.sum_congr rfl fun i' _ => ?_
+    rw [integral_mul_const, ← Finset.sum_mul, hb]
+    congr 1
+    exact hW.covariance (F.h i) (F.h i')
+  rw [AEMeasurable.map_map_of_aemeasurable (by fun_prop) hcm]
+  have hlm : AEMeasurable (fun ω => l (F.coords W ω)) P := l.continuous.measurable.comp_aemeasurable hcm
+  have hk := IsGaussian.map_eq_gaussianReal (μ := P.map (fun ω => l (F.coords W ω)))
+    (ContinuousLinearMap.id ℝ ℝ)
+  have e0 : ((ContinuousLinearMap.id ℝ ℝ : ℝ →L[ℝ] ℝ) : ℝ → ℝ) = id := rfl
+  rw [e0, Measure.map_id, integral_map hlm (by fun_prop), variance_id_map hlm] at hk
+  have hv' : Var[fun ω => l (F.coords W ω); P] = ∑ a, l (b a) ^ 2 := by
+    rw [variance_of_integral_eq_zero hlm hm, hv]
+  rw [hv'] at hk
+  refine Eq.trans ?_ (hk.trans ?_)
+  · rfl
+  · congr 1
 
-theorem final : ∀ p : ℝ, 1 ≤ p → ∀ k : ℕ, 2 ≤ k → ∃ K : ℝ≥0,
-    ∀ (H : Type v) [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
-      (V : Type u) [NormedAddCommGroup V] [InnerProductSpace ℝ V] [CompleteSpace V]
-      (Ξ : Type w) [MeasurableSpace Ξ] (P : Measure Ξ) [IsProbabilityMeasure P]
-      (W : H → Ξ → ℝ), IsIsonormal W P → ∀ F : Cylindrical H V,
-        F.graphNorm W P k p ≤ F.fullNorm W P k p ∧
-        F.fullNorm W P k p ≤ (K : ℝ≥0∞) * F.graphNorm W P k p := by
+end final
+
+end OMA.P_arxiv_2608_24702_c2
+
+open OMA.P_arxiv_2608_24702_c2 in
+theorem OMA.solution : type_of% @OMA.S_arxiv_2608_24702_c2.main := by
   intro p hp k hk
-  obtain ⟨K, hK⟩ := main_fin.{u} p hp k (by omega)
-  refine ⟨1 + k * (1 + K), ?_⟩
+  obtain ⟨C, hC0, hC⟩ := alg2 (KK p) (KK_pos p) k
+  refine ⟨1 + k * C.toNNReal, ?_⟩
   intro H _ _ _ V _ _ _ Ξ _ P _ W hW F
+  obtain ⟨n, b, hb⟩ := exists_b F.h
+  obtain ⟨hcm, hGB⟩ := law P W hW F b hb
+  set q := ENNReal.ofReal p with hq
+  have hqt : q ≠ ⊤ := ENNReal.ofReal_ne_top
+  let a : ℕ → ℝ≥0∞ := fun j => eLpNorm (Nrm b j F.f) q (P.map (F.coords W))
+  have hfin : ∀ j, a j ≠ ⊤ := fun j => (Nrm_fin hGB q hqt j F.f F.smooth).1
+  have hD : ∀ j, eLpNorm (F.normD W j) q P = a j := by
+    intro j
+    have h1 := eLpNorm_map_measure (p := q) (Nrm_fin hGB q hqt j F.f F.smooth).2.aestronglyMeasurable hcm
+    refine Eq.trans ?_ h1.symm
+    congr 1
+    ext ω
+    exact normD_eq F W b hb j ω
+  have h0 : eLpNorm (F.eval W) q P = a 0 := by
+    have h1 := eLpNorm_map_measure (p := q) (Nrm_fin hGB q hqt 0 F.f F.smooth).2.aestronglyMeasurable hcm
+    refine Eq.trans ?_ h1.symm
+    exact (eLpNorm_norm (F.eval W)).symm
+  have hj : ∀ j ≤ k, a j ≤ C.toNNReal * (a 0 + a k) := by
+    intro j hj
+    have h1 := hC (fun j => (a j).toReal) (fun j => ENNReal.toReal_nonneg)
+      (fun j φ hφ hφ1 => Nrm_interp hGB p hp φ hφ hφ1 j F.f F.smooth) j hj
+    have h2 := ENNReal.ofReal_le_ofReal h1
+    rw [ENNReal.ofReal_toReal (hfin j), ENNReal.ofReal_mul hC0,
+      ENNReal.ofReal_add ENNReal.toReal_nonneg ENNReal.toReal_nonneg,
+      ENNReal.ofReal_toReal (hfin 0), ENNReal.ofReal_toReal (hfin k)] at h2
+    exact h2
+  unfold Cylindrical.graphNorm Cylindrical.fullNorm
+  rw [← hq, h0]
+  simp_rw [hD]
   constructor
-  · unfold Cylindrical.graphNorm Cylindrical.fullNorm
-    gcongr
-    exact Finset.single_le_sum (f := fun j => eLpNorm (F.normD W j) (ENNReal.ofReal p) P)
-      (fun _ _ => by positivity) (Finset.mem_Icc.2 ⟨by omega, le_rfl⟩)
-  · obtain ⟨n, g, hg, hn⟩ := norms_eq hW F
-    unfold Cylindrical.graphNorm Cylindrical.fullNorm
-    rw [(hn _).1]
-    simp_rw [(hn _).2]
-    have hb := hK n V g hg
-    set a := eLpNorm g (ENNReal.ofReal p) (μ n)
-    set b := eLpNorm (hsn k g) (ENNReal.ofReal p) (μ n)
-    have hj : ∀ j ∈ Finset.Icc 1 k, eLpNorm (hsn j g) (ENNReal.ofReal p) (μ n) ≤
-        (1 + (K:ℝ≥0∞)) * (a + b) := by
-      intro j hj
-      rcases (Finset.mem_Icc.1 hj).2.lt_or_eq with h | h
-      · exact (hb j h).trans (mul_le_mul' le_add_self le_rfl)
-      · subst h
-        calc b ≤ a + b := le_add_self
-          _ = 1 * (a + b) := (one_mul _).symm
-          _ ≤ _ := mul_le_mul' le_self_add le_rfl
-    have hs := Finset.sum_le_card_nsmul _ _ _ hj
-    rw [Nat.card_Icc, Nat.add_sub_cancel, nsmul_eq_mul] at hs
-    calc a + _ ≤ (a + b) + (k:ℝ≥0∞) * ((1 + (K:ℝ≥0∞)) * (a + b)) := add_le_add le_self_add hs
-      _ = _ := by push_cast; ring
-end MSob
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2608_24702_c2.main := MSob.final
+  · gcongr
+    exact Finset.single_le_sum (f := a) (fun _ _ => bot_le) (Finset.mem_Icc.2 ⟨by omega, le_rfl⟩)
+  · calc a 0 + ∑ j ∈ Finset.Icc 1 k, a j
+        ≤ (a 0 + a k) + ∑ j ∈ Finset.Icc 1 k, (C.toNNReal : ℝ≥0∞) * (a 0 + a k) := by
+          gcongr with j hj'
+          · exact le_self_add
+          · exact hj j (Finset.mem_Icc.1 hj').2
+      _ = _ := by
+          rw [Finset.sum_const, Nat.card_Icc, Nat.add_sub_cancel, nsmul_eq_mul]
+          push_cast
+          ring
