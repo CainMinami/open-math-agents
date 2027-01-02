@@ -3,324 +3,151 @@ import Mathlib
 
 namespace OMA.S_mo_477503
 open Set MeasureTheory
-open scoped ENNReal
-noncomputable section
-def clamp (l r x : ℝ) := max l (min x r)
-theorem clamp_mem {l r : ℝ} (h : l≤r) (x : ℝ) : clamp l r x ∈ Icc l r :=
-  ⟨le_max_left ..,max_le h (min_le_right ..)⟩
 
-theorem snap_axis {l r l' r' a b x : ℝ} (hlr : l≤r) (hx : x∈Icc l' r')
-    (hc : clamp l r x ∈ Icc a b) (lo : a≤l → a≤l') (hi : r≤b → r'≤b) :
-    x ∈ Icc a b := by
-  rcases lt_or_ge x l with H|H
-  · have E : clamp l r x=l := by simp [clamp,min_eq_left (H.le.trans hlr),max_eq_left H.le]
-    rw [E] at hc; exact ⟨(lo hc.1).trans hx.1,H.le.trans hc.2⟩
-  · rcases le_or_gt x r with H'|H'
-    · simpa [clamp,min_eq_left H',max_eq_right H] using hc
-    · have E : clamp l r x=r := by simp [clamp,min_eq_right H'.le,max_eq_right hlr]
-      rw [E] at hc; exact ⟨hc.1.trans H'.le,hx.2.trans (hi hc.2)⟩
+instance : Nonempty Box := ⟨⟨0,0,0,0⟩⟩
+
+theorem snap_axis {l r l' r' a b x : ℝ} (hx : x∈Icc l' r') (hc : max l (min x r) ∈ Icc a b)
+    (lo : a≤l → a≤l') (hi : r≤b → r'≤b) : x ∈ Icc a b :=
+  ⟨(le_max_iff.1 hc.1).elim (fun h => (lo h).trans hx.1) fun h => h.trans (min_le_left ..),
+    (min_le_iff.1 (max_le_iff.1 hc.2).2).elim id fun h => hx.2.trans (hi h)⟩
+
+theorem low {α} [LinearOrder α] {s : Finset α} {t a : α} (ha : a∈s) (h : a≤t) :
+    ∃ m∈s, m≤t ∧ ∀ c∈s, c≤t → c ≤ m := by
+  simpa [and_assoc] using (s.filter (·≤t)).exists_max_image id ⟨a,Finset.mem_filter.2 ⟨ha,h⟩⟩
 
 theorem snap {P : Finset Box} {b : Box} (hb : valid b) (hP : region b ⊆ shape P) :
     ∃ c, valid c ∧ aligned P c ∧ region b ⊆ region c ∧ region c ⊆ shape P := by
-  classical
-  have orig : (b.left,b.bottom) ∈ region b := ⟨⟨le_rfl,hb.1⟩,⟨le_rfl,hb.2⟩⟩
-  obtain ⟨u,hu,hpt⟩ := (show ∃ u∈P, (b.left,b.bottom)∈region u by simpa [shape] using hP orig)
-  have orig' : (b.right,b.top) ∈ region b := ⟨⟨hb.1,le_rfl⟩,⟨hb.2,le_rfl⟩⟩
-  obtain ⟨v,hv,hpt'⟩ := (show ∃ v∈P, (b.right,b.top)∈region v by simpa [shape] using hP orig')
-  let left := (P.image Box.left).filter (· ≤ b.left)
-  let right := (P.image Box.right).filter (b.right ≤ ·)
-  let bot := (P.image Box.bottom).filter (· ≤ b.bottom)
-  let top := (P.image Box.top).filter (b.top ≤ ·)
-  have hl : left.Nonempty := ⟨u.left,Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hu,hpt.1.1⟩⟩
-  have hr : right.Nonempty := ⟨v.right,Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hv,hpt'.1.2⟩⟩
-  have hd : bot.Nonempty := ⟨u.bottom,Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hu,hpt.2.1⟩⟩
-  have ht : top.Nonempty := ⟨v.top,Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hv,hpt'.2.2⟩⟩
-  have L := Finset.mem_filter.mp (left.max'_mem hl)
-  have R := Finset.mem_filter.mp (right.min'_mem hr)
-  have D := Finset.mem_filter.mp (bot.max'_mem hd)
-  have T := Finset.mem_filter.mp (top.min'_mem ht)
-  refine ⟨⟨left.max' hl,right.min' hr,bot.max' hd,top.min' ht⟩,
-    ⟨L.2.trans (hb.1.trans R.2),D.2.trans (hb.2.trans T.2)⟩,
-    ⟨L.1,R.1,D.1,T.1⟩,fun p hp => ⟨⟨L.2.trans hp.1.1,hp.1.2.trans R.2⟩,
-    ⟨D.2.trans hp.2.1,hp.2.2.trans T.2⟩⟩,?_⟩
-  intro p hp
-  let q : Pt := (clamp b.left b.right p.1,clamp b.bottom b.top p.2)
-  have hq : q∈region b := ⟨clamp_mem hb.1 _,clamp_mem hb.2 _⟩
-  obtain ⟨w,hw,hwq⟩ := (show ∃ w∈P, q∈region w by simpa [shape] using hP hq)
-  apply mem_iUnion₂.mpr
-  refine ⟨w,hw,?_⟩
-  exact ⟨snap_axis hb.1 hp.1 hwq.1
-    (fun h => left.le_max' _ (Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hw,h⟩))
-    (fun h => right.min'_le _ (Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hw,h⟩)),
-    snap_axis hb.2 hp.2 hwq.2
-    (fun h => bot.le_max' _ (Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hw,h⟩))
-    (fun h => top.min'_le _ (Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hw,h⟩))⟩
-end
-end OMA.S_mo_477503
+  obtain ⟨u,hu,hpt⟩ := mem_iUnion₂.1 (@hP (b.left,b.bottom) ⟨⟨le_rfl,hb.1⟩,le_rfl,hb.2⟩)
+  obtain ⟨v,hv,hpt'⟩ := mem_iUnion₂.1 (@hP (b.right,b.top) ⟨⟨hb.1,le_rfl⟩,hb.2,le_rfl⟩)
+  obtain ⟨l,hl,l1,l2⟩ := low (Finset.mem_image_of_mem Box.left hu) hpt.1.1
+  obtain ⟨r,hr,r1,r2⟩ := low (α:=ℝᵒᵈ) (Finset.mem_image_of_mem Box.right hv) hpt'.1.2
+  obtain ⟨d,hd,d1,d2⟩ := low (Finset.mem_image_of_mem Box.bottom hu) hpt.2.1
+  obtain ⟨t,ht,t1,t2⟩ := low (α:=ℝᵒᵈ) (Finset.mem_image_of_mem Box.top hv) hpt'.2.2
+  refine ⟨⟨l,r,d,t⟩,⟨l1.trans (hb.1.trans r1),d1.trans (hb.2.trans t1)⟩,⟨hl,hr,hd,ht⟩,
+    prod_mono (Icc_subset_Icc l1 r1) (Icc_subset_Icc d1 t1),fun p hp => ?_⟩
+  obtain ⟨w,hw,h⟩ := mem_iUnion₂.1 (@hP (max b.left (min p.1 b.right),max b.bottom (min p.2 b.top))
+    ⟨⟨le_max_left ..,max_le hb.1 (min_le_right ..)⟩,le_max_left ..,max_le hb.2 (min_le_right ..)⟩)
+  exact mem_iUnion₂.2 ⟨w,hw,
+    snap_axis hp.1 h.1 (l2 _ (Finset.mem_image_of_mem _ hw)) (r2 _ (Finset.mem_image_of_mem _ hw)),
+    snap_axis hp.2 h.2 (d2 _ (Finset.mem_image_of_mem _ hw)) (t2 _ (Finset.mem_image_of_mem _ hw))⟩
 
-namespace OMA.S_mo_477503
-open Set
-noncomputable section
 theorem sample_point {C : Finset ℝ} {l r x : ℝ} (hl : l∈C) (hr : r∈C) (hx : x∈Icc l r) :
-    ∃ s ∈ samples C, (∀ a∈C, a ≤ s ↔ a ≤ x) ∧ (∀ b∈C, s ≤ b ↔ x ≤ b) := by
-  classical
+    ∃ s ∈ samples C, ∀ z∈C, (z ≤ s ↔ z ≤ x) ∧ (s ≤ z ↔ x ≤ z) := by
   by_cases h : x∈C
-  · exact ⟨x,Finset.mem_union_left _ h,by simp,by simp⟩
-  let L := C.filter (·  ≤  x)
-  let R := C.filter (x  ≤  ·)
-  have hn : L.Nonempty := ⟨l,Finset.mem_filter.mpr ⟨hl,hx.1⟩⟩
-  have hm : R.Nonempty := ⟨r,Finset.mem_filter.mpr ⟨hr,hx.2⟩⟩
-  let a := L.max' hn
-  let b := R.min' hm
-  obtain ⟨ha,hax⟩ := Finset.mem_filter.mp (L.max'_mem hn)
-  obtain ⟨hb,hxb⟩ := Finset.mem_filter.mp (R.min'_mem hm)
-  have hax' : a<x := lt_of_le_of_ne hax (fun e => h (e ▸ ha))
-  have hxb' : x<b := lt_of_le_of_ne hxb (fun e => h (e.symm ▸ hb))
-  have hm1 : a<(a+b)/2 := by linarith
-  have hm2 : (a+b)/2<b := by linarith
-  refine ⟨(a+b)/2,Finset.mem_union_right _ (Finset.mem_image.mpr
-    ⟨(a,b),Finset.mem_product.mpr ⟨ha,hb⟩,rfl⟩),?_,?_⟩
-  · intro z hz
-    by_cases hz' : z ≤ x
-    · have H : z ≤ a := L.le_max' _ (Finset.mem_filter.mpr ⟨hz,hz'⟩)
-      exact iff_of_true (H.trans hm1.le) hz'
-    · have H : b ≤ z := R.min'_le _ (Finset.mem_filter.mpr ⟨hz,(lt_of_not_ge hz').le⟩)
-      exact iff_of_false (hm2.trans_le H).not_ge hz'
-  · intro z hz
-    by_cases hz' : x ≤ z
-    · have H : b ≤ z := R.min'_le _ (Finset.mem_filter.mpr ⟨hz,hz'⟩)
-      exact iff_of_true (hm2.le.trans H) hz'
-    · have H : z ≤ a := L.le_max' _ (Finset.mem_filter.mpr ⟨hz,(lt_of_not_ge hz').le⟩)
-      exact iff_of_false (H.trans_lt hm1).not_ge hz'
+  · exact ⟨x,Finset.mem_union_left _ h,by simp⟩
+  obtain ⟨a,ha,a1,a2⟩ := low hl hx.1
+  obtain ⟨b : ℝ,hb,b1,b2⟩ := low (α:=ℝᵒᵈ) hr hx.2
+  have := a1.lt_of_ne (ne_of_mem_of_not_mem ha h)
+  have : x<b := lt_of_le_of_ne' b1 (ne_of_mem_of_not_mem hb h)
+  refine ⟨(a+b)/2,Finset.mem_union_right _ (Finset.mem_image.2 ⟨(a,b),Finset.mk_mem_product ha hb,rfl⟩),fun z hz => ?_⟩
+  have h' : z≤a ∨ b≤z := (le_total z x).imp (a2 z hz) (b2 z hz)
+  rcases h' with h|h <;> constructor <;> constructor <;> intro <;> linarith
 
 theorem test_iff {P : Finset Box} {b : Box} (h : aligned P b) :
     test P b ↔ region b ⊆ shape P := by
-  constructor
-  · intro H p hp
-    obtain ⟨x,hx,x1,x2⟩ := sample_point (Finset.mem_union_left _ h.1)
-      (Finset.mem_union_right _ h.2.1) hp.1
-    obtain ⟨y,hy,y1,y2⟩ := sample_point (Finset.mem_union_left _ h.2.2.1)
-      (Finset.mem_union_right _ h.2.2.2) hp.2
-    have equiv (w : Box) (hw : aligned P w) : (x,y)∈region w ↔ p∈region w := by
-      exact and_congr (and_congr (x1 _ (Finset.mem_union_left _ hw.1))
-        (x2 _ (Finset.mem_union_right _ hw.2.1))) (and_congr (y1 _ (Finset.mem_union_left _ hw.2.2.1))
-        (y2 _ (Finset.mem_union_right _ hw.2.2.2)))
-    obtain ⟨w,hw,hm⟩ := H x hx y hy ((equiv b h).mpr hp)
-    exact mem_iUnion₂.mpr ⟨w,hw,(equiv w ⟨Finset.mem_image_of_mem _ hw,Finset.mem_image_of_mem _ hw,
-      Finset.mem_image_of_mem _ hw,Finset.mem_image_of_mem _ hw⟩).mp hm⟩
-  · intro H x _ y _ hb; simpa [shape] using H hb
-end
-end OMA.S_mo_477503
+  refine ⟨fun H p hp => ?_,fun H x _ y _ hb => by simpa [shape] using H hb⟩
+  obtain ⟨x,hx,x1⟩ := sample_point (Finset.mem_union_left _ h.1) (Finset.mem_union_right _ h.2.1) hp.1
+  obtain ⟨y,hy,y1⟩ := sample_point (Finset.mem_union_left _ h.2.2.1) (Finset.mem_union_right _ h.2.2.2) hp.2
+  have equiv (w : Box) (hw : aligned P w) : (x,y)∈region w ↔ p∈region w :=
+    and_congr (and_congr (x1 _ (Finset.mem_union_left _ hw.1)).1 (x1 _ (Finset.mem_union_right _ hw.2.1)).2)
+      (and_congr (y1 _ (Finset.mem_union_left _ hw.2.2.1)).1 (y1 _ (Finset.mem_union_right _ hw.2.2.2)).2)
+  obtain ⟨w,hw,hm⟩ := H x hx y hy ((equiv b h).2 hp)
+  refine mem_iUnion₂.2 ⟨w,hw,(equiv w ?_).1 hm⟩
+  refine ⟨?_,?_,?_,?_⟩ <;> exact Finset.mem_image_of_mem _ hw
 
-namespace OMA.S_mo_477503
-open Set MeasureTheory
-open scoped ENNReal
-noncomputable section
-theorem area_one (b : Box) : volume.real (region b)=boxArea b := by
-  rw [region,Measure.volume_eq_prod,measureReal_prod_prod,Real.volume_real_Icc,Real.volume_real_Icc]
-  rfl
-
-theorem common_eq (G : Finset Box) (h : G.Nonempty) :
-    (⋂ b∈G,region b)=region (common G h) := by
-  ext p
-  simp only [mem_iInter,region,Set.mem_prod,Set.mem_Icc,common,Finset.sup'_le_iff,Finset.le_inf'_iff]
-  grind
+theorem compact_shape (P : Finset Box) : IsCompact (shape P) :=
+  P.isCompact_biUnion fun _ _ => isCompact_Icc.prod isCompact_Icc
 
 theorem score_eq (F : Finset Box) : areaScore F=volume.real (shape F) := by
-  rw [shape,measureReal_biUnion_eq_sum_powerset (s:=region) (t:=F) (fun b _ => measurableSet_Icc.prod measurableSet_Icc)
-    (fun b _ => ((isCompact_Icc.prod isCompact_Icc : IsCompact (region b)).measure_lt_top).ne)]
-  unfold areaScore; rw [Finset.sum_filter]
-  apply Finset.sum_congr rfl; intro G hG
-  split <;> rename_i h
-  · rw [common_eq _ h,area_one]
+  rw [shape,measureReal_biUnion_eq_sum_powerset (s:=region) (t:=F) (fun _ _ => measurableSet_Icc.prod measurableSet_Icc)
+    fun _ _ => (isCompact_Icc.prod isCompact_Icc).measure_ne_top,Finset.sum_filter]
+  refine Finset.sum_congr rfl fun G _ => ?_
+  split_ifs with h
+  · have e : (⋂ b∈G,region b)=region (common G h) := by
+      ext; simp [region,common,Prod.le_def,forall_and]
+    rw [e,region,Measure.volume_eq_prod,measureReal_prod_prod,Real.volume_real_Icc,Real.volume_real_Icc]
+    rfl
   · rfl
-end
-end OMA.S_mo_477503
 
-namespace OMA.S_mo_477503
-open Set MeasureTheory
-noncomputable section
 theorem mem_frames {P : Finset Box} {b : Box} : b∈frames P ↔ aligned P b := by
-  constructor
-  · intro h; obtain ⟨⟨⟨l,r⟩,⟨d,t⟩⟩,hm,he⟩ := Finset.mem_image.mp h
-    cases he
-    simpa [aligned,and_assoc] using hm
-  · intro h; exact Finset.mem_image.mpr ⟨((b.left,b.right),(b.bottom,b.top)),
-      Finset.mem_product.mpr ⟨Finset.mem_product.mpr ⟨h.1,h.2.1⟩,
-        Finset.mem_product.mpr ⟨h.2.2.1,h.2.2.2⟩⟩,rfl⟩
+  refine Finset.mem_image.trans ⟨?_,fun h => ⟨((b.left,b.right),b.bottom,b.top),?_,rfl⟩⟩
+  on_goal 1 => rintro ⟨z,h,rfl⟩
+  all_goals simpa [aligned,and_assoc] using h
 
-theorem mem_pool {P : Finset Box} {b : Box} : b∈pool P ↔
-    aligned P b ∧ valid b ∧ region b ⊆ shape P := by
-  classical
-  simp only [pool,Finset.mem_filter,mem_frames]; exact and_congr_right fun h => and_congr_right fun _ => test_iff h
-
-theorem expand {P G : Finset Box} (h : ∀ b∈G, valid b ∧ region b ⊆ shape P) :
-    ∃ F ⊆ pool P, F.card ≤ G.card ∧ shape G ⊆ shape F := by
-  classical
-  have pick (b : G) := snap (h b b.2).1 (h b b.2).2
-  let f (b : G) := (pick b).choose
-  have spec (b : G) := (pick b).choose_spec
-  refine ⟨G.attach.image f,?_,(Finset.card_image_le.trans_eq G.card_attach),?_⟩
-  · intro c hc
-    obtain ⟨b,_,rfl⟩ := Finset.mem_image.mp hc
-    exact mem_pool.mpr ⟨(spec b).2.1,(spec b).1,(spec b).2.2.2⟩
-  · intro p hp; obtain ⟨b,hb,hpb⟩ := (show ∃ b∈G, p∈region b by simpa [shape] using hp)
-    simp only [shape,Set.mem_iUnion,exists_prop]
-    exact ⟨f ⟨b,hb⟩,Finset.mem_image_of_mem _ (G.mem_attach _),(spec ⟨b,hb⟩).2.2.1 hpb⟩
-
-theorem compact_shape (P : Finset Box) : IsCompact (shape P) := by
-  classical
-  induction P using Finset.induction_on with
-  | empty => simp [shape]
-  | insert b P hb ih =>
-    have h : shape (insert b P)=region b ∪ shape P := by ext; simp [shape]
-    rw [h]; exact (isCompact_Icc.prod isCompact_Icc).union ih
-
-theorem result (P : Finset Box) (k : ℕ) :
-    (winning P k).Nonempty ∧ ∀ F ∈ winning P k,
-      F.card ≤ k ∧ (∀ b∈F, valid b ∧ region b ⊆ shape P) ∧
-      areaScore F = volume.real (shape F) ∧
-      ∀ G : Finset Box, G.card ≤ k → (∀ b∈G, valid b ∧ region b ⊆ shape P) →
-        volume.real (shape G) ≤ areaScore F := by
-  classical
-  have M {G : Finset Box} : G∈menus P k ↔ G⊆pool P ∧ G.card ≤ k := by simp [menus]
-  obtain ⟨W,hw,hmax⟩ := (menus P k).exists_max_image areaScore
-    (show (menus P k).Nonempty from ⟨∅,M.mpr ⟨by simp,by simp⟩⟩)
-  refine ⟨⟨W,Finset.mem_filter.mpr ⟨hw,hmax⟩⟩,?_⟩
-  intro F hF
-  obtain ⟨hf,hm⟩ := Finset.mem_filter.mp hF
-  obtain ⟨hs,hk⟩ := M.mp hf
-  refine ⟨hk,fun b hb => (mem_pool.mp (hs hb)).2,score_eq F,?_⟩
-  intro G hG admiss
-  obtain ⟨H,hh,hle,hsub⟩ := expand admiss
-  calc
-    volume.real (shape G) ≤ volume.real (shape H) := measureReal_mono hsub (compact_shape H).measure_lt_top.ne
-    _ = areaScore H := (score_eq H).symm
-    _ ≤ areaScore F := hm H (M.mpr ⟨hh,hle.trans hG⟩)
-end
-end OMA.S_mo_477503
-
-namespace OMA.S_mo_477503
-open Set MeasureTheory
-noncomputable section
-theorem row_dominates {P : Finset Box} (hr : rowLayout P) {b : Box}
-    (hv : valid b) (hh : b.bottom<b.top) (hP : region b ⊆ shape P) :
-    ∃ w∈rowFrames P, region b ⊆ region w ∧ region w ⊆ shape P := by
-  classical
-  obtain ⟨v,hv',grid,hsub,hs⟩ := snap hv hP
-  have leftCorner := hsub (show (b.left,b.bottom)∈region b from ⟨⟨le_rfl,hv.1⟩,⟨le_rfl,hv.2⟩⟩)
-  have rightCorner := hsub (show (b.right,b.top)∈region b from ⟨⟨hv.1,le_rfl⟩,⟨hv.2,le_rfl⟩⟩)
-  have height : v.bottom<v.top := leftCorner.2.1.trans_lt (hh.trans_le rightCorner.2.2)
-  let A := touching P v.bottom v.top
-  have atY (y : ℝ) (hy : y∈Ioo v.bottom v.top) :
-      ∃ r∈A, y∈Icc r.bottom r.top := by
-    have hp := hs (show (v.left,y)∈region v from ⟨⟨le_rfl,hv'.1⟩,hy.1.le,hy.2.le⟩)
-    obtain ⟨r,hr,hmem⟩ := (show ∃ r∈P, (v.left,y)∈region r by simpa [shape] using hp)
-    exact ⟨r,Finset.mem_filter.mpr ⟨hr,hmem.2.1.trans_lt hy.2,hy.1.trans_le hmem.2.2⟩,hmem.2⟩
-  obtain ⟨y,hy⟩ := nonempty_Ioo.mpr height
-  obtain ⟨r,hrA,_⟩ := atY y hy
-  have ne : A.Nonempty := ⟨r,hrA⟩
-  have bounds (w : Box) (hw : w∈A) : w.left ≤ v.left ∧ v.right ≤ w.right := by
-    obtain ⟨hwP,hlo,hhi⟩ := Finset.mem_filter.mp hw
-    have hy : max w.bottom v.bottom < min w.top v.top :=
-      max_lt (lt_min (hr.1 w hwP) hlo) (lt_min hhi height)
-    obtain ⟨y,h1,h2⟩ := exists_between hy
-    have side (x : ℝ) (hx : x∈Icc v.left v.right) : x∈Icc w.left w.right := by
-      have hp := hs (show (x,y)∈region v from
-        ⟨hx,((le_max_right ..).trans_lt h1).le,(h2.trans_le (min_le_right ..)).le⟩)
-      obtain ⟨t,ht,hm⟩ := (show ∃ t∈P, (x,y)∈region t by simpa [shape] using hp)
-      by_cases e : t=w
-      · exact e ▸ hm.1
-      · rcases hr.2 t ht w hwP e with h|h
-        · linarith [hm.2.2,((le_max_left ..).trans_lt h1 : w.bottom<y)]
-        · linarith [hm.2.1,(h2.trans_le (min_le_left ..) : y<w.top)]
-    exact ⟨(side _ ⟨le_rfl,hv'.1⟩).1,(side _ ⟨hv'.1,le_rfl⟩).2⟩
-  refine ⟨wide P v.bottom v.top,Finset.mem_image.mpr ⟨(v.bottom,v.top),
-    Finset.mem_product.mpr ⟨grid.2.2.1,grid.2.2.2⟩,rfl⟩,hsub.trans ?_,?_⟩
-  · intro p hp
-    simp only [wide,show (touching P v.bottom v.top).Nonempty from ne,dif_pos] 
-    exact ⟨⟨((Finset.sup'_le_iff ne _).mpr (fun w hw => (bounds w hw).1)).trans hp.1.1,
-      hp.1.2.trans ((Finset.le_inf'_iff ne _).mpr (fun w hw => (bounds w hw).2))⟩,hp.2⟩
-  · intro p hp
-    simp only [wide,show (touching P v.bottom v.top).Nonempty from ne,dif_pos] at hp
-    let Y := (fun y : ℝ => (p.1,y)) ⁻¹' shape P
-    have cl : IsClosed Y := (compact_shape P).isClosed.preimage (continuous_const.prodMk continuous_id)
-    have sub : Ioo v.bottom v.top ⊆ Y := by
-      intro y hy
-      obtain ⟨w,hw,hy'⟩ := atY y hy
-      apply mem_iUnion₂.mpr
-      exact ⟨w,(Finset.mem_filter.mp hw).1,
-        ⟨⟨(A.le_sup' Box.left hw).trans hp.1.1,hp.1.2.trans (A.inf'_le Box.right hw)⟩,hy'⟩⟩
-    have h := closure_minimal sub cl
-    rw [closure_Ioo height.ne] at h
-    exact h hp.2
-end
-end OMA.S_mo_477503
-
-namespace OMA.S_mo_477503
-open Set MeasureTheory
-noncomputable section
-theorem aligned_wide {P : Finset Box} {l h : ℝ} (hl : l∈P.image Box.bottom) (hh : h∈P.image Box.top)
-    (ne : (touching P l h).Nonempty) : aligned P (wide P l h) := by
-  let A := touching P l h
-  obtain ⟨i,hi,ei⟩ := Finset.exists_mem_eq_sup' ne Box.left
-  obtain ⟨j,hj,ej⟩ := Finset.exists_mem_eq_inf' ne Box.right
-  simp only [aligned,wide,dif_pos ne]
-  exact ⟨ei ▸ Finset.mem_image_of_mem _ (Finset.mem_filter.mp hi).1,
-    ej ▸ Finset.mem_image_of_mem _ (Finset.mem_filter.mp hj).1,hl,hh⟩
+theorem best {S P : Finset Box} {k : ℕ} {Q : Box → Prop} {M : Finset (Finset Box)}
+    (hM : M = S.powerset.filter (·.card ≤ k)) (hS : ∀ b∈S, valid b ∧ region b ⊆ shape P)
+    (hQ : ∀ b, Q b → ∃ w∈S, region b ⊆ region w) :
+    (∃ F∈M, ∀ H∈M, areaScore H ≤ areaScore F) ∧ ∀ F∈M, (∀ H∈M, areaScore H ≤ areaScore F) →
+      F.card ≤ k ∧ (∀ b∈F, valid b ∧ region b ⊆ shape P) ∧ areaScore F = volume.real (shape F) ∧
+      ∀ G : Finset Box, G.card ≤ k → (∀ b∈G, Q b) → volume.real (shape G) ≤ areaScore F := by
+  have mem {G} : G∈M ↔ G⊆S ∧ G.card ≤ k := by simp [hM]
+  refine ⟨M.exists_max_image areaScore ⟨∅,mem.2 ⟨S.empty_subset,k.zero_le⟩⟩,fun F hF hm => ?_⟩
+  obtain ⟨hs,hk⟩ := mem.1 hF
+  refine ⟨hk,fun b hb => hS b (hs hb),score_eq F,fun G hG hg => ?_⟩
+  choose! f hf hc using fun b hb => hQ b (hg b hb)
+  have sub : shape G ⊆ shape (G.image f) := iUnion₂_subset fun b hb =>
+    (hc b hb).trans (Finset.subset_set_biUnion_of_mem (Finset.mem_image_of_mem f hb))
+  exact (measureReal_mono sub (compact_shape _).measure_ne_top).trans ((score_eq _).ge.trans
+    (hm _ (mem.2 ⟨Finset.image_subset_iff.2 hf,Finset.card_image_le.trans hG⟩)))
 
 theorem row_options_dominate {P : Finset Box} (hr : rowLayout P) {b : Box} (hb : valid b)
-    (hh : b.bottom<b.top) (hP : region b ⊆ shape P) :
-    ∃ w∈rowOptions P, region b ⊆ region w := by
+    (hh : b.bottom<b.top) (hP : region b ⊆ shape P) : ∃ w∈rowOptions P, region b ⊆ region w := by
   classical
-  obtain ⟨w,hw,cover,ins⟩ := row_dominates hr hb hh hP
-  obtain ⟨⟨l,t⟩,hlh,rfl⟩ := Finset.mem_image.mp hw
-  obtain ⟨hl,ht⟩ := Finset.mem_product.mp hlh
-  have corner := cover (show (b.left,b.bottom)∈region b from ⟨⟨le_rfl,hb.1⟩,⟨le_rfl,hb.2⟩⟩)
-  have ne : (touching P l t).Nonempty := by
-    by_contra hn; simp [wide,hn,region] at corner
-  have al := aligned_wide hl ht ne
-  have good : valid (wide P l t) := ⟨corner.1.1.trans corner.1.2,corner.2.1.trans corner.2.2⟩
-  exact ⟨_,Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨(l,t),hlh,rfl⟩,al,good,(test_iff al).mpr ins⟩,cover⟩
-
-theorem efficient (P : Finset Box) (k : ℕ) (hr : rowLayout P) :
-    (rowOptions P).card ≤ P.card^2 ∧ (rowWinning P k).Nonempty ∧
-    ∀ F ∈ rowWinning P k, F.card ≤ k ∧ (∀ b∈F, valid b ∧ region b ⊆ shape P) ∧
-      areaScore F = volume.real (shape F) ∧ ∀ G : Finset Box, G.card ≤ k →
-      (∀ b∈G, valid b ∧ b.bottom<b.top ∧ region b ⊆ shape P) →
-      volume.real (shape G) ≤ areaScore F := by
-  classical
-  have cap : (rowOptions P).card ≤ P.card^2 := by
-    unfold rowOptions rowFrames
-    grw [Finset.card_filter_le,Finset.card_image_le,Finset.card_product,Finset.card_image_le,Finset.card_image_le]
-    rw [pow_two]
-  have M {G : Finset Box} : G∈rowMenus P k ↔ G⊆rowOptions P ∧ G.card ≤ k := by simp [rowMenus]
-  obtain ⟨W,hw,hmax⟩ := (rowMenus P k).exists_max_image areaScore
-    (show (rowMenus P k).Nonempty from ⟨∅,M.mpr ⟨by simp,by simp⟩⟩)
-  refine ⟨cap,⟨W,Finset.mem_filter.mpr ⟨hw,hmax⟩⟩,?_⟩
-  intro F hF
-  obtain ⟨hf,hm⟩ := Finset.mem_filter.mp hF
-  obtain ⟨hs,hk⟩ := M.mp hf
-  refine ⟨hk,?_,score_eq F,?_⟩
-  · intro b hb; obtain ⟨_,ha,hv,ht⟩ := Finset.mem_filter.mp (hs hb)
-    exact ⟨hv,(test_iff ha).mp ht⟩
-  · intro G hG hg
-    have chooseBox (b : G) := row_options_dominate hr (hg b b.2).1 (hg b b.2).2.1 (hg b b.2).2.2
-    let f (b : G) := (chooseBox b).choose
-    let H := G.attach.image f
-    have adm : H∈rowMenus P k := M.mpr ⟨by
-      intro w hw; obtain ⟨b,_,rfl⟩ := Finset.mem_image.mp hw
-      exact (chooseBox b).choose_spec.1,
-      (Finset.card_image_le.trans_eq G.card_attach).trans hG⟩
-    have sub : shape G ⊆ shape H := by
-      intro p hp; obtain ⟨b,hb,hpb⟩ := (show ∃ b∈G, p∈region b by simpa [shape] using hp)
-      simp only [shape,Set.mem_iUnion,exists_prop]
-      exact ⟨f ⟨b,hb⟩,Finset.mem_image_of_mem _ (G.mem_attach _),(chooseBox ⟨b,hb⟩).choose_spec.2 hpb⟩
-    exact (measureReal_mono sub (compact_shape H).measure_lt_top.ne).trans ((score_eq H).symm.le.trans (hm H adm))
-end
+  obtain ⟨v,hv,grid,hsub,hs⟩ := snap hb hP
+  have c := @hsub (b.left,b.bottom) ⟨⟨le_rfl,hb.1⟩,le_rfl,hb.2⟩
+  have height : v.bottom<v.top := c.2.1.trans_lt (hh.trans_le (@hsub (b.right,b.top) ⟨⟨hb.1,le_rfl⟩,hb.2,le_rfl⟩).2.2)
+  have atY (y) (hy : y∈Ioo v.bottom v.top) : ∃ r∈touching P v.bottom v.top, y∈Icc r.bottom r.top := by
+    obtain ⟨r,hr,hm⟩ := mem_iUnion₂.1 (@hs (v.left,y) ⟨⟨le_rfl,hv.1⟩,Ioo_subset_Icc_self hy⟩)
+    exact ⟨r,Finset.mem_filter.2 ⟨hr,hm.2.1.trans_lt hy.2,hy.1.trans_le hm.2.2⟩,hm.2⟩
+  obtain ⟨y,hy⟩ := nonempty_Ioo.2 height
+  obtain ⟨r,hrA,_⟩ := atY y hy
+  have ne : (touching P v.bottom v.top).Nonempty := ⟨r,hrA⟩
+  have bounds (w) (hw : w∈touching P v.bottom v.top) : w.left ≤ v.left ∧ v.right ≤ w.right := by
+    obtain ⟨hwP,hlo,hhi⟩ := Finset.mem_filter.1 hw
+    obtain ⟨y,h1,h2⟩ := exists_between (max_lt (lt_min (hr.1 w hwP) hlo) (lt_min hhi height))
+    rw [max_lt_iff] at h1
+    rw [lt_min_iff] at h2
+    have side (x) (hx : x∈Icc v.left v.right) : x∈Icc w.left w.right := by
+      obtain ⟨t,ht,hm⟩ := mem_iUnion₂.1 (@hs (x,y) ⟨hx,h1.2.le,h2.2.le⟩)
+      by_cases e : t=w
+      · exact e ▸ hm.1
+      · rcases hr.2 t ht w hwP e with h|h <;> linarith [hm.2.1,hm.2.2,h1.1,h2.1]
+    exact ⟨(side _ ⟨le_rfl,hv.1⟩).1,(side _ ⟨hv.1,le_rfl⟩).2⟩
+  have cover : region v ⊆ region (wide P v.bottom v.top) := by
+    simp only [wide,dif_pos ne]
+    exact prod_mono (Icc_subset_Icc (Finset.sup'_le ne _ fun w hw => (bounds w hw).1)
+      (Finset.le_inf' ne _ fun w hw => (bounds w hw).2)) subset_rfl
+  have al : aligned P (wide P v.bottom v.top) := by
+    obtain ⟨i,hi,ei⟩ := Finset.exists_mem_eq_sup' ne Box.left
+    obtain ⟨j,hj,ej⟩ := Finset.exists_mem_eq_inf' ne Box.right
+    simp only [aligned,wide,dif_pos ne,ei,ej]
+    exact ⟨Finset.mem_image_of_mem _ (Finset.mem_filter.1 hi).1,Finset.mem_image_of_mem _ (Finset.mem_filter.1 hj).1,grid.2.2⟩
+  have ins : region (wide P v.bottom v.top) ⊆ shape P := by
+    simp only [wide,dif_pos ne]
+    rintro ⟨x,y⟩ ⟨hx,hy⟩
+    rw [← closure_Ioo height.ne] at hy
+    refine closure_minimal (fun z hz => ?_) ((compact_shape P).isClosed.preimage (Continuous.prodMk_right x)) hy
+    obtain ⟨w,hw,hz'⟩ := atY z hz
+    exact mem_iUnion₂.2 ⟨w,(Finset.mem_filter.1 hw).1,
+      ⟨(Finset.le_sup' _ hw).trans hx.1,hx.2.trans (Finset.inf'_le _ hw)⟩,hz'⟩
+  have c' := cover c
+  exact ⟨_,Finset.mem_filter.2 ⟨Finset.mem_image.2 ⟨(v.bottom,v.top),Finset.mk_mem_product grid.2.2.1 grid.2.2.2,rfl⟩,
+    al,⟨c'.1.1.trans c'.1.2,c'.2.1.trans c'.2.2⟩,(test_iff al).2 ins⟩,hsub.trans cover⟩
 end OMA.S_mo_477503
 
 open OMA.S_mo_477503 in
 theorem OMA.solution : type_of% @OMA.S_mo_477503.main := by
   intro P k
-  exact ⟨result P k,efficient P k⟩
+  simp only [winning,rowWinning,Finset.Nonempty,Finset.mem_filter,and_imp]
+  refine ⟨best rfl (fun b hb => ?_) fun b h => ?_,fun hr =>
+    ⟨?_,best rfl (fun b hb => ?_) fun b h => row_options_dominate hr h.1 h.2.1 h.2.2⟩⟩
+  · simp only [pool,Finset.mem_filter,mem_frames] at hb
+    exact ⟨hb.2.1,(test_iff hb.1).1 hb.2.2⟩
+  · obtain ⟨c,hv,ha,hs,ht⟩ := snap h.1 h.2
+    refine ⟨c,?_,hs⟩
+    simp only [pool,Finset.mem_filter,mem_frames]
+    exact ⟨ha,hv,(test_iff ha).2 ht⟩
+  · unfold rowOptions rowFrames
+    grw [Finset.card_filter_le,Finset.card_image_le,Finset.card_product,Finset.card_image_le,Finset.card_image_le,sq]
+  · simp only [rowOptions,Finset.mem_filter] at hb
+    exact ⟨hb.2.2.1,(test_iff hb.2.1).1 hb.2.2.2⟩
