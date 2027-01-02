@@ -18,10 +18,10 @@ opposite type on each pair. The pattern of equalities has bounded cost
 independent of n. Thus O(n^(2L+2)) terms survive before normalization
 by n^(2L+4).
 -/
-open Finset MeasureTheory ProbabilityTheory
-open scoped Classical
 noncomputable section
+open Finset MeasureTheory ProbabilityTheory Matrix
 namespace Quartet
+open scoped Classical
 
 abbrev Row := Fin 4
 
@@ -39,64 +39,49 @@ private lemma select (E : Bool → Row → Row → Prop)
     ∃ (f : Row → Bool) (i k : Row), i ≠ k ∧
       (∀ a b, E (f a) a b → f a = f b) ∧
       ∀ a, a = i ∨ a = k → ∃ b, b ≠ i ∧ b ≠ k ∧ E (!(f a)) a b := by
-  by_cases h : ∃ (t : Bool) (i k j l : Row), i ≠ k ∧ j ≠ i ∧ j ≠ k ∧
-      l ≠ i ∧ l ≠ k ∧ E t i j ∧ E t k l
-  · obtain ⟨t,i,k,j,l,hik,hji,hjk,hli,hlk,hij,hkl⟩ := h
+  by_cases h : ∃ t i k j l, i ≠ k ∧ j ≠ k ∧ l ≠ i ∧ E t i j ∧ E t k l
+  · obtain ⟨t,i,k,j,l,hik,hjk,hli,hij,hkl⟩ := h
     refine ⟨fun _ => !t, i, k, hik, fun _ _ _ => rfl, ?_⟩
     rintro a (rfl|rfl)
-    · exact ⟨j,hji,hjk,by simpa using hij⟩
-    · exact ⟨l,hli,hlk,by simpa using hkl⟩
-  have forced (t : Bool) (a b c d : Row) (ab : E t a b) (ca : c ≠ a) (cb : c ≠ b)
-      (u : Bool) (cd : E u c d) : u = !t := by
+    · exact ⟨j,(ne _ _ _ hij).symm,hjk,by simpa using hij⟩
+    · exact ⟨l,hli,(ne _ _ _ hkl).symm,by simpa using hkl⟩
+  have forced {t u a b c d} (ab : E t a b) (ca : c ≠ a) (cb : c ≠ b) (cd : E u c d) : u = !t := by
     by_contra hu
-    have eq : u = t := by cases u <;> cases t <;> simp_all only [Bool.not_true,
-      Bool.not_false, not_true_eq_false, not_false_eq_true, Bool.false_eq_true]
-    subst u
+    obtain rfl : u = t := by simpa using hu
     by_cases da : d = a
     · subst d
-      exact h ⟨t,b,c,a,a,cb.symm,ne _ _ _ ab,ca.symm,ne _ _ _ ab,ca.symm,sym _ _ _ ab,cd⟩
-    exact h ⟨t,a,c,b,d,ca.symm,(ne _ _ _ ab).symm,cb.symm,da,(ne _ _ _ cd).symm,ab,cd⟩
+      exact h ⟨_,b,c,a,a,cb.symm,ca.symm,ne _ _ _ ab,sym _ _ _ ab,cd⟩
+    exact h ⟨_,a,c,b,d,ca.symm,cb.symm,da,ab,cd⟩
   obtain ⟨t,b,ab⟩ := all 0
-  obtain ⟨c,d,hc,hcb,hd,hdb,hcd,cover⟩ := others 0 b (ne _ _ _ ab)
+  obtain ⟨c,d,hc,hcb,hd,hdb,hcd,-⟩ := others 0 b (ne _ _ _ ab)
   obtain ⟨u,e,ce⟩ := all c
   obtain ⟨v,g,dg⟩ := all d
-  have eu := forced t 0 b c e ab hc hcb u ce
-  have ev := forced t 0 b d g ab hd hdb v dg
-  subst u v
-  have ed : e = d := by
+  obtain rfl := forced ab hc hcb ce
+  obtain rfl := forced ab hd hdb dg
+  obtain rfl : d = e := by
     by_contra he
-    have hh := forced (!t) c e d g ce hcd.symm (Ne.symm he) (!t) dg
-    cases t <;> contradiction
-  subst e
-  let f := fun a : Row => if a = 0 ∨ a = b then !t else t
-  have no (a z : Row) (az : E (f a) a z) : False := by
-    by_cases ha : a = 0 ∨ a = b
-    · have ac : a ≠ c := by grind
-      have ad : a ≠ d := by grind
-      have heq := forced (!t) c d a z ce ac ad (f a) az
-      simp [f,ha] at heq
-    · have heq := forced t 0 b a z ab (by tauto) (by tauto) (f a) az
-      simp [f,ha] at heq
-  refine ⟨f,0,c,hc.symm,fun a z az => (no a z az).elim,?_⟩
+    simpa using forced ce hcd.symm he dg
+  refine ⟨fun a => if a = c ∨ a = d then t else !t,0,c,hc.symm,fun a z az => ?_,?_⟩
+  · by_cases ha : a = c ∨ a = d
+    · simpa [ha] using forced ab (by grind) (by grind) az
+    · simpa [ha] using forced ce (by tauto) (by tauto) az
   rintro a (rfl|rfl)
-  · exact ⟨b,(ne _ _ _ ab).symm,hcb.symm,by simpa [f] using ab⟩
-  · exact ⟨d,hd,hcd.symm,by simpa [f,hc,hcb] using ce⟩
+  · exact ⟨b,(ne _ _ _ ab).symm,hcb.symm,by simpa [hc.symm,hd.symm] using ab⟩
+  · exact ⟨d,hd,hcd.symm,by simpa using ce⟩
 
 variable {m n : ℕ}
 abbrev Circuit (m n : ℕ) := Fin (m+1) → Fin n
 abbrev Pos (m : ℕ) := Row × Fin (m+1)
+abbrev Place (m : ℕ) := Fin (m+1) × Bool
 abbrev Four (m n : ℕ) := Row → Circuit m n
-
-def next (j : Fin (m+1)) : Fin (m+1) :=
-  if h : j.val < m then ⟨j.val+1, by omega⟩ else 0
+abbrev Key := Bool × ℤ
+variable (w : Fin (m+1) → Bool)
 
 /-- False denotes an oriented difference, true an unoriented sum. -/
-def link (w : Fin (m+1) → Bool) (v : Circuit m n) (j : Fin (m+1)) (t : Bool) : ℤ :=
+def link (v : Circuit m n) (j : Fin (m+1)) (t : Bool) : Key :=
   let a : ℤ := (v j).val + 1
-  let b : ℤ := (v (next j)).val + 1
-  if t then a+b else if w j then b-a else a-b
-
-variable (w : Fin (m+1) → Bool)
+  let b : ℤ := (v (j+1)).val + 1
+  (t, if t then a+b else if w j then b-a else a-b)
 
 private lemma propagate {v u : Circuit m n} (t : Bool)
     (eq : ∀ j, link w v j t = link w u j t)
@@ -106,20 +91,10 @@ private lemma propagate {v u : Circuit m n} (t : Bool)
     | zero => rfl
     | succ i ih =>
       have e := eq i.castSucc
-      have hn : next i.castSucc = i.succ := by simp [next,i.isLt,Fin.ext_iff]
-      rw [← ih]
-      unfold link at e
-      rw [hn] at e
-      cases t <;> cases b : w i.castSucc <;> simp [b] at e <;> simp only [Fin.ext_iff] <;> omega
+      simp only [link, Fin.coeSucc_eq_succ, Prod.mk.injEq, true_and] at e
+      rw [← ih,Fin.ext_iff,Fin.ext_iff]
+      split_ifs at e <;> omega
   exact funext fun i => (all i).mpr ((all j).mp atj)
-
-private lemma recover {v u : Circuit m n} (t : Bool)
-    (eq : ∀ j, link w v j t = link w u j t)
-    (j : Fin (m+1)) (other : link w v j (!t) = link w u j (!t)) : v = u := by
-  apply propagate w t eq j
-  have h := eq j
-  apply Fin.ext
-  cases t <;> cases b : w j <;> simp [link,b] at h other <;> omega
 
 def linked (q : Four m n) (t : Bool) (a b : Row) : Prop :=
   a ≠ b ∧ ∃ j k, link w (q a) j t = link w (q b) k t
@@ -128,142 +103,71 @@ def good (q : Four m n) : Prop :=
   (∀ a, ∃ t b, linked w q t a b) ∧
   ∀ (p : Pos m) t, ∃ z : Pos m, p ≠ z ∧ link w (q p.1) p.2 t = link w (q z.1) z.2 t
 
-private lemma small {α β : Type} [Fintype α] [DecidableEq β] (L : α → β)
-    (rep : ∀ p, ∃ z, p ≠ z ∧ L p = L z) :
-    (univ.image L).card * 2 ≤ Fintype.card α := by
-  classical
-  calc
-    _ = ∑ _b ∈ univ.image L, 2 := by simp
-    _ ≤ ∑ b ∈ univ.image L, (univ.filter fun p => L p = b).card := by
-      apply sum_le_sum
-      intro b hb
-      obtain ⟨p,_,rfl⟩ := mem_image.mp hb
-      obtain ⟨z,hz,ez⟩ := rep p
-      have sub : ({p,z} : Finset α) ⊆ univ.filter fun a => L a = L p := by
-        intro i hi
-        simp only [mem_insert, mem_singleton] at hi
-        rcases hi with rfl|rfl <;> simp [ez]
-      simpa [hz] using card_le_card sub
-    _ = _ := by
-      rw [← card_eq_sum_card_fiberwise (fun i hi => mem_image_of_mem L hi),card_univ]
-
-abbrev Slots (m : ℕ) := Fin (2*(m+1))
-
-private lemma pack (L : Pos m → Fin (4*n)) (rep : ∀ p, ∃ z, p ≠ z ∧ L p = L z)
-    (hn : 0 < n) :
-    ∃ (tag : Pos m → Slots m) (vals : Slots m → Fin (4*n)), ∀ p, vals (tag p) = L p := by
-  let S := univ.image L
-  have h : Fintype.card S ≤ Fintype.card (Slots m) := by
-    rw [Fintype.card_coe, Fintype.card_fin]
-    have hh := small L rep
-    simp only [Pos, Row, Fintype.card_prod, Fintype.card_fin] at hh
-    unfold S
-    omega
-  obtain ⟨e⟩ := Function.Embedding.nonempty_of_card_le h
-  let a (p : Pos m) : S := ⟨L p,mem_image_of_mem _ (mem_univ _)⟩
-  let d : Fin (4*n) := ⟨0, by omega⟩
-  exact ⟨fun p => e (a p), Function.extend e Subtype.val (fun _ => d),
-    fun p => e.injective.extend_apply _ _ (a p)⟩
-
-def digit (v : Circuit m n) (j : Fin (m+1)) (t : Bool) : Fin (4*n) :=
-  ⟨(link w v j t + n).toNat, by
-    have h := (v j).isLt
-    have k := (v (next j)).isLt
-    dsimp only [link]
-    split_ifs <;> omega⟩
-
-private lemma digit_eq {v u : Circuit m n} {j : Fin (m+1)} {t : Bool}
-    (h : digit w v j t = digit w u j t) : link w v j t = link w u j t := by
-  have lo (x : Circuit m n) : 0 ≤ link w x j t + n := by
-    have a := (x j).isLt
-    have b := (x (next j)).isLt
-    dsimp only [link]
-    split_ifs <;> omega
-  have hh := congrArg Fin.val h
-  change (link w v j t + n).toNat = (link w u j t + n).toNat at hh
-  have := lo v
-  have := lo u
-  omega
-
 abbrev Pattern (m : ℕ) :=
-  (Row → Bool) × Row × Row × (Bool → Pos m → Pos m → Prop) × (Pos m → Slots m)
-
-abbrev Code (m n : ℕ) := Pattern m × (Slots m → Fin (4*n)) × Fin n × Fin n
+  (Row → Bool) × Row × Row × (Bool → Pos m → Pos m → Prop) × (Pos m → Fin (2*(m+1)))
 
 def contact (q : Four m n) (t : Bool) (p z : Pos m) :=
   link w (q p.1) p.2 t = link w (q z.1) z.2 t
 
-def fits (q : Four m n) (c : Code m n) : Prop :=
-  let (pat,vals,s,r) := c
-  let (f,x,y,R,tag) := pat
+def fits (q : Four m n)
+    (c : Pattern m × (Fin (2*(m+1)) → Ico (-n : ℤ) (3*n)) × Fin n × Fin n) : Prop :=
+  let ((f,x,y,R,tag),vals,s,r) := c
   contact w q = R ∧ q x 0 = s ∧ q y 0 = r ∧
-    ∀ p : Pos m, vals (tag p) = digit w (q p.1) p.2 (f p.1)
+    ∀ p : Pos m, (vals (tag p)).1 = (link w (q p.1) p.2 (f p.1)).2
 
 /-- Two starting vertices and at most half as many labels as positions
 suffice, together with a pattern independent of the matrix size. -/
-private lemma encode (hn : 0 < n) (q : Four m n) (hq : good w q) :
-    ∃ c : Code m n, fits w q c ∧ ∀ u, fits w u c → u = q := by
-  have sym : ∀ t a b, linked w q t a b → linked w q t b a := by
-    rintro t a b ⟨ab,j,k,h⟩
-    exact ⟨ab.symm,k,j,h.symm⟩
-  obtain ⟨f,i,k,hik,hf,save⟩ := select (linked w q) sym (fun _ _ _ h => h.1) hq.1
-  obtain ⟨x,y,hxi,hxk,hyi,hyk,hxy,cover⟩ := others i k hik
-  let L := fun p : Pos m => digit w (q p.1) p.2 (f p.1)
-  have rep (p : Pos m) : ∃ z, p ≠ z ∧ L p = L z := by
+private lemma encode (q : Four m n) (hq : good w q) :
+    ∃ c, fits w q c ∧ ∀ u, fits w u c → u = q := by
+  obtain ⟨f,i,k,hik,hf,save⟩ := select (linked w q)
+    (fun _ _ _ ⟨ab,j,k,h⟩ => ⟨ab.symm,k,j,h.symm⟩) (fun _ _ _ h => h.1) hq.1
+  obtain ⟨x,y,-,-,-,-,-,cover⟩ := others i k hik
+  let L (p : Pos m) : Ico (-n : ℤ) (3*n) := ⟨(link w (q p.1) p.2 (f p.1)).2, by
+    have h := (q p.1 p.2).isLt
+    have k := (q p.1 (p.2+1)).isLt
+    rw [mem_Ico]
+    dsimp only [link]
+    split_ifs <;> omega⟩
+  have h := mul_card_image_le_card univ 2 (f := L) (forall_mem_image.2 fun p _ => by
     obtain ⟨z,hz,eq⟩ := hq.2 p (f p.1)
-    have e : f p.1 = f z.1 := by
-      by_cases h : p.1 = z.1
-      · rw [h]
-      exact hf _ _ ⟨h,p.2,z.2,eq⟩
-    refine ⟨z,hz,Fin.ext ?_⟩
-    simp only [L,digit,eq,← e]
-  obtain ⟨tag,vals,hv⟩ := pack L rep hn
-  refine ⟨((f,x,y,contact w q,tag),vals,q x 0,q y 0), ⟨rfl,rfl,rfl,hv⟩,?_⟩
-  intro u hu
-  obtain ⟨R,hx,hy,huv⟩ := hu
-  have eq (a : Row) (j : Fin (m+1)) :
-      link w (u a) j (f a) = link w (q a) j (f a) :=
-    digit_eq w ((huv (a,j)).symm.trans (hv (a,j)))
+    have e : f p.1 = f z.1 :=
+      (eq_or_ne p.1 z.1).elim (congrArg f) fun h => hf _ _ ⟨h,p.2,z.2,eq⟩
+    have ez : L z = L p := Subtype.ext (by simp only [L,eq,← e])
+    exact one_lt_card.2 ⟨p,by simp,z,by simp [ez],hz⟩)
+  obtain ⟨g⟩ : Nonempty (univ.image L ↪ Fin (2*(m+1))) :=
+    Function.Embedding.nonempty_of_card_le
+      (by rw [Fintype.card_coe, Fintype.card_fin]; simp [Pos,Row] at h; omega)
+  let tag (p : Pos m) := g ⟨L p,mem_image_of_mem _ (mem_univ _)⟩
+  let vals := Function.extend g Subtype.val fun _ => L 0
+  have hv p : vals (tag p) = L p := g.injective.extend_apply _ _ _
+  refine ⟨((f,x,y,contact w q,tag),vals,q x 0,q y 0),
+    ⟨rfl,rfl,rfl,fun p => congrArg Subtype.val (hv p)⟩, fun u ⟨R,hx,hy,huv⟩ => ?_⟩
+  have eq (a : Row) (j : Fin (m+1)) : link w (u a) j (f a) = link w (q a) j (f a) :=
+    Prod.ext rfl ((huv (a,j)).symm.trans (congrArg Subtype.val (hv (a,j))))
   have fixed (a : Row) (ai : a ≠ i) (ak : a ≠ k) : u a = q a := by
     apply propagate w (f a) (eq a) 0
     rcases cover a with h|h|rfl|rfl
-    · contradiction
-    · contradiction
-    · exact hx
-    · exact hy
+    exacts [absurd h ai, absurd h ak, hx, hy]
   funext a
   by_cases ha : a = i ∨ a = k
-  · obtain ⟨b,bi,bk,_,j,l,e⟩ := save a ha
-    have e' : contact w u (!(f a)) (a,j) (b,l) := by rw [R]; exact e
-    change link w (u a) j (!(f a)) = link w (u b) l (!(f a)) at e'
+  · obtain ⟨b,bi,bk,-,j,l,e⟩ := save a ha
+    have e' : link w (u a) j (!(f a)) = link w (u b) l (!(f a)) :=
+      (congrFun (congrFun (congrFun R _) (a,j)) (b,l)).mpr e
     rw [fixed b bi bk] at e'
-    exact recover w (f a) (eq a) j (e'.trans e.symm)
+    have other := e'.trans e.symm
+    have h := eq a j
+    apply propagate w (f a) (eq a) j
+    apply Fin.ext
+    cases ft : f a <;> cases wj : w j <;> simp [link,ft,wj] at h other <;> omega
   exact fixed a (by tauto) (by tauto)
 
-def quartets (n : ℕ) := (univ : Finset (Four m n)).filter (good w)
-
-theorem count (hn : 0 < n) :
-    (quartets w n).card ≤ Fintype.card (Pattern m) * ((4*n)^(2*(m+1)) * (n*n)) := by
-  have ex (q : ↥(quartets w n)) := encode w hn q.val (mem_filter.mp q.property).2
-  choose code hc huniq using ex
-  have inj : Function.Injective code := by
-    intro q u h
-    exact Subtype.ext (huniq u q.val (by rw [← h]; exact hc q))
-  have h := Fintype.card_le_of_injective code inj
-  rw [Fintype.card_coe] at h
-  simpa only [Code, Slots, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin] using h
-
-abbrev Key := ℤ ⊕ ℤ
-abbrev Place (m : ℕ) := Fin (m+1) × Bool
-
-def key (v : Circuit m n) (p : Place m) : Key :=
-  if p.2 then .inr (link w v p.1 true) else .inl (link w v p.1 false)
-
-private lemma same_key {u v : Circuit m n} {p z : Place m} :
-    key w u p = key w v z ↔ p.2 = z.2 ∧ link w u p.1 p.2 = link w v z.1 p.2 := by
-  obtain ⟨j,b⟩ := p
-  obtain ⟨k,c⟩ := z
-  cases b <;> cases c <;> simp [key]
+private lemma count : (univ.filter (good w) : Finset (Four m n)).card ≤
+    Fintype.card (Pattern m) * ((4*n)^(2*(m+1)) * (n*n)) := by
+  choose code hc huniq using fun q : {q : Four m n // good w q} => encode w q.1 q.2
+  rw [← Fintype.card_subtype]
+  refine (Fintype.card_le_of_injective code fun q u h =>
+    Subtype.ext (huniq u q.1 (h ▸ hc q))).trans_eq ?_
+  simp [show ((3:ℤ)*n + n).toNat = 4*n by omega]
 
 variable {Ω : Type} [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure Ω)]
     (Z : Key → Ω → ℝ)
@@ -271,123 +175,89 @@ variable {Ω : Type} [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure �
 abbrev info (s : Set Key) : MeasurableSpace Ω :=
   ⨆ i ∈ s, MeasurableSpace.comap (Z i) inferInstance
 
-omit [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma inside {s : Set Key} {i : Key} (hi : i ∈ s) : Measurable[info Z s] (Z i) :=
   Measurable.of_comap_le (le_iSup₂_of_le i hi le_rfl)
 
-def monoTerm (v : Circuit m n) (ω : Ω) : ℝ := ∏ p, Z (key w v p) ω
+def monoTerm (v : Circuit m n) (ω : Ω) : ℝ :=
+  ∏ p : Place m, Z (link w v p.1 p.2) ω
 
 def centered (v : Circuit m n) (ω : Ω) := monoTerm w Z v ω - ∫ z, monoTerm w Z v z
 
 def joint (q : Four m n) (ω : Ω) := ∏ a, centered w Z (q a) ω
 
-omit [IsProbabilityMeasure (volume : Measure Ω)] in
-private lemma cent_meas {s : Set Key} {v : Circuit m n} (h : ∀ p, key w v p ∈ s) :
+private lemma cent_meas {s : Set Key} {v : Circuit m n}
+    (h : ∀ p : Place m, link w v p.1 p.2 ∈ s) :
     Measurable[info Z s] (centered w Z v) :=
-  (univ.measurable_prod (f := fun p => Z (key w v p)) (fun p _ => inside Z (h p))).sub
-    measurable_const
+  (Finset.measurable_prod _ fun p _ => inside Z (h p)).sub_const _
 
 variable {Z} (mz : ∀ i, Measurable (Z i)) (ind : iIndepFun Z volume)
 
 include mz ind in
-omit [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma cancel {s : Set Key} {X Y : Ω → ℝ} (mx : Measurable[info Z s] X)
     (my : Measurable[info Z sᶜ] Y) (zero : (∫ ω, X ω) = 0) :
     (∫ ω, X ω * Y ω) = 0 := by
   have le (A : Set Key) : info Z A ≤ (inferInstance : MeasurableSpace Ω) :=
     iSup₂_le fun i _ => (mz i).comap_le
-  have h : Indep (info Z s) (info Z sᶜ) volume :=
-    indep_iSup_of_disjoint (fun i => (mz i).comap_le)
-      ((iIndepFun_iff_iIndep _ Z volume).mp ind) disjoint_compl_right
-  have hi : IndepFun X Y volume := indep_of_indep_of_le h mx.comap_le my.comap_le
-  exact (hi.integral_mul_eq_mul_integral (mx.mono (le _) le_rfl).aestronglyMeasurable
-    (my.mono (le _) le_rfl).aestronglyMeasurable).trans (by rw [zero,zero_mul])
+  have h : IndepFun X Y := indep_of_indep_of_le
+    (indep_iSup_of_disjoint (fun i => (mz i).comap_le) ind disjoint_compl_right)
+    mx.comap_le my.comap_le
+  rw [h.integral_fun_mul_eq_mul_integral (mx.mono (le _) le_rfl).aestronglyMeasurable
+    (my.mono (le _) le_rfl).aestronglyMeasurable,zero,zero_mul]
 
 -- Factor a whole centered circuit from the other three.
 include mz ind in
 private lemma isolated (q : Four m n) (a : Row) (ha : ¬ ∃ t b, linked w q t a b)
     (integ : Integrable (monoTerm w Z (q a))) :
     (∫ ω, joint w Z q ω) = 0 := by
-  let S := Set.range (key w (q a))
-  let Y := fun ω => ∏ b ∈ univ.erase a, centered w Z (q b) ω
-  have my : Measurable[info Z Sᶜ] Y := by
-    apply Finset.measurable_prod
-    intro b hb
-    apply cent_meas
-    intro p
-    rintro ⟨z,h⟩
-    exact ha ⟨z.2,b,(mem_erase.mp hb).1.symm,z.1,p.1,((same_key w).mp h).2⟩
-  have zero : (∫ ω, centered w Z (q a) ω) = 0 := by
-    unfold centered
-    rw [integral_sub integ (integrable_const _)]
-    simp
-  have he (ω : Ω) : joint w Z q ω = centered w Z (q a) ω * Y ω :=
-    (mul_prod_erase univ (fun b => centered w Z (q b) ω) (mem_univ a)).symm
-  simp_rw [he]
-  exact cancel mz ind (cent_meas w Z (fun p => Set.mem_range_self p)) my zero
+  simp_rw [joint, ← mul_prod_erase univ _ (mem_univ a)]
+  refine cancel mz ind
+    (cent_meas w Z (s := Set.range fun p : Place m => link w (q a) p.1 p.2)
+      fun p => ⟨p,rfl⟩)
+    (Finset.measurable_prod _ fun b hb => cent_meas w Z fun p ⟨(k,u),h⟩ => ha ?_)
+    (by simp [centered,integral_sub integ (integrable_const _)])
+  obtain rfl : u = p.2 := congrArg Prod.fst h
+  exact ⟨_,b,(mem_erase.1 hb).1.symm,k,p.1,h⟩
 
 -- A singleton kills its own monomial mean first, then the joint integral.
 include mz ind in
-omit [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma single (hz : ∀ i, (∫ ω, Z i ω) = 0)
-    (q : Four m n) (a : Row) (r : Place m)
-    (unique : ∀ b p, key w (q a) r = key w (q b) p → a = b ∧ r = p) :
+    (q : Four m n) (a : Row) (j : Fin (m+1)) (t : Bool)
+    (unique : ∀ z : Pos m, link w (q a) j t = link w (q z.1) z.2 t → (a,j) = z) :
     (∫ ω, joint w Z q ω) = 0 := by
-  let i := key w (q a) r
-  let Y := fun ω => ∏ p ∈ univ.erase r, Z (key w (q a) p) ω
-  let W := fun ω => ∏ b ∈ univ.erase a, centered w Z (q b) ω
-  have mx : Measurable[info Z {i}] (Z i) := inside Z (Set.mem_singleton i)
-  have my : Measurable[info Z {i}ᶜ] Y := by
-    apply Finset.measurable_prod
-    intro p hp
-    apply inside
-    intro he
-    exact (mem_erase.mp hp).1 (unique a p (Eq.symm he)).2.symm
-  have mw : Measurable[info Z {i}ᶜ] W := by
-    apply Finset.measurable_prod
-    intro b hb
-    apply cent_meas
-    intro p he
-    exact (mem_erase.mp hb).1 (unique b p (Eq.symm he)).1.symm
+  let i := link w (q a) j t
+  let Y := fun ω => ∏ p ∈ univ.erase (j,t), Z (link w (q a) p.1 p.2) ω
+  have uniq (b : Row) (p : Place m) (he : link w (q b) p.1 p.2 = i) :
+      a = b ∧ (j,t) = p := by
+    obtain ⟨k,u⟩ := p
+    obtain rfl : u = t := congrArg Prod.fst he
+    obtain ⟨⟩ := unique (b,k) he.symm
+    exact ⟨rfl,rfl⟩
+  have mx : Measurable[info Z {i}] (Z i) := inside Z rfl
+  have my : Measurable[info Z {i}ᶜ] Y := Finset.measurable_prod _ fun p hp =>
+    inside Z fun he => (mem_erase.1 hp).1 (uniq a p he).2.symm
   have fact (ω : Ω) : monoTerm w Z (q a) ω = Z i ω * Y ω :=
-    (mul_prod_erase univ (fun p => Z (key w (q a) p) ω) (mem_univ r)).symm
+    (mul_prod_erase univ (fun p : Place m => Z (link w (q a) p.1 p.2) ω) (mem_univ (j,t))).symm
   have mean : (∫ ω, monoTerm w Z (q a) ω) = 0 := by
     simp_rw [fact]
     exact cancel mz ind mx my (hz i)
-  have he (ω : Ω) : joint w Z q ω = Z i ω * (Y ω * W ω) := by
-    have e : joint w Z q ω = centered w Z (q a) ω * W ω :=
-      (mul_prod_erase univ (fun b => centered w Z (q b) ω) (mem_univ a)).symm
-    rw [e, centered, mean,sub_zero,fact,mul_assoc]
+  have he (ω : Ω) : joint w Z q ω =
+      Z i ω * (Y ω * ∏ b ∈ univ.erase a, centered w Z (q b) ω) := by
+    rw [joint, ← mul_prod_erase univ _ (mem_univ a),centered,mean,sub_zero,fact,mul_assoc]
   simp_rw [he]
-  exact cancel mz ind mx (my.mul mw) (hz i)
+  exact cancel mz ind mx (my.mul (Finset.measurable_prod _ fun b hb => cent_meas w Z
+    fun p he => (mem_erase.1 hb).1 (uniq b p he).1.symm)) (hz i)
 
 include mz ind in
 private lemma supported (hz : ∀ i, (∫ ω, Z i ω) = 0)
     (integ : ∀ v : Circuit m n, Integrable (monoTerm w Z v)) (q : Four m n)
-    (h : (∫ ω, joint w Z q ω) ≠ 0) : good w q := by
-  constructor
-  · intro a
-    by_contra ha
-    exact h (isolated w mz ind q a ha (integ _))
-  · rintro ⟨a,j⟩ t
-    by_contra no
-    apply h
-    apply single w mz ind hz q a (j,t)
-    rintro b ⟨k,u⟩ he
-    obtain ⟨et,el⟩ := (same_key w).mp he
-    change t = u at et
-    subst u
-    by_cases eq : (a,j) = (b,k)
-    · simp_all only [Prod.mk.injEq, and_true]
-    exact (no ⟨(b,k),eq,el⟩).elim
-
-section Trace
-open Matrix
+    (h : (∫ ω, joint w Z q ω) ≠ 0) : good w q :=
+  ⟨fun a => by_contra fun ha => h (isolated w mz ind q a ha (integ _)),
+    fun ⟨a,j⟩ t => by_contra fun no => h (single w mz ind hz q a j t
+      fun z he => by_contra fun ne => no ⟨z,ne,he⟩)⟩
 
 private lemma consSum (f : Circuit m n → ℂ) :
     (∑ v, f v) = ∑ a : Fin n, ∑ u : Fin m → Fin n, f (Fin.cons a u) := by
-  let e := Fin.consEquiv (n := m) (fun _ => Fin n)
-  rw [← Equiv.sum_comp e f, Fintype.sum_prod_type]
+  rw [← (Fin.consEquiv fun _ => Fin n).sum_comp, Fintype.sum_prod_type]
   rfl
 
 private lemma path (A : Bool → Matrix (Fin n) (Fin n) ℂ) (l : List Bool) (b : Bool)
@@ -402,38 +272,26 @@ private lemma path (A : Bool → Matrix (Fin n) (Fin n) ℂ) (l : List Bool) (b 
     rw [List.map_cons,List.prod_cons,Matrix.mul_apply]
     simp only [List.length_cons]
     rw [consSum]
-    apply sum_congr rfl
-    intro x _
-    rw [ih, Finset.mul_sum]
-    apply sum_congr rfl
-    intro v _
+    refine sum_congr rfl fun x _ => ?_
+    rw [ih, mul_sum]
+    refine sum_congr rfl fun v _ => ?_
     conv_rhs => rw [Fin.prod_univ_succ, ← Fin.cons_snoc_eq_snoc_cons]
     simp
-
-private lemma closePath (a : Fin n) (u : Fin m → Fin n) (j : Fin (m+1)) :
-    (Fin.snoc u a : Fin (m+1) → Fin n) j = (Fin.cons a u : Fin (m+1) → Fin n) (next j) := by
-  cases j using Fin.lastCases with
-  | last => simp [next]
-  | cast i =>
-    have hn : next i.castSucc = i.succ := by simp [next,i.isLt,Fin.ext_iff]
-    rw [hn, Fin.snoc_castSucc, Fin.cons_succ]
 
 private lemma traceSum (A : Bool → Matrix (Fin n) (Fin n) ℂ) (l : List Bool) (b : Bool) :
     ((b :: l).map A).prod.trace =
       ∑ v : Circuit l.length n, ∏ j : Fin (l.length+1),
-        A ((b :: l).get j) (v j) (v (next j)) := by
+        A ((b :: l).get j) (v j) (v (j+1)) := by
   rw [Matrix.trace,consSum]
-  apply sum_congr rfl
-  intro a _
-  change ((b :: l).map A).prod a a = _
-  rw [path]
-  simp_rw [closePath]
+  refine sum_congr rfl fun a _ => ?_
+  rw [diag_apply,path]
+  simp_rw [Fin.snoc_eq_cons_rotate, finRotate_apply]
 
 def matrixAt (Z : Key → Ω → ℝ) (n : ℕ) (ω : Ω) (b : Bool) :=
   let M : Matrix (Fin n) (Fin n) ℂ := Matrix.of fun i j =>
     (((1 / Real.sqrt (n : ℝ)) *
-      (Z (.inl (((i : ℕ) + 1 : ℤ) - ((j : ℕ) + 1 : ℤ))) ω *
-       Z (.inr (((i : ℕ) + 1 : ℤ) + ((j : ℕ) + 1 : ℤ))) ω) : ℝ) : ℂ)
+      (Z (false, ((i : ℕ) + 1 : ℤ) - ((j : ℕ) + 1 : ℤ)) ω *
+       Z (true, ((i : ℕ) + 1 : ℤ) + ((j : ℕ) + 1 : ℤ)) ω) : ℝ) : ℂ)
   if b then Mᴴ else M
 
 def scale (m n : ℕ) : ℝ := 1 / (n:ℝ) * (1 / Real.sqrt (n:ℝ))^(m+1)
@@ -441,153 +299,101 @@ def scale (m n : ℕ) : ℝ := 1 / (n:ℝ) * (1 / Real.sqrt (n:ℝ))^(m+1)
 def traceVar (Z : Key → Ω → ℝ) (n : ℕ) (word : List Bool) (ω : Ω) :=
   (1 / (n:ℝ)) * ((word.map (matrixAt Z n ω)).prod.trace).re
 
-omit [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma entry (ω : Ω) (v : Circuit m n) (j : Fin (m+1)) :
-    matrixAt Z n ω (w j) (v j) (v (next j)) =
-    (((1 / Real.sqrt (n:ℝ)) * ∏ t : Bool, Z (key w v (j,t)) ω : ℝ) : ℂ) := by
+    matrixAt Z n ω (w j) (v j) (v (j+1)) =
+    (((1 / Real.sqrt (n:ℝ)) * ∏ t, Z (link w v j t) ω : ℝ) : ℂ) := by
   rw [Fintype.prod_bool]
-  cases h : w j <;> simp [matrixAt,key,link,h] <;> ring_nf <;> simp
+  cases h : w j <;> simp [matrixAt,link,h] <;> ring_nf <;> simp
 
-omit [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma expand (ω : Ω) (l : List Bool) (b : Bool) :
     traceVar Z n (b::l) ω =
       scale l.length n * ∑ v : Circuit l.length n, monoTerm (b::l).get Z v ω := by
-  let W : Fin (l.length+1) → Bool := (b::l).get
   unfold traceVar scale
   rw [traceSum,Complex.re_sum,mul_assoc]
   congr 1
-  rw [Finset.mul_sum]
-  apply sum_congr rfl
-  intro v _
-  change (∏ j, matrixAt Z n ω (W j) (v j) (v (next j))).re = _
-  simp_rw [entry W]
+  rw [mul_sum]
+  refine sum_congr rfl fun v _ => ?_
+  simp_rw [entry (b::l).get]
   rw [← Complex.ofReal_prod, Complex.ofReal_re, prod_mul_distrib,prod_const,card_univ,
     Fintype.card_fin,monoTerm,Fintype.prod_prod_type]
-end Trace
 
 def bound (m : ℕ) (B : ℝ) := |B| ^ ((m+1)*2)
 
 variable {B : ℝ} (hb : ∀ i ω, |Z i ω| ≤ B)
 
 include hb in
-omit [MeasureSpace Ω] [IsProbabilityMeasure (volume : Measure Ω)] in
 private lemma mono_bound (v : Circuit m n) (ω : Ω) :
     ‖monoTerm w Z v ω‖ ≤ bound m B := by
-  unfold monoTerm
-  rw [norm_prod]
-  calc
-    _ ≤ ∏ _p : Place m, |B| := by
-      apply prod_le_prod (fun _ _ => norm_nonneg _)
-      intro p _
-      rw [Real.norm_eq_abs]
-      exact (hb _ _).trans (le_abs_self _)
-    _ = _ := by simp [Place,bound]
+  rw [monoTerm,norm_prod]
+  exact (prod_le_prod (fun _ _ => norm_nonneg _) fun _ _ =>
+    (hb _ _).trans (le_abs_self B)).trans_eq (by simp [bound])
 
 include mz hb in
 private lemma mono_int (v : Circuit m n) : Integrable (monoTerm w Z v) :=
-  Integrable.of_bound
-    (univ.measurable_prod (f := fun p => Z (key w v p)) (fun _ _ => mz _)).aestronglyMeasurable
-      (bound m B) (Filter.Eventually.of_forall (mono_bound w hb v))
+  .of_bound (by unfold monoTerm; fun_prop) _ (ae_of_all _ (mono_bound w hb v))
 
 include hb in
 private lemma joint_bound (q : Four m n) (ω : Ω) :
     ‖joint w Z q ω‖ ≤ (2 * bound m B)^4 := by
-  unfold joint
-  rw [norm_prod]
-  calc
-    _ ≤ ∏ _a : Row, 2 * bound m B := by
-      apply prod_le_prod (fun _ _ => norm_nonneg _)
-      intro a _
-      have h : ‖∫ z, monoTerm w Z (q a) z‖ ≤ bound m B := by
-        simpa using norm_integral_le_of_norm_le_const (μ := volume)
-          (Filter.Eventually.of_forall (mono_bound w hb (q a)))
-      unfold centered
-      rw [two_mul]
-      exact (norm_sub_le _ _).trans (add_le_add (mono_bound w hb _ ω) h)
-    _ = _ := by simp [Row]
-
-include mz hb in
-private lemma joint_int (q : Four m n) : Integrable (joint w Z q) := by
-  apply Integrable.of_bound _ _ (Filter.Eventually.of_forall (joint_bound w hb q))
-  apply Measurable.aestronglyMeasurable
-  apply Finset.measurable_prod
-  intro a _
-  exact (univ.measurable_prod (f := fun p => Z (key w (q a) p))
-    (fun p _ => mz _)).sub measurable_const
+  rw [joint,norm_prod]
+  refine (prod_le_prod (g := fun _ => 2 * bound m B) (fun _ _ => norm_nonneg _)
+    fun a _ => ?_).trans_eq (by simp)
+  have h := norm_integral_le_of_norm_le_const (μ := volume) (ae_of_all _ (mono_bound w hb (q a)))
+  rw [probReal_univ, mul_one] at h
+  exact (norm_sub_le _ _).trans ((add_le_add (mono_bound w hb _ ω) h).trans_eq (two_mul _).symm)
 
 include mz hb ind in
-private lemma unscaled (hz : ∀ i, (∫ ω, Z i ω) = 0) (hn : 0 < n) :
+private lemma unscaled (hz : ∀ i, (∫ ω, Z i ω) = 0) :
     (∫ ω, (∑ v : Circuit m n, centered w Z v ω)^4) ≤
       (Fintype.card (Pattern m) : ℝ) * ((4*(n:ℝ))^(2*(m+1)) * (n*n:ℝ)) *
         (2 * bound m B)^4 := by
-  have ex (ω : Ω) : (∑ v : Circuit m n, centered w Z v ω)^4 =
-      ∑ q : Four m n, joint w Z q ω := by
-    rw [sum_pow',Fintype.piFinset_univ]
-    rfl
+  have ex (ω : Ω) : (∑ v : Circuit m n, centered w Z v ω)^4 = ∑ q : Four m n, joint w Z q ω :=
+    Fintype.sum_pow _ 4
   simp_rw [ex]
-  rw [integral_finsetSum _ (fun i _ => joint_int w mz hb i)]
-  have rest (q : Four m n) (hq : q ∉ quartets w n) : (∫ ω, joint w Z q ω) = 0 := by
-    by_contra h
-    exact hq (mem_filter.mpr ⟨mem_univ _, supported w mz ind hz (mono_int w mz hb) q h⟩)
-  rw [← sum_subset (subset_univ (quartets w n)) (fun q _ hq => rest q hq)]
-  calc
-    _ ≤ ∑ _q ∈ quartets w n, (2 * bound m B)^4 := by
-      apply sum_le_sum
-      intro q _
-      apply le_trans (le_abs_self _)
-      rw [← Real.norm_eq_abs]
-      simpa using norm_integral_le_of_norm_le_const (μ := volume)
-        (Filter.Eventually.of_forall (joint_bound w hb q))
-    _ ≤ _ := by
-      rw [sum_const,nsmul_eq_mul]
-      apply mul_le_mul_of_nonneg_right _ (by positivity)
-      exact_mod_cast count w hn
-
-private lemma normalize (hn : 0 < n) (m : ℕ) (A D : ℝ) :
-    scale m n ^ 4 * (A * ((4*(n:ℝ))^(2*(m+1)) * (n*n:ℝ)) * D) =
-      A * 4^(2*(m+1)) * D / (n:ℝ)^2 := by
-  have hp : (0:ℝ) < n := by positivity
-  have h : (Real.sqrt (n:ℝ) ^ (m+1))^4 = (n:ℝ)^(2*(m+1)) := by
-    rw [← pow_mul, show (m+1)*4 = 2*(2*(m+1)) by omega,pow_mul,Real.sq_sqrt hp.le]
-  unfold scale
-  rw [mul_pow, one_div_pow, one_div_pow, one_div_pow, h, mul_pow (4:ℝ)]
-  field_simp
+  rw [integral_finsetSum, ← sum_filter_of_ne fun q _ h =>
+    supported w mz ind hz (mono_int w mz hb) q h]
+  · refine (sum_le_card_nsmul _ _ ((2 * bound m B)^4) fun q _ => ?_).trans ?_
+    · simpa using (Real.le_norm_self _).trans (norm_integral_le_of_norm_le_const (μ := volume)
+        (ae_of_all _ (joint_bound w hb q)))
+    rw [nsmul_eq_mul]
+    exact mul_le_mul_of_nonneg_right (mod_cast count w) (by positivity)
+  exact fun q _ => .of_bound (by unfold joint centered monoTerm; fun_prop) _
+    (ae_of_all _ (joint_bound w hb q))
 
 include mz hb ind in
 theorem estimate (hz : ∀ i, (∫ ω, Z i ω) = 0) (word : List Bool) :
     ∃ C : ℝ, ∀ n : ℕ, 1 ≤ n →
       (∫ ω, (traceVar Z n word ω - ∫ z, traceVar Z n word z)^4) ≤ C / (n:ℝ)^2 := by
   cases word with
-  | nil =>
-    refine ⟨0,fun n _ => ?_⟩
-    simp [traceVar]
+  | nil => exact ⟨0,fun n _ => by simp [traceVar]⟩
   | cons b l =>
-    let W : Fin (l.length+1) → Bool := (b::l).get
-    let A : ℝ := Fintype.card (Pattern l.length)
-    let D := (2 * bound l.length B)^4
-    refine ⟨A * 4^(2*(l.length+1)) * D,?_⟩
-    intro n hn
+    refine ⟨Fintype.card (Pattern l.length) * 4^(2*(l.length+1)) * (2 * bound l.length B)^4,
+      fun n hn => ?_⟩
     have e (ω : Ω) :
         traceVar Z n (b::l) ω - (∫ z, traceVar Z n (b::l) z) =
-        scale l.length n * ∑ v : Circuit l.length n, centered W Z v ω := by
+        scale l.length n * ∑ v : Circuit l.length n, centered (b::l).get Z v ω := by
       simp_rw [expand]
-      rw [integral_const_mul,integral_finsetSum _ (fun v _ => mono_int W mz hb v),
+      rw [integral_const_mul,integral_finsetSum _ (fun v _ => mono_int _ mz hb v),
         ← mul_sub, ← sum_sub_distrib]
       rfl
     simp_rw [e,mul_pow]
-    rw [integral_const_mul, ← normalize hn l.length A D]
-    exact mul_le_mul_of_nonneg_left (unscaled W mz ind hb hz hn) (by positivity)
+    rw [integral_const_mul]
+    refine (mul_le_mul_of_nonneg_left (unscaled _ mz ind hb hz) (by positivity)).trans_eq ?_
+    have h := Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) n)
+    have : 0 < Real.sqrt n := by positivity
+    unfold scale
+    generalize Real.sqrt n = s at *
+    rw [← h]
+    simp only [one_div,inv_pow]
+    field_simp
+    ring
 
 end Quartet
-open Quartet
+end
 
 theorem OMA.solution : OMA.R_arxiv_2008_05916_R2_H1_R1.H2 := by
   intro Ω _ _ x y B mx my ind _ _ bx byy ex ey word
-  let Z : Key → Ω → ℝ := Sum.elim x y
-  have mz : ∀ i, Measurable (Z i) := Sum.rec mx my
-  have hb : ∀ i ω, |Z i ω| ≤ B := Sum.rec bx byy
-  have hz : ∀ i, (∫ ω, Z i ω) = 0 := by
-    rintro (a|a)
-    · exact (ex a).1
-    · exact (ey a).1
-  exact estimate mz ind hb hz word
+  exact Quartet.estimate (Z := fun p => Sum.elim x y (Equiv.boolProdEquivSum ℤ p))
+    (by rintro ⟨_|_,a⟩; exacts [mx a,my a]) (ind.precomp (Equiv.injective _))
+    (by rintro ⟨_|_,a⟩; exacts [bx a,byy a])
+    (by rintro ⟨_|_,a⟩; exacts [(ex a).1,(ey a).1]) word
