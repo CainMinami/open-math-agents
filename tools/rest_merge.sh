@@ -44,13 +44,44 @@ api_land_on() {
   [[ -z $(find "$root/api-land-wait" -mmin -5 2>/dev/null) ]] || return 1
   API_LAND_LINE=${ctl[0]}
 }
-git_push_refused_recently() { [[ -n $(find "$GITHUB_WORKSPACE/git-push-refused-at" -mmin -15 2>/dev/null) ]]; }
+# 2 Jan: one group push left without an answer at 01:44Z kept every group on this route for 15 minutes, with the hour's calls
+# nearly made: 15 merges in 15 minutes, and no push asked of GitHub. The first push after them landed in 17 s (as at 00:53Z).
+# Switch: .github/merger-rest-window, one line "on <expiry> <minutes> [<minutes> [<minutes>]]" (each 1 to 15, none smaller than
+# the one before): how long this route comes first after a push that GitHub refused or left unanswered. The first number after
+# one such push, the second after two in a row, the last after any more; a Git push that lands starts the count again (and so
+# does an hour without a refused one). Then the next group is pushed with Git, in its usual turn: never a push more than
+# without this route. Absent, past or anything else: 15 minutes, as before.
+rest_window() {  # prints the minutes; 1 when they are not the switch's
+  local root=${GITHUB_WORKSPACE:-} expiry n=1 i
+  local -a ctl=() steps=()
+  { mapfile -t ctl < "$root/base/.github/merger-rest-window"; } 2>/dev/null && (( ${#ctl[@]} == 1 )) &&
+    [[ ${ctl[0]} =~ ^on\ ([1-9][0-9]{9})((\ ([1-9]|1[0-5])){1,3})$ ]] || { echo 15; return 1; }
+  expiry=${BASH_REMATCH[1]}; read -ra steps <<< "${BASH_REMATCH[2]}"
+  (( $(date +%s) < expiry )) || { echo 15; return 1; }
+  for (( i = 1; i < ${#steps[@]}; i++ )); do (( steps[i] >= steps[i-1] )) || { echo 15; return 1; }; done
+  { read -r n < "$root/git-push-refused-n"; } 2>/dev/null && [[ $n =~ ^[1-9][0-9]{0,4}$ ]] || n=1
+  (( n <= ${#steps[@]} )) || n=${#steps[@]}
+  echo "${steps[n-1]}"
+}
+git_push_refused_recently() { [[ -n $(find "$GITHUB_WORKSPACE/git-push-refused-at" -mmin "-$(rest_window)" 2>/dev/null) ]]; }
+# GitHub has just refused this group's push, or left it unanswered: the time of it, and how many in a row (for rest_window).
+git_push_refused_now() {
+  local root=$GITHUB_WORKSPACE n=0 minutes
+  if [[ -n $(find "$root/git-push-refused-at" -mmin -60 2>/dev/null) ]]; then
+    { read -r n < "$root/git-push-refused-n"; } 2>/dev/null && [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
+  fi
+  { echo "$(( 10#$n + 1 ))" > "$root/git-push-refused-n"; } 2>/dev/null || :
+  : > "$root/git-push-refused-at" || return 1
+  ! minutes=$(rest_window) || rest_merge_log "push refused or unanswered, $(( 10#$n + 1 )) in a row: this route first for $minutes min"
+  return 0
+}
+git_push_landed_now() { rm -f "${GITHUB_WORKSPACE:-.}/git-push-refused-n"; }   # (tools/git_merge.sh lead: a Git push landed)
 api_land_first() { api_land_on && git_push_refused_recently; }
 # GitHub has just refused this group's push, main read again and unmoved: the window goes back, and the group is read and built
 # once more, for api_land_group.
 api_land_after() {
   (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && api_land_on && api_land_time > /dev/null && writer_clock_restore &&
-    : > "$GITHUB_WORKSPACE/git-push-refused-at"
+    git_push_refused_now
 }
 api_land_time() {  # the seconds for one landing (this worker is stopped at 1200 s; a transport at merger_push_kill)
   local now left kill
@@ -132,7 +163,7 @@ rest_merge_on() {
 rest_merge_first() {  # a push was refused in the last 15 minutes: REST before the next one
   rest_merge_on && git_push_refused_recently
 }
-rest_merge_after() { rest_merge_on && : > "$GITHUB_WORKSPACE/git-push-refused-at"; }  # GitHub has just refused this group's push
+rest_merge_after() { rest_merge_on && git_push_refused_now; }  # GitHub has just refused this group's push
 rest_merge_room() {  # what one series can merge (240 s), and four more: some of the oldest may have to wait for Git
   if api_land_first; then echo 36; return; fi   # (73 calls: GitHub allows about 80 a minute that create content)
   rest_merge_first && printf '%s\n' "$(( REST_MERGE_RATE * 4 + 4 ))"

@@ -1690,6 +1690,7 @@ push_group_again() {
   if OUT=$(OMA_ORDINARY_GROUP_TURN=1 writer_transport_group timeout -k 5 "$PUSH_TIMEOUT" env LC_ALL=C "${push_env[@]}" $G "${push_context[@]}" "${pack_opts[@]}" "${push_known[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main"); then
     transfer_note+=" ordinary-early=${prior_wait}s pushed-again"
     push_clean=1
+    ! declare -F git_push_landed_now >/dev/null || git_push_landed_now
     log_group_again "accepted after ${pause} s"; return 0
   else
     shared_rc=$?
@@ -2390,6 +2391,8 @@ lead() {
         if OUT=$(OMA_ORDINARY_GROUP_TURN=1 writer_transport_group timeout -k 5 "$PUSH_TIMEOUT" env LC_ALL=C "${push_env[@]}" $G "${push_context[@]}" "${pack_opts[@]}" "${push_known[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main"); then
           transfer_note+=" ordinary-early=${prior_wait}s"
           push_clean=1
+          # (a Git push that landed, not api_land_group's update: tools/rest_merge.sh counts the refused ones from here again)
+          (( ! api_rc )) || ! declare -F git_push_landed_now >/dev/null || git_push_landed_now
         else
           shared_rc=$?
           (( ! ${THIN:-0} )) || thin_refused "$OUT" || :

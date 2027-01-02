@@ -490,4 +490,53 @@ for n in 11 12; do
   [[ $(cat credit_retry) == "$n $(git -C seed rev-parse "pr$n") $c" ]] || fail "$what: #$n is not credited by its next review"
 done
 echo "ok 22 an update without an answer: main says whether it landed, and each merge is credited once"
+# --- .github/merger-rest-window: how long the route comes first after a refused push (absent: 15 minutes, as before)
+LAND=""
+window() { printf '%s\n' "$1" > ws/base/.github/merger-rest-window; }
+ago() { touch -d "$1 seconds ago" ws/git-push-refused-at; }
+row() { cat ws/git-push-refused-n 2>/dev/null || echo none; }
+by_git() {  # each on main once, by a Git push: its worker's own commit, its head the second parent, and no merge asked of GitHub
+  local n c
+  for n in "$@"; do
+    c=$(git --git-dir="$O" log --first-parent --format='%H %P %cn %s' main | grep " (#$n)\$") || fail "$what: #$n is not on main"
+    [[ $(wc -l <<< "$c") == 1 ]] || fail "$what: #$n is there twice"
+    read -r c _ second name _ <<< "$c"
+    [[ $second == "$(git -C seed rev-parse "pr$n")" && $name != GitHub && $(cat "rc.$n") == 0 && $(tail -n1 "out.$n") == "$c" ]] || fail "$what: #$n's commit"
+  done
+  [[ $(puts) == 0 && $(cat pushes) == real ]] || fail "$what: not one Git push alone ($(puts) merges, pushes: $(tr '\n' ' ' < pushes))"
+}
+what="window of 3 minutes"; setup 429 "on $far 8"; window "on $far 3"; run 11; landed 11
+[[ $(row) == 1 ]] && grep -q 'rest merge: push refused or unanswered, 1 in a row: this route first for 3 min' ws/merger_out.txt || fail "$what: not counted"
+what="inside the 3 minutes"; again; ago 100; echo real > push; run 12; landed 11 12; [[ ! -s pushes && $(puts) == 1 ]] || fail "$what: Git was asked"
+what="after the 3 minutes"; again; ago 200; run 13 14; by_git 13 14; [[ $(row) == none ]] || fail "$what: the count is still there"
+echo "ok 23 merger-rest-window: after its minutes the next group is pushed with Git, once, and a push that lands ends the count"
+
+for line in "" "on 1600000000 3" "on $far 6 3" "on $far 0" "on $far 16" "on $far 3 x" "use $far 3" "on $far 3"$'\n'"off"; do
+  what="window '$line'"; setup 429 "on $far 8"; [[ -z $line ]] || window "$line"; run 11; landed 11
+  ! grep -q 'this route first' ws/merger_out.txt || fail "$what: taken for a switch"
+  again; ago 800; echo real > push; run 12; landed 11 12; [[ ! -s pushes ]] || fail "$what: Git was asked before the 15 minutes"
+done
+what="no switch, after 15 minutes"; again; ago 905; run 13; by_git 13
+echo "ok 24 without a valid line: 15 minutes, as before"
+
+what="two refused pushes in a row"; setup 429 "on $far 8"; window "on $far 3 6 15"; run 11; landed 11
+again; ago 200; run 12; landed 11 12; [[ $(cat pushes) == 429 && $(row) == 2 ]] || fail "$what: the second push was not asked, or not counted ($(row))"
+grep -q '2 in a row: this route first for 6 min' ws/merger_out.txt || fail "$what: not 6 minutes"
+what="inside the 6 minutes"; again; ago 200; echo real > push; run 13; landed 11 12 13; [[ ! -s pushes ]] || fail "$what: Git was asked"
+what="after the 6 minutes"; again; ago 400; run 14; by_git 14; [[ $(row) == none ]] || fail "$what: the count is still there"
+( export GITHUB_WORKSPACE="$T/ws"; cd "$T/ws"; source "$here/tools/rest_merge.sh"
+  t() { rm -f git-push-refused-n; [[ -z ${3:-} ]] || echo "$3" > git-push-refused-n; window "$2"; [[ $(rest_window) == "$1" ]] || fail "window '$2' after ${3:-no} refused: $(rest_window) minutes"; }
+  window() { printf '%s\n' "$1" > base/.github/merger-rest-window; }
+  t 3 "on $far 3"; t 3 "on $far 3" 9; t 3 "on $far 3 6 15" 1; t 6 "on $far 3 6 15" 2; t 15 "on $far 3 6 15" 3; t 15 "on $far 3 6 15" 50
+  t 3 "on $far 3 6 15" x; t 15 "on $far 3 6 9 12" 1; t 15 "on $far 03" 1; t 15 "ON $far 3" 1
+  # (the third in a row, and one an hour after the last: the count starts again)
+  echo 2 > git-push-refused-n; touch -d "200 seconds ago" git-push-refused-at; git_push_refused_now; [[ $(cat git-push-refused-n) == 3 ]] || fail "third in a row: $(cat git-push-refused-n)"
+  touch -d "3700 seconds ago" git-push-refused-at; git_push_refused_now; [[ $(cat git-push-refused-n) == 1 ]] || fail "an hour later: $(cat git-push-refused-n)"
+  [[ -n $(find git-push-refused-at -mmin -1) ]] || fail "the time of the refused push is not written" ) || exit 1
+echo "ok 25 each refused push in a row lengthens it (3, 6, 15), a push that lands or an hour without one starts again at the first"
+
+what="window with the whole-group route"; LAND="on $far" setup 429 "on $far 8"; window "on $far 3"; run 11 12; credited 11 12
+[[ $(whole) == "landed " && $(row) == 1 ]] || fail "$what: $(whole) $(row)"
+again; ago 200; echo real > push; run 13 14; by_git 13 14; [[ $(sent POST) == 0 && $(sent PATCH) == 0 && $(row) == none ]] || fail "$what: the route was asked first"
+echo "ok 26 the same before the whole-group route; a landing of that route does not end the count"
 echo "test_rest_merge: ok"
