@@ -1,63 +1,44 @@
 import OMAStatements.S_mo_511601_c2
 import Mathlib
 
-namespace W2_511601
-
-open OMA.S_mo_511601_c2
-
-variable {V : Type} {E : V → V → Prop}
-
-/-- A well-founded relation has no cycles. -/
-lemma no_cycle (hwf : WellFounded E) (v : V) : ¬ Relation.TransGen E v v := by
-  intro h
-  exact (hwf.transGen).asymmetric v v h h
-
-/-- Along a selected path, later vertices are reachable from earlier ones. -/
-lemma transGen_iterate {s : V → V} (hs : ∀ v, E v (s v)) (v₀ : V) :
-    ∀ {m n : ℕ}, m < n → Relation.TransGen E (s^[m] v₀) (s^[n] v₀) := by
-  intro m n hmn
-  induction n with
-  | zero => omega
-  | succ n ih =>
-    have hstep : E (s^[n] v₀) (s^[n + 1] v₀) := by
-      rw [Function.iterate_succ_apply']
-      exact hs _
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hmn with h | h
-    · exact (ih h).tail hstep
-    · subst h
-      exact Relation.TransGen.single hstep
-/-- One step along the selected path. -/
-lemma step_iter {s : V → V} (hs : ∀ v, E v (s v)) (v₀ : V) (n : ℕ) :
-    E (s^[n] v₀) (s^[n + 1] v₀) := by
-  rw [Function.iterate_succ_apply']
-  exact hs _
-
-/-- On a cycle-free graph the selected path never repeats a vertex. -/
-lemma iterate_injective {s : V → V} (hs : ∀ v, E v (s v))
-    (hacyc : ∀ v : V, ¬ Relation.TransGen E v v) (v₀ : V) {m n : ℕ} (hmn : m ≠ n) :
-    s^[m] v₀ ≠ s^[n] v₀ := by
-  intro heq
-  rcases Nat.lt_or_ge m n with h | h
-  · have ht := transGen_iterate hs v₀ h
-    rw [heq] at ht
-    exact hacyc _ ht
-  · have hlt : n < m := by omega
-    have ht := transGen_iterate hs v₀ hlt
-    rw [heq] at ht
-    exact hacyc _ ht
-
-end W2_511601
-
-open W2_511601 OMA.S_mo_511601_c2 in
+-- Problem: mo-511601-c2: acyclicity and even-iterate coloring
+-- Upstream: statements/mo-511601-c2.lean (declaration OMA.S_mo_511601_c2.main)
+-- Credit: @taka12167
 theorem OMA.solution : type_of% @OMA.S_mo_511601_c2.main := by
   intro V E
-  refine ⟨fun hwf v => no_cycle hwf v, ?_⟩
-  intro s v₀ hs hacyc
-  constructor
-  · exact ⟨v₀, 0, by simp⟩
-  · rintro v ⟨k, rfl⟩
-    refine ⟨s^[2 * k + 1] v₀, step_iter hs v₀ (2 * k), ?_,
-      s^[2 * k + 1 + 1] v₀, step_iter hs v₀ (2 * k + 1), ?_⟩
+  refine ⟨fun hwf v => ?_, fun s v₀ hs hac => ?_⟩
+  · exact hwf.transGen.induction v (C := fun v => ¬ Relation.TransGen E v v)
+      (fun x ih hx => ih x hx hx)
+  · have chain : ∀ m d, Relation.TransGen E (s^[m] v₀) (s^[m + d + 1] v₀) := by
+      intro m d
+      induction d with
+      | zero =>
+        have e : s^[m + 0 + 1] v₀ = s (s^[m] v₀) := by
+          rw [show m + 0 + 1 = m + 1 by omega, Function.iterate_succ_apply']
+        rw [e]
+        exact Relation.TransGen.single (hs _)
+      | succ d ih =>
+        have e : s^[m + (d + 1) + 1] v₀ = s (s^[m + d + 1] v₀) := by
+          rw [show m + (d + 1) + 1 = (m + d + 1) + 1 by omega, Function.iterate_succ_apply']
+        rw [e]
+        exact ih.tail (hs _)
+    have inj : ∀ m n, m < n → s^[m] v₀ ≠ s^[n] v₀ := by
+      intro m n hmn heq
+      obtain ⟨d, rfl⟩ : ∃ d, n = m + d + 1 := ⟨n - m - 1, by omega⟩
+      have h := chain m d
+      rw [← heq] at h
+      exact hac _ h
+    refine ⟨⟨v₀, 0, rfl⟩, ?_⟩
+    rintro v ⟨k, rfl⟩
+    refine ⟨s^[2 * k + 1] v₀, ?_, ?_, s^[2 * k + 2] v₀, ?_, ⟨k + 1, ?_⟩⟩
+    · rw [Function.iterate_succ_apply']
+      exact hs _
     · rintro ⟨j, hj⟩
-      exact iterate_injective hs hacyc v₀ (by omega : 2 * k + 1 ≠ 2 * j) hj
-    · exact ⟨k + 1, by rw [show 2 * (k + 1) = 2 * k + 1 + 1 by ring]⟩
+      rcases lt_or_gt_of_ne (show 2 * k + 1 ≠ 2 * j by omega) with h | h
+      · exact inj _ _ h hj
+      · exact inj _ _ h hj.symm
+    · have e : s^[2 * k + 2] v₀ = s (s^[2 * k + 1] v₀) := by
+        rw [show 2 * k + 2 = (2 * k + 1) + 1 by omega, Function.iterate_succ_apply']
+      rw [e]
+      exact hs _
+    · rw [show 2 * (k + 1) = 2 * k + 2 by ring]
