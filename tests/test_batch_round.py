@@ -1526,7 +1526,7 @@ class Census(unittest.TestCase):
         self.previous = {"done.tsv": "1\t" + "a" * 40 + "\t100\tproofs/P1.lean\n",
                          "verdicts.jsonl": "", "rej.tsv": "", "cursor": "2026-12-21T23:00:00Z\n"}
         self.env = {**ENV, "PATH": f"{self.bin}:{ENV['PATH']}", "FIXTURE": str(self.t), "REPO": "fixture/repo",
-                    "OUT": str(self.out), "MAX_SHARDS": "1", "BATCH_CENSUS_STRICT": "1",
+                    "OUT": str(self.out), "MAX_SHARDS": "1", "BATCH_CENSUS_STRICT": "1", "BATCH_CHECKPOINT_SECONDS": "0",
                     "CENSUS_RETRY_PAUSE": "0", "CENSUS_SPLIT_BUDGET": "-1", "GITHUB_WORKSPACE": str(self.t)}
         scripts = {
             "git": "#!/bin/bash\nexit 1\n",  # no real remote can be reached, even on checkpoint fallback

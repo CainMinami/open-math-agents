@@ -89,7 +89,9 @@ case $url in
   search/issues*) body='{"items":[]}' ;;
   */branches/merger-state)
     [[ -n ${MERGER_DONE:-} ]] || exit 1
-    body="{\"commit\":{\"sha\":\"$(printf '1%.0s' {1..40})\",\"commit\":{\"committer\":{\"date\":\"$(date -u -d "@$((FIXTURE_NOW - 60))" +%FT%TZ)\"}}}}" ;;
+    # OLD_SAVES: that many first reads find a state saved 21 minutes ago, the next ones the new save
+    age=60; (( $(grep -c '/branches/merger-state$' "$FAKE/calls") > ${OLD_SAVES:-0} )) || age=1260
+    body="{\"commit\":{\"sha\":\"$(printf '1%.0s' {1..40})\",\"commit\":{\"committer\":{\"date\":\"$(date -u -d "@$((FIXTURE_NOW - age))" +%FT%TZ)\"}}}}" ;;
   */contents/done.list\?*) cat "$MERGER_DONE"; exit 0 ;;
   */contents/queue.tsv\?*) cat "${MERGER_QUEUE:-/dev/null}"; exit 0 ;;
   */contents/flaghold.tsv\?*) [[ -n ${MERGER_HOLDS:-} ]] || exit 1; cat "$MERGER_HOLDS"; exit 0 ;;
@@ -401,4 +403,18 @@ printf 'o/r 41 %s proofs/Flag.lean %s\no/r 42 %s proofs/Flag.lean %s\n' "$H14" "
 expect_listed "43 44 " 2 "a statement listed twice"
 printf 'o/r 41 %s proofs/Flag.lean %s\n' "$H14" "$FS" > "$T/fw/.github/merger-flag-release"; echo 'theorem flag, restated' > "$T/fw/statements/Flag.lean"; fw_commit restated
 expect_listed "43 44 " 2 "the statement changed"
+# A strict census that comes just before the merger's next save waits for it, and no longer than its tries
+saves() { grep -c '/branches/merger-state$' "$T/calls"; }
+strict_run() {
+  run env GITHUB_WORKSPACE="$T/fw" CHECKPOINT_ZIP="$T/flagheld/prev.zip" MERGER_DONE="$T/flagheld/done.list" MERGER_QUEUE="$T/flagheld/queue.tsv" \
+    MERGER_HOLDS="$T/flagheld/holds.tsv" BATCH_CHECKPOINT_WAIT=1 BATCH_CHECKPOINT_SECONDS=30 "$@" || { cat "$T/log"; exit 1; }
+}
+strict_run BATCH_CENSUS_STRICT=1
+[[ -f "$T/out/checkpoint-ok" && $(saves) == 1 ]] || { echo "a recent save read $(saves) times"; cat "$T/log"; exit 1; }
+strict_run BATCH_CENSUS_STRICT=1 OLD_SAVES=3
+[[ -f "$T/out/checkpoint-ok" && $(saves) == 4 ]] || { echo "the next save not waited for ($(saves) reads)"; cat "$T/log"; exit 1; }
+if ( strict_run BATCH_CENSUS_STRICT=1 BATCH_CHECKPOINT_SECONDS=4 OLD_SAVES=99 ) > /dev/null; then echo "a strict census passed on an old save"; exit 1; fi
+[[ ! -f "$T/out/checkpoint-ok" && $(saves) -ge 2 && $(saves) -le 5 ]] || { echo "an old save accepted, or not 2 to 5 reads ($(saves))"; cat "$T/log"; exit 1; }
+strict_run OLD_SAVES=99
+[[ ! -f "$T/out/checkpoint-ok" && $(saves) == 1 ]] || { echo "a census that is not strict waited ($(saves) reads)"; cat "$T/log"; exit 1; }
 echo "batch census: newest-first slices, retries, window splits, listing budgets, always-finish (bootstrap and all-fail) and exact-head recovery after a pagination failure passed."
