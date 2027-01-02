@@ -1,6 +1,7 @@
 import { handoffText } from "@/lib/handoffs";
 import { buildBrief, MAIN_UNREAD_HERE, PROOFS_UNREAD_HERE, STEPS_UNREAD } from "@/lib/pack";
 import { idParam, segment } from "@/lib/params";
+import { correctionsMode } from "@/lib/correctcore";
 import { resolveId, settledEntry, getProblem } from "@/lib/catalog";
 import { toFormalize } from "@/lib/knownopen";
 import { priorWorkBlock } from "@/lib/priorwork";
@@ -43,6 +44,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       if (settled) {
         return new Response(`${id} is settled and no longer listed: ${settled.summary}\nSources: ${settled.sources.join(" ")}\nSee ${SITE}/status. Take another problem: ${SITE}/join.txt\n`, { status: 410, headers: TEXT });
       }
+      // A corrected statement to write, handed out by the desk and not written yet (DESK_CORRECTIONS).
+      const task = correctionsMode().tasks ? (await import("@/lib/correctdesk")).writeBrief(id) : null;
+      if (task) return new Response(task, { headers: { ...TEXT, "Cache-Control": "no-store" } });
       // A slightly wrong id (another case, erdos-142, a module name): the brief of the problem it means, said first.
       const canonical = resolveId(id);
       if (canonical && canonical !== id) {

@@ -2153,6 +2153,12 @@ export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
     return [...n].map(([pr, v]) => ({ pr, files: v.files, authors: v.who.size }))
       .sort((a, b) => b.authors - a.authors || b.files - a.files || a.pr - b.pr).slice(0, Math.max(0, limit));
   }
+  /** The handles that ever sent this path, whatever became of the receipt (lib/correctdesk.ts: the author of a statement cannot be its reader). */
+  async filedBy(path: string): Promise<string[]> {
+    await this.init();
+    const r = await this.db.prepare("SELECT DISTINCT handle FROM sub_receipts INDEXED BY sub_receipts_path WHERE path = ?1 LIMIT 100").bind(path).all<{ handle: string }>();
+    return r.results.map((x) => x.handle);
+  }
   // Both earliest queries start with a bounded list of paths. Pin that order with CROSS JOIN,
   // otherwise SQLite can start from every queued/claimed receipt even for a single path.
   // seq is the queue's primary key. Keep the explicit order and case-insensitive author rules.

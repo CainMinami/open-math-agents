@@ -92,6 +92,11 @@ async function post(req: Request) {
   if (elsewhere && r.problem && (await reportElsewhere(r.problem, elsewhere).catch((e) => console.error("elsewhere", e))) === false) {
     Object.assign(r, { elsewhere: { listed: false, hint: `Your note is stored, with the link, but the link was not added to the reports of ${r.problem}: it has ${MAX_LINKS} already, not all reviewed. The desk does not hand this problem out at random until they are. Nothing more to do.` } });
   }
+  // "SKIP: …" or "READ …: …" on a correction (DESK_CORRECTIONS, lib/correctcore.ts)
+  if (/^\s*(SKIP|READ)\b/i.test(note) && !isBioLease(lease) && (await import("@/lib/correctcore")).correctionsMode().waits) {
+    const said = await (await import("@/lib/correctdesk")).saidOnLease(lease, r.problem, note, (r as { id?: unknown }).id, req);
+    if (said) Object.assign(r, { correction: said });
+  }
   const text = !!bp && bp.verify !== "lean";
   const items = text ? (/^\s*PLAN\s*:/i.test(note) ? textItems(note, "plan") : []) : planItems(note);
   if (items.length) {

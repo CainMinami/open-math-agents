@@ -186,6 +186,11 @@ export default defineConfig({
       // doubted and replaced statements stay off, and so does one with a proof waiting. Open problems, points, credit and the closing of
       // splits do not depend on it. "0" or absent: a report or a line of that list stops a known result too, as before.
       DESK_KNOWN_PUBLISHED: bindings.text("1"),
+      // Corrections of flagged statements as tasks of the desk (lib/correctcore.ts, content/correct_these.json). "1" to "100": the tasks exist,
+      // and that share (%) of the requests that name nothing gets one; a new edition of a listed problem is handed out for proof only after two
+      // readings by others than its author. "wait": no task, the editions still wait. "0" or absent: nothing of this runs, and an edition that
+      // waits stays off the desk all the same: tools/correct_list.py flagged it, and only its settle lifts that. Leases, pull requests, merges, points and credit do not depend on it.
+      DESK_CORRECTIONS: bindings.text("0"),
       // How old the solved list may be before the desk and the MCP hand out no step at all (lib/desklate.ts): minutes, 5 to 720; absent: 5.
       // From 5 minutes on a whole problem is checked as before and a split one stays paused; between 5 minutes and this limit a step is
       // handed out only after its own last reads (lib/deskclosed.ts stepFresh). Owner, 31 Dec 2026: 480 while the list is renewed only

@@ -52,6 +52,7 @@ import { DeskUnknown, drawer, knownOnMain, ON_MAIN_MAX_AGE_MS, pickOffMain, reme
 import { lowestRank, NOREPEAT_MS, noRepeatRank, type Rank } from "@/lib/norepeat";
 import { asksNothingSpecific, asksOnlyKnown, asksOnlySteps, easyCuts, easyTiers, newcomerNote, newcomerStepNote, newcomerSteps, type NewcomerWhy } from "@/lib/newcomer";
 import { newcomerReason } from "@/lib/desknewcomer";
+import { correctionsMode, mayRead, READINGS } from "@/lib/correctcore";
 import { firstThen, joinsTeam, liveFresh, sameSplit, teamAction, teamShare, teamSteps } from "@/lib/teamup";
 import { asksAnyWhole, gatherShare, gatherSteps, liveTrees, TREE_LIST_S, TREES_TRIED, treeTeam } from "@/lib/gather";
 
@@ -490,7 +491,11 @@ async function handle(req: Request, trace: Trace) {
   };
   const stepKnownHeld = (me: string) => { const kh = siteKnownHeld(me); return (id: string) => lineageKnown(id) || kh(id); };
   // On the list of lib/handoutstop.ts, its steps too: no new handout; leases and pull requests go on.
-  const otherwiseFree = (id: string) => !statementCorrections.superseded(id) && !solved.has(id) && !pending.has(id) && !refusedElsewhere(id) && !underReview(id) && !twinTaken(id);
+  // DESK_CORRECTIONS (lib/correctcore.ts): a new edition of a listed problem waits for two readings; its rows unreadable, it waits too.
+  const fixing = correctionsMode(), C = fixing.waits && !bioReq ? await import("@/lib/correctdesk") : null;
+  const fixRows = C ? await inTime(C.correctionRows(), Math.min(Date.now() + 2000, trace.until), null) : null;
+  const unreadEdition = (id: string) => C?.waitsFor(id, fixRows) ?? null;
+  const otherwiseFree = (id: string) => !unreadEdition(id) && !statementCorrections.superseded(id) && !solved.has(id) && !pending.has(id) && !refusedElsewhere(id) && !underReview(id) && !twinTaken(id);
   const free = (id: string) => !handoutStop(id) && otherwiseFree(id);
   // Nothing to hand out: when some of what matches is kept back only because its Lean statement still has to be read (the pause of
   // lib/handoutstop.ts), the answer says that and how to read one. `match`: the draw's own filter, with `ok` in place of `free`.
@@ -600,7 +605,7 @@ async function handle(req: Request, trace: Trace) {
     // attempt at a famous problem is usually partial or wrong, and must not send the whole event elsewhere.
     // Event: a step with a waiting pull request stays on offer (excluding them left only the two value problems, where
     // nothing can be accepted, and agents left the site); a step reported solved elsewhere does not.
-    const freeHere = (id: string) => !statementCorrections.superseded(id) && (kind === "impact" ? free(id) : !solved.has(id) && !underReview(id) && (EVENT.problems.includes(id) || !elsewhere[id]));
+    const freeHere = (id: string) => !unreadEdition(id) && !statementCorrections.superseded(id) && (kind === "impact" ? free(id) : !solved.has(id) && !underReview(id) && (EVENT.problems.includes(id) || !elsewhere[id]));
     const openKind = (id: string) => ["open", "unformalized"].includes(getProblem(id)?.kind ?? "");
     const openOnly = (id: string) => freeHere(id) && openKind(id);
     const cands = (kind === "impact" ? IMPACT_IDS : EVENT.problems.filter((id) => !valueOnly(id) && !pausedUnread(id))).filter(openOnly);
@@ -676,6 +681,50 @@ async function handle(req: Request, trace: Trace) {
       return { lease: offlineLease(), degraded: true, boardOn: false };
     }
   };
+
+  // Corrections (DESK_CORRECTIONS): a statement to read first (that frees a finished one), else one to write. By name, by kind=read or
+  // kind=correct, half the time for kind=formalize, and a share of the requests that name nothing. None to give: the draw goes on as usual.
+  // (during an event no task is given, but an edition nobody has read stays off the desk there too)
+  const waiting = (w: NonNullable<ReturnType<typeof unreadEdition>>) => json({ error: "waiting_for_readings", id: wanted, hint: C!.waitHint(statementId(wanted), w as Exclude<typeof w, "ready">) }, 409);
+  if (C && routeEvent && wanted) { const w = unreadEdition(wanted); if (w) return waiting(w); }
+  if (C && !routeEvent) {
+    const waits = wanted ? unreadEdition(wanted) : null, named = wanted && C.listedBase(wanted) ? wanted : "";
+    const mine = hashIp(clientIp(req)), by = ["read", "correct"].includes(kind) ? kind : "";
+    const turn = !wanted && !by && Math.random() * 100 < (["formalize", "unformalized"].includes(kind) ? 50 : asksNothingSpecific(get) ? fixing.share : 0);
+    const ok = fixing.tasks && !!fixRows && !deskDown("main") && !!(named || by || turn);
+    const here = <T extends { p: Problem }>(list: T[]) => list.filter(({ p }) => (!get("source") || p.source === get("source")) && (!get("field") || p.fields.includes(get("field"))));
+    const shuffled = <T,>(list: T[]) => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).slice(0, 5).map((x) => x[1]);
+    const give = async (id: string, fields: object | null) => {
+      if (!fields) return null;
+      const r = await take(id, 0);
+      if (r.error === "held_elsewhere") return heldElsewhere(r, handleName, id);
+      if (r.error) return json(r, r.error === "rate_limited" ? 429 : 409);
+      if ("correction" in fields && fields.correction === "write" && !r.degraded) await C.saveRow(id, { act: "took", by: handleName, ip: mine, at: new Date().toISOString() }).catch((e) => console.error("correction took", e));
+      const { beat, release, ...rest } = nextHints(r.lease!, `statements/${id}.lean`, id);
+      return json({ lease: r.lease, othersWorking: crowd.get(id) ?? 0, next: { beat, release, ...("correction" in fields && fields.correction === "write" ? rest : {}) }, ...teamFields(r, { boardOn: r.boardOn, id, handle: handleName, deadEnds: r.deadEnds }), ...fields, ...(r.degraded ? DEGRADED_NEXT : {}) });
+    };
+    if (ok && by !== "correct" && (!wanted || waits === "waiting")) {
+      const list = here(C.readable(fixRows)).filter((x) => (!named || x.id === named) && mayRead(x.rows, handleName, mine) && !solved.has(x.id) && (!!named || (live.get(x.id) ?? 0) < READINGS));
+      for (const x of shuffled(list)) { const r = await give(x.id, await C.readTask(x.id, handleName)); if (r) return r; }
+    }
+    if (waits) return waiting(waits);
+    if (ok && by !== "read" && (!named || !getProblem(named))) {
+      // never over a problem that was split, reported, listed twice, or cleared since it was listed. (Solved is no reason: most of these have a
+      // merged proof of the wrong statement, and the corrected one is still open.)
+      const list = here(C.writable(fixRows)).filter((x) => (!named || x.id === named) && statementUnderReview(x.base) && !withdrawnFrom(x.base) && !elsewhere[x.base]
+        && !twinOf(x.base) && !pending.has(x.id) && !pending.has(x.base) && (!!named || !(live.get(x.id) ?? 0)));
+      const some = shuffled(list), split = some.length ? await splitOnMain(some.map((x) => x.base), trace.until) : null;
+      const there = some.length ? await inTime(freshMainSnapshot(submitStore(), some.flatMap((x) => [`statements/${x.id}.lean`, `statements/${x.parent}.lean`]), new Date(), ON_MAIN_MAX_AGE_MS).catch(() => null), Math.min(Date.now() + 2000, trace.until), null) : null;
+      // (what the index of main cannot say is not handed out: the same statement would be written twice. An edition needs its parent's own file
+      // there, tools/lint.py: a problem of formal-conjectures has none)
+      if (split && there) for (const x of some) {
+        if (split.has(x.base) || there.files.has(`statements/${x.id}.lean`) || !there.files.has(`statements/${x.parent}.lean`)) continue;
+        const r = await give(x.id, await C.writeTask(x, handleName)); if (r) return r;
+      }
+    }
+    if (named && !getProblem(named) && !STEP_RE.test(named)) return json({ error: "not_available", hint: `${named} is not to be written now: it is taken, sent, skipped with a reason, or not the next edition. tools/oma.sh next --kind correct gives another.` }, 409);
+    if (by) return json({ error: "nothing_matches", hint: "No correction to write or to read right now. Try --kind formalize, or --kind open." }, 404);
+  }
 
   // Physics problems (content/physics/problems, NEXT_PUBLIC_PHYSICS=1): the same lease, beat, notes and release as a
   // mathematics problem; only the files differ, by the problem's verification contract (lib/physics-core.ts).
@@ -1053,7 +1102,7 @@ async function handle(req: Request, trace: Trace) {
     const above = named.length && lineageMode === "on" ? solvedAbove(wanted) : null;
     if (above) return lineageSolved(wanted, above);
     if (wanted && !solved.has(wanted) && (underReview(wanted) || named.some(stepUnderReview))) return json(underReviewError(wanted), 409);
-    const canHandOut = (s: StepPick) => !s.solved && !blocked(s) && !solved.has(s.id) && !stepUnderReview(s) && lineageOk(s.id) && (s.id === wanted || (!statementCorrections.superseded(s.id) && !pendingBlocks(s.id) && !handoutStop(s.id)));
+    const canHandOut = (s: StepPick) => !s.solved && !blocked(s) && !solved.has(s.id) && !stepUnderReview(s) && !unreadEdition(s.id) && lineageOk(s.id) && (s.id === wanted || (!statementCorrections.superseded(s.id) && !pendingBlocks(s.id) && !handoutStop(s.id)));
     let steps = wanted ? named.filter(canHandOut) : stepPicks(all, canHandOut);
     for (let i = 0; i < trees.length; i++) {
       if (i) { all = await getStepRows(TREE_LIST_S, trees[i], true); steps = stepPicks(all, canHandOut); }

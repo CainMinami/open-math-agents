@@ -946,6 +946,9 @@ test("the queue: receipt order per path across jobs, deferrals, resending a reje
   assert.equal(early.get("proofs/p.lean").handle, "alice");
   assert.equal(early.get("proofs/r.lean").handle, "bob");
   assert.equal((await s.earliestOutstanding(["proofs/p.lean"], "ALICE")).get("proofs/p.lean").handle, "bob");
+  // who ever sent a path (lib/correctdesk.ts: its senders do not confirm it), whatever became of it
+  assert.deepEqual((await s.filedBy("proofs/p.lean")).sort(), ["alice", "bob"]);
+  assert.deepEqual(await s.filedBy("proofs/none.lean"), []);
   // the public view: the same while live; nothing at all once the live switch is off (a rollback)
   assert.equal((await earliestView(s, true, ["proofs/p.lean"], "carol")).earliest["proofs/p.lean"].handle, "alice");
   assert.deepEqual(await earliestView(s, false, ["proofs/p.lean"], "carol"), { enabled: true, live: false, earliest: {} });

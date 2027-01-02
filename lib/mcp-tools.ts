@@ -266,10 +266,14 @@ export async function byNameOnly(): Promise<(id: string) => boolean> {
 
 export async function deskStops(): Promise<(p: { id: string; kind?: unknown }) => { reason: string; correctedBy?: string } | null> {
   const [{ statementUnderReview }, { handoutStop, stopText }, { statementCorrections }, { withdrawnFrom }] = await Promise.all([import("@/lib/outcome"), import("@/lib/handoutstop"), import("@/lib/statement-corrections"), import("@/lib/withdrawn")]);
+  // (DESK_CORRECTIONS: a corrected statement that two people have not read yet)
+  const C = (await import("@/lib/correctcore")).correctionsMode().waits ? await import("@/lib/correctdesk") : null, rows = C ? await C.correctionRows() : null;
   return (p) => {
     const s = handoutStop(p.id), root = p.id.replace(/\.R\d+\.H\d+.*$/, ""), newest = statementCorrections.newest(root);
     if (newest !== root) return { reason: `Its statement was replaced by the one of ${newest}.`, correctedBy: newest };
     if (withdrawnFrom(p.id)) return { reason: "It was withdrawn from its list." };
+    const waits = C?.waitsFor(root, rows);
+    if (C && waits && waits !== "ready") return { reason: plainHint(C.waitHint(root, waits)) };
     const reason = p.kind !== "unformalized" && statementUnderReview(root) ? "Its Lean statement was flagged as wrong: proofs of it are held."
       : s && s.kind !== "unread" ? plainHint(stopText(s)) : null;
     return reason ? { reason } : null;

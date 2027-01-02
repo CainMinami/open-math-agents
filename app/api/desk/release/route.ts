@@ -92,6 +92,11 @@ async function post(req: Request) {
   }
   if (!r.error) await touchProblem(r.problem ?? noted?.problem);
   if (noted) Object.assign(r, { note: "saved" });
+  // "SKIP: …" or "READ …: …" on a correction (DESK_CORRECTIONS, lib/correctcore.ts): one command answers the task and ends the lease
+  if (noted && /^\s*(SKIP|READ)\b/i.test(note) && !isBioLease(lease) && (await import("@/lib/correctcore")).correctionsMode().waits) {
+    const said = await (await import("@/lib/correctdesk")).saidOnLease(lease, noted.problem, note, noted.id, req);
+    if (said) Object.assign(r, { correction: said });
+  }
   return json(r, r.error ? 409 : 200);
 }
 export const POST = guarded(post, { lease: true });
