@@ -1,199 +1,186 @@
 import OMAStatements.S_mo_359947
-import Mathlib.Algebra.Group.Subgroup.Basic
-import Mathlib.Algebra.Group.Int.Defs
+import Mathlib.Topology.Order
+import Mathlib.Tactic
 
-namespace Counterexample359947
+namespace OMA.S_mo_359947
 
-open OMA.S_mo_359947
-open scoped Classical
-noncomputable section
+lemma w6_open_false {U : Set Prop} (hU : IsOpen U) (hF : False ∈ U) : U = Set.univ := by
+  have : U ∈ nhds False := hU.mem_nhds hF
+  rw [nhds_false] at this
+  exact Filter.mem_top.mp this
 
-local instance topology : TopologicalSpace Bool where
-  IsOpen U := false ∈ U → true ∈ U
-  isOpen_univ := fun _ => Set.mem_univ _
-  isOpen_inter := fun _ _ hU hV h => ⟨hU h.1, hV h.2⟩
-  isOpen_sUnion := by
-    intro S hS h
-    obtain ⟨U, hU, hx⟩ := Set.mem_sUnion.mp h
-    exact Set.mem_sUnion.mpr ⟨U, hU, hS U hU hx⟩
+lemma w6_prop_cases (p : Prop) : p = True ∨ p = False := by
+  by_cases hp : p
+  · exact Or.inl (eq_true hp)
+  · exact Or.inr (eq_false hp)
 
-private theorem mem_true {U : Set Bool} (hU : IsOpen U) {x : Bool}
-    (hx : x ∈ U) : true ∈ U := by
-  cases x
-  · exact hU hx
-  · exact hx
-
-private def sections (b : Bool) (U : Set Bool) : AddSubgroup ℤ where
-  carrier := {n | (true ∉ U → n = 0) ∧ (b = true → false ∈ U → n = 0)}
-  zero_mem' := ⟨fun _ => rfl, fun _ _ => rfl⟩
-  add_mem' := by
-    rintro a c ⟨ha, ha'⟩ ⟨hc, hc'⟩
-    exact ⟨fun h => by simp [ha h, hc h], fun e h => by simp [ha' e h, hc' e h]⟩
-  neg_mem' := by
-    rintro a ⟨ha, ha'⟩
-    exact ⟨fun h => by simp [ha h], fun e h => by simp [ha' e h]⟩
-
-private def restrict (b : Bool) {U V : Set Bool} (h : V ⊆ U) :
-    sections b U →+ sections b V where
-  toFun s := ⟨if true ∈ V then s.val else 0, by
-    constructor
-    · intro hn
-      simp [hn]
-    · intro hb hf
-      by_cases ht : true ∈ V
-      · exact if_pos ht |>.trans (s.property.2 hb (h hf))
-      · exact if_neg ht⟩
-  map_zero' := by
-    apply Subtype.ext
-    change (if true ∈ V then (0 : ℤ) else 0) = 0
-    simp
-  map_add' s t := by
-    apply Subtype.ext
-    change (if true ∈ V then s.val + t.val else 0) =
-      (if true ∈ V then s.val else 0) + (if true ∈ V then t.val else 0)
-    split <;> simp
-
-private def presheaf (b : Bool) : AbPresheaf Bool where
-  sect U := sections b U
-  instAddCommGroup _ := inferInstance
-  res := restrict b
-  res_id U s := by
-    apply Subtype.ext
-    change (if true ∈ U then s.val else 0) = s.val
-    by_cases h : true ∈ U
-    · exact if_pos h
-    · exact (if_neg h).trans (s.property.1 h).symm
-  res_comp := by
-    intro U V W hVU hWV s
-    apply Subtype.ext
-    change (if true ∈ W then (if true ∈ V then s.val else 0) else 0) =
-      (if true ∈ W then s.val else 0)
-    by_cases h : true ∈ W
-    · simp [h, hWV h]
-    · simp [h]
-
-private theorem res_val (b : Bool) {U V : Set Bool} (h : V ⊆ U)
-    (s : (presheaf b).sect U) :
-    ((presheaf b).res h s).val = (if true ∈ V then s.val else 0) := rfl
-
-private theorem sheaf (b : Bool) : IsSheaf (presheaf b) := by
+lemma w6_sheaf (F : AbPresheaf Prop) (h0 : ∀ U : Set Prop, U = ∅ → ∀ s t : F.sect U, s = t) :
+    IsSheaf F := by
+  have rid : ∀ (W : Set Prop) (h : W ⊆ W) (s : F.sect W), F.res h s = s :=
+    fun W _ s => F.res_id W s
   intro U hU ι V hV hcov
-  have covered {x : Bool} (hx : x ∈ U) : ∃ i, x ∈ V i :=
-    Set.mem_iUnion.mp (hcov.symm ▸ hx)
-  constructor
-  · intro s t hst
+  by_cases hUe : U = ∅
+  · refine ⟨fun s t _ => h0 U hUe s t, fun s _ => ⟨0, fun i => h0 (V i) ?_ _ _⟩⟩
+    have hsub : V i ⊆ U := hcov ▸ Set.subset_iUnion V i
+    rw [hUe] at hsub
+    exact Set.subset_empty_iff.mp hsub
+  · obtain ⟨i0, hi0⟩ : ∃ i0, V i0 = U := by
+      have hT : True ∈ U := by
+        obtain ⟨p, hp⟩ := Set.nonempty_iff_ne_empty.mpr hUe
+        rcases w6_prop_cases p with rfl | rfl
+        · exact hp
+        · rw [w6_open_false hU hp]; trivial
+      by_cases hFU : False ∈ U
+      · have hFV : False ∈ ⋃ i, V i := hcov ▸ hFU
+        obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hFV
+        exact ⟨j, by rw [w6_open_false (hV j) hj, w6_open_false hU hFU]⟩
+      · have hTV : True ∈ ⋃ i, V i := hcov ▸ hT
+        obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hTV
+        refine ⟨j, Set.Subset.antisymm (hcov ▸ Set.subset_iUnion V j) ?_⟩
+        intro p hp
+        rcases w6_prop_cases p with rfl | rfl
+        · exact hj
+        · exact absurd hp hFU
+    subst hi0
+    constructor
+    · intro s t hst
+      have := hst i0
+      rwa [rid, rid] at this
+    · intro s hs
+      refine ⟨s i0, fun i => ?_⟩
+      have hsub : V i ⊆ V i0 := hcov ▸ Set.subset_iUnion V i
+      have k : V i ⊆ V i ∩ V i0 := fun x hx => ⟨hx, hsub hx⟩
+      have := congrArg (F.res k) (hs i i0)
+      rw [F.res_comp, F.res_comp, rid] at this
+      exact this.symm
+
+def w6LC (U : Set Prop) : AddSubgroup (U → ℤ) where
+  carrier := {f | ∀ x : U, ∃ O : Set Prop, IsOpen O ∧ x.1 ∈ O ∧ ∀ y : U, y.1 ∈ O → f y = f x}
+  add_mem' := by
+    intro f g hf hg x
+    obtain ⟨O1, hO1, hx1, h1⟩ := hf x
+    obtain ⟨O2, hO2, hx2, h2⟩ := hg x
+    exact ⟨O1 ∩ O2, hO1.inter hO2, ⟨hx1, hx2⟩, fun y hy => by simp [h1 y hy.1, h2 y hy.2]⟩
+  zero_mem' := fun _ => ⟨Set.univ, isOpen_univ, trivial, fun _ _ => rfl⟩
+  neg_mem' := by
+    intro f hf x
+    obtain ⟨O, hO, hx, h⟩ := hf x
+    exact ⟨O, hO, hx, fun y hy => by simp [h y hy]⟩
+
+def w6GS (U : Set Prop) : AddSubgroup (U → ℤ) where
+  carrier := {f | f ∈ w6LC U ∧ ∀ x : U, x.1 = False → f x = 0}
+  add_mem' := by
+    rintro f g ⟨hf, hf0⟩ ⟨hg, hg0⟩
+    exact ⟨(w6LC U).add_mem hf hg, fun x hx => by simp [hf0 x hx, hg0 x hx]⟩
+  zero_mem' := ⟨(w6LC U).zero_mem, fun _ _ => rfl⟩
+  neg_mem' := by
+    rintro f ⟨hf, hf0⟩
+    exact ⟨(w6LC U).neg_mem hf, fun x hx => by simp [hf0 x hx]⟩
+
+lemma w6LC_res {U V : Set Prop} (h : V ⊆ U) (f : U → ℤ) (hf : f ∈ w6LC U) :
+    (fun y : V => f ⟨y.1, h y.2⟩) ∈ w6LC V := by
+  intro x
+  obtain ⟨O, hO, hx, hO'⟩ := hf ⟨x.1, h x.2⟩
+  exact ⟨O, hO, hx, fun y hy => hO' ⟨y.1, h y.2⟩ hy⟩
+
+lemma w6GS_res {U V : Set Prop} (h : V ⊆ U) (f : U → ℤ) (hf : f ∈ w6GS U) :
+    (fun y : V => f ⟨y.1, h y.2⟩) ∈ w6GS V :=
+  ⟨w6LC_res h f hf.1, fun x hx => hf.2 ⟨x.1, h x.2⟩ hx⟩
+
+def w6resLC {U V : Set Prop} (h : V ⊆ U) : w6LC U →+ w6LC V where
+  toFun f := ⟨fun y => f.1 ⟨y.1, h y.2⟩, w6LC_res h f.1 f.2⟩
+  map_zero' := rfl
+  map_add' _ _ := rfl
+
+def w6resG {U V : Set Prop} (h : V ⊆ U) : w6GS U →+ w6GS V where
+  toFun f := ⟨fun y => f.1 ⟨y.1, h y.2⟩, w6GS_res h f.1 f.2⟩
+  map_zero' := rfl
+  map_add' _ _ := rfl
+
+def w6F : AbPresheaf Prop where
+  sect U := w6LC U
+  instAddCommGroup _ := inferInstance
+  res h := w6resLC h
+  res_id _ _ := rfl
+  res_comp _ _ _ := rfl
+
+def w6G : AbPresheaf Prop where
+  sect U := w6GS U
+  instAddCommGroup _ := inferInstance
+  res h := w6resG h
+  res_id _ _ := rfl
+  res_comp _ _ _ := rfl
+
+def w6emb (U : Set Prop) : w6GS U →+ w6LC U where
+  toFun f := ⟨f.1, f.2.1⟩
+  map_zero' := rfl
+  map_add' _ _ := rfl
+
+lemma w6_subsheaf : IsSubsheaf w6G w6F := by
+  refine ⟨w6_sheaf w6G ?_, w6_sheaf w6F ?_, w6emb, ?_, ?_⟩
+  · intro U hU s t
+    subst hU
     apply Subtype.ext
-    by_cases ht : true ∈ U
-    · obtain ⟨i, hi⟩ := covered ht
-      have eq := congrArg Subtype.val (hst i)
-      simpa only [res_val, if_pos hi] using eq
-    · exact (s.property.1 ht).trans (t.property.1 ht).symm
-  · intro s hagree
-    have eq (i j : ι) (hi : true ∈ V i) (hj : true ∈ V j) :
-        (s i).val = (s j).val := by
-      have hij : true ∈ V i ∩ V j := ⟨hi, hj⟩
-      have he := congrArg Subtype.val (hagree i j)
-      simpa only [res_val, if_pos hij] using he
-    by_cases ht : true ∈ U
-    · obtain ⟨i, hi⟩ := covered ht
-      let t : (presheaf b).sect U := ⟨(s i).val, fun hn => (hn ht).elim, by
-        intro hb hf
-        obtain ⟨j, hj⟩ := covered hf
-        exact (eq i j hi (mem_true (hV j) hj)).trans ((s j).property.2 hb hj)⟩
-      refine ⟨t, fun j => Subtype.ext ?_⟩
-      rw [res_val]
-      by_cases hj : true ∈ V j
-      · exact (if_pos hj).trans (eq i j hi hj)
-      · exact (if_neg hj).trans ((s j).property.1 hj).symm
-    · refine ⟨0, fun j => Subtype.ext ?_⟩
-      have hj : true ∉ V j := fun hj => ht (hcov ▸ Set.mem_iUnion.mpr ⟨j, hj⟩)
-      rw [res_val, if_neg hj]
-      exact ((s j).property.1 hj).symm
-
-private def embed (U : Set Bool) : (presheaf true).sect U →+ (presheaf false).sect U where
-  toFun s := ⟨s.val, s.property.1, fun h => Bool.noConfusion h⟩
-  map_zero' := Subtype.ext rfl
-  map_add' _ _ := Subtype.ext rfl
-
-private theorem subsheaf : IsSubsheaf (presheaf true) (presheaf false) := by
-  refine ⟨sheaf true, sheaf false, embed, ?_, ?_⟩
-  · intro U _ s t h
-    exact Subtype.ext (congrArg (fun z : (presheaf false).sect U => z.val) h)
+    funext x
+    exact ((Set.mem_empty_iff_false _).mp x.2).elim
+  · intro U hU s t
+    subst hU
+    apply Subtype.ext
+    funext x
+    exact ((Set.mem_empty_iff_false _).mp x.2).elim
+  · intro U _ f g hfg
+    have h1 := congrArg Subtype.val hfg
+    exact Subtype.ext h1
   · intro U V h s
-    apply Subtype.ext
     rfl
 
-private def constant {A : Type} [AddCommGroup A] (U : Set Bool) (a : A) :
-    LocConst Bool A U :=
-  ⟨fun _ => a, fun _ => ⟨Set.univ, isOpen_univ, Set.mem_univ _, fun _ _ => rfl⟩⟩
-
-private theorem eval_eq {A : Type} [AddCommGroup A] {U : Set Bool}
-    (f : LocConst Bool A U) (ht : true ∈ U) (x : U) : f.val ⟨true, ht⟩ = f.val x := by
-  obtain ⟨O, hO, hx, he⟩ := f.property x
-  exact he ⟨true, ht⟩ (mem_true hO hx)
-
-private def trivialize (U : Set Bool) (hU : IsOpen U) :
-    (presheaf false).sect U ≃ LocConst Bool ℤ U where
-  toFun s := constant U s.val
-  invFun f := ⟨if ht : true ∈ U then f.val ⟨true, ht⟩ else 0,
-    fun hn => dif_neg hn, fun h => Bool.noConfusion h⟩
-  left_inv s := by
-    apply Subtype.ext
-    change (if ht : true ∈ U then s.val else 0) = s.val
-    by_cases ht : true ∈ U
-    · exact if_pos ht
-    · exact (if_neg ht).trans (s.property.1 ht).symm
-  right_inv f := by
-    apply Subtype.ext
-    funext x
-    change (if ht : true ∈ U then f.val ⟨true, ht⟩ else 0) = f.val x
-    have ht := mem_true hU x.property
-    exact (dif_pos ht).trans (eval_eq f ht x)
-
-private theorem constant_presheaf : IsLocallyConstant (presheaf false) := by
+lemma w6_F_lc : IsLocallyConstant w6F := by
   intro x
-  refine ⟨Set.univ, isOpen_univ, Set.mem_univ _, ℤ, inferInstance,
-    fun V _ hV => trivialize V hV, ?_⟩
-  intro U V _ _ hV h s y
-  change ((presheaf false).res h s).val = s.val
-  rw [res_val, if_pos (mem_true hV y.property)]
+  refine ⟨Set.univ, isOpen_univ, trivial, ℤ, inferInstance,
+    fun V _ _ => ⟨fun f => ⟨f.1, f.2⟩, fun f => ⟨f.1, f.2⟩, fun _ => rfl, fun _ => rfl⟩, ?_⟩
+  intro U V hUW hU hV hVU s y
+  rfl
 
-private def point : Set Bool := {true}
-
-private theorem open_point : IsOpen point := by
-  intro h
-  exact Set.mem_singleton _
-
-private theorem not_locally_constant : ¬ IsLocallyConstant (presheaf true) := by
-  intro h
-  obtain ⟨W, hW, hw, A, inst, e, _⟩ := h false
-  have ht := mem_true hW hw
-  have hA (a c : A) : a = c := by
-    let ew := e W (Set.Subset.refl W) hW
-    have hz (s : (presheaf true).sect W) : s.val = 0 := s.property.2 rfl hw
-    have he : ew.symm (constant W a) = ew.symm (constant W c) :=
-      Subtype.ext ((hz _).trans (hz _).symm)
-    have hc := ew.symm.injective he
-    exact congrArg (fun f : LocConst Bool A W => f.val ⟨false, hw⟩) hc
-  have hp : point ⊆ W := by
-    intro x hx
-    have he : x = true := Set.mem_singleton_iff.mp hx
-    exact he.symm ▸ ht
-  let ep := e point hp open_point
-  let one : (presheaf true).sect point := ⟨1, fun hn => (hn (Set.mem_singleton _)).elim,
-    fun _ hf => Bool.noConfusion (Set.mem_singleton_iff.mp hf)⟩
-  have he : ep one = ep 0 := by
+lemma w6_G_not_lc : ¬ IsLocallyConstant w6G := by
+  intro hG
+  obtain ⟨W, hW, hFW, A, inst, e, _⟩ := hG False
+  have hWu : W = Set.univ := w6_open_false hW hFW
+  subst hWu
+  have hzero : ∀ s : w6G.sect Set.univ, s = 0 := by
+    intro s
+    obtain ⟨hlc, hv⟩ := s.2
+    obtain ⟨O, hO, hFO, hconst⟩ := hlc ⟨False, trivial⟩
+    have hOu := w6_open_false hO hFO
     apply Subtype.ext
-    funext x
-    exact hA _ _
-  have hn : (1 : ℤ) = 0 := congrArg Subtype.val (ep.injective he)
-  exact (by decide : (1 : ℤ) ≠ 0) hn
+    funext y
+    have := hconst y (by rw [hOu]; trivial)
+    rw [this, hv ⟨False, trivial⟩ rfl]
+    rfl
+  let e1 := e Set.univ (le_refl _) isOpen_univ
+  have hA : ∀ a b : A, a = b := by
+    intro a b
+    let ca : LocConst Prop A Set.univ :=
+      ⟨fun _ => a, fun _ => ⟨Set.univ, isOpen_univ, trivial, fun _ _ => rfl⟩⟩
+    let cb : LocConst Prop A Set.univ :=
+      ⟨fun _ => b, fun _ => ⟨Set.univ, isOpen_univ, trivial, fun _ _ => rfl⟩⟩
+    have h1 : e1.symm ca = e1.symm cb := (hzero _).trans (hzero _).symm
+    have h2 : ca = cb := e1.symm.injective h1
+    exact congrArg (fun f : LocConst Prop A Set.univ => f.1 ⟨True, trivial⟩) h2
+  let e2 := e {True} (Set.subset_univ _) isOpen_singleton_true
+  let g1 : w6G.sect {True} :=
+    ⟨fun _ => 1, ⟨fun _ => ⟨Set.univ, isOpen_univ, trivial, fun _ _ => rfl⟩, fun x hx => by
+      have h1 : x.1 = True := x.2
+      rw [h1] at hx
+      exact (cast hx trivial).elim⟩⟩
+  have h3 : e2 0 = e2 g1 := Subtype.ext (funext fun _ => hA _ _)
+  have h4 := congrArg (fun g : w6G.sect {True} => g.1 ⟨True, rfl⟩) (e2.injective h3)
+  have h5 : (0:ℤ) = 1 := h4
+  exact absurd h5 (by norm_num)
 
-end
-end Counterexample359947
+end OMA.S_mo_359947
 
-open Counterexample359947 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_359947.main) := by
   intro h
-  let _ : TopologicalSpace Bool := topology
-  exact not_locally_constant (h Bool (presheaf true) (presheaf false) subsheaf constant_presheaf)
+  exact OMA.S_mo_359947.w6_G_not_lc
+    (h Prop OMA.S_mo_359947.w6G OMA.S_mo_359947.w6F OMA.S_mo_359947.w6_subsheaf
+      OMA.S_mo_359947.w6_F_lc)

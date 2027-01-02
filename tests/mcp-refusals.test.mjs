@@ -136,7 +136,7 @@ test("a page of another site cannot take, keep or hand back a problem; programs 
   }
   assert.equal(desk.calls.length, 0, "the desk was not asked");
   assert.equal((await at("https://other.example", "lts_get_problem", { id: "erdos-1" })).isError, false, "reading stays open");
-  for (const o of [null, "https://lefttosolve.com", "https://claude.ai", "app://client"]) {
+  for (const o of [null, "https://lefttosolve.com", "https://claude.ai", "https://claude.com", "app://client"]) {
     assert.equal((await at(o)).isError, false, String(o));
     desk.leases.length = desk.events.length = 0;
   }

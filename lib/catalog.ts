@@ -529,7 +529,7 @@ export async function search(query: Query, count?: "hasMore") {
   if (erdos) {
     list = PROBLEMS.filter((p) => p.erdos === Number(erdos[1]));
   } else {
-    const hits = (await catalogSearch(q)).map((id) => BY_ID.get(id)!).filter(Boolean);
+    const hits = (await catalogSearch(q, 2000, `${META.upstreamCommit.slice(0, 12)}:${META.total}`)).map((id) => BY_ID.get(id)!).filter(Boolean);
     list = hits;
     if (sort === "relevance") {
       // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
