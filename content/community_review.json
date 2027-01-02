@@ -60121,6 +60121,232 @@
     "mrmario2202"
    ],
    "issue": 274332
+  },
+  "mo-292173": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/292173",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-292173.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-292173.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/224012"
+   ],
+   "reason": "Community review (issue 224012): The formalized statement reduces a question about geometric interpretations and generalizations of the induced character formula Ind_H^G(χ)(g) to an elementary trace identity for finite direct sums of vector spaces. See https://mathoverflow.net/questions/292173 . Specifically, statements/mo-292173.lean (`main`) never introduces a subgroup H G, induced representations, equivariant sheaves on G/H, or continuous/locally compact settings (Question 2), instead proving only that for finite `[Fintype X]` a linear map `T s x = stalk x (s (g⁻¹ • x))` has trace equal to the sum of traces on fixed indices `g⁻¹ • x = x`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-292173.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-292173.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "vmancier"
+   ],
+   "issue": 224012
+  },
+  "mo-279384": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/279384",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-279384.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-279384.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274383"
+   ],
+   "reason": "Community review (issue 274383): The MathOverflow question https://mathoverflow.net/questions/279384 asks whether, for a field `k` of characteristic zero and a smooth projective `k`-variety `X`, every coherent sheaf `E_{k̄}` on `X_{k̄}` descends to a coherent sheaf `E_L` on `X_L` for some finite extension `L/k`. (Note: this is also already settled in the MO comments—c688571 by Jason Starr and c688598 by `nfdc23`, citing EGA IV₃ 8.5.2(ii), 8.2.2, 8.5.2.5, 8.5.5, 11.2, and 11.3, acknowledged by the OP in c688583—so Category 1 is filed because the statement itself omits the geometric content.) Instead of formalizing schemes, projective varieties, algebraic closures, coherent sheaves, or sheaf pullback, `statements/mo-279384.lean` (275 lines) imports only `Mathlib.Tactic.Ring` and bundles four elementary abstract ring/module lemmas (`theorem main : Part1 ∧ Part2 ∧ Part3 ∧ Part4`): (1) finitely many algebraic elements over `k` in `K` lie in a finitely spanned `k`-subalgebra `S`, and elements with a monic relation of nonzero constant term are invertible in `S`; (2) a finite 3D array of algebraic elements `Fin r → Fin m → Fin p → K` lies in a finitely spanned subalgebra `L`; (3) the universal property of `Coker R_K r m (…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274383
+  },
+  "mo-484529": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/484529",
+    "https://github.com/lefttosolve2/open-math-agents/issues/257913"
+   ],
+   "reason": "Community review (issue 257913): The formal statement in `statements/mo-484529.lean` mis-states the MathOverflow conjecture at https://mathoverflow.net/questions/484529 by modeling left modules as arbitrary functors `C ⥤ ModuleCat.{v} K` instead of additive K-linear functors while retaining the hypothesis `Projective M` in that unrestricted functor category. Because non-additive functors exist in `C ⥤ ModuleCat.{v} K`, the hypotheses `Projective M` and `IsCoproductOfRepresentables K C M` force `M ≅ 0` and `P ≅ 0` over every infinite field K and over every additive K-linear category C. Thus the formalized theorem is vacuously restricted to the zero module across all standard cases, even though `proofs/mo-484529.lean` did not rely on the `Projective M` hypothesis.",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 257913
+  },
+  "mo-283297": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283297",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283297.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283297.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274388"
+   ],
+   "reason": "Community review (issue 274388): The MathOverflow post https://mathoverflow.net/questions/283297 presents a 4th-order variable-coefficient boundary-value problem for a rotating cantilever beam and asks an open-ended numerical-methods question—seeking the natural frequencies `μ` and asking whether the Finite Element Method is the only option: \"I am not really interested in the form of solution itself. What I want to know is the natural frequencies μ values corresponding to solutions. I know that it can be solved using Finite Elements Method but I am not familiar with this one. Is this the only option for me?\" No theorem or conjecture is posed in the source. Instead, `statements/mo-283297.lean` invents a generic textbook ODE statement—that Picard iteration from the initial jets `(0, 0, 1, 0)` and `(0, 0, 0, 1)` converges uniformly on `[0, 1]` to two fundamental solutions `p, q`, and `IsMode η α μ ↔ shootingDet (p oneEnd) (q oneEnd) = 0`: [code] This standard Picard–Lindelöf / shooting-method equivalence holds for any 4th-order homogeneous linear ODE with continuous coefficients and these boundary conditions; it does not compute, estimate, or even prove the existence of any natural frequency `μ`, and turns an open-en…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274388
+  },
+  "mo-264146": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/264146",
+    "https://mathoverflow.net/posts/264146/comments",
+    "https://mathoverflow.net/questions/264146/-/264213#264213",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-264146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-264146.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266188"
+   ],
+   "reason": "Community review (issue 266188): The source https://mathoverflow.net/questions/264146 asks open-ended structural questions: (1) good invariants for `X/[~]`, (2) whether equivalence classes `[x]` are open/closed/nice, and (3) when `Hom(X)` acts transitively on classes, explicitly stating: \"I am interested in minimal assumptions on `X` that make the answer to each question affirmative, rather than counterexamples if they fail in this generality.\" Rather than formalizing any universal question over locally compact / second-countable / Hausdorff spaces or affirmative conditions/invariants, `statements/mo-264146.lean` L32-L37 invents a concrete conjunction on two hardcoded spaces (`ℕ∞` and `ℝ ⊕ Circle`): [code] Moreover, both counterexamples duplicate observations already noted on March 9, 2017 in https://mathoverflow.net/posts/264146/comments (Ramiro de la Vega: convergent sequence shows `[x]` need not be open/closed in compact metrizable `X`) and answer https://mathoverflow.net/questions/264146/-/264213#264213 (Sebastian Goette: disjoint union of sphere and torus). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-264146.lean Proof: https://github.com/lefttosolve2/open-math-agents/bl…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266188
+  },
+  "mo-330654": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/330654",
+    "https://mathoverflow.net/a/330673",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330654.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330654.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266375"
+   ],
+   "reason": "Community review (issue 266375): The MathOverflow question https://mathoverflow.net/questions/330654 asks whether, for a finite group G and complex irreducible character chi of Schur index m over Q, every divisor m' of m occurs as the Schur index of chi over some intermediate extension E / Q inside C. Rather than formalizing or proving that statement, statements/mo-330654.lean (lines 36-56) states two disconnected lemmas with no shared group G, character chi, or ambient field C: the first derives conditional divisibility bounds on RealizableMult without proving existence of Schur indices or assuming irreducibility or characteristic 0, and the second assumes an arbitrary function m : IntermediateField K L - N already satisfies m top = 1 and both divisibility laws over an abstract finite abelian Galois extension L / K, bypassing Brauer's splitting theorem entirely (while the sole post answer https://mathoverflow.net/a/330673 opens with 'The following is wrong, see comment section:'). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330654.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330654.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266375
+  },
+  "mo-283655": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283655",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283655.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274394"
+   ],
+   "reason": "Community review (issue 274394): MathOverflow 283655 is purely a literature reference request asking for sources explaining a splitting of the fundamental group of a non-positively curved `n`-gon of groups (`n ≥ 4`) that Dani Wise cited as \"well-known\" in his paper. Instead of matching an open conjecture, `statements/mo-283655.lean` invents a 3-part conjunction combining (1) the classical textbook amalgamated free product embedding, intersection, and alternating-word normal-form theorem for arbitrary `A *_C B`, (2) the polygon-of-groups splitting theorem (omitting Gersten–Stallings angles and non-positive curvature, replacing them directly with the local vertex-intersection hypothesis `im(β_i) ∩ im(α_{i+1}) = im(β_i ∘ γ_i)` at every vertex), and (3) an unasked `r = 1` sharpness counterexample where `E_L *_F E_R → G_0` fails to be injective. Source: https://mathoverflow.net/questions/283655 Verbatim source quote: \"Dani Wise makes reference to a 'well-known splitting of the fundamental group of a non-positively curved n-gon of groups' ($n \\geq 4$). ... I'm curious to know more about the splitting in its full generality--are there any sources I can look at?\" Statement: https://github.com/lefttosolve2/open-math-agents…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274394
+  },
+  "mo-311670": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/311670",
+    "https://mathoverflow.net/a/312379",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-311670.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-311670.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/266377"
+   ],
+   "reason": "Community review (issue 266377): The MathOverflow question https://mathoverflow.net/questions/311670 defines a 9-axiom theory for a function j coding subsets of A, including Axiom 9 (functional unordered intersection relation set). The formal statement omits Axiom 9 entirely, and the model constructed in the proof (where every j-coded set depends on edge indices only up to a finite cutoff N) fails Axiom 9 for distinct singletons coded above N. Moreover, KP Hart already settled the full 9-axiom question at https://mathoverflow.net/a/312379 via well-ordering A and selecting minimal representatives. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-311670.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-311670.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 266377
+  },
+  "mo-285183": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/285183",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-285183.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-285183.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274396"
+   ],
+   "reason": "Community review (issue 274396): MathOverflow question 285183 https://mathoverflow.net/questions/285183 asks for examples of `G`-torsors `C → Y` over a finite-type algebraic space `Y` (an étale sheaf with a smooth presentation by a scheme) where `G` is an infinite discrete group and `C` is an algebraic curve (preferably not `𝔸¹` or `𝔾_m`). `statements/mo-285183.lean` imports only `Mathlib.Data.Complex.Basic` and `Mathlib.Analysis.Real.Sqrt`, dropping algebraic spaces, étale sheaves, schemes, algebraic curves, and finite-type morphisms entirely. It defines `EllCurve` as a bare set-theoretic quotient `ℂ / (ℤ + ℤi)`, reduces `DiagonalNotQuasiCompact G X` to `∀ s : Finset G, ∃ p : G × X, p.1 ∉ s` (simply `G` infinite and `X` nonempty), and packages a 4-part bundle of elementary set-theoretic, Möbius-transformation, and torsion-counting facts. (Moreover, the underlying question was already answered in comment #704843 by Ariyan Javanpeykar, 2017-11-05, using an elliptic curve `E` modulo `⟨p⟩` for a point `p` of infinite order.) Verbatim from https://mathoverflow.net/questions/285183 : \"Are there other similar examples of $G$-torsors $C\\to Y$ over a finite type algebraic space $Y$, where $G$ is an infinite discrete group…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274396
+  },
+  "mo-237188": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/237188",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-237188.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-237188.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/268396"
+   ],
+   "reason": "Community review (issue 268396): MathOverflow question https://mathoverflow.net/questions/237188 asks the main algorithmic question \"Question: How can we compute the ordinal o(L, ≤) (the least upper bound of well-orderings of L extending ≤) from a description of L (by finite automaton, regular expression, or morphism of monoids)?\" However, statements/mo-237188.lean omits this main question entirely and formalizes only the side remark in Comment 1 asking whether the ordinary length generating function determines `o(L, ≤)` or vice versa (`(¬ ∀ ..., lengthProfile L = lengthProfile M → maximalType L = maximalType M) ∧ (¬ ∀ ..., maximalType L = maximalType M → lengthProfile L = lengthProfile M)`), which proofs/mo-237188.lean disproves with elementary unary/binary examples `a*`, `(aa)*`, and `(aa)* ∪ b(bb)*`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-237188.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-237188.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ],
+   "issue": 268396
+  },
+  "mo-289389": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/289389",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-289389.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-289389.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274398"
+   ],
+   "reason": "Community review (issue 274398): MathOverflow question 289389 https://mathoverflow.net/questions/289389 asks a conceptual textbook question about Newstead's *Lectures on moduli problems and orbit spaces*: why a GIT good quotient of semistable objects of a variety `X` under an `L`-linear action of a reductive group `G` (in the context of Gieseker semistable sheaves on a projective variety) does not automatically give a coarse moduli space. `statements/mo-289389.lean` imports only `Mathlib.Logic.Basic` and omits all algebraic geometry—no varieties, schemes, structure sheaves (dropping the sheaf condition `𝒪_Y ≅ (π_* 𝒪_X)^G` from `IsGoodQuotient`), reductive groups, line bundles, linearizations, or Gieseker semistability. Instead, it constructs a 486-line custom `PointedCat` / `T1Space` / `GITPresentation` point-set-topology framework and an invented 4-part conjunction illustrated by the toy cofinite space `Option Int` acted on by `Int` translations. Verbatim from https://mathoverflow.net/questions/289389 : \"Theorem 3.21 says that given a variety $X$ and a line bundle $L$ over $X$, then for any L-linear action of a reductive group $G$ on $X$ there exists a good quotien of semi-stable objects by the action. ... What i…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274398
+  },
+  "mo-283979": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283979",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283979.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283979.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274401"
+   ],
+   "reason": "Community review (issue 274401): MathOverflow 283979 asks for the expected area of the largest piece of the unit square after `n` random chords are drawn (\"What is the expected largest piece of area after $n$ trials?\"). Instead of giving a formula, value, or asymptotic for `expectedLargest n`, `statements/mo-283979.lean` defines `expectedLargest n` as the defining Lebesgue integral over `[0, 1]^{2n}` and invents the unrelated claim that its `m^{2n}`-point midpoint Riemann sums `gridLargest n m` (themselves still defined noncomputably via `volume.real`) converge to `expectedLargest n` with error at most `n / (2 * m)` (a direct consequence of `1/2`-Lipschitz continuity in each of the `2n` endpoint coordinates). This says nothing about the actual value or `n → ∞` behavior of the expected largest area. Source: https://mathoverflow.net/questions/283979 Verbatim source quote: \"What is the expected largest piece of area after $n$ trials?\" Relevant Lean target (`statements/mo-283979.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283979.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283979.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 274401
+  },
+  "mo-287038": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/287038",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-287038.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-287038.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274409"
+   ],
+   "reason": "Community review (issue 274409): MathOverflow question 287038 https://mathoverflow.net/questions/287038 asks, for general central simple algebras `A, B` of degrees `n, 2m` (over an arbitrary base field) and an orthogonal involution `σ` on `B`, whether there can exist `l, k` such that `Inv(B, σ)_{k, 2m}` is a hyperplane section of `SB(A)_{l, n}`. `statements/mo-287038.lean` explicitly restricts the existential to matrix algebras over the real division quaternions `ℍ` (fixing the base field to `ℝ`, fixing a single quaternionic descent action/involution, and forcing `A` to have even degree `2n`) and imposes the extra bounds `2 ≤ k`, `2 ≤ l`, and `l + 2 ≤ 2 * n`. Consequently, a disproof of `main` (the expected direction per the thread's comments) would not answer the source question: it excludes all other base fields, non-quaternionic CSAs, other orthogonal involutions, `k = 1` or `l = 1`, and all odd degrees `deg A` (including `OG(2, 2m)` vs `Gr(2, 2m - 1) ∩ H`, where dimensions match). Verbatim from https://mathoverflow.net/questions/287038 : \"Question: For central, simple algebras $A,B$ of degrees $n,2m$, and for $\\sigma$ beeing an orthogonal involution on $B$. Can there be $l,k$ such that Inv$(B,\\sigma)_{k,2m}$ i…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mrmario2202"
+   ],
+   "issue": 274409
+  },
+  "mo-288955": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/288955",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-288955.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-288955.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274415"
+   ],
+   "reason": "Community review (issue 274415): MathOverflow question 288955 https://mathoverflow.net/questions/288955 is an open-ended literature-survey request asking which of the 26 problems in Hartshorne's 1979 problem list on algebraic vector bundles have been solved and which remain open (with the author pointing in comment #715662 to \"Problems four, six, and eight specifically\"). Instead of representing that survey question, `statements/mo-288955.lean` substitutes a single conjecture—that every rank-2 algebraic vector bundle on `ℙ^n_ℂ` splits as a sum of two line bundles for `n ≥ 5`—taken from a commenter's passing example of a still-open problem (comment #715658 by Mohan), which the author never asked to prove. Verbatim from https://mathoverflow.net/questions/288955 : \"I understand that many of these problems now have well known solutions, but others are less familiar to me. Might anybody know which have solutions? I would love to read them. It would also be nice to know which problems remain open.\" Verbatim from comment #715662 (user100272, 2017-12-21): \"Problems four, six, and eight specifically.\" Lean target (`statements/mo-288955.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/sta…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "guiwi",
+    "mrmario2202"
+   ],
+   "issue": 274415
   }
  },
  "known": {
@@ -124395,6 +124621,110 @@
     "mrmario2202"
    ],
    "issue": 274325
+  },
+  "mo-264313": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/264313",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274382"
+   ],
+   "reason": "Community review (issue 274382): **What is formalized.** `main` asks for a bound N₀(n, d) such that a degree-d hypersurface X ⊂ kⁿ (char 0) containing N ≥ N₀ distinct lines through a nonsingular point x, all lying in an affine subspace H (dim n) and spanning it, must contain H. This is the question of https://mathoverflow.net/questions/264313 (2017-03-10). The merged proof is an `OMA.disproof`. **Settled in the comments on the day it was asked.** Through the SE API, the question has no answers. Jason Starr commented on 2017-03-10 (score 6): \"For a (dehomogenized) Fermat hypersurface, X = Zero(t₁^r + … + t_n^r − 1), the point (1,0,…,0) is a smooth point, yet the hyperplane section Y = Zero(t₁−1, …) is a cone. For n ≥ 4, this cone contains infinitely many lines through the point, even though the span of those lines is not contained in X.\" In follow-up comments he names such points \"star points\" (Eckardt points for cubics), and the asker then asks what extra hypotheses would give a bound. So the negative answer was on the page from the start. **My checks.** - Starr's example with r = 2, n = 4 over ℂ: the lines (1, s·d) with d ∈ {(1,i,0), (1,−i,0), (0,1,i), (1,0,i)} lie on X (`True`). Their directions have rank `3`, s…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274382
+  },
+  "mo-271883": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/271883",
+    "https://arxiv.org/abs/math/0407264",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-271883.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-271883.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274384"
+   ],
+   "reason": "Community review (issue 274384): The formal statement `main` in `statements/mo-271883.lean` faithfully formalizes the first bullet of https://mathoverflow.net/questions/271883 : for a finite extension `K/ℚ_p` with ring of integers `R` and residue field `k`, and an abelian variety `A/K` with Néron model `𝒜/R`, the reduction map `𝒜⁰(R)[n] → 𝒜̃⁰(k)` is injective whenever `p ∤ n`. This is a standard, already-settled theorem (and the post itself asks 'What is the right reference for this fact?'). Since `𝒜/R` is a smooth separated commutative group scheme and `p ∤ n`, multiplication by `n` is étale, so `𝒜[n]` is separated and étale over the complete local ring `R` (see S. Bosch, W. Lütkebohmert, and M. Raynaud, *Néron Models*, 1990, §7.3, Lemma 2). By the infinitesimal lifting criterion for étaleness (pointed out in comment 672805 on https://mathoverflow.net/questions/271883 ) and separatedness/completeness of `R`, the reduction map `𝒜(R)[n] → 𝒜̃(k)` is injective. Equivalently, the kernel of reduction is the formal group `𝒜̂(𝔪_R)`, whose torsion is purely `p`-power torsion—as the author's own Edit notes, citing Proposition 7 of Pete L. Clark, *Bounds for torsion on abelian varieties with integral moduli*, https://arxiv.…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274384
+  },
+  "mo-277284": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/277284",
+    "https://doi.org/10.1142/S0219498821501309",
+    "https://github.com/vexpaer/justsomepaper/releases/tag/mo277284-semiring-injectives-v1.0.2",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-277284.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-277284.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274385"
+   ],
+   "reason": "Community review (issue 274385): The formal statement `main` in `statements/mo-277284.lean` faithfully formalizes Question 1 of https://mathoverflow.net/questions/277284 : for a unital semiring `R`, the category `Mod_R` of left `R`-semimodules has enough injectives if and only if `∃ s : R, 1 + 1 + s = 1` (equivalently, `R` is additively regular, since `1 + 1 + s = 1` implies `a + a·s + a = a` for all `a ∈ R`). This exact equivalence is already settled in the published literature: - **Sufficiency:** Y. Katsov, *Tensor products and injective envelopes of semimodules over additively regular semirings*, Algebra Colloquium 4 (1997), no. 2, 121–131, proved that over an additively regular semiring every semimodule has an injective envelope (hence embeds in an injective semimodule). - **Necessity:** S. N. Il'in, *On semirings all of whose semimodules have injective envelopes*, Journal of Algebra and Its Applications 20 (2021), no. 7, 2150130, https://doi.org/10.1142/S0219498821501309 , proved the converse: if every (even finitely generated) semimodule over a semiring `R` has an injective envelope, then `R` is additively regular. In any variety of algebras (including `Mod_R`), having enough injectives is equivalent to ever…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274385
+  },
+  "mo-283476": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/283476",
+    "https://arxiv.org/abs/2611.27197",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274392"
+   ],
+   "reason": "Community review (issue 274392): MathOverflow 283476 (the Burns–Knieper 1991 question) asks whether the Euclidean plane is the only complete Riemannian manifold homeomorphic to `ℝ²` satisfying Playfair's fifth postulate (through any point outside a complete geodesic there passes a unique complete geodesic disjoint from it). This exact statement was proved affirmatively in November 2026 by Jian Chen and Jian Ge in *The parallel postulate characterizes the Euclidean plane* (arXiv:2611.27197), removing the total-curvature hypothesis of earlier partial work by Ge, Guijarro, and Solórzano. Source: https://mathoverflow.net/questions/283476 Preprint (Chen & Ge, Nov 2026): https://arxiv.org/abs/2611.27197 Verbatim abstract (`arXiv:2611.27197`): \"We prove that every complete Riemannian plane satisfying the parallel axiom is isometric to the Euclidean plane.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-283476.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-283476.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge",
+    "mrmario2202"
+   ],
+   "issue": 274392
+  },
+  "mo-300211": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/300211",
+    "https://doi.org/10.2307/2373192",
+    "https://math.stackexchange.com/questions/2781147/morphism-of-varieties-defined-by-the-greatest-common-divisor/2781959#2781959",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-300211.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-300211.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274449"
+   ],
+   "reason": "Community review (issue 274449): MathOverflow 300211 is a proof-explanation question asking for help understanding Lemma 2 of W. L. Hoyt's published 1966 paper *On the Chow Bunches for Different Projective Embeddings of a Complete Variety* (*American Journal of Mathematics* 88(2), 273–278). `statements/mo-300211.lean` directly formalizes the assertion from Hoyt's Lemma 2 that the gcd-cofactor map `h : U → U × L''` is a projective morphism (citing Hoyt's DOI in its header), which is already proved in Hoyt (1966) via maximal-rank minors of the linear system `A_i B_j = A_j B_i` and also discussed in an answer on the cross-posted Mathematics Stack Exchange thread. Source: https://mathoverflow.net/questions/300211 Hoyt (1966): https://doi.org/10.2307/2373192 Cross-posted MSE answer: https://math.stackexchange.com/questions/2781147/morphism-of-varieties-defined-by-the-greatest-common-divisor/2781959#2781959 Verbatim source quote: \"I'm reading the paper On the Chow Bunches for Different Projective Embeddings of a Complete Variety, Hoyt (1966). ... Moreover the author says that $h$ is a morphism, but it's unclear to me his \\\"proof\\\" of this fact.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/state…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274449
+  },
+  "mo-303312": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/303312",
+    "https://mathoverflow.net/questions/303312/complete-characteristic-p-perfect-tate-rings-are-uniform#comment755897_303312",
+    "https://arxiv.org/abs/1407.5647v2",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-303312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-303312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274456"
+   ],
+   "reason": "Community review (issue 274456): MathOverflow 303312 asks how to apply the Banach open mapping theorem to the Frobenius in the proof of Lemma 7.1.6 of Bhatt's lecture notes on perfectoid spaces (that every complete characteristic-`p` perfect Tate ring is uniform), explicitly noting that a proof for `K`-Banach algebras suffices. The statement `OMA.S_mo_303312.main` (every complete ultrametric perfect `K`-Banach algebra of characteristic `p` has bounded power-bounded elements) is already established as that lemma, and the exact proof question was resolved in the MathOverflow comments by Kestutis Cesnavicius (`#comment755897_303312`): view the target `A` as an `A`-module via Frobenius so Frobenius becomes `A`-linear, and apply Theorem 0.1 of Timo Henkel's *An Open Mapping Theorem for rings which have a zero sequence of units* (arXiv:1407.5647v2). The OP confirmed this resolved the question in `#comment755937_303312`. Source: https://mathoverflow.net/questions/303312 Comment: https://mathoverflow.net/questions/303312/complete-characteristic-p-perfect-tate-rings-are-uniform#comment755897_303312 Henkel (2014): https://arxiv.org/abs/1407.5647v2 Verbatim comment (`#comment755897_303312`): \"Can't you consider the target of…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "mradon1337",
+    "mrmario2202"
+   ],
+   "issue": 274456
   }
  },
  "checked": {
@@ -129159,6 +129489,36 @@
     "drdedge"
    ],
    "issue": 186716
+  },
+  "mo-438941": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/438941",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274438"
+   ],
+   "reason": "Community review (issue 274438): **The question.** https://mathoverflow.net/questions/438941 (2023-01-20) asks: for smooth u on S², is there always a plane P through the origin such that P ∩ S² contains at least three points xᵢ with ∇u(xᵢ)·n = 0, where n is the normal of P? `main` states this, with distinct points and the intrinsic gradient. **Witness (from the proof), checked.** u = x₀ + x₁ + x₂ + x₁² + 2x₂². For a unit normal n and x on the great circle x ⊥ n, the vector n is tangent to S² at x. So ∇_{S²}u(x)·n = ∇u(x)·n = (n₀ + n₁ + n₂) + 2n₁x₁ + 4n₂x₂, which is the restriction of an affine function to the circle and has at most 2 zeros unless it vanishes identically. It vanishes identically only if (0, 2n₁, 4n₂) = λn and n₀ + n₁ + n₂ = 0. If λ = 0, then n = (±1,0,0) and the constant is ±1. If λ ≠ 0, then n₀ = 0 and n is (0,±1,0) or (0,0,±1), and the constant is ±1 again. So no plane has three such points. Numerically, the maximum number of sign changes of ∇u·n around the circle over 20 000 random planes is `2`. So the answer is no. **Relation to the page.** Through the SE API, the only answer (Ivan Izmestiev, 2023-01-20) begins \"EDIT: At first, I misunderstood the question and was thinking about planes orthogo…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274438
+  },
+  "mo-300772": {
+   "date": "2027-01-02",
+   "evidence": [
+    "https://mathoverflow.net/questions/300772",
+    "https://github.com/lefttosolve2/open-math-agents/issues/274441"
+   ],
+   "reason": "Community review (issue 274441): **The question.** https://mathoverflow.net/questions/300772 (2018-05-22) takes f(t) = cos(ω₁t)A₁ + cos(ω₂t)A₂ with real square matrices A_i, and the series of nested integrals S(t) = X(t) − I, where X′ = fX and X(0) = I. For ω₁ ≠ ω₂ it asks whether ‖S(t)‖ ≤ exp(2α/ω̄) − 1, with α = max ‖A_i‖ and ω̄ = min ω_i. `main` states this for general real matrices, the main question. The skew-commutator case is offered on the page only as an optional \"(perhaps) simplifying assumption\". **Witness (from the proof), recomputed.** A₁ = e₀₁ + e₂₃ and A₂ = e₁₂ (4×4, nilpotent), with ω₁ = 1, ω₂ = 2, α = 1 and ω̄ = 1. I integrated X′ = f(t)X with RK4 (400 000 steps) up to t = 20π: - ‖S(20π)‖₂ = **15.707963** = S[0,3] = 5π; - the claimed bound is e² − 1 = **6.389056**. The (0,3) entry is the triple nested integral ∫cos(t₁)∫cos(2t₂)∫cos(t₃), whose resonant part grows linearly (5π at t = 20π). So the bound fails, and S(t) is not even bounded in t. The answer to the main question is no. **Novelty.** Through the SE API, the only answer (user539887) suggests looking at the Magnus expansion and reaches no conclusion. Anthony Quas comments that for non-commuting A₁, A₂ \"there is no reason to expect solutions…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mrmario2202"
+   ],
+   "issue": 274441
   }
  }
 }
