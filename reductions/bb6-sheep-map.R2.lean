@@ -32,7 +32,7 @@ def H2 : Prop :=
 theorem main : H1 → H2 → type_of% @OMA.S_bb6_sheep_map.main := by
   intro h₁ h₂
   have grow (x : ℕ) : x ≤ resetMap x := by
-    unfold resetMap
+    simp only [resetMap]
     split
     · exact le_rfl
     · split <;> omega
