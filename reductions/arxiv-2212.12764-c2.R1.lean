@@ -15,21 +15,20 @@ import OMAStatements.S_arxiv_2212_12764_c2
 namespace OMA.R_arxiv_2212_12764_c2_R1
 open OMA.S_arxiv_2212_12764_c2
 
-/-- The digraph `A` is bipartite: its vertices can be 2-coloured so that
-every arc joins vertices of different colours. -/
-def IsBipartite {V : Type} (A : V → V → Prop) : Prop :=
-  ∃ c : V → Bool, ∀ u v : V, A u v → c u ≠ c v
-
-/-- H1: the small quasi-kernel conjecture for bipartite digraphs. -/
+/-- H1: the small quasi-kernel conjecture for bipartite digraphs
+(those admitting a 2-colouring `c` with every arc joining vertices of
+different colours). -/
 def H1 : Prop :=
   ∀ (V : Type) [Fintype V] (A : V → V → Prop),
-    (∀ v, ¬ A v v) → (∀ v, ∃ u, A u v) → IsBipartite A →
+    (∀ v, ¬ A v v) → (∀ v, ∃ u, A u v) →
+    (∃ c : V → Bool, ∀ u v : V, A u v → c u ≠ c v) →
     ∃ Q : Finset V, IsQuasiKernel A Q ∧ 2 * Q.card ≤ Fintype.card V
 
 /-- H2: the small quasi-kernel conjecture for non-bipartite digraphs. -/
 def H2 : Prop :=
   ∀ (V : Type) [Fintype V] (A : V → V → Prop),
-    (∀ v, ¬ A v v) → (∀ v, ∃ u, A u v) → ¬ IsBipartite A →
+    (∀ v, ¬ A v v) → (∀ v, ∃ u, A u v) →
+    ¬ (∃ c : V → Bool, ∀ u v : V, A u v → c u ≠ c v) →
     ∃ Q : Finset V, IsQuasiKernel A Q ∧ 2 * Q.card ≤ Fintype.card V
 
 /-- The bipartite case: the smaller part of a bipartition is a
@@ -73,7 +72,7 @@ theorem H1_holds : H1 := by
 theorem main : H1 → H2 →
     type_of% @OMA.S_arxiv_2212_12764_c2.main := by
   intro h1 h2 V _ A hloop hsrc
-  by_cases hbip : IsBipartite A
+  by_cases hbip : ∃ c : V → Bool, ∀ u v : V, A u v → c u ≠ c v
   · exact h1 V A hloop hsrc hbip
   · exact h2 V A hloop hsrc hbip
 
