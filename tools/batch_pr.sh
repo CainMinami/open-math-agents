@@ -240,7 +240,60 @@ case "${1:-}" in
     # (every fetch of it refused) is kept, checked, for the next try instead of being left open to be checked again
     # from scratch; tried again BATCH_GROUP_WAIT later, at most <tries> times and BATCH_LAND_KEEP_MINUTES (120) after
     # its first refusal, and only before the loop's end; after that, and at the job's end ($1 last), as before)
+    # (2 Jan) One lander (BATCH_ONE_LANDER 1 in .github/batch-loop-order, off by default; tools/batch_lib.sh ol_*): a
+    # group is planned here, handed to the lander as a tag and landed there in one push with the other shards' groups,
+    # while this shard goes on checking. handed: the ids of the groups handed over and not yet known landed or back
+    # (their records: $BC.ol.hand.<id>); handed_ns: their members, never checked again meanwhile.
+    handed=(); handed_ns=(); ol_seq=0; ol_looked=0; unset ol_backs; declare -A ol_backs=()
+    # handed_look [now]: what became of them. On main (as this clone last read it, or read now once a tag is gone):
+    # credited and reported as this job's own landing. Its tag gone and not on main: its plan was void, or the tag too
+    # old: back in the group, checked, planned again at its next landing. Still queued with no lander's lease listed,
+    # the switch off, BATCH_LANDER_WAIT_MINUTES (90) passed, or "now" (the job's last landing): taken back (its tag
+    # deleted under its value: the lander's push deletes it in the same atomic push, so it is one or the other) and
+    # back in the group. The tags are listed (one read) every BATCH_LANDER_LOOK (300) s at most, or "now".
+    handed_look() {
+      (( ${#handed[@]} )) || return 0
+      local id f ref main found ns now listed=0 fetched=0 keep=() tip since n look wait on=0 by=0 after=${BATCH_DEADLINE_AFTER_LOOP:-4200}
+      [[ $after =~ ^[0-9]{1,6}$ ]] || after=4200
+      (( ${end:-0} == 0 )) || by=$(( end + 10#$after - 3000 ))   # (its report's waits end as a landing's, land_group)
+      now=$(date +%s); look=$(_sob_n "${BATCH_LANDER_LOOK:-}" 300 0 7200); wait=$(_sob_n "${BATCH_LANDER_WAIT_MINUTES:-}" 90 1 600)
+      [[ ${BATCH_ONE_LANDER:-0} != 1 ]] || on=1
+      main=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "refs/batch/main^{commit}" 2>/dev/null) || main=""
+      if [[ ${1:-} == now ]] || (( ! on || now - ol_looked >= look )); then ol_looked=$now; ! ol_ls || listed=1; fi
+      for id in "${handed[@]}"; do
+        f="$BC.ol.hand.$id"; ref="$OL_NS/q/$id"; tip=""; since=0
+        read -r _ tip since < "$f" 2>/dev/null || :
+        ns=$(awk 'NR > 1 && $1 ~ /^[1-9][0-9]*$/ { printf "%s ", $1 }' "$f" 2>/dev/null)
+        found=""; [[ -z $main ]] || found=$(ol_found "$f" "$main")
+        if [[ -z $found ]]; then
+          (( listed )) || { keep+=("$id"); continue; }
+          if [[ -n $(awk -v r="$ref" -v t="$tip" '$2 == r && $1 == t' "$BC.ol.ls") ]]; then   # still queued, as handed
+            if (( on )) && [[ ${1:-} != now ]] && ol_alive "$BC.ol.ls" && (( now - ${since:-0} < wait * 60 )); then keep+=("$id"); continue; fi
+            _sob_push "--force-with-lease=$ref:$tip" ":$ref" || { keep+=("$id"); continue; }   # (not deleted: looked at again)
+            echo "$(date -u +%H:%M:%S) the group handed over as q/$id is taken back (no lander, the switch off, or the wait over): landed here" >&2
+          else
+            # (its tag gone, or moved: main read now; unread, nothing is concluded: looked at again)
+            (( fetched )) || { gmr_fetch "" || { keep+=("$id"); continue; }; fetched=1; }
+            main=$(git -C "$WS" rev-parse -q --verify "refs/batch/main^{commit}" 2>/dev/null) || { keep+=("$id"); continue; }
+            found=$(ol_found "$f" "$main")
+          fi
+        fi
+        if [[ -n $found ]]; then
+          echo "$(date -u +%H:%M:%S) the group handed over as q/$id is on main (the lander's push): credited and reported here" >&2
+          # shellcheck disable=SC2086
+          BATCH_LAND_FOUND=$found BATCH_LAND_DEADLINE=$by bash "$0" --land-group $ns || true
+        else
+          [[ ${1:-} == now ]] || echo "$(date -u +%H:%M:%S) the group handed over as q/$id is back (not landed): planned again at its next landing" >&2
+          for n in $ns; do group+=("$n"); ol_backs[$n]=$(( ${ol_backs[$n]:-0} + 1 )); done
+          (( group_since )) || group_since=$now
+        fi
+        rm -f -- "$f"
+      done
+      handed=("${keep[@]}"); handed_ns=()
+      for id in "${handed[@]}"; do while read -r n _; do handed_ns+=("$n"); done < <(tail -n +2 "$BC.ol.hand.$id" 2>/dev/null); done
+    }
     land_group() {
+      handed_look ${1:+now}
       (( ${#group[@]} )) || return 0
       # (28 Dec) its waits for main refused end by the loop's end plus BATCH_DEADLINE_AFTER_LOOP (4200 s, as a batch's
       # checks) less 3000 s (tools/batch_lib.sh land_pause, LAND_DEADLINE): about 50 minutes are left for what follows a
@@ -253,13 +306,33 @@ case "${1:-}" in
       # (1 Jan, BATCH_LAND_KEEP_REFUSED=1 with BATCH_LAND_KEEP: a landing that may be kept ends its try after
       # BATCH_LAND_TRY_MINUTES (0: no such end), --land-group below)
       if (( keep_ok )) && [[ ${BATCH_LAND_KEEP_REFUSED:-0} == 1 && $tm =~ ^[0-9]{1,4}$ ]] && (( 10#$tm > 0 )); then try_by=$(( $(date +%s) + 10#$tm * 60 )); fi
-      BATCH_LAND_KEEP_OK=$keep_ok BATCH_LAND_TRY_BY=$try_by BATCH_LAND_DEADLINE=$by bash "$0" --land-group "${group[@]}" || rc=$?
+      # (one lander: handed over once planned, exit 12, unless this is the job's last landing, a kept try, one shard
+      # alone, or a member that came back 3 times: landed here then, as before)
+      # (one lander: 16 batches at most in a hand-over or a landing, the most the lander takes in one chain (ol_chain);
+      # groups that came back together make more. The rest stays in the group for the next landing; at the job's
+      # last, it lands right after)
+      local hand="" n rest=()
+      if [[ ${BATCH_ONE_LANDER:-0} == 1 ]] && (( ${#group[@]} > 16 )); then rest=("${group[@]:16}"); group=("${group[@]:0:16}"); fi
+      if [[ ${BATCH_ONE_LANDER:-0} == 1 && ${1:-} != last ]] && (( ${shards:-1} > 1 && ! keep_tries )); then
+        ol_seq=$(( ol_seq + 1 )); hand="$(date +%s)-${shard:-0}-${GITHUB_RUN_ID:-0}-$ol_seq"
+        for n in "${group[@]}"; do (( ${ol_backs[$n]:-0} < 3 )) || hand=""; done
+      fi
+      BATCH_LAND_HAND=$hand BATCH_LAND_KEEP_OK=$keep_ok BATCH_LAND_TRY_BY=$try_by BATCH_LAND_DEADLINE=$by bash "$0" --land-group "${group[@]}" || rc=$?
+      if (( rc == 12 || rc == 13 )) && [[ -n $hand && -s $BC.ol.hand.$hand ]]; then
+        handed+=("$hand"); while read -r n _; do handed_ns+=("$n"); done < <(tail -n +2 "$BC.ol.hand.$hand")
+        (( rc == 12 )) || ol_looked=0   # (13: the hand-over's push gave no answer: the tags and main are read at the next look)
+      fi
       if (( rc == 11 && keep_ok )); then
         keep_tries=$(( keep_tries + 1 )); (( keep_first )) || keep_first=$(date +%s); group_since=$(date +%s)
         echo "$(date -u +%H:%M:%S) the group of ${#group[@]} did not land (main not read, or its pushes refused): kept, checked, for its next try ($keep_tries)" >&2
+        group+=("${rest[@]}")
         return 0
       fi
       group=(); group_since=0; keep_tries=0; keep_first=0
+      if (( ${#rest[@]} )); then
+        group=("${rest[@]}"); group_since=$(date +%s)
+        [[ ${1:-} != last ]] || land_group last
+      fi
     }
     # the site's queue (submissions received by the site, tools/site_batch.sh): one claim per pass in every shard
     # (claims never overlap); a quick no when the site is not live. The first pass of a run claims once more right after
@@ -490,7 +563,8 @@ case "${1:-}" in
     # landing's tries only: no check, no filing order and no credit rule is read from it.
     unset lo_job; declare -A lo_job=()
     for x in BATCH_READY_FIRST BATCH_READY_FILES BATCH_READY_SHARE BATCH_BLOCKERS_PER_PASS BATCH_PASS_MINUTES BATCH_NOTHING_LAST \
-             BATCH_LAND_KEEP BATCH_LAND_KEEP_MINUTES BATCH_LAND_KEEP_REFUSED BATCH_LAND_TRY_MINUTES; do lo_job[$x]=${!x-}; done
+             BATCH_LAND_KEEP BATCH_LAND_KEEP_MINUTES BATCH_LAND_KEEP_REFUSED BATCH_LAND_TRY_MINUTES BATCH_ONE_LANDER \
+             BATCH_LANDER_BATCHES BATCH_LANDER_GROUPS; do lo_job[$x]=${!x-}; done
     pass_len_job=$pass_len
     loop_order() {
       local f="$BC.loop-order" r x v rest on="" said="" bad=0 ls
@@ -555,6 +629,18 @@ case "${1:-}" in
       # tried, so the next pass, with its own map, takes them (tools/batch_lib.sh open_unread_firsts: what ends the wait).
       # Looked at again by each batch's own check, which reads the same map
       loop_order   # (.github/batch-loop-order on main as this pass's map fetched it)
+      # (one lander: begun beside shard 0's loop at the first pass that reads BATCH_ONE_LANDER 1, in its own clone; it
+      # ends by itself when the switch goes off, with this loop, or BATCH_LANDER_AFTER_LOOP (120) s after the loop's end)
+      if (( shard == 0 && shards > 1 )) && [[ ${BATCH_ONE_LANDER:-0} == 1 ]] && ! { [[ -n ${ol_pid:-} ]] && kill -0 "$ol_pid" 2> /dev/null; }; then
+        ol_rc=0; [[ -z ${ol_pid:-} ]] || wait "$ol_pid" 2> /dev/null || ol_rc=$?
+        (( ol_rc != 3 )) || ol_never=1   # (GitHub took no atomic push: once a job is enough)
+        if [[ -z ${ol_never:-} ]]; then
+          # (its caps: the job's own values; what .github/batch-loop-order says, the lander reads on main at each look)
+          BATCH_LANDER_BATCHES=${lo_job[BATCH_LANDER_BATCHES]} BATCH_LANDER_GROUPS=${lo_job[BATCH_LANDER_GROUPS]} \
+            BATCH_LANDER_END=$(( end + $(_sob_n "${BATCH_LANDER_AFTER_LOOP:-}" 120 0 3000) )) BATCH_LANDER_LOOP=$$ bash "$0" --lander < /dev/null & ol_pid=$!
+          echo "$(date -u +%H:%M:%S) shard 0: the lander is begun (BATCH_ONE_LANDER 1)" >&2
+        else ol_pid=""; fi
+      fi
       unread=""; held_n=0; held_by=""
       if [[ $BATCH_OPEN_PATHS != unavailable ]]; then unread=$(open_unread_firsts "$BC.open-paths" "$BC.queue") || unread="1 - 0"; fi
       if (( sweep_only )); then cp -f "$BC.queue" "$BC.order"; BLOCKERS=0   # (it takes no batch: no blockers asked for)
@@ -637,6 +723,7 @@ case "${1:-}" in
         (( ! isready || ($(date +%s) - pass_start) * 100 < pass_len * ready_share )) || continue   # (BATCH_READY_FIRST)
         (( $(date +%s) - ${tried[$n]:-0} >= ${BATCH_RETRY_MINUTES:-20} * 60 )) || continue
         in_group "$n" "${group[@]}" && continue   # (checked, kept in the group for its landing: never checked again meanwhile)
+        in_group "$n" "${handed_ns[@]}" && continue   # (checked, planned and handed to the lander: the same)
         # a batch this pass's map found dead (its .nohead: no head on GitHub, or one sharing no history with main) cannot
         # be read or land: BATCH_SKIP_DEAD=1 (repository variable; off by default) passes over it here, before it is held
         # behind an unread batch (held_n) or takes its author's turn of the pass. 24 Dec loop runs: 1,171 such tries
@@ -656,6 +743,7 @@ case "${1:-}" in
           echo "$(date -u +%H:%M:%S) pass ended after $(( $(date +%s) - pass_start ))s: the open batches are read again" >&2; break
         fi
         maybe_sweep   # between batches too: a busy shard 0 still sweeps
+        handed_look   # (one lander: the groups it landed are reported between batches)
         tried[$n]=$(date +%s); did=1; if (( isblk )); then blk_taken=$(( blk_taken + 1 )); elif (( ! isready )); then ord_taken=$(( ord_taken + 1 )); fi
         # (its deadline: the loop's end plus BATCH_DEADLINE_AFTER_LOOP, 70 minutes, as the site's claims: batch-pr.yml's
         # 280-minute step leaves 80 after the 200-minute loop. Dec 6: one batch of 16 slow proofs, each checked again
@@ -676,7 +764,15 @@ case "${1:-}" in
       (( did )) || sleep "${BATCH_IDLE_SLEEP:-120}"
     done
     land_group last
+    # (one lander: a group still handed over whose tag or main could not be read just now: looked at again, 3 times)
+    for x in 1 2 3; do (( ${#handed[@]} )) || break; sleep "$(_sob_n "${BATCH_LANDER_LAST_SLEEP:-}" 20 0 300)"; land_group last; done
+    [[ -z ${ol_pid:-} ]] || wait "$ol_pid" 2> /dev/null || true   # (the lander: its own end, a little after the loop's)
     exit 0 ;;
+  --lander)  # (2 Jan) the one lander (BATCH_ONE_LANDER, tools/batch_lib.sh ol_lander): begun by shard 0's loop
+    ol_ws || { echo "$(date -u +%H:%M:%S) the lander's clone could not be made: no lander in this job" >&2; exit 1; }
+    BC="$BC.lander"
+    ol_lander "$(_land_epoch "${BATCH_LANDER_END:-}")" "$(_sob_n "${BATCH_LANDER_LOOP:-}" 0 0 99999999)"
+    exit $? ;;   # (3: GitHub takes no atomic push: the loop begins no lander again)
   --land-group)  # batches the loop checked (their saved state in $BC.<n>) land in ONE push: each one's commit (the head
                  # as second parent, as alone) on top of the one before; then each is credited and reported as alone
     shift; (( $# )) || exit 0
@@ -710,6 +806,15 @@ case "${1:-}" in
     kp_base=""; kp_members=(); kp_tip=""; on_rest=""
     chainf="$BC.group.paths"
     : > "$BC.group.log"; rm -rf -- "$BC".tried.[0-9]*
+    # (2 Jan, one lander) BATCH_LAND_FOUND="<pr>:<commit> ...": the loop found these members on main, landed by the
+    # lander (tools/batch_lib.sh ol_found): no plan and no push here; they are credited and reported below as landed in
+    # this job's own push, and a member not among them is left open, as after a refused push.
+    # BATCH_LAND_HAND=<id>: once the group is planned, its chain is handed to the lander (ol_hand) and this landing ends
+    # there (exit 12): the members of the chain keep their checked state and their plan (land.try.sh), nothing of them
+    # is reported; the others are reported below, as when the rest of a group lands (exit 13: the hand-over's push
+    # gave no answer, the loop looks it up at once). No lander seen: as before.
+    hand_ms=""; hand_unsure=0
+    if [[ -n ${BATCH_LAND_FOUND+x} ]]; then read -ra members <<< "$BATCH_LAND_FOUND"; merged=$(( ${#members[@]} > 0 )); main_read=1; attempts=20; fi
     # Planned first, then the merger's turn (9 Dec, #165: groups planned only once a turn came, one process per member,
     # outlasted the merger's opening (BATCH_MERGER_OPEN, 45 s) and were refused or waited for the next one, 7-60 min
     # from checked to landed). The plan is kept while the group waits: main moved meanwhile, its chain is made again on
@@ -758,6 +863,20 @@ case "${1:-}" in
           if [[ $out =~ ^[0-9a-f]{40}$ ]]; then tip=$out; members+=("$n:$out"); else echo "#$n: nothing lands (${out:0:80})" >&2; fi
         done
         (( ${#members[@]} )) || { nothing=1; break; }   # nothing of the group lands (no chain: every reason is the member's own)
+        if [[ -n ${BATCH_LAND_HAND:-} ]] && (( plans == 1 )); then
+          hr=1
+          if { printf '%s %s %s\n' "$live" "$tip" "$(date +%s)"; for m in "${members[@]}"; do printf '%s %s %s\n' "${m%%:*}" "${m#*:}" "$(git -C "$WS" rev-parse "${m#*:}^2")"; done; } > "$BC.ol.hand.$BATCH_LAND_HAND"; then
+            hr=0; ol_hand "$tip" "$BATCH_LAND_HAND" || hr=$?
+          fi
+          if (( hr != 1 )); then   # (2: its tag may be there: never landed here meanwhile, the loop's look finds out)
+            echo "$(date -u +%H:%M:%S) group of ${#@}: ${#members[@]} planned and handed to the lander (q/$BATCH_LAND_HAND$( (( hr == 0 )) || echo ": its push gave no answer, looked up at once"))" >&2
+            for m in "${members[@]}"; do hand_ms+=" ${m%%:*} "; done
+            (( hr == 0 )) || hand_unsure=1
+            BATCH_LAND_KEEP_OK=0; members=(); break
+          fi
+          rm -f -- "$BC.ol.hand.$BATCH_LAND_HAND"
+          echo "$(date -u +%H:%M:%S) group of ${#@}: no lander's lease is listed (or the hand-over was taken back): landed here" >&2
+        fi
         plan_base=$live; (( plans > 1 )) || attempts=$(( attempts - 1 )); continue   # (planned: main again, then the merger's turn)
       fi
       w=$(merger_yield_for "$live")   # (the merger's turn: tools/batch_lib.sh; waits of their own, not counted as attempts)
@@ -853,9 +972,10 @@ case "${1:-}" in
     fi
     LAND_DEADLINE=$land_deadline_all   # (the members' reports: the landing's own deadline, as before)
     (( merged )) && [[ -n ${BATCH_PUSH_STAMP:-} ]] && date +%s > "$BATCH_PUSH_STAMP"
-    echo "$(date -u +%H:%M:%S) group of ${#@}: ${#members[@]} landed in one push (merged=$merged)" >&2
+    [[ -n $hand_ms ]] || echo "$(date -u +%H:%M:%S) group of ${#@}: ${#members[@]} landed in one push (merged=$merged)" >&2
     brought=1; [[ -z $on_rest ]] || (( ! merged )) || gmr_bring "$tip" || brought=0
     for n in "$@"; do
+      [[ $hand_ms != *" $n "* ]] || continue   # (handed to the lander: reported once the loop finds it on main, or back)
       d="$BC.$n"; c=""
       for m in "${members[@]}"; do [[ ${m%%:*} == "$n" ]] && c=${m#*:}; done
       if (( merged && ! brought )) && [[ -n $c ]]; then echo "#$n: merged in $c, but Git could not read that commit: the credit sweep pays it" >&2; continue; fi
@@ -867,6 +987,7 @@ case "${1:-}" in
       else echo "PUSH_FAILED=1" >> "$d/land.sh"; fi   # not landed (the push failed): left open, tried again later
       BC="$d" BATCH_RESUME=1 bash "$0" "$n" || true
     done
+    [[ -z $hand_ms ]] || exit $(( hand_unsure ? 13 : 12 ))   # (handed to the lander: the loop keeps its record, handed_look)
     exit 0 ;;
   --sweep)  # credit still owed: every batch of the last week (HOLD_HOURS + 7 days) without its "paid" marker
             # (a tag, refs/tags/batch-credit/paid/<PR>: the workflow's token may push tags, not other refs; no

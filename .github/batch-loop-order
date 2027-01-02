@@ -8,3 +8,5 @@ BATCH_BLOCKERS_PER_PASS 1   # blockers put first in a pass (was 4)
 BATCH_NOTHING_LAST 1        # batches with no file main can still take by its name: last in the pass
 BATCH_PASS_MINUTES 90       # the list and the map are read again after this long (was 45)
 # Kept groups (BATCH_LAND_KEEP_REFUSED, BATCH_LAND_TRY_MINUTES) are NOT set here: off until their own offline tests are reviewed.
+# One lander (BATCH_ONE_LANDER 1: the shards hand their planned groups to one job that lands them in one push,
+# tools/batch_lib.sh ol_*) is NOT set here: off. Set it only once GitHub is known to take the lander's atomic push.

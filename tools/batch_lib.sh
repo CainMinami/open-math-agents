@@ -3179,7 +3179,8 @@ flagged_on() {  # $1 commit, $2 statement id: 0 flagged, 1 not flagged, 2 unknow
 # (tools/batch_pr.sh --land-group: its planned chain, $chainf, members ("<pr>:<commit>"), tip)
 # group_rebase <plan's main> <main now>: the planned group's chain made again on <main now>, in seconds, when main's change
 # since the plan touches none of what the plan read: the files the chain lands ($chainf), their prerequisites (their
-# statements or reductions: whether they are on main, unchanged), and the review files (the flags). Each member's commit
+# statements or reductions: whether they are on main, unchanged), the review files (the flags) and the land audit's
+# stop. Each member's commit
 # again with the same files, the same pull request head as second parent and the same message, on the one before
 # (members, tip updated). 1: planned again (main touched one of them, or a git step failed)
 group_rebase() {
@@ -3187,7 +3188,9 @@ group_rebase() {
   (( ${#members[@]} )) && [[ -s $chainf ]] || return 1   # (no chain to make again: planned again)
   git -C "$WS" merge-base --is-ancestor "$from" "$to" 2>/dev/null || return 1
   ch=$(git -C "$WS" diff --name-only --no-renames "$from" "$to" 2>/dev/null) || return 1
-  watch=$'content/open_review.json\ncontent/community_review.json'
+  # (2 Jan: and the land audit's stop, .github/land-audit-stop: a plan made before it came, or went, is made again,
+  # where plan_landing reads it)
+  watch=$'content/open_review.json\ncontent/community_review.json\n.github/land-audit-stop'
   while read -r p; do
     [[ -n $p ]] || continue; watch+=$'\n'"$p"$'\n'"$(catalogue_files "$p")"
     while pre=$(prerequisite_of "$p"); do watch+=$'\n'"$pre"; p=$pre; done
@@ -3306,6 +3309,373 @@ late_look() {
     sleep "${BATCH_LATE_SLEEP:-20}"
   done
   return 1
+}
+# --- one lander (BATCH_ONE_LANDER 1 in .github/batch-loop-order; off by default) ---------------------------------------
+# 2 Jan. With 14 shards each landing its own groups the loop sent about 43 pushes of main an hour, half of them refused,
+# and a shard checked nothing while it landed (half its time). On: a shard plans its group as before, hands the planned
+# chain over as a tag (refs/tags/oma-land/q/<id>, the chain's tip) and goes back to its checks; ONE job, beside shard 0's
+# loop, puts what all shards handed over on main in one push. Nothing of a check, of the filing order of a file or of a
+# credit rule changes: the plan is the shard's own (head_still_checked, plan_landing), and the lander does again what a
+# group's landing does before its push: the chain made again on main as read now (group_rebase: the flags, the
+# prerequisites and the files, or the plan is void), every head read again (group_open_same), the site's reservation
+# of every path (reserve_before_push), the merger's turn and the push gap.
+#   never two landers: the lease is the tag oma-land/lock, its end the tag oma-land/alive/<epoch> on the same commit.
+#     Every push of main is ONE atomic push with the lease's renewal, under the lease's value as this lander last read
+#     it: a lander that lost its lease cannot move main, whatever its clock says.
+#   landed or not, never both: the same atomic push deletes the tags of the groups it lands, each under its value. A
+#     shard takes a group back by deleting its tag under its value: one of the two pushes fails whole.
+#   a void plan goes back to its shard: the lander deletes its tag in a push of its own. A shard whose tag is gone reads
+#     main: its members are there (reported, credited as its own landing) or they are planned again here.
+#   lost lander: its lease ends; each shard takes its groups back and lands them as before. Lost shard: its tag still
+#     lands (nothing of its state is needed), its pull requests stay open and a later run's check reports them; the
+#     credit sweep pays once. A tag older than BATCH_LANDER_STALE_MINUTES (180) is deleted, never landed.
+#   oldest filing first: the groups are chained by their lowest pull request number; a file two waiting groups land is
+#     the older pull request's; a group that reads a file of a group before it in the same push stays out of that push.
+#   the land audit's stop on main: nothing lands from here (ol_cycle), and a plan made before it is made again.
+OL_NS=refs/tags/oma-land
+# ol_on <main>: 0 when .github/batch-loop-order there sets BATCH_ONE_LANDER 1; 1 when it does not; 2 not read
+ol_on() {
+  local ls
+  ls=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" ls-tree --name-only "$1" -- .github/batch-loop-order 2>/dev/null) || return 2
+  [[ -n $ls ]] || return 1
+  ls=$(timeout -k 5 20 git -C "$WS" cat-file blob "$1:.github/batch-loop-order" 2>/dev/null) || return 2
+  awk '$1 == "BATCH_ONE_LANDER" && $2 == "1" && ($3 == "" || $3 ~ /^#/) { on = 1 } END { exit !on }' <<< "$ls"
+}
+# ol_order <main> <NAME>: the value .github/batch-loop-order there gives NAME (a line "NAME digits", as the loop reads
+# it), "" when it gives none or cannot be read: the lander's caps can be changed on main, and hold from its next look
+ol_order() {
+  timeout -k 5 20 git -C "$WS" cat-file blob "$1:.github/batch-loop-order" 2>/dev/null |
+    awk -v n="$2" '$1 == n && $2 ~ /^[0-9][0-9]?[0-9]?[0-9]?$/ && ($3 == "" || $3 ~ /^#/) { v = $2 } END { print v }'
+}
+# ol_ls: the lander's tags as GitHub has them now, "<commit> <ref>" lines in $BC.ol.ls (one read); 1: not read.
+# A fetch by name into refs/batch/ol/, never a listing: "ls-remote <pattern>" asks GitHub for every ref of the
+# repository (one per pull request, ~20 MB), a fetch of a named prefix for these tags alone (with their commits and
+# trees, a few new ones a look; no file, as the clone's other fetches)
+ol_ls() {
+  main_tips
+  git_read timeout -k 5 "$(_sob_n "${BATCH_LANDER_LS_SECONDS:-}" 60 5 600)" git -C "$WS" fetch -q --no-tags --prune "${MAIN_TIPS[@]}" origin \
+    "+$OL_NS/*:refs/batch/ol/*" 2>/dev/null || return 1
+  git -C "$WS" for-each-ref --format='%(objectname) %(refname)' refs/batch/ol/ | sed "s# refs/batch/ol/# $OL_NS/#" > "$BC.ol.ls"
+}
+# ol_lock <listing>: OL_LOCK_AT the lease's commit ("": none), OL_LOCK_END its end (0: none is named on that commit)
+ol_lock() {
+  OL_LOCK_AT=$(awk -v r="$OL_NS/lock" '$2 == r { print $1; exit }' "$1" 2>/dev/null); OL_LOCK_END=0
+  [[ -n $OL_LOCK_AT ]] || return 0
+  OL_LOCK_END=$(awk -v r="$OL_NS/alive/" -v s="$OL_LOCK_AT" 'index($2, r) == 1 && $1 == s { e = substr($2, length(r) + 1); if (e ~ /^[0-9]+$/ && length(e) <= 12 && e + 0 > m) m = e + 0 }
+    END { print m + 0 }' "$1")
+}
+# ol_alive <listing>: 0 while a lander's lease is listed and not over (BATCH_LANDER_GRACE, 90 s, for the clocks)
+ol_alive() {
+  ol_lock "$1"
+  [[ -n $OL_LOCK_AT ]] && (( OL_LOCK_END + $(_sob_n "${BATCH_LANDER_GRACE:-}" 90 0 900) > $(date +%s) ))
+}
+# ol_lock_specs <listing>: what a push needs to take the lease, or to renew this lander's own (OL_MINE): OL_PUSH (the
+# lease's value as listed, the new commit on lock and on alive/<new end>, the old alive tags deleted), OL_NEW,
+# OL_NEW_END. 1: another lander's lease is listed and not over; 2: the commit could not be made
+ol_lock_specs() {
+  local now e c old
+  now=$(date +%s); ol_lock "$1"
+  if [[ -n $OL_LOCK_AT && $OL_LOCK_AT != "${OL_MINE:-}" ]] && (( OL_LOCK_END + $(_sob_n "${BATCH_LANDER_GRACE:-}" 90 0 900) >= now )); then return 1; fi
+  OL_NEW_END=$(( now + $(_sob_n "${BATCH_LANDER_LEASE:-}" 1200 120 7200) ))
+  e=$(git -C "$WS" hash-object -t tree -w /dev/null) &&
+    c=$(git -C "$WS" -c user.name=batch -c user.email=batch@localhost commit-tree "$e" \
+      -m "one lander: ${GITHUB_RUN_ID:-?}/${BATCH_SHARD:-?} $$ $RANDOM$RANDOM until $OL_NEW_END") || return 2
+  OL_NEW=$c
+  # (+: an alive tag of that very second, this lander's own of a moment ago, is moved with the lease)
+  OL_PUSH=("--force-with-lease=$OL_NS/lock:$OL_LOCK_AT" "$c:$OL_NS/lock" "+$c:$OL_NS/alive/$OL_NEW_END")
+  while read -r old; do [[ -z $old || $old == "$OL_NS/alive/$OL_NEW_END" ]] || OL_PUSH+=(":$old"); done < <(awk -v r="$OL_NS/alive/" 'index($2, r) == 1 { print $2 }' "$1")
+}
+# ol_lock_take <listing>: the lease taken, or renewed (OL_MINE, OL_END). 1: another lander holds it; 2: not pushed
+ol_lock_take() {
+  local rc=0
+  ol_lock_specs "$1" || rc=$?
+  (( rc == 0 )) || return "$rc"
+  # (not pushed, or pushed and the answer lost: known at the next look by the lease's value, OL_PEND)
+  _sob_push --atomic "${OL_PUSH[@]}" || { OL_PEND=$OL_NEW; OL_PEND_END=$OL_NEW_END; return 2; }
+  OL_MINE=$OL_NEW; OL_END=$OL_NEW_END
+}
+ol_lock_drop() {  # this lander's lease given up (its end: the switch off, the loop's end)
+  [[ -n ${OL_MINE:-} ]] || return 0
+  _sob_push --atomic "--force-with-lease=$OL_NS/lock:$OL_MINE" ":$OL_NS/lock" ":$OL_NS/alive/$OL_END" || echo "$(date -u +%H:%M:%S) the lander's lease could not be given up (it ends by itself): $SOB_ERR" >&2
+  OL_MINE=""; OL_END=0
+}
+# ol_hand <tip> <id>: a planned chain handed to the lander, its tip as the tag q/<id>; only while a lander's lease is
+# listed (read now). 1: no lander, or the tag was there after all and is taken back (deleted under its value): landed
+# here, as before. 2: its push failed and nothing says where the group is (never pushed; or pushed, the answer lost,
+# and landed or given back by the lander since): held as handed over, never landed here meanwhile; the loop's look
+# reads the tags and main at once and finds out (handed_look)
+ol_hand() {
+  ol_ls && ol_alive "$BC.ol.ls" || return 1
+  _sob_push "$1:$OL_NS/q/$2" && return 0
+  _sob_push "--force-with-lease=$OL_NS/q/$2:$1" ":$OL_NS/q/$2" && return 1
+  return 2
+}
+# ol_found <hand-over's record> <main>: the members that main holds, "<pr>:<commit>" on one line: a commit of main's
+# own line after the plan's main, with that member's checked head as second parent and its [batch] subject. (The
+# record, written at the hand-over: "<plan's main> <tip> <epoch>", then "<pr> <commit> <head>" a line.)
+ol_found() {
+  local base n c h out=() hit
+  read -r base _ < "$1" || return 0
+  [[ $base =~ ^[0-9a-f]{40}$ ]] || return 0
+  while read -r n c h; do
+    [[ $n =~ ^[1-9][0-9]*$ && $h =~ ^[0-9a-f]{40}$ ]] || continue
+    while read -r hit; do
+      [[ $(git -C "$WS" log -1 --format=%s "$hit" 2>/dev/null) =~ ^\[batch\]\ [0-9]+\ files\ from\ @[^\ ]+\ \(#$n\)$ ]] && { out+=("$n:$hit"); break; }
+    done < <(GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-list --first-parent --parents "$base..$2" 2>/dev/null | awk -v h="$h" 'NF == 3 && $3 == h { print $1 }')
+  done < <(tail -n +2 "$1")
+  echo "${out[*]}"
+}
+# ol_chain <tip> <main> <file>: what a queue tag hands over, read from its commits alone: OL_MEMBERS ("<pr>:<commit>",
+# oldest first), OL_BASE (the main it was planned on), the files it lands in <file> ("<pr> <path>" lines in
+# <file>.own). Only a chain of [batch] landings on main's history, each with two parents, each landed file the very
+# one of its pull request's head, and only what a batch may land (tools/batch_pr.sh SUB_RE): new files under proofs/,
+# reductions/ or statements/, or a changed proof, plain files (mode 100644), as many as its subject says; at most 16
+# batches. 1: anything else
+# (never landed); 3: its tip is on main already
+ol_chain() {
+  local tip=$1 main=$2 out=$3 list c p1 p2 rest s paths cnt
+  OL_MEMBERS=(); OL_BASE=""
+  GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$tip^{commit}" > /dev/null 2>&1 || return 1
+  ! GIT_NO_LAZY_FETCH=1 git -C "$WS" merge-base --is-ancestor "$tip" "$main" 2>/dev/null || return 3
+  list=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-list --first-parent --parents --reverse "$tip" "^$main" 2>/dev/null) && [[ -n $list ]] || return 1
+  : > "$out" && : > "$out.own" || return 1
+  while read -r c p1 p2 rest; do
+    [[ -n $p2 && -z $rest ]] || return 1
+    if [[ -z $OL_BASE ]]; then
+      GIT_NO_LAZY_FETCH=1 git -C "$WS" merge-base --is-ancestor "$p1" "$main" 2>/dev/null || return 1
+      OL_BASE=$p1
+    fi
+    s=$(git -C "$WS" log -1 --format=%s "$c" 2>/dev/null) && [[ $s =~ ^\[batch\]\ ([0-9]{1,4})\ files\ from\ @[^\ ]+\ \(#([1-9][0-9]*)\)$ ]] || return 1
+    cnt=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
+    GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$p2^{tree}" 2>/dev/null || return 1
+    # (each line ":<mode before> <mode> <file before> <file> <A or M><tab><path>": a plain file, mode 100644, as every
+    # landing writes it (with_files): no symbolic link, no executable)
+    s=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" diff-tree -r --no-renames --no-commit-id "$p1" "$c" 2>/dev/null) && [[ -n $s ]] || return 1
+    [[ -z $(awk -F'\t' '{ split($1, a, " ") } !(a[2] == "100644" && (a[5] == "A" || (a[5] == "M" && $2 ~ /^proofs\//)) && $2 ~ /^(proofs|reductions|statements)\/[A-Za-z0-9_.\047-]+\.lean$/)' <<< "$s" | head -1) ]] || return 1
+    mapfile -t paths < <(cut -f2- <<< "$s")
+    (( ${#paths[@]} > 0 && ${#paths[@]} <= 400 && ${#paths[@]} == 10#$cnt )) || return 1
+    s=$(GIT_NO_LAZY_FETCH=1 git --literal-pathspecs -C "$WS" diff-tree -r --no-renames --no-commit-id "$p2" "$c" -- "${paths[@]}" 2>/dev/null | awk '$3 != $4' | head -1) || return 1
+    [[ -z $s ]] || return 1
+    printf '%s\n' "${paths[@]}" >> "$out" && printf "$rest"' %s\n' "${paths[@]}" >> "$out.own" || return 1
+    OL_MEMBERS+=("$rest:$c")
+  done <<< "$list"
+  (( ${#OL_MEMBERS[@]} > 0 && ${#OL_MEMBERS[@]} <= 16 ))
+}
+# ol_ws: the lander's own clone beside the loop's ($WS.lander: its own refs and locks, the loop's objects through
+# alternates), so that its reads never meet shard 0's sweeps and claims on a ref; WS is that clone from here on
+ol_ws() {
+  local w="$WS.lander" gd k v c
+  if [[ ! -d $w ]]; then
+    gd=$(git -C "$WS" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+    git init -q --bare --template= "$w" 2>/dev/null && mkdir -p "$w/objects/info" && printf '%s\n' "$gd/objects" > "$w/objects/info/alternates" || return 1
+    while read -r k v; do
+      [[ -z $k ]] || git -C "$w" config "$k" "$v" || return 1
+    done < <(git -C "$WS" config --local --get-regexp '^(core\.repositoryformatversion|extensions\.partialclone|remote\.origin\.(url|promisor|partialclonefilter)|http\..*\.extraheader)$' 2>/dev/null)
+    for k in refs/batch/main refs/remotes/origin/main; do
+      c=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$k^{commit}" 2>/dev/null) && { git -C "$w" update-ref refs/batch/main "$c" || return 1; break; }
+    done
+  fi
+  WS=$w
+}
+# ol_back <ref> <commit> ...: tags deleted without a landing, each under its value (void plans back to their shards,
+# old or unreadable tags), in one push
+ol_back() {
+  local a=() d=()
+  while (( $# >= 2 )); do a+=("--force-with-lease=$1:$2"); d+=(":$1"); shift 2; done
+  (( ${#d[@]} )) || return 0
+  _sob_push --atomic "${a[@]}" "${d[@]}" || { ol_refused "$SOB_ERR"; echo "$(date -u +%H:%M:%S) the lander: ${#d[@]} tags could not be given back: $SOB_ERR" >&2; return 1; }
+}
+# ol_refused <error text>: a push of the lander's that GitHub did not take, counted (OL_REFUSED: in a row, a landed push
+# clears it). After BATCH_LANDER_REFUSALS (10) the lander stands down for the job; a refusal by a rule (a ruleset, a
+# protected ref, a hook) counts as all of them at once: it would be refused again
+ol_refused() {
+  OL_REFUSED=$(( ${OL_REFUSED:-0} + 1 ))
+  ! grep -qiE 'rule violations|hook declined|protected' <<< "${1:-}" || OL_REFUSED=999
+}
+# ol_cycle: one look of the lander. 0 a push landed; 3 again at once (it waited, or gave groups back); 1 nothing to do
+# or not now (again after BATCH_LANDER_POLL); 2 it stands down (the switch off, the publisher's lanes on, the land
+# audit's stop on main); 4 it stands down for the whole job (GitHub takes no atomic push, or refused its pushes by a
+# rule or BATCH_LANDER_REFUSALS, 10, times in a row)
+ol_cycle() {
+  local ls="$BC.ol.ls" live late rc sha ref id at now k w os rr out o p i n lo maxg maxb stale max back=() order=() inc=() all=() opts=() specs=() auth=() q_sha=() q_ref=() q_base=() q_mem=() otip
+  local -A skip=()
+  now=$(date +%s); main_tips; merger_t0=$now
+  git_told "$BC.main.err" timeout -k 5 "$(_sob_n "${BATCH_LANDER_FETCH_SECONDS:-}" 300 10 900)" git -C "$WS" fetch -q --no-tags --prune "${MAIN_TIPS[@]}" origin \
+    "+refs/heads/main:refs/batch/main" "+$OL_NS/*:refs/batch/ol/*" || return 1
+  live=$(git -C "$WS" rev-parse -q --verify "refs/batch/main^{commit}") || return 1
+  git -C "$WS" for-each-ref --format='%(objectname) %(refname)' refs/batch/ol/ | sed "s# refs/batch/ol/# $OL_NS/#" > "$ls" || return 1
+  ol_lock "$ls"
+  # (a push whose answer was lost renewed the lease with it: known by the lease's value)
+  if [[ -n ${OL_PEND:-} && $OL_LOCK_AT == "$OL_PEND" ]]; then OL_MINE=$OL_PEND; OL_END=$OL_PEND_END; fi
+  OL_PEND=""   # (set again below by a take or a push of this look whose answer is lost)
+  # a push GitHub took without answering is looked for before anything is sent again (its tags went with it)
+  late=0; group_took_late "$live" || late=$?
+  if (( late != 1 )); then
+    echo "$(date -u +%H:%M:%S) the lander: a push tried before is on main ($(( late == 0 ? ${#members[@]} : 0 )) batches known)" >&2
+    rm -rf -- "$BC".tried.[0-9]*; tried=(); yield_waits=0; gap_waits=0; land_yield_t0=0; OL_REFUSED=0
+    return 0
+  fi
+  max=$(_sob_n "${BATCH_LANDER_REFUSALS:-}" 10 2 50)
+  if (( ${OL_REFUSED:-0} >= max )); then
+    echo "::error title=One lander::GitHub refused the lander's pushes (by a rule, or $max times in a row): no lander in this job, the shards land their groups as before"; return 4
+  fi
+  rc=0; ol_on "$live" || rc=$?
+  (( rc != 1 )) || { echo "$(date -u +%H:%M:%S) the lander: BATCH_ONE_LANDER is no longer set on main: it ends; the shards take their groups back" >&2; return 2; }
+  (( rc == 0 )) || return 1
+  rc=0; publisher_lanes_on "$live" || rc=$?
+  (( rc != 0 )) || { echo "$(date -u +%H:%M:%S) the lander: the publisher's lanes are on: it ends" >&2; return 2; }
+  (( rc == 1 )) || return 1
+  # the land audit's stop (.github/land-audit-stop, tools/land_audit.py) on main: nothing lands from here. It ends and
+  # gives its lease up; the shards take their groups back and plan them again, where the stop is read (plan_landing).
+  # Main's tree not read: nothing is pushed at this look
+  o=$(GIT_NO_LAZY_FETCH=1 git -C "$WS" ls-tree "$live" -- .github/land-audit-stop 2>/dev/null) || { echo "$(date -u +%H:%M:%S) the lander: main's tree could not be read: nothing is pushed now" >&2; return 1; }
+  [[ -z $o ]] || { echo "$(date -u +%H:%M:%S) the lander: the land audit's stop is on main: it lands nothing and ends; the shards take their groups back" >&2; return 2; }
+  # the lease: taken when free or over, renewed alone when a push (which renews it) may not come in time
+  if [[ -z ${OL_MINE:-} || $OL_LOCK_AT != "$OL_MINE" ]]; then
+    [[ -z ${OL_MINE:-} ]] || echo "$(date -u +%H:%M:%S) the lander: its lease was taken by another lander: it pushes nothing" >&2
+    OL_MINE=""; OL_END=0; rc=0; ol_lock_take "$ls" || rc=$?
+    (( rc )) || { echo "$(date -u +%H:%M:%S) the lander: lease taken until $(date -u -d "@$OL_END" +%H:%M:%S)" >&2; return 3; }
+    (( rc != 2 )) || ol_refused "${SOB_ERR:-}"   # (its push not taken: counted; another lander's lease is no refusal)
+    return 1
+  fi
+  if (( OL_END - now < $(_sob_n "${BATCH_LANDER_LEASE:-}" 1200 120 7200) / 4 )); then
+    rc=0; ol_lock_take "$ls" || rc=$?
+    (( rc )) || return 3
+    (( rc != 2 )) || ol_refused "${SOB_ERR:-}"
+    (( OL_END > now )) || OL_MINE=""
+    return 1
+  fi
+  # the queue: every tag's chain read from its commits; an old or unreadable one is given back, never landed
+  stale=$(_sob_n "${BATCH_LANDER_STALE_MINUTES:-}" 180 10 1440); k=0
+  while read -r sha ref; do
+    [[ $ref == "$OL_NS/q/"* ]] || continue
+    id=${ref#"$OL_NS/q/"}; at=${id%%-*}
+    rc=0
+    if [[ ! $id =~ ^[0-9]{1,12}-[0-9a-z-]{1,60}$ ]] || (( now - 10#$at >= stale * 60 )); then rc=1
+    else ol_chain "$sha" "$live" "$BC.ol.files.$k" || rc=$?; fi
+    if (( rc )); then echo "$(date -u +%H:%M:%S) the lander: q/$id is not landed ($( (( rc == 3 )) && echo "its tip is on main" || echo "old, or not a chain of checked batches")): given back" >&2; back+=("$ref" "$sha"); continue; fi
+    lo=0; for o in "${OL_MEMBERS[@]}"; do n=${o%%:*}; (( lo && lo <= n )) || lo=$n; done
+    q_sha[k]=$sha; q_ref[k]=$ref; q_base[k]=$OL_BASE; q_mem[k]="${OL_MEMBERS[*]}"; order+=("$lo $k"); k=$(( k + 1 ))
+  done < "$ls"
+  # oldest filing first, file by file: a file that two waiting groups land is the one's with the older pull request,
+  # whatever the groups' order. A group is left out of this push only for a file whose older pull request is in a
+  # group that is itself kept (then main holds the file, its plan is void and it goes back to its shard, which turns
+  # the file away). Groups that each hold an older file of the other: the one with the oldest filing is kept, so
+  # none waits for the other.
+  if (( k > 1 )); then
+    while read -r o; do [[ -z $o ]] || skip[$o]=1; done < <(while read -r _ i; do [[ -z $i ]] || awk -v g="$i" '{ print g, $1, $2 }' "$BC.ol.files.$i.own"; done < <(printf '%s\n' "${order[@]}" | sort -n -k1,1 -k2,2) |
+      awk '{ if (!($1 in seen)) { seen[$1] = 1; ord[++ng] = $1 } g[NR] = $1; f[NR] = $3; if (!($3 in own) || $2 + 0 < pr[$3]) { pr[$3] = $2 + 0; own[$3] = $1 } }
+        END {
+          for (i = 1; i <= NR; i++) if (own[f[i]] != g[i]) bl[g[i], own[f[i]]] = 1   # (g waits for the group that holds the file)
+          und = ng
+          while (und > 0) {
+            prog = 0
+            for (j = 1; j <= ng; j++) {
+              a = ord[j]; if (a in st) continue
+              anyk = 0; anyu = 0
+              for (m = 1; m <= ng; m++) { b = ord[m]; if (!((a, b) in bl)) continue; if (!(b in st)) anyu = 1; else if (st[b] == 1) anyk = 1 }
+              if (anyk) { st[a] = 0; prog = 1; und-- } else if (!anyu) { st[a] = 1; prog = 1; und-- }
+            }
+            if (!prog) for (j = 1; j <= ng; j++) if (!(ord[j] in st)) { st[ord[j]] = 1; und--; break }
+          }
+          for (j = 1; j <= ng; j++) if (st[ord[j]] == 0) print ord[j]
+        }')
+  fi
+  # this push's chain: the groups by their oldest filing, each made again on main as read now and on the groups before it
+  # (BATCH_LANDER_GROUPS, 8, and BATCH_LANDER_BATCHES, 40, at most in one push; the first group whatever its size.
+  # Each as .github/batch-loop-order on main says now, else the job's own value)
+  maxg=$(ol_order "$live" BATCH_LANDER_GROUPS) || maxg=""; maxb=$(ol_order "$live" BATCH_LANDER_BATCHES) || maxb=""
+  maxg=$(_sob_n "${maxg:-${BATCH_LANDER_GROUPS:-}}" 8 1 40); maxb=$(_sob_n "${maxb:-${BATCH_LANDER_BATCHES:-}}" 40 1 200); otip=$live; : > "$BC.ol.paths"
+  while read -r _ k; do
+    [[ -n $k && -z ${skip[$k]:-} ]] && (( ${#inc[@]} < maxg )) || continue
+    read -ra members <<< "${q_mem[k]}"; chainf="$BC.ol.files.$k"; tip=${q_sha[k]}
+    (( ${#inc[@]} == 0 || ${#all[@]} + ${#members[@]} <= maxb )) || continue
+    if [[ ${q_base[k]} != "$otip" ]]; then
+      if ! group_rebase "${q_base[k]}" "$otip" 2>/dev/null; then
+        # (main touched what its plan read: back to its shard. Only a group before it in this push did: it waits)
+        read -ra members <<< "${q_mem[k]}"
+        if [[ $otip == "$live" ]] || { [[ ${q_base[k]} != "$live" ]] && ! group_rebase "${q_base[k]}" "$live" 2>/dev/null; }; then
+          echo "$(date -u +%H:%M:%S) the lander: main touched what the plan of ${q_ref[k]#"$OL_NS/"} read: back to its shard" >&2; back+=("${q_ref[k]}" "${q_sha[k]}")
+        fi
+        continue
+      fi
+    fi
+    otip=$tip; all+=("${members[@]}"); inc+=("$k"); cat "$BC.ol.files.$k" >> "$BC.ol.paths"
+  done < <(printf '%s\n' "${order[@]}" | sort -n -k1,1 -k2,2)
+  if (( ${#back[@]} && ${#inc[@]} == 0 )); then ol_back "${back[@]}" && return 3; return 1; fi
+  (( ${#back[@]} == 0 )) || ol_back "${back[@]}" || true
+  (( ${#inc[@]} )) || return 1
+  members=("${all[@]}"); tip=$otip; chainf="$BC.ol.paths"
+  # as a group's own landing from here (tools/batch_pr.sh --land-group): the merger's turn, the push gap, every head
+  # read again, the merger's opening, the site's reservation of every path
+  w=$(merger_yield_for "$live")
+  if (( w > 0 && ${yield_waits:-0} < 90 )) && land_yield_capped; then land_yield_stamp; yield_waits=$(( ${yield_waits:-0} + 1 )); sleep "$w"; return 3; fi
+  w=$(gap_wait_for "$live")
+  if (( w > 0 && ${gap_waits:-0} < 40 )); then gap_waits=$(( ${gap_waits:-0} + 1 )); sleep "$w"; return 3; fi
+  os=0; group_open_same || os=$?
+  if (( os == 1 )); then   # (which group: each read alone; one with a member closed, moved or retargeted goes back)
+    back=()
+    for k in "${inc[@]}"; do
+      read -ra members <<< "${q_mem[k]}"; o=0; group_open_same || o=$?
+      (( o != 1 )) || { echo "$(date -u +%H:%M:%S) the lander: a member of ${q_ref[k]#"$OL_NS/"} was closed, moved or retargeted: back to its shard" >&2; back+=("${q_ref[k]}" "${q_sha[k]}"); }
+    done
+    ol_back "${back[@]}" || return 1
+    return 3
+  fi
+  (( os == 0 )) || { echo "$(date -u +%H:%M:%S) the lander: a head of the ${#members[@]} batches could not be read: nothing is pushed at this look" >&2; return 1; }
+  merger_push_s=150
+  if (( ${yield_waits:-0} < 90 )) && land_yield_capped && ! merger_push_ok "$live"; then land_yield_stamp; yield_waits=$(( ${yield_waits:-0} + 1 )); return 3; fi
+  rr=0; reserve_before_push "$WS" "$live" "batch-group:${members[0]%%:*}+${#members[@]}" "$chainf" || rr=$?
+  if (( rr == 1 )); then   # (a path the site reserved for a receipt waiting to land: the groups that hold one go back)
+    back=()
+    for k in "${inc[@]}"; do
+      while IFS=$'\t' read -r p _; do
+        [[ -n $p ]] && grep -qxF -- "$p" "$BC.ol.files.$k" && { back+=("${q_ref[k]}" "${q_sha[k]}"); break; }
+      done <<< "$RESERVE_LOST"
+    done
+    ol_back "${back[@]}" || return 1
+    return 3
+  fi
+  (( rr == 0 )) || return 1
+  # ONE atomic push: main, the lease renewed under its value, the landed groups' tags deleted under theirs
+  ol_lock_specs "$ls" || return 1
+  opts=(--atomic); specs=("$tip:refs/heads/main")
+  for o in "${OL_PUSH[@]}"; do if [[ $o == --* ]]; then opts+=("$o"); else specs+=("$o"); fi; done
+  for k in "${inc[@]}"; do opts+=("--force-with-lease=${q_ref[k]}:${q_sha[k]}"); specs+=(":${q_ref[k]}"); done
+  group_tried "$tip" || return 1
+  OL_PEND=$OL_NEW; OL_PEND_END=$OL_NEW_END
+  [[ -n ${GH_TOKEN:-} ]] && auth=(-c "http.https://github.com/.extraheader=" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)")
+  if out=$(timeout -k 5 "$merger_push_s" git -C "$WS" "${auth[@]}" push -q "${opts[@]}" origin "${specs[@]}" 2>&1); then
+    OL_MINE=$OL_PEND; OL_END=$OL_PEND_END; OL_PEND=""
+    [[ -z ${BATCH_PUSH_STAMP:-} ]] || date +%s > "$BATCH_PUSH_STAMP"
+    echo "$(date -u +%H:%M:%S) the lander: ${#inc[@]} groups (${#members[@]} batches) landed in one push (${tip:0:10}); their shards report them" >&2
+    rm -rf -- "$BC".tried.[0-9]*; tried=(); yield_waits=0; gap_waits=0; land_yield_t0=0; OL_REFUSED=0
+    return 0
+  fi
+  ol_refused "$out"
+  echo "$(date -u +%H:%M:%S) the lander: push refused ($(( OL_REFUSED > max ? max : OL_REFUSED )) in a row): $(printf '%s' "$out" | grep -E 'rejected|error|remote:|stale|atomic' | head -2 | tr '\n' ' ' | cut -c1-200)" >&2
+  if printf '%s' "$out" | grep -qi 'does not support --atomic'; then
+    echo "::error title=One lander::GitHub refused the atomic push: no lander in this job, the shards land their groups as before"; return 4
+  fi
+  if (( OL_REFUSED >= max )); then
+    echo "::error title=One lander::GitHub refused the lander's pushes (by a rule, or $max times in a row): no lander in this job, the shards land their groups as before"; return 4
+  fi
+  # (again, on main read again, after a wait that doubles with each refusal in a row: 2, 4, 8 ... 120 s)
+  w=$(( 1 << OL_REFUSED )); (( w <= 120 )) || w=120
+  sleep $(( w + RANDOM % 3 )); return 3
+}
+# ol_lander <end epoch> <the loop's process>: the lander's life: a look after the other until its end, the loop's, or
+# until it stands down; its lease given up as it leaves. 3: never again in this job (no atomic push)
+ol_lander() {
+  local end=$1 lp=${2:-0} rc never=0 poll; poll=$(_sob_n "${BATCH_LANDER_POLL:-}" 45 1 600)
+  tried=(); yield_waits=0; gap_waits=0; land_yield_t0=0; OL_MINE=""; OL_END=0; OL_PEND=""; GMR_TIP=""; OL_REFUSED=0
+  rm -rf -- "$BC".tried.[0-9]*
+  while (( $(date +%s) < end )) && { (( lp == 0 )) || kill -0 "$lp" 2>/dev/null; }; do
+    rc=0; ol_cycle || rc=$?
+    case $rc in 0|3) ;; 2) break ;; 4) never=1; break ;; *) sleep "$poll" ;; esac
+  done
+  ol_lock_drop
+  (( ! never )) || return 3
 }
 catalogue_files() {  # $1 a statement, reduction or proof path: its root problem's catalogue files (content/proposals/<id>.json,
   # content/physics/problems/<id>.json: the lint's extra problems, tools/lint.py), one per line; a reduction or a step
