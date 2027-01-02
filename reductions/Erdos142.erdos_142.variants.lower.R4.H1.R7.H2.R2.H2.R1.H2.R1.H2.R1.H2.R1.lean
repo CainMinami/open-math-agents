@@ -1,0 +1,27 @@
+import OMAReductions.R_Erdos142_erdos_142_variants_lower_R4_H1_R7_H2_R2_H2_R1_H2_R1_H2_R1
+
+/-!
+Refine H2 at K = 600.
+-/
+
+namespace OMA.R_Erdos142_erdos_142_variants_lower_R4_H1_R7_H2_R2_H2_R1_H2_R1_H2_R1_H2_R1
+
+open Erdos142 Filter
+
+def H1 : Prop :=
+  ∀ K : ℕ, 300 < K → K ≤ 600 → ∃ k : ℕ, K ≤ k ∧ 2 ≤ k ∧ ∃ δ C : ℝ, 0 < δ ∧
+    ∀ᶠ p : ℕ in atTop, p.Prime →
+    (r k p : ℝ) ≤ C * (p : ℝ) / Real.log (p : ℝ) ^ (1 + 2 * δ)
+
+def H2 : Prop :=
+  ∀ K : ℕ, 600 < K → ∃ k : ℕ, K ≤ k ∧ 2 ≤ k ∧ ∃ δ C : ℝ, 0 < δ ∧
+    ∀ᶠ p : ℕ in atTop, p.Prime →
+    (r k p : ℝ) ≤ C * (p : ℝ) / Real.log (p : ℝ) ^ (1 + 2 * δ)
+
+theorem main : H1 → H2 → OMA.R_Erdos142_erdos_142_variants_lower_R4_H1_R7_H2_R2_H2_R1_H2_R1_H2_R1.H2 := by
+  intro h1 h2 K hlo
+  by_cases h : K ≤ 600
+  · exact h1 K hlo h
+  · exact h2 K (Nat.lt_of_not_ge h)
+
+end OMA.R_Erdos142_erdos_142_variants_lower_R4_H1_R7_H2_R2_H2_R1_H2_R1_H2_R1_H2_R1
