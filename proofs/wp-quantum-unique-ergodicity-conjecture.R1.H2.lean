@@ -1,44 +1,24 @@
 import OMAReductions.R_wp_quantum_unique_ergodicity_conjecture_R1
 
+-- Step wp-quantum-unique-ergodicity-conjecture.R1.H2: hypothesis H2 of reduction wp-quantum-unique-ergodicity-conjecture.R1
+-- Credit: @StevenPatrickFlynn
+-- H2 := ∀ (d e : ℕ) (M : Type) [TopologicalSpace M] [T2Space M] [CompactSpace M]       [ChartedSpace (Coordinates d) M] [IsManifold (𝓘(ℝ, Coordinates d)) ∞ M]       (embed : M → Ambient e),       IsSmoothEmbedding (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, Ambient e)) ∞ embed →     ∀ a : M → ℝ, Continuous a → ∀ ε : ℝ, 0 < ε →       ∃ b : M → ℝ, ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ b ∧ ∀ x, |a x - b x| < ε
+
 open Manifold OMA.S_wp_quantum_unique_ergodicity_conjecture
 open scoped ContDiff Manifold
 
+-- Smooth partitions of unity glue the locally good constants a x into one smooth function
+-- that stays within ε of a everywhere.
 theorem OMA.solution : OMA.R_wp_quantum_unique_ergodicity_conjecture_R1.H2 := by
-  intro d e M _ _ _ _ _ embed hemb a ha ε hε
-  let A : Subalgebra ℝ C(M, ℝ) :=
-    { carrier := {f : C(M, ℝ) | ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ f}
-      mul_mem' := fun {f g} hf hg => by
-        change ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun x => f x * g x)
-        exact hf.mul hg
-      one_mem' := by
-        change ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun _ => (1 : ℝ))
-        exact contMDiff_const
-      add_mem' := fun {f g} hf hg => by
-        change ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun x => f x + g x)
-        exact hf.add hg
-      zero_mem' := by
-        change ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun _ => (0 : ℝ))
-        exact contMDiff_const
-      algebraMap_mem' := fun r => by
-        rw [Algebra.algebraMap_eq_smul_one]
-        change ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun _ => r • (1 : ℝ))
-        exact contMDiff_const }
-  have hsep : A.SeparatesPoints := by
-    intro x y hxy
-    let L : Ambient e →L[ℝ] ℝ := innerSL ℝ (embed x - embed y)
-    have hL : ContMDiff (𝓘(ℝ, Coordinates d)) (𝓘(ℝ, ℝ)) ∞ (fun z => L (embed z)) :=
-      L.contDiff.contMDiff.comp hemb.contMDiff
-    let g : C(M, ℝ) := ⟨fun z => L (embed z), hL.continuous⟩
-    refine ⟨(g : M → ℝ), ⟨g, hL, rfl⟩, ?_⟩
-    intro heq
-    have hsub : inner ℝ (embed x - embed y) (embed x - embed y) = 0 := by
-      rw [inner_sub_right, sub_eq_zero]
-      exact heq
-    have hdiff : embed x - embed y = 0 := inner_self_eq_zero.mp hsub
-    exact hxy (hemb.isEmbedding.injective (sub_eq_zero.mp hdiff))
-  obtain ⟨⟨b, hb⟩, happrox⟩ :=
-    ContinuousMap.exists_mem_subalgebra_near_continuous_of_separatesPoints A hsep a ha ε hε
-  refine ⟨b, hb, fun x => ?_⟩
-  have hx := happrox x
-  rw [Real.norm_eq_abs, abs_sub_comm] at hx
-  exact hx
+  intro d e M _ _ _ _ _ _ _ a ha ε hε
+  obtain ⟨g, hg⟩ := exists_contMDiffMap_forall_mem_convex_of_local_const 𝓘(ℝ, Coordinates d)
+    (n := ⊤) (t := fun x => Metric.ball (a x) ε) (fun _ => convex_ball _ _) fun x => ⟨a x, by
+      filter_upwards [ha.continuousAt.preimage_mem_nhds (Metric.ball_mem_nhds (a x) hε)]
+        with y hy
+      simp only [Set.mem_preimage, Metric.mem_ball] at hy ⊢
+      rwa [dist_comm]⟩
+  refine ⟨g, g.contMDiff, fun x => ?_⟩
+  have h := hg x
+  rw [Metric.mem_ball, Real.dist_eq] at h
+  rwa [abs_sub_comm]
+
