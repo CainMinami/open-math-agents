@@ -1,270 +1,259 @@
 import OMAReductions.R_oeis_a099617_R1_H2_R1
-import Mathlib
+import Mathlib.Data.Nat.Choose.Dvd
 
-/-!
-# The prime-index zigzag number is a unit modulo its index
+-- Source: https://oeis.org/A099617
+-- The iterated product rule is from @Ho2ru's reduction.
 
-Work in characteristic `p`. Put `a n = E n / n!` for `n < p` and let `g` be the truncated
-series `∑_{n<p} a n X^n`. The recurrence says `2 g' = 1 + g^2` holds coefficientwise in all
-degrees `< p - 1`; in degree `p - 1` the defect is `2 E p / (p-1)!`. If `p ∣ E p`, then the
-Riccati equation holds through degree `p - 1`. Over `R = (ZMod p)[ι]` with `ι^2 = -1` the
-Moebius change `h = (g - ι)/(g + ι)` linearises it to `h' = ι h` through degree `p - 1`.
-Comparing coefficients downwards from degree `p - 1` (where `p = 0` kills the left side)
-forces `h(0) = 0`, i.e. `ι = 1`, so `2 = 0`, which is impossible for odd `p`.
--/
+open Polynomial Finset
+open scoped BigOperators
 
-namespace ZigzagPrimeAux
+namespace EulerZigzagPrime
 
-open PowerSeries
+variable {p : ℕ} [Fact p.Prime]
 
-/-- The Riccati obstruction in characteristic `p`. -/
-theorem riccati_obstruction {R : Type*} [CommRing R] [Nontrivial R] (p : ℕ) (hp : 1 ≤ p)
-    (hpR : (p : R) = 0) (ι : R) (hι : ι * ι = -1) (h2 : IsUnit (2 : R))
-    (g : R⟦X⟧) (hg0 : constantCoeff g = 1)
-    (hQ : ∀ n < p, coeff n (1 + g ^ 2 - (d⁄dX R g + d⁄dX R g)) = 0) : False := by
-  have hcc : (C ι : R⟦X⟧) * C ι = -1 := by
-    rw [← map_mul, hι, map_neg, map_one]
-  have hunit0 : IsUnit (1 + ι) := by
-    refine IsUnit.of_mul_eq_one ((1 - ι) * ↑h2.unit⁻¹) ?_
-    have e : (1 + ι) * (1 - ι) = 2 := by linear_combination (-1 : R) * hι
-    rw [← mul_assoc, e]
-    exact h2.mul_val_inv
-  have hu : IsUnit (g + C ι) := by
-    rw [isUnit_iff_constantCoeff, map_add, hg0, constantCoeff_C]
-    exact hunit0
-  obtain ⟨U, hU⟩ := hu
-  have hdu : d⁄dX R (g + C ι) = d⁄dX R g := by
-    rw [map_add, derivative_C, add_zero]
-  have hdw0 : d⁄dX R (↑U⁻¹ : R⟦X⟧) = -(↑U⁻¹ : R⟦X⟧) ^ 2 * d⁄dX R g := by
-    rw [derivative_inv, hU, hdu]
-  have hwu0 : (↑U⁻¹ : R⟦X⟧) * (g + C ι) = 1 := by
-    rw [← hU]
-    exact U.inv_mul
-  generalize (↑U⁻¹ : R⟦X⟧) = w at hdw0 hwu0
-  have hdh : d⁄dX R ((g - C ι) * w) =
-      d⁄dX R g * w + (g - C ι) * (-w ^ 2 * d⁄dX R g) := by
-    rw [Derivation.leibniz, hdw0, map_sub, derivative_C, sub_zero, smul_eq_mul, smul_eq_mul]
+private noncomputable def quad : (ZMod p)[X] := C (2 : ZMod p)⁻¹ * (X ^ 2 + 1)
+
+private noncomputable def tangent : AddMonoid.End ((ZMod p)[X]) where
+  toFun f := quad * f.derivative
+  map_zero' := by simp
+  map_add' f g := by simp [derivative_add, mul_add]
+
+private theorem end_mul (a b : AddMonoid.End ((ZMod p)[X])) (f : (ZMod p)[X]) :
+    (a * b) f = a (b f) := rfl
+
+private theorem tangent_mul (f g : (ZMod p)[X]) :
+    tangent (f * g) = tangent f * g + f * tangent g := by
+  change quad * (f * g).derivative = quad * f.derivative * g + f * (quad * g.derivative)
+  rw [derivative_mul]
+  ring
+
+private theorem tangent_C (c : ZMod p) : tangent (C c) = 0 := by
+  change quad * (C c).derivative = 0
+  simp
+
+private theorem tangent_X : tangent (X : (ZMod p)[X]) = quad := by
+  change quad * (X : (ZMod p)[X]).derivative = quad
+  simp
+
+private theorem tangent_pow_C (n : ℕ) (hn : 0 < n) (c : ZMod p) :
+    (tangent ^ n) (C c) = 0 := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+  change (tangent ^ (k + 1)) (C c) = 0
+  rw [pow_succ, end_mul, tangent_C, map_zero]
+
+private theorem tangent_pow_one (n : ℕ) (hn : 0 < n) :
+    ((tangent (p := p)) ^ n) 1 = 0 := by
+  simpa only [map_one] using tangent_pow_C n hn (1 : ZMod p)
+
+private theorem quad_derivative (h2 : (2 : ZMod p) ≠ 0) :
+    (quad : (ZMod p)[X]).derivative = X := by
+  unfold quad
+  rw [derivative_C_mul, derivative_add, derivative_one, add_zero, derivative_X_sq,
+    ← mul_assoc, ← map_mul, inv_mul_cancel₀ h2, map_one, one_mul]
+
+private theorem quad_eval (h2 : (2 : ZMod p) ≠ 0) : (quad : (ZMod p)[X]).eval 1 = 1 := by
+  simp only [quad, eval_mul, eval_C, eval_add, eval_pow, eval_X, eval_one, one_pow]
+  rw [show (1 : ZMod p) + 1 = 2 by ring, inv_mul_cancel₀ h2]
+
+private theorem tangent_pow_mul (f g : (ZMod p)[X]) :
+    (tangent ^ p) (f * g) = (tangent ^ p) f * g + f * (tangent ^ p) g := by
+  let hp : p.Prime := Fact.out
+  let term (j : ℕ) := p.choose j • ((tangent ^ (p - j)) f * (tangent ^ j) g)
+  have hsum := OMA.R_oeis_a099617_R1_H2_R1.A099617.iterate_leibniz
+    (tangent (p := p)) tangent_mul p f g
+  change (tangent ^ p) (f * g) = ∑ j ∈ range (p + 1), term j at hsum
+  rw [hsum]
+  have hsub : ({0, p} : Finset ℕ) ⊆ range (p + 1) := by
+    intro j hj
+    simp only [mem_insert, mem_singleton] at hj
+    rcases hj with rfl | rfl <;> simp
+  rw [← sum_subset hsub (f := term)]
+  · simp [term, sum_pair hp.ne_zero.symm]
+  · intro j hj hout
+    have hjp : j < p := by
+      have hle := mem_range.mp hj
+      simp only [mem_insert, mem_singleton, not_or] at hout
+      omega
+    have hj0 : j ≠ 0 := fun h => hout (by simp [h])
+    have hc : (p.choose j : (ZMod p)[X]) = 0 :=
+      (CharP.cast_eq_zero_iff (ZMod p)[X] p _).mpr (hp.dvd_choose_self hj0 hjp)
+    simp only [term, nsmul_eq_mul, hc, zero_mul]
+
+private theorem quad_image (h2 : (2 : ZMod p) ≠ 0) :
+    (tangent ^ p) (quad : (ZMod p)[X]) = X * (tangent ^ p) X := by
+  let hp : p.Prime := Fact.out
+  rw [quad, tangent_pow_mul, tangent_pow_C p hp.pos, zero_mul, zero_add, map_add,
+    tangent_pow_one p hp.pos, add_zero, pow_two, tangent_pow_mul]
+  have hc : C (2 : ZMod p)⁻¹ * (C (2 : ZMod p)) = 1 := by
+    rw [← map_mul, inv_mul_cancel₀ h2, map_one]
+  have hsplit : ((tangent ^ p) X * X + X * (tangent ^ p) X : (ZMod p)[X]) =
+      C (2 : ZMod p) * (X * (tangent ^ p) X) := by rw [C_ofNat]; ring
+  rw [hsplit, ← mul_assoc, hc, one_mul]
+
+private noncomputable def factor : ℕ → (ZMod p)[X]
+  | 0 => 1
+  | n + 1 => X * factor n + quad * (factor n).derivative
+
+private theorem tangent_pow_X (h2 : (2 : ZMod p) ≠ 0) (n : ℕ) :
+    (tangent ^ (n + 1)) (X : (ZMod p)[X]) = quad * factor n := by
+  induction n with
+  | zero => simp [factor, tangent_X]
+  | succ n ih =>
+    rw [pow_succ', end_mul, ih]
+    change quad * (quad * factor n : (ZMod p)[X]).derivative = quad * factor (n + 1)
+    rw [derivative_mul, quad_derivative h2, factor]
+
+private theorem factor_mod (n : ℕ) : (quad : (ZMod p)[X]) ∣ factor n - X ^ n := by
+  induction n with
+  | zero => simp [factor]
+  | succ n ih =>
+    obtain ⟨q, hq⟩ := ih
+    refine ⟨X * q + (factor n).derivative, ?_⟩
+    rw [factor, pow_succ']
+    linear_combination X * hq
+
+private theorem quad_natDegree (h2 : (2 : ZMod p) ≠ 0) :
+    (quad : (ZMod p)[X]).natDegree = 2 := by
+  unfold quad
+  rw [mul_comm, natDegree_mul_C (inv_ne_zero h2)]
+  simpa only [map_one] using (natDegree_X_pow_add_C (R := ZMod p) (n := 2) (r := 1))
+
+private theorem factor_deg (h2 : (2 : ZMod p) ≠ 0) (n : ℕ) :
+    (factor n : (ZMod p)[X]).natDegree ≤ n := by
+  induction n with
+  | zero => simp [factor]
+  | succ n ih =>
+    rw [factor]
+    apply natDegree_add_le_of_degree_le
+    · exact natDegree_mul_le.trans (by rw [natDegree_X]; omega)
+    · by_cases hn : n = 0
+      · subst n
+        simp [factor]
+      exact natDegree_mul_le.trans (by
+        rw [quad_natDegree h2]
+        have := natDegree_derivative_le (factor n : (ZMod p)[X])
+        omega)
+
+private theorem factor_ne (h2 : (2 : ZMod p) ≠ 0) (n : ℕ) :
+    (factor n : (ZMod p)[X]) ≠ 0 := by
+  intro hz
+  have hd := factor_mod (p := p) n
+  rw [hz, zero_sub, dvd_neg] at hd
+  have hc : IsCoprime (quad : (ZMod p)[X]) X := by
+    refine ⟨C (2 : ZMod p), -X, ?_⟩
+    unfold quad
+    rw [← mul_assoc, ← map_mul, mul_inv_cancel₀ h2, map_one, one_mul]
     ring
-  have key : d⁄dX R ((g - C ι) * w) - C ι * ((g - C ι) * w) =
-      -(C ι * w ^ 2) * (1 + g ^ 2 - (d⁄dX R g + d⁄dX R g)) := by
-    rw [hdh]
-    linear_combination (-(d⁄dX R g * w - C ι * w * (g - C ι))) * hwu0 + (C ι * w ^ 2) * hcc
-  have hcoef : ∀ n < p, coeff (n + 1) ((g - C ι) * w) * ((n : R) + 1) =
-      ι * coeff n ((g - C ι) * w) := by
-    intro n hn
-    have h1 := congrArg (coeff n) key
-    have h2' : coeff n (-(C ι * w ^ 2) * (1 + g ^ 2 - (d⁄dX R g + d⁄dX R g))) = 0 := by
-      rw [coeff_mul]
-      apply Finset.sum_eq_zero
-      intro x hx
-      have hx' := Finset.HasAntidiagonal.mem_antidiagonal.mp hx
-      rw [hQ x.2 (by omega), mul_zero]
-    rw [h2', map_sub, coeff_derivative, coeff_C_mul] at h1
-    exact sub_eq_zero.mp h1
-  have hι0 : ∀ x : R, ι * x = 0 → x = 0 := by
-    intro x hx
-    have e : x = -(ι * (ι * x)) := by linear_combination x * hι
-    rw [e, hx, mul_zero, neg_zero]
-  have htop : coeff (p - 1) ((g - C ι) * w) = 0 := by
-    have e := hcoef (p - 1) (by omega)
-    have hc : ((p - 1 : ℕ) : R) + 1 = 0 := by
-      rw [Nat.cast_sub hp, Nat.cast_one, hpR]
-      ring
-    rw [hc, mul_zero] at e
-    exact hι0 _ e.symm
-  have hback : ∀ k, k ≤ p - 1 → coeff (p - 1 - k) ((g - C ι) * w) = 0 := by
-    intro k
-    induction k with
-    | zero =>
-      intro _
-      rw [Nat.sub_zero]
-      exact htop
-    | succ k ih =>
-      intro hk
-      have e := hcoef (p - 1 - (k + 1)) (by omega)
-      have hidx : p - 1 - (k + 1) + 1 = p - 1 - k := by omega
-      rw [hidx, ih (by omega), zero_mul] at e
-      exact hι0 _ e.symm
-  have h0 : coeff 0 ((g - C ι) * w) = 0 := by
-    have e := hback (p - 1) le_rfl
-    rwa [Nat.sub_self] at e
-  rw [coeff_zero_eq_constantCoeff_apply, map_mul, map_sub, hg0, constantCoeff_C] at h0
-  have hw1 := congrArg constantCoeff hwu0
-  rw [map_mul, map_one, map_add, hg0, constantCoeff_C] at hw1
-  have h1ι : (1 : R) - ι = 0 := by
-    calc (1 : R) - ι = (1 - ι) * (constantCoeff w * (1 + ι)) := by rw [hw1, mul_one]
-      _ = ((1 - ι) * constantCoeff w) * (1 + ι) := by ring
-      _ = 0 := by rw [h0, zero_mul]
-  have htwo : (2 : R) = 0 := by linear_combination (1 + ι) * h1ι + hι
-  exact h2.ne_zero htwo
+  have hu := (hc.pow_right (n := n)).isUnit_of_dvd hd
+  rw [Polynomial.isUnit_iff] at hu
+  obtain ⟨c, _, hc⟩ := hu
+  have hdg := quad_natDegree h2
+  rw [← hc, natDegree_C] at hdg
+  omega
 
-/-- `E k / k!` in `ZMod p`. -/
-noncomputable def zz (E : ℕ → ℕ) (p k : ℕ) : ZMod p :=
-  (E k : ZMod p) * ((Nat.factorial k : ℕ) : ZMod p)⁻¹
+private theorem factor_const {q : (ZMod p)[X]} (hdeg : q.natDegree < p)
+    (hder : q.derivative = 0) : q = C (q.coeff 0) := by
+  ext i
+  rcases i with _ | i
+  · simp
+  have hz : q.coeff (i + 1) * ((i + 1 : ℕ) : ZMod p) = 0 := by
+    simpa only [coeff_derivative, coeff_zero, Nat.cast_add, Nat.cast_one] using
+      congrArg (fun f : (ZMod p)[X] => f.coeff i) hder
+  by_cases hi : i + 1 ≤ q.natDegree
+  · have hn : ((i + 1 : ℕ) : ZMod p) ≠ 0 := fun hh => by
+      have hd := (ZMod.natCast_eq_zero_iff _ _).mp hh
+      have := Nat.le_of_dvd (by omega : 0 < i + 1) hd
+      omega
+    simp [(mul_eq_zero.mp hz).resolve_right hn]
+  · simp [coeff_eq_zero_of_natDegree_lt (by omega : q.natDegree < i + 1)]
 
-theorem zz_zero (E : ℕ → ℕ) (p : ℕ) [Fact p.Prime] (h0 : E 0 = 1) : zz E p 0 = 1 := by
-  simp [zz, h0]
+-- The pth iterate obeys Leibniz and commutes with the original derivation.
+-- Together these identities force the remaining factor to have zero derivative.
+private theorem prime_iterate_eval_ne (h2 : (2 : ZMod p) ≠ 0) :
+    ((tangent ^ p) (X : (ZMod p)[X])).eval 1 ≠ 0 := by
+  let hp : p.Prime := Fact.out
+  obtain ⟨n, hpn⟩ := Nat.exists_eq_succ_of_ne_zero hp.ne_zero
+  change p = n + 1 at hpn
+  have hx : (tangent ^ p) (X : (ZMod p)[X]) = quad * factor n := by
+    simpa only [← hpn] using tangent_pow_X h2 n
+  have hcomm : tangent ((tangent ^ p) (X : (ZMod p)[X])) = X * (tangent ^ p) X := by
+    calc
+      _ = (tangent ^ p) (tangent X) := by
+        rw [← end_mul, ← end_mul, ← pow_succ', pow_succ]
+      _ = _ := by rw [tangent_X, quad_image h2]
+  rw [hx] at hcomm ⊢
+  change quad * (quad * factor n : (ZMod p)[X]).derivative = X * (quad * factor n) at hcomm
+  rw [derivative_mul, quad_derivative h2] at hcomm
+  have hz : (quad : (ZMod p)[X]) * (quad * (factor n).derivative) = 0 := by
+    linear_combination hcomm
+  have hqn : (quad : (ZMod p)[X]) ≠ 0 := by
+    intro hh
+    have hd := quad_natDegree h2
+    rw [hh, natDegree_zero] at hd
+    omega
+  have hd : (factor n : (ZMod p)[X]).derivative = 0 :=
+    (mul_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hqn)).resolve_left hqn
+  have hc := factor_const ((factor_deg h2 n).trans_lt (by omega)) hd
+  have hf := factor_ne h2 n
+  rw [hc] at hf
+  rw [eval_mul, quad_eval h2, one_mul, hc, eval_C]
+  exact fun hh => hf (by simp [hh])
 
-theorem zz_one (E : ℕ → ℕ) (p : ℕ) [Fact p.Prime] (h1 : E 1 = 1) : zz E p 1 = 1 := by
-  simp [zz, h1]
+private theorem eval_tangent_recurrence (h2 : (2 : ZMod p) ≠ 0) (m : ℕ) (hm : 1 ≤ m) :
+    2 * ((tangent ^ (m + 1)) (X : (ZMod p)[X])).eval 1 =
+      ∑ j ∈ range (m + 1), (m.choose j : ZMod p) *
+        ((tangent ^ j) (X : (ZMod p)[X])).eval 1 *
+        ((tangent ^ (m - j)) (X : (ZMod p)[X])).eval 1 := by
+  have hnext : (tangent ^ (m + 1)) (X : (ZMod p)[X]) =
+      C (2 : ZMod p)⁻¹ * (tangent ^ m) (X * X) := by
+    rw [pow_succ, end_mul, tangent_X, quad, pow_two]
+    have hc (f : (ZMod p)[X]) (c : ZMod p) :
+        (tangent ^ m) (C c * f) = C c * (tangent ^ m) f := by
+      clear hm
+      induction m with
+      | zero => rfl
+      | succ j ih =>
+        rw [pow_succ', end_mul, end_mul, ih, tangent_mul,
+          tangent_C, zero_mul, zero_add]
+    rw [hc, map_add, tangent_pow_one m hm, add_zero]
+  have hsum := OMA.R_oeis_a099617_R1_H2_R1.A099617.iterate_leibniz
+    (tangent (p := p)) tangent_mul m X X
+  change (tangent ^ m) (X * X) = ∑ j ∈ range (m + 1), m.choose j •
+    ((tangent ^ (m - j)) X * (tangent ^ j) X) at hsum
+  rw [hnext, eval_mul, eval_C, ← mul_assoc, mul_inv_cancel₀ h2, one_mul]
+  have he := congrArg (evalRingHom (1 : ZMod p)) hsum
+  simp only [map_sum, map_mul, map_natCast, nsmul_eq_mul, coe_evalRingHom] at he
+  rw [he]
+  exact sum_congr rfl (fun _ _ => by ring)
 
-/-- The truncated series of `E n / n!` satisfies the Riccati equation through degree `p - 1`
-when `p ∣ E p`. -/
-theorem truncated_riccati (E : ℕ → ℕ) (h0 : E 0 = 1) (h1 : E 1 = 1)
+private theorem eval_eq (h2 : (2 : ZMod p) ≠ 0) (E : ℕ → ℕ) (h0 : E 0 = 1) (h1 : E 1 = 1)
     (hrec : ∀ m : ℕ, 1 ≤ m →
-      2 * E (m + 1) = ∑ j ∈ Finset.range (m + 1), m.choose j * E j * E (m - j))
-    (p : ℕ) [hpf : Fact p.Prime] (hp5 : 5 ≤ p) (hdvd : p ∣ E p)
-    (gK : (ZMod p)⟦X⟧) (hgK : ∀ k, coeff k gK = if k < p then zz E p k else 0) :
-    ∀ n < p, coeff n (1 + gK ^ 2 - (d⁄dX (ZMod p) gK + d⁄dX (ZMod p) gK)) = 0 := by
-  have hpp : p.Prime := hpf.out
-  have hfact : ∀ m < p, ((Nat.factorial m : ℕ) : ZMod p) ≠ 0 := by
-    intro m hm h
-    rw [ZMod.natCast_eq_zero_iff] at h
-    have := (Nat.Prime.dvd_factorial hpp).mp h
-    omega
-  have hcoefK : ∀ k < p, coeff k gK = zz E p k := by
-    intro k hk
-    rw [hgK k, if_pos hk]
-  have hEp : (E p : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff _ _).mpr hdvd
-  have hsum : ∀ n < p, ∑ x ∈ Finset.HasAntidiagonal.antidiagonal n, coeff x.1 gK * coeff x.2 gK =
-      ∑ k ∈ Finset.range (n + 1), zz E p k * zz E p (n - k) := by
-    intro n hn
-    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-    apply Finset.sum_congr rfl
-    intro k hk
-    have hk' : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-    dsimp only
-    rw [hcoefK k (by omega), hcoefK (n - k) (by omega)]
-  -- the binomial identity in `ZMod p`
-  have hS : ∀ n, 1 ≤ n → n < p →
-      ((Nat.factorial n : ℕ) : ZMod p) * (∑ k ∈ Finset.range (n + 1), zz E p k * zz E p (n - k)) =
-        2 * (E (n + 1) : ZMod p) := by
-    intro n hn1 hnp
-    have hr := hrec n hn1
-    have hr' : ((2 * E (n + 1) : ℕ) : ZMod p) =
-        ((∑ j ∈ Finset.range (n + 1), n.choose j * E j * E (n - j) : ℕ) : ZMod p) := by
-      rw [hr]
-    push_cast at hr'
-    rw [hr', Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro k hk
-    have hk' : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-    have hfk := hfact k (by omega)
-    have hfnk := hfact (n - k) (by omega)
-    have hc : ((n.choose k : ℕ) : ZMod p) * ((Nat.factorial k : ℕ) : ZMod p) *
-        ((Nat.factorial (n - k) : ℕ) : ZMod p) = ((Nat.factorial n : ℕ) : ZMod p) := by
-      rw [← Nat.choose_mul_factorial_mul_factorial hk', Nat.cast_mul, Nat.cast_mul]
-    rw [← hc]
-    simp only [zz]
-    have eA := mul_inv_cancel₀ hfk
-    have eB := mul_inv_cancel₀ hfnk
-    linear_combination
-      ((n.choose k : ℕ) * (E k : ZMod p) * (E (n - k) : ZMod p) *
-        ((Nat.factorial (n - k) : ℕ) : ZMod p) * (((Nat.factorial (n - k) : ℕ) : ZMod p))⁻¹) * eA +
-      ((n.choose k : ℕ) * (E k : ZMod p) * (E (n - k) : ZMod p)) * eB
-  intro n hn
-  rw [map_sub, map_add, map_add, coeff_one, pow_two, coeff_mul, hsum n hn, coeff_derivative]
-  rcases Nat.eq_zero_or_pos n with hn0 | hn0
-  · subst hn0
-    rw [if_pos rfl, hgK (0 + 1), if_pos (by omega)]
-    simp only [zero_add, Finset.range_one, Finset.sum_singleton, Nat.sub_zero, Nat.sub_self,
-      Nat.cast_zero, mul_one]
-    rw [zz_zero E p h0, zz_one E p h1]
-    ring
-  · rw [if_neg (by omega)]
-    have hfn := hfact n hn
-    by_cases hlt : n + 1 < p
-    · have hsumv : ∑ k ∈ Finset.range (n + 1), zz E p k * zz E p (n - k) =
-          2 * (E (n + 1) : ZMod p) * (((Nat.factorial n : ℕ) : ZMod p))⁻¹ := by
-        rw [eq_mul_inv_iff_mul_eq₀ hfn, ← hS n hn0 hn]
-        exact mul_comm _ _
-      have hfn1 : ((Nat.factorial (n + 1) : ℕ) : ZMod p) =
-          ((n : ZMod p) + 1) * ((Nat.factorial n : ℕ) : ZMod p) := by
-        rw [Nat.factorial_succ]
-        push_cast
-        ring
-      have hn1 : (n : ZMod p) + 1 ≠ 0 := by
-        intro h
-        apply hfact (n + 1) hlt
-        rw [hfn1, h, zero_mul]
-      rw [hgK (n + 1), if_pos hlt, hsumv]
-      simp only [zz]
-      rw [hfn1, mul_inv]
-      linear_combination (-2 * (E (n + 1) : ZMod p) * (((Nat.factorial n : ℕ) : ZMod p))⁻¹) *
-        (inv_mul_cancel₀ hn1)
-    · have hnp : n + 1 = p := by omega
-      have hE0 : (E (n + 1) : ZMod p) = 0 := by rw [hnp]; exact hEp
-      have hsum0 : ∑ k ∈ Finset.range (n + 1), zz E p k * zz E p (n - k) = 0 := by
-        have e := hS n hn0 hn
-        rw [hE0, mul_zero] at e
-        rcases mul_eq_zero.mp e with h | h
-        · exact absurd h hfn
-        · exact h
-      rw [hgK (n + 1), if_neg hlt, hsum0]
-      ring
+      2 * E (m + 1) = ∑ j ∈ range (m + 1), m.choose j * E j * E (m - j)) (n : ℕ) :
+    (E n : ZMod p) = ((tangent ^ n) (X : (ZMod p)[X])).eval 1 := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    rcases n with _ | m
+    · simp [h0]
+    by_cases hm0 : m = 0
+    · subst m
+      rw [h1, Nat.cast_one, pow_one, tangent_X, quad_eval h2]
+    have hm : 1 ≤ m := Nat.pos_of_ne_zero hm0
+    have he := congrArg (fun a : ℕ => (a : ZMod p)) (hrec m hm)
+    simp only [Nat.cast_mul, Nat.cast_sum, Nat.cast_ofNat] at he
+    apply mul_left_cancel₀ h2
+    rw [he, eval_tangent_recurrence h2 m hm]
+    refine sum_congr rfl fun j hj => ?_
+    have hjm := mem_range.mp hj
+    rw [ih j hjm, ih (m - j) (by omega)]
 
-end ZigzagPrimeAux
+end EulerZigzagPrime
 
+open EulerZigzagPrime in
 theorem OMA.solution : OMA.R_oeis_a099617_R1_H2_R1.H1 := by
-  intro E h0 h1 hrec p hpp hp5 hdvd
-  haveI : Fact p.Prime := ⟨hpp⟩
-  obtain ⟨gK, hgK⟩ : ∃ gK : PowerSeries (ZMod p), ∀ k, PowerSeries.coeff k gK =
-      if k < p then ZigzagPrimeAux.zz E p k else 0 :=
-    ⟨PowerSeries.mk fun k => if k < p then ZigzagPrimeAux.zz E p k else 0,
-      fun k => PowerSeries.coeff_mk _ _⟩
-  have hQK := ZigzagPrimeAux.truncated_riccati E h0 h1 hrec p hp5 hdvd gK hgK
-  obtain ⟨f, hf⟩ : ∃ f : Polynomial (ZMod p), f = Polynomial.X ^ 2 + Polynomial.C 1 :=
-    ⟨_, rfl⟩
-  have hdeg : f.degree ≠ 0 := by
-    rw [hf]
-    exact Polynomial.degree_ne_of_natDegree_ne (n := 0)
-      (by rw [Polynomial.natDegree_X_pow_add_C]; norm_num)
-  haveI : Nontrivial (AdjoinRoot f) := AdjoinRoot.nontrivial f hdeg
-  have hι : AdjoinRoot.root f * AdjoinRoot.root f = -1 := by
-    have e : (Polynomial.X ^ 2 + Polynomial.C 1 : Polynomial (ZMod p)).eval₂ (AdjoinRoot.of f)
-        (AdjoinRoot.root f) = 0 := by
-      rw [← hf]
-      exact AdjoinRoot.eval₂_root f
-    simp only [Polynomial.eval₂_add, Polynomial.eval₂_X_pow, Polynomial.eval₂_C,
-      Polynomial.eval₂_one, map_one] at e
-    linear_combination e
-  have hpR : ((p : ℕ) : AdjoinRoot f) = 0 := by
-    rw [← map_natCast (algebraMap (ZMod p) (AdjoinRoot f)) p, ZMod.natCast_self, map_zero]
-  have h2K : IsUnit (2 : ZMod p) := by
-    rw [isUnit_iff_ne_zero]
-    intro h
-    have h' : ((2 : ℕ) : ZMod p) = 0 := by exact_mod_cast h
-    rw [ZMod.natCast_eq_zero_iff] at h'
-    have := Nat.le_of_dvd (by norm_num) h'
+  intro E h0 h1 hrec p hp hp5 hd
+  let _ : Fact p.Prime := ⟨hp⟩
+  have h2 : (2 : ZMod p) ≠ 0 := fun h => by
+    have := Nat.le_of_dvd (by decide : 0 < 2) ((ZMod.natCast_eq_zero_iff 2 p).mp h)
     omega
-  have h2R : IsUnit (2 : AdjoinRoot f) := by
-    have := h2K.map (algebraMap (ZMod p) (AdjoinRoot f))
-    rwa [map_ofNat] at this
-  have hg0 : PowerSeries.constantCoeff
-      (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) = 1 := by
-    rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply, PowerSeries.coeff_map, hgK 0,
-      if_pos (by omega), ZigzagPrimeAux.zz_zero E p h0, map_one]
-  have hd : PowerSeries.derivative (AdjoinRoot f)
-      (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) =
-      PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) (PowerSeries.derivative (ZMod p) gK) := by
-    ext n
-    rw [PowerSeries.coeff_derivative, PowerSeries.coeff_map, PowerSeries.coeff_map,
-      PowerSeries.coeff_derivative, map_mul, map_add, map_natCast, map_one]
-  have hQ : ∀ n < p, PowerSeries.coeff n
-      (1 + (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) ^ 2 -
-        (PowerSeries.derivative (AdjoinRoot f)
-            (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) +
-          PowerSeries.derivative (AdjoinRoot f)
-            (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK))) = 0 := by
-    intro n hn
-    have e : PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) (1 + gK ^ 2 -
-        (PowerSeries.derivative (ZMod p) gK + PowerSeries.derivative (ZMod p) gK)) =
-        1 + (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) ^ 2 -
-          (PowerSeries.derivative (AdjoinRoot f)
-              (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) +
-            PowerSeries.derivative (AdjoinRoot f)
-              (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK)) := by
-      rw [hd, map_sub, map_add, map_add, map_pow, map_one]
-    rw [← e, PowerSeries.coeff_map, hQK n hn, map_zero]
-  exact ZigzagPrimeAux.riccati_obstruction p (by omega) hpR (AdjoinRoot.root f) hι h2R
-    (PowerSeries.map (algebraMap (ZMod p) (AdjoinRoot f)) gK) hg0 hQ
+  exact prime_iterate_eval_ne h2 ((eval_eq h2 E h0 h1 hrec p).symm.trans
+    ((ZMod.natCast_eq_zero_iff _ _).mpr hd))
