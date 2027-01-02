@@ -74,7 +74,7 @@ theorem main : H1 → H2 → OMA.R_arxiv_2110_12482_R2.H2 := by
   refine (h₂ d k (by omega) U (fun j => (hU j).1) p q hp hq g hg).trans ?_
   refine iSup_le fun n => ?_
   refine (bound n (cut n) (memCut n) (small n)).trans ?_
-  apply mul_le_mul_of_nonneg_left _ (zero_le C)
+  apply mul_le_mul_of_nonneg_left _ (show 0 ≤ C from bot_le)
   first
   | exact Finset.prod_le_prod fun j _ => normCut n j
   | exact Finset.prod_le_prod' fun j _ => normCut n j
