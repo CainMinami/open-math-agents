@@ -1,227 +1,169 @@
 import OMAStatements.S_oeis_a302393_c3
+import Mathlib
 
 /-!
-Proof for OEIS A302393: generating function and recurrence for the number of even parts in the
-partitions of 3n into 3 parts.
-
-Source URL: https://oeis.org/A302393
-
-Reuse: the partition re-indexing (`sum_parts3`, `formula`) and the parity-shift proof of the
-order-7 linear recurrence for `n > 7` (`icc_range`, `icc_range'`, `wo`, `we`, `GO`, `GE`, `FO`,
-`FE`, `u`, `a_eq`, `GO_shift`, `GE_shift`, `FO_succ`, `FE_succ`, `step`, `GO_twelve`, `GE_twelve`,
-`u_four`, `step_int`, `u_four_int`, `recurrence`) are reused from `oeis-a302393-c2`.
-
-New here: we evaluate the initial values `a 0` through `a 7` via `a_eq` (`0, 0, 5, 8, 18, 24, 41,
-50`) and combine them with the recurrence for `n > 7` to prove the full cleared-denominator
-generating function identity in `PowerSeries ℤ`.
+Index a partition by the deficit of its smallest part from the mean and
+the gap between its first two parts. Raising the mean by two preserves
+all old weights. In the two new rows, increasing the deficit by four
+adds six terms apiece, giving a constant second difference.
 -/
 
-namespace OMA.P_oeis_a302393_c3
-
-open Finset PowerSeries OMA.S_oeis_a302393_c3
-
-theorem sum_parts3 {M : Type*} [AddCommMonoid M] (m : ℕ) (g : ℕ × ℕ × ℕ → M) :
-    ∑ t ∈ parts3 m, g t = ∑ k ∈ Icc 1 (m / 3), ∑ i ∈ Icc k ((m - k) / 2), g (k, i, m - i - k) := by
-  rw [Finset.sum_sigma']
-  refine Finset.sum_bij' (fun t _ => ⟨t.1, t.2.1⟩) (fun p _ => (p.1, p.2, m - p.2 - p.1))
-    ?_ ?_ ?_ ?_ ?_
-  · rintro ⟨x, y, z⟩ h
-    simp only [parts3, mem_filter, mem_product, mem_Icc] at h
-    simp only [mem_sigma, mem_Icc]
-    omega
-  · rintro ⟨k, i⟩ h
-    simp only [mem_sigma, mem_Icc] at h
-    simp only [parts3, mem_filter, mem_product, mem_Icc]
-    omega
-  · rintro ⟨x, y, z⟩ h
-    simp only [parts3, mem_filter, mem_product, mem_Icc] at h
-    simp only [Prod.mk.injEq, true_and]
-    omega
-  · rintro ⟨k, i⟩ _
-    rfl
-  · rintro ⟨x, y, z⟩ h
-    simp only [parts3, mem_filter, mem_product, mem_Icc] at h
-    have : z = m - y - x := by omega
-    subst this
-    rfl
-
-theorem formula (n : ℕ) :
-    a n = ∑ k ∈ Finset.Icc 1 n, ∑ i ∈ Finset.Icc k ((3 * n - k) / 2),
-      ((k + 1) % 2 + (i + 1) % 2 + (3 * n - i - k + 1) % 2) := by
-  unfold a
-  rw [sum_parts3, show 3 * n / 3 = n by omega]
-  refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun i _ => ?_
-  simp only [evenParts, List.countP_cons, List.countP_nil, decide_eq_true_eq]
-  split_ifs <;> omega
-
-theorem icc_range (m : ℕ) (f : ℕ → ℕ) :
-    ∑ k ∈ Icc 1 m, f k = ∑ t ∈ range m, f (t + 1) := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [sum_Icc_succ_top (by omega), ih, sum_range_succ]
-
-theorem icc_range' (k X : ℕ) (f : ℕ → ℕ) :
-    ∑ i ∈ Icc k X, f i = ∑ j ∈ range (X + 1 - k), f (k + j) := by
-  rw [← Ico_add_one_right_eq_Icc, sum_Ico_eq_sum_range]
-
-/-- Number of odd parts among `x, y, z`. -/
-def wo (x y z : ℕ) : ℕ := x % 2 + y % 2 + z % 2
-
-/-- Number of even parts among `x, y, z`. -/
-def we (x y z : ℕ) : ℕ := (x + 1) % 2 + (y + 1) % 2 + (z + 1) % 2
-
-def GO (m k : ℕ) : ℕ :=
-  ∑ j ∈ range ((m - k) / 2 + 1 - k), wo k (k + j) (m - (k + j) - k)
-
-def GE (m k : ℕ) : ℕ :=
-  ∑ j ∈ range ((m - k) / 2 + 1 - k), we k (k + j) (m - (k + j) - k)
-
-def FO (m : ℕ) : ℕ := ∑ t ∈ range (m / 3), GO m (t + 1)
-
-def FE (m : ℕ) : ℕ := ∑ t ∈ range (m / 3), GE m (t + 1)
-
-def u (n : ℕ) : ℕ := GE (3 * n + 6) 1 + GO (3 * n + 3) 1
-
-theorem a_eq (n : ℕ) : a n = FE (3 * n) := by
-  rw [formula]
-  unfold FE
-  rw [show 3 * n / 3 = n by omega, icc_range]
-  refine sum_congr rfl fun t _ => ?_
-  rw [icc_range']
-  rfl
-
-theorem GO_shift (m t : ℕ) : GO (m + 3) (t + 2) = GE m (t + 1) := by
-  unfold GO GE
-  rw [show (m + 3 - (t + 2)) / 2 + 1 - (t + 2) = (m - (t + 1)) / 2 + 1 - (t + 1) by omega]
-  refine sum_congr rfl fun j hj => ?_
-  rw [mem_range] at hj
-  unfold wo we
-  omega
-
-theorem GE_shift (m t : ℕ) : GE (m + 3) (t + 2) = GO m (t + 1) := by
-  unfold GO GE
-  rw [show (m + 3 - (t + 2)) / 2 + 1 - (t + 2) = (m - (t + 1)) / 2 + 1 - (t + 1) by omega]
-  refine sum_congr rfl fun j hj => ?_
-  rw [mem_range] at hj
-  unfold wo we
-  omega
-
-theorem FO_succ (m : ℕ) : FO (m + 3) = GO (m + 3) 1 + FE m := by
-  unfold FO FE
-  rw [show (m + 3) / 3 = m / 3 + 1 by omega, sum_range_succ', add_comm]
-  congr 1
-  exact sum_congr rfl fun t _ => GO_shift m t
-
-theorem FE_succ (m : ℕ) : FE (m + 3) = GE (m + 3) 1 + FO m := by
-  unfold FO FE
-  rw [show (m + 3) / 3 = m / 3 + 1 by omega, sum_range_succ', add_comm]
-  congr 1
-  exact sum_congr rfl fun t _ => GE_shift m t
-
-theorem step (n : ℕ) : FE (3 * n + 6) = FE (3 * n) + u n := by
-  rw [show 3 * n + 6 = 3 * n + 3 + 3 by omega, FE_succ, FO_succ]
-  unfold u
-  rw [show 3 * n + 3 + 3 = 3 * n + 6 by omega]
-  ring
-
-theorem GO_twelve (m : ℕ) (hm : 1 ≤ m) : GO (m + 12) 1 = GO m 1 + 12 := by
-  unfold GO
-  rw [show (m + 12 - 1) / 2 + 1 - 1 = (m - 1) / 2 + 1 - 1 + 6 by omega]
-  rw [sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
-    sum_range_succ, sum_range_succ]
-  have hs : ∑ x ∈ range ((m - 1) / 2 + 1 - 1), wo 1 (1 + x) (m + 12 - (1 + x) - 1) =
-      ∑ x ∈ range ((m - 1) / 2 + 1 - 1), wo 1 (1 + x) (m - (1 + x) - 1) :=
-    sum_congr rfl fun x hx => by
-      rw [mem_range] at hx
-      unfold wo
+open Finset PowerSeries OMA.S_oeis_a302393_c3 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a302393_c3.main := by
+  let e := fun x : ℕ => 1 - x % 2
+  let w := fun x i j : ℕ => e x + e (x + j) + e (x + 3*i - j)
+  let row := fun x i : ℕ => ∑ j ∈ range (3*i/2 + 1), w x i j
+  have he (x : ℕ) : e x = if x % 2 = 0 then 1 else 0 := by
+    unfold e
+    split <;> omega
+  have count (x y z : ℕ) : evenParts (x,y,z) = e x + e y + e z := by
+    simp [evenParts, List.countP_cons, he, add_comm, add_assoc]
+  have formula (n : ℕ) : a n = ∑ i ∈ range n, row (n-i) i := by
+    symm
+    unfold row a
+    rw [sum_sigma']
+    refine sum_bij (fun p _ => (n-p.1, n-p.1+p.2, n-p.1+3*p.1-p.2)) ?_ ?_ ?_ ?_
+    · rintro ⟨i,j⟩ h
+      simp only [mem_sigma, mem_range] at h
+      simp only [parts3, mem_filter, mem_product, mem_Icc]
       omega
-  rw [hs]
-  unfold wo
-  omega
-
-theorem GE_twelve (m : ℕ) (hm : 1 ≤ m) : GE (m + 12) 1 = GE m 1 + 6 := by
-  unfold GE
-  rw [show (m + 12 - 1) / 2 + 1 - 1 = (m - 1) / 2 + 1 - 1 + 6 by omega]
-  rw [sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
-    sum_range_succ, sum_range_succ]
-  have hs : ∑ x ∈ range ((m - 1) / 2 + 1 - 1), we 1 (1 + x) (m + 12 - (1 + x) - 1) =
-      ∑ x ∈ range ((m - 1) / 2 + 1 - 1), we 1 (1 + x) (m - (1 + x) - 1) :=
-    sum_congr rfl fun x hx => by
-      rw [mem_range] at hx
-      unfold we
-      omega
-  rw [hs]
-  unfold we
-  omega
-
-theorem u_four (n : ℕ) : u (n + 4) = u n + 18 := by
-  unfold u
-  rw [show 3 * (n + 4) + 6 = 3 * n + 6 + 12 by ring,
-    show 3 * (n + 4) + 3 = 3 * n + 3 + 12 by ring,
-    GE_twelve _ (by omega), GO_twelve _ (by omega)]
-  ring
-
-theorem step_int (n : ℕ) : (FE (3 * n + 6) : ℤ) = (FE (3 * n) : ℤ) + (u n : ℤ) := by
-  exact_mod_cast step n
-
-theorem u_four_int (n : ℕ) : (u (n + 4) : ℤ) = (u n : ℤ) + 18 := by
-  exact_mod_cast u_four n
-
-theorem recurrence : ∀ n : ℕ, 7 < n →
-    (a n : ℤ) = (a (n - 1) : ℤ) + (a (n - 2) : ℤ) - (a (n - 3) : ℤ) +
-      (a (n - 4) : ℤ) - (a (n - 5) : ℤ) - (a (n - 6) : ℤ) + (a (n - 7) : ℤ) := by
-  intro n hn
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  simp only [a_eq]
-  simp
-  have r0 := step_int (m + 1)
-  have r1 := step_int (m + 2)
-  have r4 := step_int (m + 5)
-  have r5 := step_int (m + 6)
-  have q0 := u_four_int (m + 1)
-  have q1 := u_four_int (m + 2)
-  ring_nf at *
-  linear_combination r0 - r1 - r4 + r5 + q1 - q0
-
-theorem a_0 : a 0 = 0 := by rw [a_eq]; decide
-theorem a_1 : a 1 = 0 := by rw [a_eq]; decide
-theorem a_2 : a 2 = 5 := by rw [a_eq]; decide
-theorem a_3 : a 3 = 8 := by rw [a_eq]; decide
-theorem a_4 : a 4 = 18 := by rw [a_eq]; decide
-theorem a_5 : a 5 = 24 := by rw [a_eq]; decide
-theorem a_6 : a 6 = 41 := by rw [a_eq]; decide
-theorem a_7 : a 7 = 50 := by rw [a_eq]; decide
-
-theorem gf :
-    PowerSeries.mk (fun n => (a n : ℤ)) *
-        ((1 - X) ^ 3 * (1 + X) ^ 2 * (1 + X ^ 2)) =
-      X ^ 2 * (5 + 3 * X + 5 * X ^ 2 + 3 * X ^ 3 + 2 * X ^ 4) := by
-  let x : PowerSeries ℤ := PowerSeries.X
-  have hden : ((1 - x) ^ 3 * (1 + x) ^ 2 * (1 + x ^ 2) : PowerSeries ℤ) =
-      1 - x ^ 1 - x ^ 2 + x ^ 3 - x ^ 4 + x ^ 5 + x ^ 6 - x ^ 7 := by
-    ring
-  have hnum : (x ^ 2 * (5 + 3 * x + 5 * x ^ 2 + 3 * x ^ 3 + 2 * x ^ 4) : PowerSeries ℤ) =
-      (5 : ℤ) • x ^ 2 + (3 : ℤ) • x ^ 3 + (5 : ℤ) • x ^ 4 +
-        (3 : ℤ) • x ^ 5 + (2 : ℤ) • x ^ 6 := by
-    simp only [zsmul_eq_mul, Int.cast_ofNat]
-    ring
-  change PowerSeries.mk (fun n => (a n : ℤ)) * ((1 - x) ^ 3 * (1 + x) ^ 2 * (1 + x ^ 2)) =
-    x ^ 2 * (5 + 3 * x + 5 * x ^ 2 + 3 * x ^ 3 + 2 * x ^ 4)
-  rw [hden, hnum]
-  ext n
-  dsimp [x]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, map_zsmul, PowerSeries.coeff_mk,
-    PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_X_pow]
-  by_cases hn : n < 8
-  · interval_cases n <;> norm_num [a_0, a_1, a_2, a_3, a_4, a_5, a_6, a_7]
-  · have hr := recurrence n (by omega)
-    simp [show n ≠ 2 by omega, show n ≠ 3 by omega, show n ≠ 4 by omega,
-      show n ≠ 5 by omega, show n ≠ 6 by omega, show 1 ≤ n by omega, show 2 ≤ n by omega,
-      show 3 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega,
-      show 7 ≤ n by omega]
+    · rintro ⟨i,j⟩ hi ⟨k,l⟩ hk eq
+      simp only [mem_sigma, mem_range] at hi hk
+      simp only [Prod.mk.injEq] at eq
+      have : i = k := by omega
+      have : j = l := by omega
+      subst k l
+      rfl
+    · rintro ⟨x,y,z⟩ h
+      simp only [parts3, mem_filter, mem_product, mem_Icc] at h
+      refine ⟨⟨n-x,y-x⟩, ?_, ?_⟩
+      · simp only [mem_sigma, mem_range]
+        omega
+      · simp only [Prod.mk.injEq]
+        omega
+    · rintro ⟨i,j⟩ _
+      exact (count _ _ _).symm
+  have shift (x i : ℕ) : row (x+2) i = row x i := by
+    apply sum_congr rfl
+    intro j hj
+    rw [mem_range] at hj
+    unfold w e
     omega
-
-end OMA.P_oeis_a302393_c3
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a302393_c3.main :=
-  ⟨OMA.P_oeis_a302393_c3.gf, OMA.P_oeis_a302393_c3.recurrence⟩
+  let d := fun n : ℕ => row 2 n + row 1 (n+1)
+  have diff (n : ℕ) : a (n+2) = a n + d n := by
+    rw [formula, formula, sum_range_succ, sum_range_succ]
+    have h : (∑ i ∈ range n, row (n+2-i) i) = ∑ i ∈ range n, row (n-i) i := by
+      apply sum_congr rfl
+      intro i hi
+      rw [mem_range] at hi
+      rw [show n+2-i = n-i+2 by omega, shift]
+    rw [h, show n+2-n = 2 by omega, show n+2-(n+1) = 1 by omega, add_assoc]
+  have grow (x i : ℕ) : row x (i+4) = 6 * e x + 6 + row x i := by
+    unfold row
+    rw [show 3*(i+4)/2+1 = 6+(3*i/2+1) by omega, sum_range_add]
+    congr 1
+    · have pair (j : ℕ) (hj : j ≤ 4) :
+          w x (i+4) j + w x (i+4) (j+1) = 2 * e x + 2 := by
+        unfold w e
+        omega
+      simp only [sum_range_succ, sum_range_zero, zero_add]
+      have h0 := pair 0 (by decide)
+      have h2 := pair 2 (by decide)
+      have h4 := pair 4 (by decide)
+      norm_num at h0 h2 h4
+      omega
+    · apply sum_congr rfl
+      intro j hj
+      rw [mem_range] at hj
+      unfold w e
+      omega
+  have step (n : ℕ) : d (n+4) = d n + 18 := by
+    unfold d
+    rw [grow, show n+4+1 = n+1+4 by omega, grow]
+    norm_num [e]
+    omega
+  let A := PowerSeries.mk (fun n => (a n : ℤ))
+  let B := A - A * X^2
+  let D := B - B * X^4
+  have hb (n : ℕ) : coeff (n+2) B = (d n : ℤ) := by
+    unfold B A
+    rw [map_sub, coeff_mul_X_pow, coeff_mk, coeff_mk, diff, Nat.cast_add, add_sub_cancel_left]
+  have hd (n : ℕ) : coeff (n+6) D = 18 := by
+    unfold D
+    rw [map_sub, coeff_mul_X_pow B 4 (n+2), hb (n+4), hb, step]
+    omega
+  have init : coeff 0 B = 0 ∧ coeff 1 B = 0 := by
+    norm_num [B, A, coeff_mul_X_pow', coeff_mk, formula, row, w, e, sum_range_succ]
+  have vals : d 0 = 5 ∧ d 1 = 8 ∧ d 2 = 13 ∧ d 3 = 16 := by
+    unfold d row w e
+    decide
+  let P : PowerSeries ℤ := C 5 * X^2 + C 3 * X^3 + C 5 * X^4 + C 3 * X^5 + C 2 * X^6
+  have hp (n : ℕ) : coeff n P =
+      (if n = 2 then 5 else 0) + (if n = 3 then 3 else 0) +
+      (if n = 4 then 5 else 0) + (if n = 5 then 3 else 0) + (if n = 6 then 2 else 0) := by
+    simp only [P, map_add, coeff_C_mul, coeff_X_pow]
+    simp [mul_ite]
+  have series : D - D * X = P := by
+    apply PowerSeries.ext
+    intro n
+    rw [map_sub, hp]
+    by_cases hn : n < 7
+    · have small (i : ℕ) (hi : i < 6) : coeff i D = coeff i B := by
+        rw [show D = B - B * X^4 from rfl, map_sub, coeff_mul_X_pow']
+        split
+        · have : i-4 = 0 ∨ i-4 = 1 := by omega
+          rcases this with h | h <;> rw [h] <;> simp [init]
+        · exact sub_zero _
+      have h0 := (small 0 (by decide)).trans init.1
+      have h1 := (small 1 (by decide)).trans init.2
+      have h2 := (small 2 (by decide)).trans (hb 0)
+      have h3 := (small 3 (by decide)).trans (hb 1)
+      have h4 := (small 4 (by decide)).trans (hb 2)
+      have h5 := (small 5 (by decide)).trans (hb 3)
+      have h6 : coeff 6 D = 18 := hd 0
+      rw [vals.1] at h2
+      rw [vals.2.1] at h3
+      rw [vals.2.2.1] at h4
+      rw [vals.2.2.2] at h5
+      interval_cases n
+      · rw [coeff_zero_mul_X, h0]
+        decide
+      · rw [coeff_succ_mul_X 0, h1, h0]
+        decide
+      · rw [coeff_succ_mul_X 1, h2, h1]
+        decide
+      · rw [coeff_succ_mul_X 2, h3, h2]
+        decide
+      · rw [coeff_succ_mul_X 3, h4, h3]
+        decide
+      · rw [coeff_succ_mul_X 4, h5, h4]
+        decide
+      · rw [coeff_succ_mul_X 5, h6, h5]
+        decide
+    · obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le' (show 7 ≤ n by omega)
+      rw [coeff_succ_mul_X (k+6), hd (k+1), hd k]
+      split_ifs <;> omega
+  constructor
+  · change A * _ = _
+    rw [show A * ((1-X)^3 * (1+X)^2 * (1+X^2)) = D - D * X by unfold D B; ring, series]
+    unfold P
+    norm_num
+    ring
+  · intro n hn
+    have tail (k : ℕ) :
+        ((a (k+6) : ℤ) - a (k+4)) - ((a (k+2) : ℤ) - a k) = 18 := by
+      have h := hd k
+      unfold D B A at h
+      rw [map_sub, coeff_mul_X_pow _ 4 (k+2), map_sub, map_sub,
+        coeff_mul_X_pow _ 2 (k+4), coeff_mul_X_pow _ 2 k] at h
+      simpa only [coeff_mk] using h
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le' (show 7 ≤ n by omega)
+    rw [show k+7-1 = k+6 by omega,
+      show k+7-2 = k+5 by omega,
+      show k+7-3 = k+4 by omega,
+      show k+7-4 = k+3 by omega,
+      show k+7-5 = k+2 by omega,
+      show k+7-6 = k+1 by omega,
+      show k+7-7 = k by omega]
+    have h : ((a (k+7) : ℤ) - a (k+5)) - ((a (k+3) : ℤ) - a (k+1)) = 18 := tail (k+1)
+    linear_combination h - tail k
