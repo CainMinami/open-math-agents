@@ -98,23 +98,6 @@ def a257csL : List (List ℕ) := [
   [1946, 2477, 6505, 4250, 4264, 5860, 6964, 8857, 10993, 8731, 8530, 8125, 7186, 12437],
   [37, 1369, 4930, 3301, 1090, 8200, 6724, 5065, 6725, 5114, 2797, 10138, 1446, 2312, 673, 5365, 7034, 6056, 6736, 5785, 10474, 5493, 11565, 4451, 4537, 3394, 9925, 10426, 693, 8685, 14621, 2558, 3989, 9442, 10600],
   [41, 1681, 6817, 4913, 2570, 5525, 3650, 3796, 10585, 7251, 7785, 13154, 3878, 7528, 6409, 4177, 7610, 5876, 9140, 9881, 16165, 7947, 8450, 9556, 12161, 4163, 5650, 5636, 4432, 2960, 4441, 3617, 1585, 7450, 7976, 12017, 690, 8136, 7857, 9333, 9738, 10853, 2874, 6260, 7444, 7412, 5620, 3536, 2521, 1066, 4456, 5072, 7684, 12832, 1809, 405]]
-/-- Membership test in a list. -/
-def a257mem (l : List ℕ) (x : ℕ) : Bool :=
-  List.rec (motive := fun _ => Bool) false (fun a _ ih => Nat.beq a x || ih) l
-
-theorem a257_mem_sound (x : ℕ) : ∀ l, a257mem l x = true → x ∈ l := by
-  intro l
-  induction l with
-  | nil => intro h; exact absurd h Bool.false_ne_true
-  | cons a l ih =>
-    intro h
-    have h' : (Nat.beq a x || a257mem l x) = true := h
-    rw [Bool.or_eq_true] at h'
-    rcases h' with h' | h'
-    · rw [Nat.eq_of_beq_eq_true h']
-      exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (ih h')
-
 /-- Range checker: `p` holds on `[lo, lo + 2^d)`. -/
 def a257chk (p : ℕ → Bool) (d : ℕ) : ℕ → Bool :=
   Nat.rec (motive := fun _ => ℕ → Bool) (fun lo => p lo)
@@ -141,37 +124,13 @@ theorem a257_chk_sound (p : ℕ → Bool) : ∀ d lo, a257chk p d lo = true →
 /-- The properties of each periodic point. -/
 def a257pC (x : ℕ) : Bool :=
   !a257good x || (a257good (a257t x) && Nat.beq (a257it 840 x) x &&
-    (Nat.beq (a257t x) x || a257mem a257csL.flatten x))
+    (Nat.beq (a257t x) x || a257csL.flatten.contains x))
 
 theorem a257_K1 : a257chk a257pC 14 0 = true := by decide +kernel
 
-/-- From `x`, a periodic point is reached within `f` steps. -/
-def a257reach (f : ℕ) : ℕ → Bool :=
-  Nat.rec (motive := fun _ => ℕ → Bool) (fun x => a257good x)
-    (fun _ ih x => a257good x || ih (a257t x)) f
-
-theorem a257_reach_sound : ∀ f x, a257reach f x = true → ∃ k, a257good (a257t^[k] x) = true := by
-  intro f
-  induction f with
-  | zero => intro x h; exact ⟨0, h⟩
-  | succ f ih =>
-    intro x h
-    have h' : (a257good x || a257reach f (a257t x)) = true := h
-    rw [Bool.or_eq_true] at h'
-    rcases h' with h' | h'
-    · exact ⟨0, h'⟩
-    · obtain ⟨k, hk⟩ := ih _ h'
-      exact ⟨k + 1, by rw [Function.iterate_succ_apply]; exact hk⟩
-
-theorem a257_K2a : a257chk (a257reach 70) 12 0 = true := by decide +kernel
-theorem a257_K2b : a257chk (a257reach 70) 12 4096 = true := by decide +kernel
-theorem a257_K2c : a257chk (a257reach 70) 12 8192 = true := by decide +kernel
-
-end OMA.Helpers
-
-namespace OMA.Helpers
-
-open OMA.S_oeis_a257948
+/-- Once a trajectory enters the periodic set, it stays there. This lets
+us use the same time for every initial point in the small range. -/
+def settled (x : ℕ) : Bool := a257good (a257it 70 x)
 
 theorem a257_s2_small (b : ℕ) (hb : b < 100) : s2 b = b * b := by
   rw [a257_s2_step, Nat.mod_eq_of_lt hb, Nat.div_eq_of_lt hb, a257_s2_zero, add_zero]
@@ -203,19 +162,19 @@ theorem a257_descend (n : ℕ) : ∃ j, s2^[j] n < 10000 := by
     · obtain ⟨j, hj⟩ := ih (s2 n) (a257_s2_lt n (by omega))
       exact ⟨j + 1, by rw [Function.iterate_succ_apply]; exact hj⟩
 
-theorem a257_reach_small (y : ℕ) (hy : y < 12288) : a257reach 70 y = true := by
-  by_cases h1 : y < 4096
-  · exact a257_chk_sound _ 12 0 a257_K2a y (Nat.zero_le _) (by norm_num; omega)
-  · by_cases h2 : y < 8192
-    · exact a257_chk_sound _ 12 4096 a257_K2b y (by omega) (by norm_num; omega)
-    · exact a257_chk_sound _ 12 8192 a257_K2c y (by omega) (by norm_num; omega)
+set_option maxHeartbeats 60000000 in
+theorem a257_reach_small (y : ℕ) (hy : y < 10000) : settled y = true := by
+  have blocks : ∀ i : Fin 40, a257chk settled 8 (i.val * 256) = true := by
+    intro i
+    fin_cases i <;> decide +kernel
+  exact a257_chk_sound _ 8 _ (blocks ⟨y / 256, by omega⟩) y
+    (by dsimp; omega) (by dsimp; omega)
 
 theorem a257_ent (n : ℕ) : ∃ k, a257good (s2^[k] n) = true := by
   obtain ⟨j, hj⟩ := a257_descend n
-  obtain ⟨k, hk⟩ := a257_reach_sound 70 (s2^[j] n) (a257_reach_small (s2^[j] n) (by omega))
-  refine ⟨k + j, ?_⟩
-  rw [Function.iterate_add_apply, a257_iter_eq k _ (by omega)]
-  exact hk
+  refine ⟨70 + j, ?_⟩
+  rw [Function.iterate_add_apply, a257_iter_eq 70 _ (by omega), ← a257_it_eq]
+  exact a257_reach_small _ (by omega)
 
 theorem a257_goodC (x : ℕ) (h : a257good x = true) :
     a257good (s2 x) = true ∧ s2^[840] x = x ∧ (s2 x = x ∨ x ∈ a257csL.flatten) := by
@@ -230,7 +189,7 @@ theorem a257_goodC (x : ℕ) (h : a257good x = true) :
   refine ⟨h1, Nat.eq_of_beq_eq_true h2, ?_⟩
   rcases h3 with h3 | h3
   · exact Or.inl (Nat.eq_of_beq_eq_true h3)
-  · exact Or.inr (a257_mem_sound x _ h3)
+  · exact Or.inr (List.contains_iff_mem.mp h3)
 
 theorem a257_goodIter : ∀ k x, a257good x = true → a257good (s2^[k] x) = true := by
   intro k
@@ -276,3 +235,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a257948.main := by
     rcases (OMA.Helpers.a257_goodC n hg).2.2 with h | h
     · exact absurd h hne
     · exact h
+
