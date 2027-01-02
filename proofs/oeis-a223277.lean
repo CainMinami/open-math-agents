@@ -17,19 +17,9 @@ def W (n : ℕ) (r : R) : ℕ :=
 
 lemma valid_cons {n : ℕ} (x : R) (g : Fin (n+1) → R) :
     Valid (Fin.cons x g : Fin (n+2) → R) ↔ hrow x ∧ ok x (g 0) ∧ Valid g := by
-  constructor
-  · rintro ⟨hr,h⟩
-    exact ⟨by simpa using hr 0,by simpa using h 0 1 (by simp),
-      fun i => by simpa using hr i.succ,
-      fun i j hij => by simpa using h i.succ j.succ (by simp [hij])⟩
-  · rintro ⟨xv,xg,h,k⟩
-    constructor
-    · rw [Fin.forall_fin_succ]
-      exact ⟨xv,h⟩
-    · intro i j e
-      cases i using Fin.cases <;> cases j using Fin.cases <;> simp at e ⊢
-      · simpa [e] using xg
-      · exact k _ _ e
+  simp only [Valid, Fin.forall_fin_succ (n := n+1)]
+  simp
+  tauto
 
 lemma a_succ (n : ℕ) : a (n+1) = ∑ r : R, if r.1 = 0 then W n r else 0 := by
   rw [a,card_filter,← (Fin.consEquiv fun _ => R).sum_comp,Fintype.sum_prod_type]
@@ -102,9 +92,9 @@ lemma succ_eq (r : R) (hr : hrowB r = true) (g : R → ℕ)
     · simp [hrow_iff, ok_iff, hr, hs]
     · have h0 : g s = 0 := hg s (by simpa using hs)
       simp [h0]
-  rw [Finset.sum_congr rfl (fun s _ => e1 s)]
+  rw [sum_congr rfl (fun s _ => e1 s)]
   simp only [Fintype.sum_prod_type, succSum, cond_split]
-  simp only [Bool.and_eq_true, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
+  simp only [Bool.and_eq_true, ite_and, sum_ite_irrel, sum_const_zero]
 
 /-- The number of rows allowed below a row: 0 for an invalid row, otherwise 11 when
 x(i,0) = x(i,2) and 9 otherwise. -/
@@ -112,24 +102,17 @@ def dtab (r : R) : ℕ :=
   if hrowB r = true then (if r.1 = r.2.2 then 11 else 9) else 0
 
 set_option maxHeartbeats 4000000 in
-lemma one_check : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true →
-    succSum (x, y, z) (fun s => if hrowB s = true then 1 else 0) = dtab (x, y, z) := by
-  decide +kernel
-
-set_option maxHeartbeats 4000000 in
-lemma base_check : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true →
-    succSum (x, y, z) dtab + 12 = 11 * dtab (x, y, z) := by
-  decide +kernel
+lemma checks : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true →
+    succSum (x, y, z) (fun s => if hrowB s = true then 1 else 0) = dtab (x, y, z) ∧
+    succSum (x, y, z) dtab + 12 = 11 * dtab (x, y, z) := by decide +kernel
 
 lemma W_zero_fun : W 0 = fun s => if hrowB s = true then 1 else 0 := funext W_zeroB
 
 lemma W_one (r : R) : W 1 r = dtab r := by
   by_cases hr : hrowB r = true
   · rw [W_succ, succ_eq r hr (W 0) (W_invalid 0), W_zero_fun]
-    obtain ⟨x, y, z⟩ := r
-    have h := hr
-    simp only [hrowB, Bool.and_eq_true] at h
-    exact one_check x y h.1 z h.2
+    simp only [hrowB, Bool.and_eq_true] at hr
+    exact (checks _ _ hr.1 _ hr.2).1
   · have hf : hrowB r = false := by simpa using hr
     rw [W_invalid 1 r hf]
     simp [dtab, hf]
@@ -143,23 +126,21 @@ lemma W_rec (n : ℕ) (r : R) :
     by_cases hr : hrowB r = true
     · rw [show 0 + 2 = 1 + 1 from rfl, W_succ 1 r, succ_eq r hr (W 1) (W_invalid 1),
         show 0 + 1 = 1 from rfl, W_one_fun, W_zeroB, if_pos hr]
-      obtain ⟨x, y, z⟩ := r
-      have h := hr
-      simp only [hrowB, Bool.and_eq_true] at h
-      simpa using base_check x y h.1 z h.2
+      simp only [hrowB, Bool.and_eq_true] at hr
+      simpa using (checks _ _ hr.1 _ hr.2).2
     · have hf : hrowB r = false := by simpa using hr
       rw [W_invalid _ r hf, W_invalid _ r hf, W_invalid _ r hf]
   | succ n ih =>
     rw [W_succ (n + 2), W_succ (n + 1), W_succ n]
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
+    rw [mul_sum, mul_sum, ← sum_add_distrib]
+    refine sum_congr rfl (fun s _ => ?_)
     split_ifs
     · exact ih s
     · simp
 
 lemma a_rec (n : ℕ) : a (n + 3) + 12 * a (n + 1) = 11 * a (n + 2) := by
-  rw [a_succ, a_succ, a_succ, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun r _ => ?_)
+  rw [a_succ, a_succ, a_succ, mul_sum, mul_sum, ← sum_add_distrib]
+  refine sum_congr rfl (fun r _ => ?_)
   split_ifs
   · exact W_rec n r
   · simp
@@ -230,18 +211,16 @@ theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
       rw [show k + 1 + 2 = k + 3 by omega, show k + 1 + 1 = k + 2 by omega] at hg
       show (a (k + 3) : ℝ) * 2 ^ (k + 4) * Real.sqrt 73 = 1 * Gf (k + 3)
       linear_combination (2 ^ (k + 4) * Real.sqrt 73) * hr + 22 * ih.2 - 48 * ih.1 - 1 * hg
-  intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  rintro (_|k) hn
+  · omega
   have hk := (key k).1
   have hz : (2 : ℝ) ^ (-1 - ((k + 1 : ℕ) : ℤ)) = 1 / 2 ^ (k + 2) := by
     rw [show -1 - ((k + 1 : ℕ) : ℤ) = -((k + 2 : ℕ) : ℤ) by push_cast; ring, zpow_neg,
       zpow_natCast, one_div]
-  have ha : (a (k + 1) : ℝ) = 1 * Gf (k + 1) / (2 ^ (k + 2) * Real.sqrt 73) := by
-    rw [eq_div_iff (by positivity)]
-    linear_combination hk
-  show (a (k + 1) : ℝ) = (2 ^ (-1 - ((k + 1 : ℕ) : ℤ)) * Gf (k + 1)) / Real.sqrt 73
-  rw [ha, hz]
-  ring
+  change _ = (_ * Gf (k + 1)) / Real.sqrt 73
+  rw [hz, eq_div_iff (by positivity)]
+  field_simp
+  linear_combination hk
 
 end OMA.S_oeis_a223277
 
