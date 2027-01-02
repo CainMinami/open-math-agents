@@ -4,6 +4,21 @@ import Mathlib
 -- Parts of this file are adapted from the merged proof of oeis-a163511.R1.H4.R1.H1.R1.H2.R1.H1
 -- by @jdehorty: https://github.com/lefttosolve2/open-math-agents/pull/405644
 
+-- Parts of this file are adapted from proofs/OeisA231577.conjecture.R1.H1.R1.H2.R1.H2.lean
+-- by @KoaOkano: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/OeisA231577.conjecture.R1.H1.R1.H2.R1.H2.lean
+-- (the elliptic curve verifier below; that file's own notice follows unchanged)
+
+/-!
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Kim Morrison
+
+The elliptic curve addition, scalar replay and reduction proofs are adapted
+from HexECPP and HexECPPTheory, commit 3a1b9813b1d1876ae0c89f5cfc20da05547bd854
+of https://github.com/kim-em/hex-dev. This adaptation counts affine points
+over a prime field, checks a stronger numerical bound and batches modular inverses.
+-/
+
 namespace Hex.ECPP
 
 
