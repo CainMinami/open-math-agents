@@ -1,437 +1,380 @@
 import OMAStatements.S_oeis_a129366_c3
 
-namespace OMA_oeis_a129366_c3
+/-!
+Complete resolution of the printed order-6 recurrence on OEIS A129366 and its
+companion sequence OEIS A129368.
+
+The difference-and-step elimination method for `a`, `C`, `B` and the multipliers
+for `reconstructedRec` in `part3` are adapted from `oeis-a129366-c2`.
+-/
+
+namespace OMA.P_oeis_a129366_c3
 
 open OMA.S_oeis_a129366_c3
 
-private def halfSum (g : ℕ → ℚ) (n : ℕ) : ℚ :=
-  ∑ k ∈ Finset.range (n / 2 + 1), g (n - k)
+private def C (m : ℕ) : ℚ := catalan m
 
-private lemma a_eq_halfSum : a = halfSum (fun m => (catalan m : ℚ)) := rfl
+private def D (m : ℕ) : ℚ := Nat.centralBinom m
 
-private lemma b_eq_halfSum : b = halfSum (fun m => (Nat.centralBinom m : ℚ)) := rfl
+private def B (m : ℕ) : ℚ := if m % 2 = 0 then C (m / 2) else 0
 
-private lemma halfSum_succ_even (g : ℕ → ℚ) (m : ℕ) :
-    halfSum g (2 * m + 1) - halfSum g (2 * m) = g (2 * m + 1) - g m := by
-  unfold halfSum
-  have h1 : (2 * m + 1) / 2 = m := by omega
-  have h2 : (2 * m) / 2 = m := by omega
-  rw [h1, h2, Finset.sum_range_succ', Finset.sum_range_succ]
-  have hsum :
-      ∑ k ∈ Finset.range m, g (2 * m + 1 - (k + 1)) =
-      ∑ k ∈ Finset.range m, g (2 * m - k) := by
-    refine Finset.sum_congr rfl fun k _ => ?_
-    congr 1; omega
-  have hm : 2 * m - m = m := by omega
-  rw [hsum, hm, Nat.sub_zero]
-  ring
+private def E (m : ℕ) : ℚ := if m % 2 = 0 then D (m / 2) else 0
 
-private lemma halfSum_succ_odd (g : ℕ → ℚ) (m : ℕ) :
-    halfSum g (2 * m + 2) - halfSum g (2 * m + 1) = g (2 * m + 2) := by
-  unfold halfSum
-  have h1 : (2 * m + 2) / 2 = m + 1 := by omega
-  have h2 : (2 * m + 1) / 2 = m := by omega
-  rw [h1, h2, Finset.sum_range_succ']
-  have hsum :
-      ∑ k ∈ Finset.range (m + 1), g (2 * m + 2 - (k + 1)) =
-      ∑ k ∈ Finset.range (m + 1), g (2 * m + 1 - k) := by
-    refine Finset.sum_congr rfl fun k _ => ?_
-    congr 1; omega
-  rw [hsum, Nat.sub_zero]
-  ring
-
-private lemma centralBinom_succ_q (m : ℕ) :
-    (Nat.centralBinom (m + 1) : ℚ) =
-      2 * (2 * (m : ℚ) + 1) / ((m : ℚ) + 1) * (Nat.centralBinom m : ℚ) := by
-  have hnat : (m + 1) * Nat.centralBinom (m + 1) = 2 * (2 * m + 1) * Nat.centralBinom m :=
-    Nat.succ_mul_centralBinom_succ m
-  have hq : ((m : ℚ) + 1) * (Nat.centralBinom (m + 1) : ℚ) =
-      2 * (2 * (m : ℚ) + 1) * (Nat.centralBinom m : ℚ) := by
-    exact_mod_cast hnat
-  have hne : (m : ℚ) + 1 ≠ 0 := by positivity
-  field_simp [hne]
-  linarith
-
-private lemma catalan_mul_eq_centralBinom (m : ℕ) :
-    (m + 1) * catalan m = Nat.centralBinom m := by
-  rw [catalan_eq_centralBinom_div]
-  exact Nat.mul_div_cancel' (Nat.succ_dvd_centralBinom m)
-
-private lemma catalan_succ_q (m : ℕ) :
-    (catalan (m + 1) : ℚ) =
-      2 * (2 * (m : ℚ) + 1) / ((m : ℚ) + 2) * (catalan m : ℚ) := by
-  have h1 : ((m : ℚ) + 1) * (catalan m : ℚ) = (Nat.centralBinom m : ℚ) := by
-    exact_mod_cast catalan_mul_eq_centralBinom m
-  have h2 : ((m : ℚ) + 2) * (catalan (m + 1) : ℚ) = (Nat.centralBinom (m + 1) : ℚ) := by
-    have := catalan_mul_eq_centralBinom (m + 1)
-    have : ((m + 1 + 1 : ℕ) : ℚ) * (catalan (m + 1) : ℚ) = (Nat.centralBinom (m + 1) : ℚ) := by
-      exact_mod_cast this
-    push_cast at this
-    linarith
-  have hcb := centralBinom_succ_q m
-  have hne1 : (m : ℚ) + 1 ≠ 0 := by positivity
-  have hne2 : (m : ℚ) + 2 ≠ 0 := by positivity
-  have h3 : ((m : ℚ) + 2) * (catalan (m + 1) : ℚ) =
-      2 * (2 * (m : ℚ) + 1) * (catalan m : ℚ) := by
-    rw [h2, hcb, ← h1]
-    field_simp [hne1]
-  field_simp [hne2]
-  linarith
-
-private lemma catalan_pos_q (m : ℕ) : 0 < (catalan m : ℚ) := by
-  have h : 0 < catalan m := by
-    by_contra h0
-    push Not at h0
-    have hz : catalan m = 0 := Nat.eq_zero_of_le_zero h0
-    have := catalan_mul_eq_centralBinom m
-    rw [hz, mul_zero] at this
-    have := Nat.centralBinom_pos m
+private lemma sum_half_eq_sub (f : ℕ → ℚ) (n : ℕ) :
+    (∑ k ∈ Finset.range (n / 2 + 1), f (n - k)) =
+      (∑ k ∈ Finset.range (n + 1), f k) - ∑ k ∈ Finset.range ((n + 1) / 2), f k := by
+  have hpq : (n + 1) / 2 + (n / 2 + 1) = n + 1 := by omega
+  have hsplit : ∑ k ∈ Finset.range (n + 1), f k =
+      (∑ k ∈ Finset.range ((n + 1) / 2), f k) +
+      ∑ k ∈ Finset.range (n / 2 + 1), f ((n + 1) / 2 + k) := by
+    conv_lhs => rw [← hpq]
+    exact Finset.sum_range_add f ((n + 1) / 2) (n / 2 + 1)
+  have hrefl : ∑ k ∈ Finset.range (n / 2 + 1), f ((n + 1) / 2 + k) =
+      ∑ k ∈ Finset.range (n / 2 + 1), f (n - k) := by
+    rw [← Finset.sum_range_reflect (fun k => f ((n + 1) / 2 + k)) (n / 2 + 1)]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    congr 1
     omega
-  exact_mod_cast h
+  linarith
 
-private lemma catalan_le_succ_q (m : ℕ) : (catalan m : ℚ) ≤ (catalan (m + 1) : ℚ) := by
-  rw [catalan_succ_q m]
-  have hpos : 0 < (catalan m : ℚ) := catalan_pos_q m
-  have hfrac : (1 : ℚ) ≤ 2 * (2 * (m : ℚ) + 1) / ((m : ℚ) + 2) := by
-    rw [one_le_div (by positivity)]
+private lemma diff_sum_half (f : ℕ → ℚ) (m : ℕ) :
+    (∑ k ∈ Finset.range ((m + 1) / 2 + 1), f (m + 1 - k)) -
+      (∑ k ∈ Finset.range (m / 2 + 1), f (m - k)) =
+      f (m + 1) - (if m % 2 = 0 then f (m / 2) else 0) := by
+  rw [sum_half_eq_sub f (m + 1), sum_half_eq_sub f m, Finset.sum_range_succ _ (m + 1)]
+  split
+  · rw [show (m + 1 + 1) / 2 = m / 2 + 1 by omega, show (m + 1) / 2 = m / 2 by omega,
+        Finset.sum_range_succ _ (m / 2)]
+    ring
+  · rw [show (m + 1 + 1) / 2 = (m + 1) / 2 by omega]
+    ring
+
+private lemma diffA (m : ℕ) : a (m + 1) - a m = C (m + 1) - B m := by
+  simpa [a, C, B] using diff_sum_half C m
+
+private lemma diffB (m : ℕ) : b (m + 1) - b m = D (m + 1) - E m := by
+  simpa [b, D, E] using diff_sum_half D m
+
+private lemma stepD (m : ℕ) :
+    ((m : ℚ) + 1) * D (m + 1) = (4 * (m : ℚ) + 2) * D m := by
+  have h := Nat.succ_mul_centralBinom_succ m
+  have e := congrArg (Nat.cast : ℕ → ℚ) h
+  push_cast at e
+  unfold D
+  linear_combination e
+
+private lemma stepC (m : ℕ) :
+    ((m : ℚ) + 2) * C (m + 1) = (4 * (m : ℚ) + 2) * C m := by
+  have h := Nat.succ_mul_centralBinom_succ m
+  rw [← succ_mul_catalan_eq_centralBinom, ← succ_mul_catalan_eq_centralBinom] at h
+  have e := congrArg (Nat.cast : ℕ → ℚ) h
+  push_cast at e
+  unfold C
+  apply mul_left_cancel₀ (show (m : ℚ) + 1 ≠ 0 by positivity)
+  linear_combination e
+
+private lemma stepB (m : ℕ) :
+    ((m : ℚ) + 4) * B (m + 2) = (4 * (m : ℚ) + 4) * B m := by
+  unfold B
+  rw [show (m + 2) % 2 = m % 2 by omega, show (m + 2) / 2 = m / 2 + 1 by omega]
+  split
+  · have e : (m : ℚ) = 2 * ((m / 2 : ℕ) : ℚ) := by
+      exact_mod_cast (show m = 2 * (m / 2) by omega)
+    rw [e]
+    linear_combination 2 * stepC (m / 2)
+  · ring
+
+private lemma stepE (m : ℕ) :
+    ((m : ℚ) + 2) * E (m + 2) = (4 * (m : ℚ) + 4) * E m := by
+  unfold E
+  rw [show (m + 2) % 2 = m % 2 by omega, show (m + 2) / 2 = m / 2 + 1 by omega]
+  split
+  · have e : (m : ℚ) = 2 * ((m / 2 : ℕ) : ℚ) := by
+      exact_mod_cast (show m = 2 * (m / 2) by omega)
+    rw [e]
+    linear_combination 2 * stepD (m / 2)
+  · ring
+
+private lemma C_pos (m : ℕ) : 0 < C m := by
+  induction m with
+  | zero =>
+    unfold C
+    simp [catalan_zero]
+  | succ k ih =>
+    have h := stepC k
+    have hk : (0 : ℚ) ≤ k := Nat.cast_nonneg k
+    nlinarith
+
+private lemma C_mono : Monotone C := by
+  apply monotone_nat_of_le_succ
+  intro k
+  have h := stepC k
+  have hc := C_pos k
+  have hk : (0 : ℚ) ≤ k := Nat.cast_nonneg k
+  nlinarith
+
+private lemma B_nonneg (m : ℕ) : 0 ≤ B m := by
+  unfold B
+  split
+  · exact le_of_lt (C_pos (m / 2))
+  · exact le_rfl
+
+private lemma B_le_C (m : ℕ) : B m ≤ C m := by
+  unfold B
+  split
+  · exact C_mono (Nat.div_le_self m 2)
+  · exact le_of_lt (C_pos m)
+
+set_option maxHeartbeats 2000000 in
+private lemma part1 : ∀ n : ℕ, 6 ≤ n → printedRec a n < 0 := by
+  intro n hn
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hn
+  rw [Nat.add_comm 6 m]
+  unfold printedRec
+  dsimp only
+  simp only [show m + 6 - 1 = m + 5 by omega, show m + 6 - 2 = m + 4 by omega,
+    show m + 6 - 3 = m + 3 by omega, show m + 6 - 4 = m + 2 by omega,
+    show m + 6 - 5 = m + 1 by omega, Nat.add_sub_cancel]
+  push_cast
+  set t : ℚ := (m : ℚ)
+  set x : ℚ := t + 6
+  have diffA0 := diffA (m + 5)
+  have diffA1 := diffA (m + 4)
+  have diffA2 := diffA (m + 3)
+  have diffA3 := diffA (m + 2)
+  have diffA4 := diffA (m + 1)
+  have diffA5 := diffA m
+  have stepC0 := stepC (m + 5)
+  push_cast at stepC0
+  have stepC1 := stepC (m + 4)
+  push_cast at stepC1
+  have stepC2 := stepC (m + 3)
+  push_cast at stepC2
+  have stepC3 := stepC (m + 2)
+  push_cast at stepC3
+  have stepC4 := stepC (m + 1)
+  push_cast at stepC4
+  have stepB0 := stepB (m + 3)
+  push_cast at stepB0
+  have stepB1 := stepB (m + 2)
+  push_cast at stepB1
+  have stepB2 := stepB (m + 1)
+  push_cast at stepB2
+  have stepB3 := stepB m
+  set LHS : ℚ :=
+    x * (12 * x + 35) * (x - 1) * a (m + 6) +
+    (x - 1) * (12 * x ^ 2 - 701 * x + 1236) * a (m + 5) +
+    2 * (6 * x ^ 3 - 385 * x ^ 2 + 2285 * x - 3432) * a (m + 4) +
+    4 * (-405 * x ^ 3 + 5313 * x ^ 2 - 19970 * x + 23175) * a (m + 3) +
+    8 * (156 * x ^ 3 - 1724 * x ^ 2 + 5498 * x - 5175) * a (m + 2) +
+    16 * (393 * x ^ 3 - 4981 * x ^ 2 + 20393 * x - 26820) * a (m + 1) -
+    32 * (x - 5) * (93 * x - 268) * (2 * x - 9) * a m
+  have hid :
+      x * (x - 3) * (x - 2) * (x - 1) * (x + 1) * LHS =
+      (-96 * (2 * x - 9) * (213 * x ^ 6 - 2885 * x ^ 5 + 14375 * x ^ 4 -
+        28017 * x ^ 3 + 3612 * x ^ 2 + 41962 * x - 21630)) * C (m + 1) +
+      (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675)) * B (m + 1) +
+      (-64 * (x - 5) * (x - 3) * (x - 1) * (x + 1) *
+        (174 * x ^ 3 - 1016 * x ^ 2 + 1140 * x + 927)) * B m := by
+    dsimp only [LHS, x]
+    linear_combination
+      (x ^ 2 * (x - 3) * (x - 2) * (x - 1) ^ 2 * (x + 1) * (12 * x + 35)) * diffA0 +
+      (6 * x * (x - 3) * (x - 2) ^ 2 * (x - 1) ^ 2 * (x + 1) * (4 * x - 103)) * diffA1 +
+      (4 * x * (x - 3) * (x - 2) * (x - 1) * (x + 1) *
+        (9 * x ^ 3 - 365 * x ^ 2 + 1618 * x - 2025)) * diffA2 +
+      (-8 * x * (x - 3) * (x - 2) * (x - 1) * (x + 1) *
+        (198 * x ^ 3 - 2474 * x ^ 2 + 9176 * x - 10575)) * diffA3 +
+      (-48 * x * (x - 4) * (x - 3) * (x - 2) * (x - 1) * (x + 1) *
+        (7 * x ^ 2 - 97 * x + 225)) * diffA4 +
+      (32 * x * (x - 5) * (x - 3) * (x - 2) * (x - 1) * (x + 1) *
+        (2 * x - 9) * (93 * x - 268)) * diffA5 +
+      (x ^ 2 * (x - 3) * (x - 2) * (x - 1) ^ 2 * (12 * x + 35)) * stepC0 +
+      (2 * (x - 3) * (x - 2) * (x - 1) ^ 2 *
+        (36 * x ^ 3 - 263 * x ^ 2 + 250 * x + 618)) * stepC1 +
+      (4 * (x - 3) * (x - 2) *
+        (81 * x ^ 5 - 1062 * x ^ 4 + 3176 * x ^ 3 - 1210 * x ^ 2 - 4365 * x + 1854)) * stepC2 +
+      (-8 * (x - 3) *
+        (36 * x ^ 6 + 55 * x ^ 5 - 2684 * x ^ 4 + 10199 * x ^ 3 - 6496 * x ^ 2 -
+          14958 * x + 9270)) * stepC3 +
+      (-16 * (93 * x ^ 7 - 559 * x ^ 6 - 3185 * x ^ 5 + 33225 * x ^ 4 -
+        81574 * x ^ 3 + 21934 * x ^ 2 + 117846 * x - 64890)) * stepC4 +
+      (-x ^ 2 * (x - 3) * (x - 2) * (x - 1) ^ 2 * (12 * x + 35)) * stepB0 +
+      (-6 * (x - 3) * (x - 2) ^ 2 * (x - 1) ^ 2 * (x + 1) * (4 * x - 103)) * stepB1 +
+      (-4 * x * (x - 3) * (x - 2) *
+        (21 * x ^ 4 - 357 * x ^ 3 + 1172 * x ^ 2 - 337 * x - 2025)) * stepB2 +
+      (8 * (x - 3) * (x - 1) * (x + 1) *
+        (186 * x ^ 4 - 2093 * x ^ 3 + 7190 * x ^ 2 - 7104 * x - 1854)) * stepB3
+  have ht : 0 ≤ t := Nat.cast_nonneg m
+  have hpB5 :
+      0 ≤ 32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675) := by
+    have heq : 32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675) =
+        1056 * t ^ 7 + 26560 * t ^ 6 + 269920 * t ^ 5 + 1428896 * t ^ 4 +
+        4227104 * t ^ 3 + 6908160 * t ^ 2 + 5639040 * t + 1672704 := by
+      dsimp only [x]; ring
+    rw [heq]; positivity
+  have hpSum :
+      (-96 * (2 * x - 9) * (213 * x ^ 6 - 2885 * x ^ 5 + 14375 * x ^ 4 -
+        28017 * x ^ 3 + 3612 * x ^ 2 + 41962 * x - 21630)) +
+      (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675)) < 0 := by
+    have heq : (-96 * (2 * x - 9) * (213 * x ^ 6 - 2885 * x ^ 5 + 14375 * x ^ 4 -
+        28017 * x ^ 3 + 3612 * x ^ 2 + 41962 * x - 21630)) +
+      (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675)) =
+        -(39840 * t ^ 7 + 953120 * t ^ 6 + 9333824 * t ^ 5 + 49030720 * t ^ 4 +
+          151531072 * t ^ 3 + 279658944 * t ^ 2 + 287365824 * t + 125758656) := by
+      dsimp only [x]; ring
+    rw [heq]
+    have hpos : 0 < 39840 * t ^ 7 + 953120 * t ^ 6 + 9333824 * t ^ 5 + 49030720 * t ^ 4 +
+        151531072 * t ^ 3 + 279658944 * t ^ 2 + 287365824 * t + 125758656 := by positivity
+    linarith
+  have hpB6 :
+      -64 * (x - 5) * (x - 3) * (x - 1) * (x + 1) *
+        (174 * x ^ 3 - 1016 * x ^ 2 + 1140 * x + 927) ≤ 0 := by
+    have heq : -64 * (x - 5) * (x - 3) * (x - 1) * (x + 1) *
+        (174 * x ^ 3 - 1016 * x ^ 2 + 1140 * x + 927) =
+        -(11136 * t ^ 7 + 313600 * t ^ 6 + 3619840 * t ^ 5 + 22093760 * t ^ 4 +
+          76590464 * t ^ 3 + 149700480 * t ^ 2 + 150854400 * t + 58968000) := by
+      dsimp only [x]; ring
+    rw [heq]
+    have hnn : 0 ≤ 11136 * t ^ 7 + 313600 * t ^ 6 + 3619840 * t ^ 5 + 22093760 * t ^ 4 +
+        76590464 * t ^ 3 + 149700480 * t ^ 2 + 150854400 * t + 58968000 := by positivity
+    linarith
+  have hden : 0 < x * (x - 3) * (x - 2) * (x - 1) * (x + 1) := by
+    have heq : x * (x - 3) * (x - 2) * (x - 1) * (x + 1) =
+        (t + 6) * (t + 3) * (t + 4) * (t + 5) * (t + 7) := by dsimp only [x]; ring
+    rw [heq]; positivity
+  have hCpos := C_pos (m + 1)
+  have hBle := B_le_C (m + 1)
+  have hBnn := B_nonneg m
+  have hprod : x * (x - 3) * (x - 2) * (x - 1) * (x + 1) * LHS < 0 := by
+    rw [hid]
+    have h1 : (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675)) * B (m + 1) ≤
+        (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675)) * C (m + 1) :=
+      mul_le_mul_of_nonneg_left hBle hpB5
+    have h2 : (-64 * (x - 5) * (x - 3) * (x - 1) * (x + 1) *
+        (174 * x ^ 3 - 1016 * x ^ 2 + 1140 * x + 927)) * B m ≤ 0 :=
+      mul_nonpos_of_nonpos_of_nonneg hpB6 hBnn
+    have h3 : ((-96 * (2 * x - 9) * (213 * x ^ 6 - 2885 * x ^ 5 + 14375 * x ^ 4 -
+        28017 * x ^ 3 + 3612 * x ^ 2 + 41962 * x - 21630)) +
+        (32 * x * (x - 4) * (x - 3) * (x - 2) *
+        (33 * x ^ 3 - 259 * x ^ 2 + 314 * x + 675))) * C (m + 1) < 0 :=
+      mul_neg_of_neg_of_pos hpSum hCpos
     linarith
   nlinarith
 
-private lemma catalan_mono_q {i j : ℕ} (h : i ≤ j) : (catalan i : ℚ) ≤ (catalan j : ℚ) := by
-  induction h with
-  | refl => exact le_rfl
-  | step _ ih => exact ih.trans (catalan_le_succ_q _)
-
-private lemma printedRec_diff (f : ℕ → ℚ) (n : ℕ) :
-    let x : ℚ := n
-    printedRec f n =
-      (x * (x - 1) * (12 * x + 35)) * (f n - f (n - 1)) +
-      (6 * (x - 2) * (x - 1) * (4 * x - 103)) * (f (n - 1) - f (n - 2)) +
-      (4 * (9 * x ^ 3 - 365 * x ^ 2 + 1618 * x - 2025)) * (f (n - 2) - f (n - 3)) +
-      (-8 * (198 * x ^ 3 - 2474 * x ^ 2 + 9176 * x - 10575)) * (f (n - 3) - f (n - 4)) +
-      (-48 * (x - 4) * (7 * x ^ 2 - 97 * x + 225)) * (f (n - 4) - f (n - 5)) +
-      (32 * (x - 5) * (2 * x - 9) * (93 * x - 268)) * (f (n - 5) - f (n - 6)) := by
-  dsimp only
+set_option maxHeartbeats 1500000 in
+private lemma part2 : ∀ n : ℕ, 6 ≤ n → printedRec b n = 0 := by
+  intro n hn
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hn
+  rw [Nat.add_comm 6 m]
   unfold printedRec
-  ring
-
-private lemma reconstructedRec_diff (f : ℕ → ℚ) (n : ℕ) :
-    let x : ℚ := n
-    reconstructedRec f n =
-      (2 * x * (x + 1) * (6 * x - 77)) * (f n - f (n - 1)) +
-      (6 * x * (x - 1) * (4 * x + 63)) * (f (n - 1) - f (n - 2)) +
-      (4 * (9 * x ^ 3 - 161 * x ^ 2 + 952 * x - 942)) * (f (n - 2) - f (n - 3)) +
-      (-8 * (198 * x ^ 3 - 1604 * x ^ 2 + 4438 * x - 4257)) * (f (n - 3) - f (n - 4)) +
-      (-48 * (x - 4) * (7 * x ^ 2 - 106 * x + 314)) * (f (n - 4) - f (n - 5)) +
-      (32 * (x - 5) * (2 * x - 9) * (93 * x - 268)) * (f (n - 5) - f (n - 6)) := by
   dsimp only
+  simp only [show m + 6 - 1 = m + 5 by omega, show m + 6 - 2 = m + 4 by omega,
+    show m + 6 - 3 = m + 3 by omega, show m + 6 - 4 = m + 2 by omega,
+    show m + 6 - 5 = m + 1 by omega, Nat.add_sub_cancel]
+  push_cast
+  set x : ℚ := (m : ℚ) + 6
+  have diffB0 := diffB (m + 5)
+  have diffB1 := diffB (m + 4)
+  have diffB2 := diffB (m + 3)
+  have diffB3 := diffB (m + 2)
+  have diffB4 := diffB (m + 1)
+  have diffB5 := diffB m
+  have stepD0 := stepD (m + 5)
+  push_cast at stepD0
+  have stepD1 := stepD (m + 4)
+  push_cast at stepD1
+  have stepD2 := stepD (m + 3)
+  push_cast at stepD2
+  have stepD3 := stepD (m + 2)
+  push_cast at stepD3
+  have stepD4 := stepD (m + 1)
+  push_cast at stepD4
+  have stepE0 := stepE (m + 3)
+  push_cast at stepE0
+  have stepE1 := stepE (m + 2)
+  push_cast at stepE1
+  have stepE2 := stepE (m + 1)
+  push_cast at stepE2
+  have stepE3 := stepE m
+  linear_combination
+    (x * (x - 1) * (12 * x + 35)) * diffB0 +
+    (6 * (x - 2) * (x - 1) * (4 * x - 103)) * diffB1 +
+    (4 * (9 * x ^ 3 - 365 * x ^ 2 + 1618 * x - 2025)) * diffB2 +
+    (-8 * (198 * x ^ 3 - 2474 * x ^ 2 + 9176 * x - 10575)) * diffB3 +
+    (-48 * (x - 4) * (7 * x ^ 2 - 97 * x + 225)) * diffB4 +
+    (32 * (x - 5) * (2 * x - 9) * (93 * x - 268)) * diffB5 +
+    ((x - 1) * (12 * x + 35)) * stepD0 +
+    (2 * (36 * x ^ 2 - 275 * x + 583)) * stepD1 +
+    (12 * (27 * x ^ 2 - 287 * x + 629)) * stepD2 +
+    (-8 * (x - 4) * (36 * x - 95)) * stepD3 +
+    (-16 * (x - 5) * (93 * x - 268)) * stepD4 +
+    (-x * (12 * x + 35)) * stepE0 +
+    (-6 * (x - 1) * (4 * x - 103)) * stepE1 +
+    (-12 * (7 * x ^ 2 - 97 * x + 225)) * stepE2 +
+    (8 * (2 * x - 9) * (93 * x - 268)) * stepE3
+
+set_option maxHeartbeats 1500000 in
+private lemma part3 : ∀ n : ℕ, 6 ≤ n → reconstructedRec a n = 0 := by
+  intro n hn
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hn
+  rw [Nat.add_comm 6 m]
   unfold reconstructedRec
-  ring
-
-private lemma diffRec_eq (f : ℕ → ℚ) (n : ℕ) :
-    let x : ℚ := n
-    printedRec f n - reconstructedRec f n =
-      (x * (165 * x + 119)) * (f n - f (n - 1)) +
-      (-12 * (x - 1) * (87 * x - 103)) * (f (n - 1) - f (n - 2)) +
-      (-12 * (68 * x ^ 2 - 222 * x + 361)) * (f (n - 2) - f (n - 3)) +
-      (16 * (435 * x ^ 2 - 2369 * x + 3159)) * (f (n - 3) - f (n - 4)) +
-      (-48 * (x - 4) * (9 * x - 89)) * (f (n - 4) - f (n - 5)) := by
   dsimp only
-  rw [printedRec_diff f n, reconstructedRec_diff f n]
-  ring
+  simp only [show m + 6 - 1 = m + 5 by omega, show m + 6 - 2 = m + 4 by omega,
+    show m + 6 - 3 = m + 3 by omega, show m + 6 - 4 = m + 2 by omega,
+    show m + 6 - 5 = m + 1 by omega, Nat.add_sub_cancel]
+  push_cast
+  set x : ℚ := (m : ℚ) + 6
+  have diffA0 := diffA (m + 5)
+  have diffA1 := diffA (m + 4)
+  have diffA2 := diffA (m + 3)
+  have diffA3 := diffA (m + 2)
+  have diffA4 := diffA (m + 1)
+  have diffA5 := diffA m
+  have stepC0 := stepC (m + 5)
+  push_cast at stepC0
+  have stepC1 := stepC (m + 4)
+  push_cast at stepC1
+  have stepC2 := stepC (m + 3)
+  push_cast at stepC2
+  have stepC3 := stepC (m + 2)
+  push_cast at stepC3
+  have stepC4 := stepC (m + 1)
+  push_cast at stepC4
+  have stepB0 := stepB (m + 3)
+  push_cast at stepB0
+  have stepB1 := stepB (m + 2)
+  push_cast at stepB1
+  have stepB2 := stepB (m + 1)
+  push_cast at stepB2
+  have stepB3 := stepB m
+  linear_combination
+    (2 * x * (x + 1) * (6 * x - 77)) * diffA0 +
+    (6 * x * (x - 1) * (4 * x + 63)) * diffA1 +
+    (4 * (9 * x ^ 3 - 161 * x ^ 2 + 952 * x - 942)) * diffA2 +
+    (-8 * (198 * x ^ 3 - 1604 * x ^ 2 + 4438 * x - 4257)) * diffA3 +
+    (-48 * (x - 4) * (7 * x ^ 2 - 106 * x + 314)) * diffA4 +
+    (32 * (x - 5) * (2 * x - 9) * (93 * x - 268)) * diffA5 +
+    (2 * x * (6 * x - 77)) * stepC0 +
+    (2 * (36 * x ^ 2 - 143 * x - 35)) * stepC1 +
+    (12 * (27 * x ^ 2 - 158 * x + 279)) * stepC2 +
+    (-8 * (36 * x ^ 2 - 179 * x + 36)) * stepC3 +
+    (-16 * (x - 5) * (93 * x - 268)) * stepC4 +
+    (-2 * x * (6 * x - 77)) * stepB0 +
+    (-6 * (x - 1) * (4 * x + 63)) * stepB1 +
+    (-12 * (7 * x ^ 2 - 106 * x + 314)) * stepB2 +
+    (8 * (2 * x - 9) * (93 * x - 268)) * stepB3
 
-private lemma halfSum_step_even (g : ℕ → ℚ) (k m : ℕ) (h : k = 2 * m + 1) :
-    halfSum g k - halfSum g (k - 1) = g (2 * m + 1) - g m := by
-  subst h
-  simpa using halfSum_succ_even g m
+end OMA.P_oeis_a129366_c3
 
-private lemma halfSum_step_odd (g : ℕ → ℚ) (k m : ℕ) (h : k = 2 * m + 2) :
-    halfSum g k - halfSum g (k - 1) = g (2 * m + 2) := by
-  subst h
-  simpa using halfSum_succ_odd g m
-
-private lemma nat_ge_six_cases {n : ℕ} (hn : 6 ≤ n) :
-    (∃ t : ℕ, n = 2 * t + 6) ∨ (∃ t : ℕ, n = 2 * t + 7) := by
-  rcases Nat.even_or_odd n with ⟨m, hm⟩ | ⟨m, hm⟩
-  · left; refine ⟨m - 3, ?_⟩; omega
-  · right; refine ⟨m - 3, ?_⟩; omega
-
-private lemma part_b (n : ℕ) (hn : 6 ≤ n) : printedRec b n = 0 := by
-  let g : ℕ → ℚ := fun m => (Nat.centralBinom m : ℚ)
-  rw [printedRec_diff b n, b_eq_halfSum]
-  rcases nat_ge_six_cases hn with ⟨t, rfl⟩ | ⟨t, rfl⟩
-  · have hd0 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd1 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd3 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 2) - halfSum g (2 * t + 1) = g (2 * t + 2) :=
-      halfSum_step_odd g (2 * t + 2) t (by omega)
-    have hd5 : halfSum g (2 * t + 1) - halfSum g (2 * t) = g (2 * t + 1) - g t :=
-      halfSum_step_even g (2 * t + 1) t (by omega)
-    have s1 : 2 * t + 6 - 1 = 2 * t + 5 := by omega
-    have s2 : 2 * t + 6 - 2 = 2 * t + 4 := by omega
-    have s3 : 2 * t + 6 - 3 = 2 * t + 3 := by omega
-    have s4 : 2 * t + 6 - 4 = 2 * t + 2 := by omega
-    have s5 : 2 * t + 6 - 5 = 2 * t + 1 := by omega
-    have s6 : 2 * t + 6 - 6 = 2 * t := by omega
-    rw [s1, s2, s3, s4, s5, s6, hd0, hd1, hd2, hd3, hd4, hd5]
-    have ht1 := centralBinom_succ_q (2 * t + 1)
-    have ht2 := centralBinom_succ_q (2 * t + 2)
-    have ht3 := centralBinom_succ_q (2 * t + 3)
-    have ht4 := centralBinom_succ_q (2 * t + 4)
-    have ht5 := centralBinom_succ_q (2 * t + 5)
-    have hb1 := centralBinom_succ_q t
-    have hb2 := centralBinom_succ_q (t + 1)
-    change _ = 0
-    dsimp only [g]
-    rw [ht5, ht4, ht3, ht2, ht1, hb2, hb1]
-    push_cast
-    field_simp
-    ring
-  · have hd0 : halfSum g (2 * t + 7) - halfSum g (2 * t + 6) = g (2 * t + 7) - g (t + 3) :=
-      halfSum_step_even g (2 * t + 7) (t + 3) (by omega)
-    have hd1 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd3 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have hd5 : halfSum g (2 * t + 2) - halfSum g (2 * t + 1) = g (2 * t + 2) :=
-      halfSum_step_odd g (2 * t + 2) t (by omega)
-    have s1 : 2 * t + 7 - 1 = 2 * t + 6 := by omega
-    have s2 : 2 * t + 7 - 2 = 2 * t + 5 := by omega
-    have s3 : 2 * t + 7 - 3 = 2 * t + 4 := by omega
-    have s4 : 2 * t + 7 - 4 = 2 * t + 3 := by omega
-    have s5 : 2 * t + 7 - 5 = 2 * t + 2 := by omega
-    have s6 : 2 * t + 7 - 6 = 2 * t + 1 := by omega
-    rw [s1, s2, s3, s4, s5, s6, hd0, hd1, hd2, hd3, hd4, hd5]
-    have ht1 := centralBinom_succ_q (2 * t + 2)
-    have ht2 := centralBinom_succ_q (2 * t + 3)
-    have ht3 := centralBinom_succ_q (2 * t + 4)
-    have ht4 := centralBinom_succ_q (2 * t + 5)
-    have ht5 := centralBinom_succ_q (2 * t + 6)
-    have hb1 := centralBinom_succ_q (t + 1)
-    have hb2 := centralBinom_succ_q (t + 2)
-    dsimp only [g]
-    rw [ht5, ht4, ht3, ht2, ht1, hb2, hb1]
-    push_cast
-    field_simp
-    ring
-
-private lemma part_c (n : ℕ) (hn : 6 ≤ n) : reconstructedRec a n = 0 := by
-  let g : ℕ → ℚ := fun m => (catalan m : ℚ)
-  rw [reconstructedRec_diff a n, a_eq_halfSum]
-  rcases nat_ge_six_cases hn with ⟨t, rfl⟩ | ⟨t, rfl⟩
-  · have hd0 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd1 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd3 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 2) - halfSum g (2 * t + 1) = g (2 * t + 2) :=
-      halfSum_step_odd g (2 * t + 2) t (by omega)
-    have hd5 : halfSum g (2 * t + 1) - halfSum g (2 * t) = g (2 * t + 1) - g t :=
-      halfSum_step_even g (2 * t + 1) t (by omega)
-    have s1 : 2 * t + 6 - 1 = 2 * t + 5 := by omega
-    have s2 : 2 * t + 6 - 2 = 2 * t + 4 := by omega
-    have s3 : 2 * t + 6 - 3 = 2 * t + 3 := by omega
-    have s4 : 2 * t + 6 - 4 = 2 * t + 2 := by omega
-    have s5 : 2 * t + 6 - 5 = 2 * t + 1 := by omega
-    have s6 : 2 * t + 6 - 6 = 2 * t := by omega
-    rw [s1, s2, s3, s4, s5, s6, hd0, hd1, hd2, hd3, hd4, hd5]
-    have ht1 := catalan_succ_q (2 * t + 1)
-    have ht2 := catalan_succ_q (2 * t + 2)
-    have ht3 := catalan_succ_q (2 * t + 3)
-    have ht4 := catalan_succ_q (2 * t + 4)
-    have ht5 := catalan_succ_q (2 * t + 5)
-    have hb1 := catalan_succ_q t
-    have hb2 := catalan_succ_q (t + 1)
-    dsimp only [g]
-    rw [ht5, ht4, ht3, ht2, ht1, hb2, hb1]
-    push_cast
-    field_simp
-    ring
-  · have hd0 : halfSum g (2 * t + 7) - halfSum g (2 * t + 6) = g (2 * t + 7) - g (t + 3) :=
-      halfSum_step_even g (2 * t + 7) (t + 3) (by omega)
-    have hd1 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd3 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have hd5 : halfSum g (2 * t + 2) - halfSum g (2 * t + 1) = g (2 * t + 2) :=
-      halfSum_step_odd g (2 * t + 2) t (by omega)
-    have s1 : 2 * t + 7 - 1 = 2 * t + 6 := by omega
-    have s2 : 2 * t + 7 - 2 = 2 * t + 5 := by omega
-    have s3 : 2 * t + 7 - 3 = 2 * t + 4 := by omega
-    have s4 : 2 * t + 7 - 4 = 2 * t + 3 := by omega
-    have s5 : 2 * t + 7 - 5 = 2 * t + 2 := by omega
-    have s6 : 2 * t + 7 - 6 = 2 * t + 1 := by omega
-    rw [s1, s2, s3, s4, s5, s6, hd0, hd1, hd2, hd3, hd4, hd5]
-    have ht1 := catalan_succ_q (2 * t + 2)
-    have ht2 := catalan_succ_q (2 * t + 3)
-    have ht3 := catalan_succ_q (2 * t + 4)
-    have ht4 := catalan_succ_q (2 * t + 5)
-    have ht5 := catalan_succ_q (2 * t + 6)
-    have hb1 := catalan_succ_q (t + 1)
-    have hb2 := catalan_succ_q (t + 2)
-    dsimp only [g]
-    rw [ht5, ht4, ht3, ht2, ht1, hb2, hb1]
-    push_cast
-    field_simp
-    ring
-
-private lemma part_a (n : ℕ) (hn : 6 ≤ n) : printedRec a n < 0 := by
-  have hsub : printedRec a n = printedRec a n - reconstructedRec a n := by
-    rw [part_c n hn, sub_zero]
-  rw [hsub]
-  let g : ℕ → ℚ := fun m => (catalan m : ℚ)
-  rw [diffRec_eq a n, a_eq_halfSum]
-  rcases nat_ge_six_cases hn with ⟨t, rfl⟩ | ⟨t, rfl⟩
-  · have hd0 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd1 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd3 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 2) - halfSum g (2 * t + 1) = g (2 * t + 2) :=
-      halfSum_step_odd g (2 * t + 2) t (by omega)
-    have s1 : 2 * t + 6 - 1 = 2 * t + 5 := by omega
-    have s2 : 2 * t + 6 - 2 = 2 * t + 4 := by omega
-    have s3 : 2 * t + 6 - 3 = 2 * t + 3 := by omega
-    have s4 : 2 * t + 6 - 4 = 2 * t + 2 := by omega
-    have s5 : 2 * t + 6 - 5 = 2 * t + 1 := by omega
-    rw [s1, s2, s3, s4, s5, hd0, hd1, hd2, hd3, hd4]
-    have ht1 := catalan_succ_q (2 * t + 2)
-    have ht2 := catalan_succ_q (2 * t + 3)
-    have ht3 := catalan_succ_q (2 * t + 4)
-    have ht4 := catalan_succ_q (2 * t + 5)
-    have hb1 := catalan_succ_q (t + 1)
-    have hgt : 0 < (catalan (2 * t + 2) : ℚ) := catalan_pos_q (2 * t + 2)
-    have hgb : 0 < (catalan (t + 1) : ℚ) := catalan_pos_q (t + 1)
-    dsimp only [g]
-    rw [ht4, ht3, ht2, ht1, hb1]
-    push_cast
-    let x : ℚ := t
-    have hx : 0 ≤ x := by positivity
-    have hrew :
-        (2 * x + 6) * (165 * (2 * x + 6) + 119) *
-          (2 * (2 * (2 * x + 5) + 1) / (2 * x + 5 + 2) *
-            (2 * (2 * (2 * x + 4) + 1) / (2 * x + 4 + 2) *
-              (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) *
-                (2 * (2 * (2 * x + 2) + 1) / (2 * x + 2 + 2) * (catalan (2 * t + 2) : ℚ))))) +
-        -12 * (2 * x + 6 - 1) * (87 * (2 * x + 6) - 103) *
-          (2 * (2 * (2 * x + 4) + 1) / (2 * x + 4 + 2) *
-            (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) *
-              (2 * (2 * (2 * x + 2) + 1) / (2 * x + 2 + 2) * (catalan (2 * t + 2) : ℚ))) -
-            2 * (2 * (x + 1) + 1) / (x + 1 + 2) * (catalan (t + 1) : ℚ)) +
-        -12 * (68 * (2 * x + 6) ^ 2 - 222 * (2 * x + 6) + 361) *
-          (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) *
-            (2 * (2 * (2 * x + 2) + 1) / (2 * x + 2 + 2) * (catalan (2 * t + 2) : ℚ))) +
-        16 * (435 * (2 * x + 6) ^ 2 - 2369 * (2 * x + 6) + 3159) *
-          (2 * (2 * (2 * x + 2) + 1) / (2 * x + 2 + 2) * (catalan (2 * t + 2) : ℚ) -
-            (catalan (t + 1) : ℚ)) +
-        -48 * (2 * x + 6 - 4) * (9 * (2 * x + 6) - 89) * (catalan (2 * t + 2) : ℚ) =
-        -(24 * (6816 * x ^ 6 + 76528 * x ^ 5 + 342760 * x ^ 4 + 794172 * x ^ 3 +
-            1026852 * x ^ 2 + 722398 * x + 221235)) /
-          ((x + 2) * (x + 3) * (2 * x + 5) * (2 * x + 7)) * (catalan (2 * t + 2) : ℚ) +
-        -(8 * (1392 * x ^ 3 + 8464 * x ^ 2 + 15480 * x + 8775)) /
-          (x + 3) * (catalan (t + 1) : ℚ) := by
-      field_simp
-      ring
-    rw [show (t : ℚ) = x from rfl]
-    rw [hrew]
-    have hp1 : 0 < (24 * (6816 * x ^ 6 + 76528 * x ^ 5 + 342760 * x ^ 4 + 794172 * x ^ 3 +
-        1026852 * x ^ 2 + 722398 * x + 221235)) /
-        ((x + 2) * (x + 3) * (2 * x + 5) * (2 * x + 7)) * (catalan (2 * t + 2) : ℚ) := by
-      positivity
-    have hp2 : 0 < (8 * (1392 * x ^ 3 + 8464 * x ^ 2 + 15480 * x + 8775)) /
-        (x + 3) * (catalan (t + 1) : ℚ) := by
-      positivity
-    rw [neg_div, neg_div, neg_mul, neg_mul]
-    linarith
-  · have hd0 : halfSum g (2 * t + 7) - halfSum g (2 * t + 6) = g (2 * t + 7) - g (t + 3) :=
-      halfSum_step_even g (2 * t + 7) (t + 3) (by omega)
-    have hd1 : halfSum g (2 * t + 6) - halfSum g (2 * t + 5) = g (2 * t + 6) :=
-      halfSum_step_odd g (2 * t + 6) (t + 2) (by omega)
-    have hd2 : halfSum g (2 * t + 5) - halfSum g (2 * t + 4) = g (2 * t + 5) - g (t + 2) :=
-      halfSum_step_even g (2 * t + 5) (t + 2) (by omega)
-    have hd3 : halfSum g (2 * t + 4) - halfSum g (2 * t + 3) = g (2 * t + 4) :=
-      halfSum_step_odd g (2 * t + 4) (t + 1) (by omega)
-    have hd4 : halfSum g (2 * t + 3) - halfSum g (2 * t + 2) = g (2 * t + 3) - g (t + 1) :=
-      halfSum_step_even g (2 * t + 3) (t + 1) (by omega)
-    have s1 : 2 * t + 7 - 1 = 2 * t + 6 := by omega
-    have s2 : 2 * t + 7 - 2 = 2 * t + 5 := by omega
-    have s3 : 2 * t + 7 - 3 = 2 * t + 4 := by omega
-    have s4 : 2 * t + 7 - 4 = 2 * t + 3 := by omega
-    have s5 : 2 * t + 7 - 5 = 2 * t + 2 := by omega
-    rw [s1, s2, s3, s4, s5, hd0, hd1, hd2, hd3, hd4]
-    have ht1 := catalan_succ_q (2 * t + 3)
-    have ht2 := catalan_succ_q (2 * t + 4)
-    have ht3 := catalan_succ_q (2 * t + 5)
-    have ht4 := catalan_succ_q (2 * t + 6)
-    have hb1 := catalan_succ_q (t + 1)
-    have hb2 := catalan_succ_q (t + 2)
-    have hgt : 0 < (catalan (2 * t + 3) : ℚ) := catalan_pos_q (2 * t + 3)
-    have hgb : 0 < (catalan (t + 1) : ℚ) := catalan_pos_q (t + 1)
-    have hmono : (catalan (t + 1) : ℚ) ≤ (catalan (2 * t + 3) : ℚ) := catalan_mono_q (by omega)
-    dsimp only [g]
-    rw [ht4, ht3, ht2, ht1, hb2, hb1]
-    push_cast
-    let x : ℚ := t
-    have hx : 0 ≤ x := by positivity
-    let D : ℚ := (x + 3) * (x + 4) * (2 * x + 5) * (2 * x + 7)
-    have hD : 0 < D := by positivity
-    let num_bot : ℚ := 8 * (2 * x + 3) * (264 * x ^ 3 + 1736 * x ^ 2 + 3078 * x + 1501) * (2 * x + 5) * (2 * x + 7)
-    let num_diff : ℚ := 146688 * x ^ 6 + 2089600 * x ^ 5 + 12101184 * x ^ 4 +
-      36745888 * x ^ 3 + 62347872 * x ^ 2 + 56704192 * x + 21835296
-    have hnb_pos : 0 < num_bot := by positivity
-    have hnd_pos : 0 < num_diff := by positivity
-    have hrew :
-        (2 * x + 7) * (165 * (2 * x + 7) + 119) *
-          (2 * (2 * (2 * x + 6) + 1) / (2 * x + 6 + 2) *
-            (2 * (2 * (2 * x + 5) + 1) / (2 * x + 5 + 2) *
-              (2 * (2 * (2 * x + 4) + 1) / (2 * x + 4 + 2) *
-                (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) * (catalan (2 * t + 3) : ℚ)))) -
-            2 * (2 * (x + 2) + 1) / (x + 2 + 2) *
-              (2 * (2 * (x + 1) + 1) / (x + 1 + 2) * (catalan (t + 1) : ℚ))) +
-        -12 * (2 * x + 7 - 1) * (87 * (2 * x + 7) - 103) *
-          (2 * (2 * (2 * x + 5) + 1) / (2 * x + 5 + 2) *
-            (2 * (2 * (2 * x + 4) + 1) / (2 * x + 4 + 2) *
-              (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) * (catalan (2 * t + 3) : ℚ)))) +
-        -12 * (68 * (2 * x + 7) ^ 2 - 222 * (2 * x + 7) + 361) *
-          (2 * (2 * (2 * x + 4) + 1) / (2 * x + 4 + 2) *
-            (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) * (catalan (2 * t + 3) : ℚ)) -
-            2 * (2 * (x + 1) + 1) / (x + 1 + 2) * (catalan (t + 1) : ℚ)) +
-        16 * (435 * (2 * x + 7) ^ 2 - 2369 * (2 * x + 7) + 3159) *
-          (2 * (2 * (2 * x + 3) + 1) / (2 * x + 3 + 2) * (catalan (2 * t + 3) : ℚ)) +
-        -48 * (2 * x + 7 - 4) * (9 * (2 * x + 7) - 89) *
-          ((catalan (2 * t + 3) : ℚ) - (catalan (t + 1) : ℚ)) =
-        (-(num_diff + num_bot) * (catalan (2 * t + 3) : ℚ) + num_bot * (catalan (t + 1) : ℚ)) / D := by
-      dsimp only [D, num_bot, num_diff]
-      field_simp
-      ring
-    rw [show (t : ℚ) = x from rfl]
-    rw [hrew]
-    refine div_neg_of_neg_of_pos ?_ hD
-    have hmul : num_bot * (catalan (t + 1) : ℚ) ≤ num_bot * (catalan (2 * t + 3) : ℚ) :=
-      mul_le_mul_of_nonneg_left hmono hnb_pos.le
-    have hneg : 0 < num_diff * (catalan (2 * t + 3) : ℚ) := mul_pos hnd_pos hgt
-    linarith
-
-end OMA_oeis_a129366_c3
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a129366_c3.main := by
-  exact ⟨OMA_oeis_a129366_c3.part_a, OMA_oeis_a129366_c3.part_b, OMA_oeis_a129366_c3.part_c⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a129366_c3.main :=
+  ⟨OMA.P_oeis_a129366_c3.part1, OMA.P_oeis_a129366_c3.part2, OMA.P_oeis_a129366_c3.part3⟩
