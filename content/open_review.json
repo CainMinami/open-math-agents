@@ -79725,38 +79725,6 @@
    ],
    "reason": "The question is about Fano fibrations X -> B whose fibres are Fano varieties: if X is K-stable and the central fibre has a Kähler-Einstein metric, must every fibre have one? In the Lean statement the map is given by homogeneous polynomials of one positive degree that are defined at every point of X (F_homogeneous, hd, F_lands). Such a map is finite, so its fibres are points, and the fibrations the question is about are left out. The accepted proof is correct and keeps its credit, but it proves this narrower formula and does not answer the MathOverflow question. Two readers who compared the statement with the question independently reached the same conclusion."
   },
-  "arxiv-1809.07191-c2": {
-   "date": "2027-01-02",
-   "evidence": [
-    "https://arxiv.org/abs/1809.07191",
-    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-1809.07191-c2.lean"
-   ],
-   "reason": "The corrected statement asks for three standard facts: torsion groups cancel against torsion-free ones, a countable-rank free group absorbs Z, and Z is not trivial. The problem asks for the exact complexity of the cancellation property, which the statement never mentions. A corrected statement that asks for what stays open can be sent as the next version."
-  },
-  "arxiv-1809.09461-c2": {
-   "date": "2027-01-02",
-   "evidence": [
-    "https://arxiv.org/abs/1809.09461",
-    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-1809.09461-c2.lean"
-   ],
-   "reason": "The corrected statement asks only for the real roots of the iterates of x^2 - 2, a classical cosine identity. The problem asks that the Markov groups contain the Galois groups for every post-critically finite quadratic; neither group appears. A corrected statement that asks for what stays open can be sent as the next version."
-  },
-  "mo-105854-c2": {
-   "date": "2027-01-02",
-   "evidence": [
-    "https://mathoverflow.net/questions/105854",
-    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-105854-c2.lean"
-   ],
-   "reason": "The corrected statement asks for a group-algebra identity, to be tested in every finite group, equivalent to the property itself. The problem asks for a characterization of the words, that is a condition on w, and none is given. A corrected statement that asks for what stays open can be sent as the next version."
-  },
-  "mo-159296-c2": {
-   "date": "2027-01-02",
-   "evidence": [
-    "https://mathoverflow.net/questions/159296",
-    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-159296-c2.lean"
-   ],
-   "reason": "The corrected statement asks for the growth of N3 only for the polynomial x(x+1), plus elementary general comparisons. The problem asks for the order of growth of N3 for a general integer polynomial of degree d. A corrected statement that asks for what stays open can be sent as the next version."
-  },
   "mo-383427-c2": {
    "date": "2027-01-02",
    "evidence": [
@@ -79772,14 +79740,6 @@
     "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-384849-c2.lean"
    ],
    "reason": "The corrected statement asks that any finite set of odd primes can be made inert in one imaginary quadratic field. The problem asks this for all, or infinitely many, supersingular primes of an elliptic curve, and no elliptic curve appears. A corrected statement that asks for what stays open can be sent as the next version."
-  },
-  "mo-434832-c2": {
-   "date": "2027-01-02",
-   "evidence": [
-    "https://mathoverflow.net/questions/434832",
-    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-434832-c2.lean"
-   ],
-   "reason": "The corrected statement asks only that some slowly growing y(x) exists for which the sum is asymptotic to x. The problem asks for an explicit function y(x) with a proved asymptotic formula, and no such function is given. A corrected statement that asks for what stays open can be sent as the next version."
   },
   "mo-445443-c2": {
    "date": "2027-01-02",
