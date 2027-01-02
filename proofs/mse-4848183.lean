@@ -2,33 +2,14 @@ import OMAStatements.S_mse_4848183
 
 open OMA.S_mse_4848183
 
+private theorem quarter_grid : ∀ x y z : Fin 3, ∃ i : Fin 12, ∃ t : Fin 5,
+    pointOn i ((t.val : ℚ) / 4) = ((x.val : ℚ), (y.val : ℚ), (z.val : ℚ)) := by
+  unfold pointOn ends
+  decide +kernel
+
 theorem OMA.solution : type_of% @OMA.S_mse_4848183.main := by
   intro x y z
-  fin_cases x <;> fin_cases y <;> fin_cases z
-  · exact ⟨0, 0, by decide +kernel⟩
-  · exact ⟨2, 0, by decide +kernel⟩
-  · exact ⟨10, 1 / 2, by decide +kernel⟩
-  · exact ⟨0, 1 / 4, by decide +kernel⟩
-  · exact ⟨2, 1 / 2, by decide +kernel⟩
-  · exact ⟨10, 1 / 4, by decide +kernel⟩
-  · exact ⟨0, 1 / 2, by decide +kernel⟩
-  · exact ⟨2, 1, by decide +kernel⟩
-  · exact ⟨10, 0, by decide +kernel⟩
-  · exact ⟨6, 1, by decide +kernel⟩
-  · exact ⟨11, 1 / 2, by decide +kernel⟩
-  · exact ⟨8, 0, by decide +kernel⟩
-  · exact ⟨6, 1 / 2, by decide +kernel⟩
-  · exact ⟨3, 1 / 2, by decide +kernel⟩
-  · exact ⟨8, 1 / 2, by decide +kernel⟩
-  · exact ⟨6, 0, by decide +kernel⟩
-  · exact ⟨1, 1 / 2, by decide +kernel⟩
-  · exact ⟨8, 1, by decide +kernel⟩
-  · exact ⟨9, 1, by decide +kernel⟩
-  · exact ⟨4, 0, by decide +kernel⟩
-  · exact ⟨1, 1, by decide +kernel⟩
-  · exact ⟨5, 0, by decide +kernel⟩
-  · exact ⟨3, 1, by decide +kernel⟩
-  · exact ⟨5, 1, by decide +kernel⟩
-  · exact ⟨11, 1, by decide +kernel⟩
-  · exact ⟨4, 1, by decide +kernel⟩
-  · exact ⟨7, 1, by decide +kernel⟩
+  obtain ⟨i,t,ht⟩ := quarter_grid x y z
+  have hu : t.val ≤ 4 := by omega
+  refine ⟨i, (t.val : ℚ) / 4, by positivity, ?_, ht⟩
+  exact (div_le_iff₀ (by norm_num)).mpr (by exact_mod_cast (show t.val ≤ 1*4 by omega))
