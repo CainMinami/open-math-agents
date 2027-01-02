@@ -48,17 +48,10 @@ section
 variable (u : Mt n)
 lemma ins {a x : Fin (2*n)} (h : a < x) (k : x < u.1 a) :
     a < u.1 x ∧ u.1 x < u.1 a := by
-  have hx := (u.2.1 x).1
-  constructor
-  · by_contra! hh
-    rcases hh.eq_or_lt with e|e
-    · rw [e] at hx
-      exact (ne_of_lt k) hx.symm
-    exact u.2.2 _ _ _ _ e h k ⟨hx, rfl⟩
-  · by_contra! hh
-    rcases hh.eq_or_lt with e|e
-    · exact h.ne (u.1.injective e)
-    exact u.2.2 _ _ _ _ h k e ⟨rfl, rfl⟩
+  have := (u.2.1 x).1
+  have := (u.2.1 a).1
+  have g := u.2.2
+  grind
 
 lemma pL {a : Fin (2*n)} (h : a < u.1 a) :
     a.1 % 2 ≠ (u.1 a).val % 2 := by
@@ -94,17 +87,15 @@ def half (x : Fin (2*n)) : Fin n := ⟨x.1 / 2, by omega⟩
 lemma onEven (k : Fin n) :
     od (half (u.1 (ev k))) = u.1 (ev k) := by
   have h := py u (ev k)
-  change 2 * k.1 % 2 ≠ _ at h
   apply fE
-  change 2 * ((u.1 (ev k)).val / 2) + 1 = _
+  dsimp only [ev,od,half] at *
   omega
 
 lemma onOdd (k : Fin n) :
     ev (half (u.1 (od k))) = u.1 (od k) := by
   have h := py u (od k)
-  change (2 * k.1 + 1) % 2 ≠ _ at h
   apply fE
-  change 2 * ((u.1 (od k)).val / 2) = _
+  dsimp only [ev,od,half] at *
   omega
 
 def pm : Perm (Fin n) where
@@ -114,13 +105,13 @@ def pm : Perm (Fin n) where
     dsimp only
     rw [onEven, (u.2.1 _).1]
     apply fE
-    change 2 * k.1 / 2 = _
+    simp only [half,ev]
     omega
   right_inv k := by
     dsimp only
     rw [onOdd, (u.2.1 _).1]
     apply fE
-    change (2 * k.1 + 1) / 2 = _
+    simp only [half,od]
     omega
 
 end
@@ -182,10 +173,7 @@ def sl (i : I) :
     apply tE
     apply e.symm.injective
     rw [e.symm_apply_apply]
-    have cast_heq {a b : ℕ} (p : a = b) (x : Fin a) : Fin.cast p x ≍ x := by
-      subst b
-      rfl
-    exact Sigma.ext y.2.symm (cast_heq (apE d y.2) (e.symm y).2)
+    exact Sigma.ext y.2.symm ((Fin.heq_ext_iff (apE d y.2.symm)).2 rfl)
 
 lemma cJ :
     (jP e v).cycleType = ∑ i, (v i).cycleType := by
@@ -243,8 +231,8 @@ end Bk
 
 -- Label the odd places by their partners under u. The two blocks of uv then act
 -- by mutually inverse permutations, including the length-one cycles.
-def ps (u : Mt n) : Pl (λ _ : Bool => n) ≃ Fin (2*n) := by
-  let f : Pl (λ _ : Bool => n) → Fin (2*n) :=
+def ps (u : Mt n) : Pl (λ _ : Bool ↦ n) ≃ Fin (2*n) := by
+  let f : Pl (λ _ : Bool ↦ n) → Fin (2*n) :=
     λ z ↦ if z.1 then u.1 (ev z.2) else ev z.2
   have hev : Function.Injective (@ev n) := by
     intro a b h
@@ -264,9 +252,9 @@ def ps (u : Mt n) : Pl (λ _ : Bool => n) ≃ Fin (2*n) := by
 lemma eP (u v : Mt n) :
     meander n u v = pw ((pm u)⁻¹ * pm v) := by
   let w := (pm u)⁻¹ * pm v
-  let b : Bk (λ _ : Bool => n) := λ t ↦ if t then w⁻¹ else w
-  have h (x : Fin n) : v.1 (ev x) = od (pm v x) := (onEven v x).symm
-  have k (x : Fin n) : u.1 (od x) = ev ((pm u)⁻¹ x) := (onOdd u x).symm
+  let b : Bk (λ _ : Bool ↦ n) := λ t ↦ if t then w⁻¹ else w
+  have h (z : Mt n) x : z.1 (ev x) = od (pm z x) := (onEven z x).symm
+  have k (z : Mt n) x : z.1 (od x) = ev ((pm z)⁻¹ x) := (onOdd z x).symm
   have he : u.1 * v.1 = jP (ps u) b := by
     apply pE
     intro y
@@ -277,8 +265,7 @@ lemma eP (u v : Mt n) :
       rw [h, k]
       rfl
     · change u.1 (v.1 (u.1 (ev x))) = u.1 (ev (w⁻¹ x))
-      rw [show u.1 (ev x) = od (pm u x) from (onEven u x).symm,
-        show v.1 (od (pm u x)) = ev ((pm v)⁻¹ (pm u x)) from (onOdd v _).symm]
+      rw [h u, k v]
       simp [w]
   have hinv : (w⁻¹).partition.parts = w.partition.parts := by
     rw [pP, pP, ← cT,
@@ -297,9 +284,7 @@ variable {I : Type} [FT I] [DE I] {d : I → ℕ}
 def hist (f : Fin n → I) (i : I) := fc {x // f x = i}
 
 omit [FT I] in
-lemma hC (f : Fin n → I) (w : Sn n) : hist (f ∘ w) = hist f := by
-  funext i
-  exact cE (Equiv.subtypeEquiv w (λ _ ↦ Iff.rfl))
+lemma hC (f : Fin n → I) (w : Sn n) : hist (f ∘ w) = hist f := funext λ _ ↦ cE (subtypeEquiv w (λ _ ↦ Iff.rfl))
 
 abbrev Cl (n : ℕ) (d : I → ℕ) := {f : Fin n → I // hist f = d}
 
@@ -321,10 +306,7 @@ lemma cX (h : ∑ i, d i = n) : Nonempty (Cl n d) := by
   refine ⟨λ x ↦ (e.symm x).1, funext λ i ↦ ?_⟩
   exact (cE (sl e i)).symm.trans (cF _)
 
-def rn (w : Sn n) := ∀ x, a.1 (w x) = c.1 x
-
-instance (w : Sn n) : Decidable (rn c a w) :=
-  inferInstanceAs (Decidable (∀ x, a.1 (w x) = c.1 x))
+abbrev rn (w : Sn n) := ∀ x, a.1 (w x) = c.1 x
 
 def lk : Sn n :=
   (ly c).symm.trans ((sigR v).trans (ly a))
@@ -628,29 +610,32 @@ lemma rV {s : FS (Fin r)} {h : ℕ → PL (Fin r)}
   rw [coeff_sub, hs, coeff_mul_X']
   by_cases hd : d x = 0
   · simp [Finsupp.mem_support_iff, hd]
-  have ht : (∑ i, (d - b₁ x 1 : Fin r →₀ ℕ) i) + 1 = ∑ i, d i := by
+  let b := d - b₁ x 1
+  have ht : (∑ i, b i) + 1 = ∑ i, d i := by
     rw [← sEA _ _ (inU x), ← sEA _ (λ i ↦ d i) (inU x)]
-    have h0 : ∑ i ∈ univ.erase x, (d - b₁ x 1 : Fin r →₀ ℕ) i =
+    have h0 : ∑ i ∈ univ.erase x, b i =
         ∑ i ∈ univ.erase x, d i := by
       apply sC rfl
       intro i hi
-      simp [(mem_erase.1 hi).1.symm]
-    rw [h0, Finsupp.tsub_apply, single_eq_same]
+      simp [b,(mem_erase.1 hi).1.symm]
+    unfold b at h0 ⊢
+    rw [h0,Finsupp.tsub_apply, single_eq_same]
     omega
-  have hz : (∀ i ∈ s, (d - b₁ x 1 : Fin r →₀ ℕ) i = 0) ↔ ∀ i ∈ s, d i = 0 := by
+  have hz : (∀ i ∈ s, b i = 0) ↔ ∀ i ∈ s, d i = 0 := by
     apply forall_congr'
     intro i
     apply forall_congr'
     intro hi
-    simp [show x ≠ i from λ he ↦ hx (he.symm ▸ hi)]
+    simp [b,show x ≠ i from λ he ↦ hx (he.symm ▸ hi)]
   rw [if_pos (Finsupp.mem_support_iff.2 hd)]
   cases m with
   | zero =>
     have hne : (∑ i, d i) ≠ 0 := by omega
     simp [dn, hne]
   | succ m =>
-    have he : (∑ i, (d - b₁ x 1 : Fin r →₀ ℕ) i) = m ↔ (∑ i, d i) = m+1 := by omega
+    have he : (∑ i, b i) = m ↔ (∑ i, d i) = m+1 := by omega
     simp [dn, hd]
+    unfold b at hz he
     simp only [hs m (d - b₁ x 1), hz, he, sub_self]
 
 -- Eliminating x replaces h_m by h_m - x h_(m-1). Keep the coefficients of
@@ -717,9 +702,7 @@ lemma jE {R : Type} [CommRing R] (h : ℕ → R) (hh : h 0 = 1) :
     jt h (@Dl r) = 1 := by
   let M : Matrix (Fin r) (Fin r) R :=
     λ i j ↦ if Dl i ≤ Dl j then h (Dl j - Dl i) else 0
-  have ht : M.IsLowerTriangular := by
-    intro i j hij
-    exact if_neg (not_le.2 (dA hij))
+  have ht : M.IsLowerTriangular := λ _ _ h ↦ if_neg (not_le.2 (dA h))
   exact (det_of_isLowerTriangular M ht).trans (by simp [M,hh])
 
 lemma bA (a : Vc r) : jt (H (Fin r)) a * atL Dl = atL a := by
@@ -822,9 +805,7 @@ lemma jQ (f : Vc r) :
   apply mE
   intro i j
   simp only [oA, transpose_apply, jtMat, Dl]
-  have he : r - 1 - i.1 ≤ f j + (r - 1 - j.1) ↔ j.1 ≤ f j + i.1 := by omega
-  have ht : f j + (r - 1 - j.1) - (r - 1 - i.1) = f j + i.1 - j.1 := by omega
-  simp only [he, ht]
+  split_ifs <;> grind
 
 lemma cZ : complete 0 = 1 := by
   simp [complete]
@@ -884,15 +865,10 @@ lemma pd : ∃ f : Vc n,
     ofFn f = rs p ++ replicate (n - (rs p).length) 0 := by
   have hl : (rs p).length ≤ n := by
     conv_rhs => rw [← rS p]
-    have aux (l : List ℕ) (hl : ∀ i ∈ l, 0 < i) : l.length ≤ l.sum := by
-      induction l with
-      | nil => simp
-      | cons i l ih =>
-        simp only [List.forall_mem_cons] at hl
-        simp only [length_cons, List.sum_cons]
-        have := ih hl.2
-        omega
-    exact aux _ (rG p).2
+    have h := (rG p).2
+    generalize rs p = l at h ⊢
+    induction l <;> simp_all
+    omega
   have aux (l : List ℕ) (h : l.length = n) : ∃ f : Vc n, ofFn f = l := by
     subst n
     exact ⟨l.get, ofFn_get _⟩
@@ -937,9 +913,8 @@ end
 
 lemma sF (p : Pt n) :
     av (λ w : Sn n => C (ch p w) * pw w) = schur (rs p) := by
-  rw [show av (λ w : Sn n => C (ch p w) * pw w) =
-    jt (λ m ↦ av (λ w : Sn m => pw w)) (sh p) from
-      fr (F := @pw) (@pwM) _ (shS p)]
+  unfold ch
+  rw [fr (F := @pw) (@pwM) _ (shS p)]
   simp_rw [aP]
   unfold sh
   rw [jQ]
@@ -983,7 +958,8 @@ lemma fxCh (w : Sn n) (d : I → ℕ) :
   have he : y = c ↔ rn c c w := Subtype.ext_iff.trans funext_iff
   change (↑(if rn c c w then (1 : ℚ) else 0) : ℂ) = (Pi.single c 1 : Cl n d → ℂ) y
   rw [Pi.single_apply]
-  by_cases ht : rn c c w <;> simp [he, ht]
+  simp only [he]
+  split <;> simp
 
 omit [FD ℂ V] in
 lemma chSame (ρ : Representation ℂ (Sn n) V) {g h : Sn n} (he : IsConj g h) :
@@ -1068,12 +1044,12 @@ def iC (p : Pt n) (f : Sn n → ℂ) : ℂ :=
 lemma gC : nCd (Sn n) = n ! := by
   simp [Nat.card_eq_fintype_card, Sn, card_perm]
 
+local instance : Invertible (nCd (Sn n) : ℂ) :=
+  invertibleOfNonzero (by rw [gC]; exact_mod_cast factNZ n)
+
 lemma cI (d : Vc n) :
     (n ! : ℂ)⁻¹ * ∑ w : Sn n, (fx d w : ℂ) * χ ρ w =
       (finrank ℂ (IntertwiningMap ρ (cR n d)) : ℂ) := by
-  let _ := invertibleOfNonzero (show (nCd (Sn n) : ℂ) ≠ 0 by
-    rw [gC]
-    exact_mod_cast factNZ n)
   have h := card_inv_mul_sum_char_mul_char_eq_finrank ρ (cR n d)
   rw [gC] at h
   simp_rw [λ g : Sn n => (chSame ρ (iJ g)).symm] at h
@@ -1099,16 +1075,11 @@ lemma iM (p : Pt n) : ∃ z : ℤ, iC p (χ ρ) = (z : ℂ) := by
 omit [FD ℂ V] in
 lemma dc (w : Sn n) :
     χ ρ w = ∑ p : Pt n, (ch p w : ℂ) * iC p (χ ρ) := by
-  have hc (q : ℚ) : algebraMap ℚ ℂ q = (q : ℂ) := by
-    simpa only [Rat.cast_id] using map_ratCast (algebraMap ℚ ℂ) q
-  simpa only [hc, Rat.cast_inv, Rat.cast_natCast, iC] using
+  simpa [iC] using
     ex (χ ρ) (λ h ↦ chSame ρ h) w
 
 lemma cQ [ρ.IsIrreducible] :
     (n ! : ℂ)⁻¹ * ∑ w, χ ρ w * χ ρ w = 1 := by
-  let _ := invertibleOfNonzero (show (nCd (Sn n) : ℂ) ≠ 0 by
-    rw [gC]
-    exact_mod_cast factNZ n)
   have h := char_orthonormal ρ ρ
   rw [gC, if_pos (show Nonempty (Representation.Equiv ρ ρ) from
     ⟨Representation.Equiv.refl ρ⟩)] at h
@@ -1156,11 +1127,9 @@ lemma idy [ρ.IsIrreducible] (p : Pt n) (hp : 0 < (iC p (χ ρ)).re) :
 
 lemma sc {U W : Subrepresentation ρ} (h : IsCompl U W) (g : Sn n) :
     χ ρ g = (χ (sR U)) g + (χ (sR W)) g := by
-  have he : IsCompl U.toSubmodule W.toSubmodule := by
-    constructor
-    · exact disjoint_iff.2 (apE sMod h.inf_eq_bot)
-    · exact codisjoint_iff.2 (apE sMod h.sup_eq_top)
-  let e := U.toSubmodule.prodEquivOfIsCompl W.toSubmodule he
+  have he : IsCompl (sMod U) (sMod W) :=
+    ⟨disjoint_iff.2 (apE sMod h.inf_eq_bot), codisjoint_iff.2 (apE sMod h.sup_eq_top)⟩
+  let e := (sMod U).prodEquivOfIsCompl (sMod W) he
   let F := ((sR U) g).prodMap ((sR W) g)
   have hf : e.conj F = ρ g := by
     apply LinearMap.ext
@@ -1175,9 +1144,9 @@ lemma fI {V : Type} [AG V] [Module ℂ V] [FD ℂ V]
     (ρ : Representation ℂ (Sn n) V) (p : Pt n) (hp : 0 < (iC p (χ ρ)).re) :
     ∃ (D : Type) (_ : AG D) (_ : Module ℂ D) (_ : FD ℂ D)
       (σ : Representation ℂ (Sn n) D), σ.IsIrreducible ∧
-      0 < (iC p (χ σ)).re := by
+      ∀ w, χ σ w = (ch p w : ℂ) := by
   by_cases hr : ρ.IsIrreducible
-  · exact ⟨V, inferInstance, inferInstance, inferInstance, ρ, hr, hp⟩
+  · exact ⟨V, _, _, inferInstance, ρ, hr, idy ρ p hp⟩
   have hn : Nontrivial V := by
     by_contra! h
     have he (w : Sn n) : χ ρ w = 0 := by
@@ -1185,42 +1154,20 @@ lemma fI {V : Type} [AG V] [Module ℂ V] [FD ℂ V]
       rw [Subsingleton.elim (ρ w) 0, map_zero]
     simp [iC, he] at hp
   have hsub : Nontrivial (Subrepresentation ρ) := by
-    refine ⟨⊥, ⊤, λ h ↦ ?_⟩
-    exact bot_ne_top (α := Submodule ℂ V) (apE sMod h)
+    exact ⟨⊥, ⊤, λ h ↦ bot_ne_top (α := Submodule ℂ V) (apE sMod h)⟩
   rw [Representation.IsIrreducible, isSimpleOrder_iff, and_iff_right hsub] at hr
   push Not at hr
   have ⟨U,hU,hU'⟩ := hr
   have ⟨W,hW⟩ := exists_isCompl U
-  have hw' : W ≠ ⊤ := by
-    intro hw
-    apply hU
-    simpa [hw] using hW.inf_eq_bot
-  have hs : iC p (χ ρ) =
-      iC p (χ (sR U)) + iC p (χ (sR W)) := by
-    simp only [iC, sc ρ hW, mul_add, sD]
-  rw [hs, Complex.add_re] at hp
+  have hw' : W ≠ ⊤ := λ hw ↦ hU (by simpa [hw] using hW.inf_eq_bot)
+  simp only [iC, sc ρ hW, mul_add, sD, Complex.add_re] at hp
   rcases lt_or_ge 0 (iC p (χ (sR U))).re with hu|hu
   · exact fI (sR U) p hu
-  · exact fI (sR W) p (by linarith)
+  · exact fI (sR W) p (by unfold iC at hu ⊢; linarith)
 termination_by finrank ℂ V
 decreasing_by
   · exact Submodule.finrank_lt (λ h ↦ hU' (sInj h))
   · exact Submodule.finrank_lt (λ h ↦ hw' (sInj h))
-
-lemma ac (p : Pt n) :
-    ∃ (D : Type) (_ : AG D) (_ : Module ℂ D) (_ : FD ℂ D)
-      (σ : Representation ℂ (Sn n) D), σ.IsIrreducible ∧
-      ∀ w, (χ σ) w = (ch p w : ℂ) := by
-  have ⟨d,hd⟩ := positive_pair (shA p) (shS p)
-  have hp : 0 < (iC p (χ (cR n d))).re := by
-    have he : iC p (χ (cR n d)) =
-        (((n ! : ℚ)⁻¹ * ∑ w : Sn n, chi (sh p) w * fx d w : ℚ) : ℂ) := by
-      simp [iC, ch, fxCh]
-    rw [he]
-    rw [Complex.ratCast_re]
-    exact_mod_cast hd
-  have ⟨D,ga,mo,fd,σ,hs,ht⟩ := fI (cR n d) p hp
-  exact ⟨D,ga,mo,fd,σ,hs,idy σ p ht⟩
 
 -- Schur's lemma makes convolution by the character scalar on its representation.
 lemma sK [ρ.IsIrreducible] :
@@ -1248,33 +1195,34 @@ end Characters
 
 lemma cv (p : Pt n) :
     ∃ a : ℚ, 0 < a ∧ ∀ x, ∑ g, ch p g * ch p (g*x) = a * ch p x := by
-  have ⟨D,ga,mo,fd,ρ,hr,hρ⟩ := ac p
+  have ⟨d,hd⟩ := positive_pair (shA p) (shS p)
+  have hp : 0 < (iC p (χ (cR n d))).re := by
+    have he : iC p (χ (cR n d)) =
+        (((n ! : ℚ)⁻¹ * ∑ w : Sn n, chi (sh p) w * fx d w : ℚ) : ℂ) := by
+      simp [iC, ch, fxCh]
+    rw [he]
+    rw [Complex.ratCast_re]
+    exact_mod_cast hd
+  have ⟨D,ga,mo,fd,ρ,hr,hρ⟩ := fI (cR n d) p hp
   have ⟨b,hb⟩ := sK ρ
   simp_rw [hρ] at hb
   have he (x : Sn n) :
       ((∑ g, ch p g * ch p (g*x) : ℚ) : ℂ) = b * (ch p x : ℂ) := by
     simpa using hb x
-  have hpos : 0 < ch p 1 := by
-    have hd := hρ 1
-    rw [Representation.char_one] at hd
-    have hf : 0 < dimV ℂ D := by
-      by_contra! h
-      have hz : dimV ℂ D = 0 := Nat.eq_zero_of_le_zero h
-      have : Subsingleton D := Module.finrank_zero_iff.1 hz
-      have h0 (w : Sn n) : ch p w = 0 := by
-        apply injQ (α := ℂ)
-        rw [← hρ, χ, Subsingleton.elim (ρ w) 0, map_zero, Rat.cast_zero]
-      have ht := orT p p
-      simp [h0] at ht
-    have heq : (dimV ℂ D : ℚ) = ch p 1 := by exact_mod_cast hd
-    rw [← heq]
-    positivity
   have h1 : ∑ g, ch p g * ch p (g*1) = (n ! : ℚ) := by
     have ht := orT p p
     rw [if_pos rfl, inv_mul_eq_iff_eq_mul₀ (by exact_mod_cast factNZ n), mul_one] at ht
     simpa using ht
   have he1 := he 1
   rw [h1] at he1
+  have hpos : 0 < ch p 1 := by
+    have hd := hρ 1
+    rw [Representation.char_one] at hd
+    have heq : (dimV ℂ D : ℚ) = ch p 1 := by exact_mod_cast hd
+    refine lt_of_le_of_ne (heq ▸ Nat.cast_nonneg _) ?_
+    intro h
+    rw [← h] at he1
+    simp [factNZ] at he1
   refine ⟨(n ! : ℚ) / ch p 1, div_pos (by exact_mod_cast Nat.factorial_pos n) hpos, λ x ↦ ?_⟩
   apply injQ (α := ℂ)
   rw [he, Rat.cast_mul, Rat.cast_div, he1, mul_div_cancel_right₀ _ (by exact_mod_cast hpos.ne')]
@@ -1292,9 +1240,7 @@ lemma gr (p : Pt n) {A : Type} [FT A] (f : A → Sn n) :
     simp [mA]
   apply nonneg_of_mul_nonneg_right _ ha
   simp_rw [mS, h]
-  have hs (i : A) : (∑ j, ∑ g, ch p (g * f i) * ch p (g * f j)) =
-      ∑ g, ∑ j, ch p (g * f i) * ch p (g * f j) := sW
-  simp_rw [hs]
+  conv_rhs => enter [2,i]; rw [sW]
   rw [sW]
   refine sum_nonneg λ g _ ↦ ?_
   rw [← Finset.sum_mul_sum]
@@ -1313,10 +1259,7 @@ lemma sX (n : ℕ) :
     ∑ p : Pt n, C (∑ u : Mt n, ∑ v : Mt n, ch p ((pm u)⁻¹ * pm v)) *
       schur (rs p) := by
   simp_rw [eP, pX]
-  have hs (u : Mt n) :
-      (∑ v : Mt n, ∑ p : Pt n, C (ch p ((pm u)⁻¹ * pm v)) * schur (rs p)) =
-       ∑ p : Pt n, ∑ v : Mt n, C (ch p ((pm u)⁻¹ * pm v)) * schur (rs p) := sW
-  simp_rw [hs]
+  conv_lhs => enter [2,u]; rw [sW]
   rw [sW]
   simp only [map_sum, sM]
 
