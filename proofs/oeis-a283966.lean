@@ -70,7 +70,13 @@ lemma count_eq (d K m : ℕ) (hm : m ≤ (iter K).length) :
     · simp [h, hag]
     · simp [h, hag]
 
-lemma infinite_one : (Set.ofPred (fun i => 1 ≤ i ∧ a i = 1)).Infinite := by
+lemma infinite_of_sigma_two (d j : ℕ) (hj : j < 2)
+    (hd : [1, 0].getD j 0 = d) :
+    (Set.ofPred (fun i => 1 ≤ i ∧ a i = d)).Infinite := by
+  have hQ (x : ℕ) : ∃ t, (sigma x).flatMap sigma = [1, 0] ++ t := by
+    rcases x with _ | x
+    · exact ⟨[1, 0, 1], rfl⟩
+    · exact ⟨[1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1], rfl⟩
   apply Set.infinite_of_not_bddAbove
   rintro ⟨N, hN⟩
   have hne : iter N ≠ [] := by
@@ -80,68 +86,39 @@ lemma infinite_one : (Set.ofPred (fun i => 1 ≤ i ∧ a i = 1)).Infinite := by
   have hlen := len_iter N
   rw [ht, List.length_append, List.length_singleton] at hlen
   have hft := len_flatMap t
+  have hft2 := len_flatMap (t.flatMap sigma)
   have hsucc : iter (N + 1) = t.flatMap sigma ++ sigma x := by
     rw [iter_succ, ht, List.flatMap_append, List.flatMap_singleton]
-  rcases x with _ | x
-  · have hT : sigma 0 = [1] := rfl
-    have hmem : (t.flatMap sigma).length + 1 ∈ Set.ofPred (fun i => 1 ≤ i ∧ a i = 1) := by
-      show 1 ≤ _ ∧ a _ = 1
-      refine ⟨by omega, ?_⟩
-      have hl : (iter (N + 1)).length = (t.flatMap sigma).length + 1 := by
-        rw [hsucc, List.length_append, hT]; rfl
-      rw [agree (N + 1) _ (by omega) (by omega), hsucc, Nat.add_sub_cancel,
-        List.getD_append_right _ _ _ _ le_rfl, Nat.sub_self, hT]
-      rfl
-    have := hN hmem; omega
-  · have hT : sigma (x + 1) = [1, 0, 1, 0, 1] := rfl
-    have hmem : (t.flatMap sigma).length + 1 ∈ Set.ofPred (fun i => 1 ≤ i ∧ a i = 1) := by
-      show 1 ≤ _ ∧ a _ = 1
-      refine ⟨by omega, ?_⟩
-      have hl : (iter (N + 1)).length = (t.flatMap sigma).length + 5 := by
-        rw [hsucc, List.length_append, hT]; rfl
-      rw [agree (N + 1) _ (by omega) (by omega), hsucc, Nat.add_sub_cancel,
-        List.getD_append_right _ _ _ _ le_rfl, Nat.sub_self, hT]
-      rfl
-    have := hN hmem; omega
+  have hsucc2 : iter (N + 2) =
+      (t.flatMap sigma).flatMap sigma ++ (sigma x).flatMap sigma := by
+    rw [iter_succ, hsucc, List.flatMap_append]
+  obtain ⟨w, hw⟩ := hQ x
+  have hQlen : 2 ≤ ((sigma x).flatMap sigma).length := by
+    rw [hw, List.length_append]
+    change 2 ≤ 2 + w.length
+    omega
+  have hP : N ≤ ((t.flatMap sigma).flatMap sigma).length := by omega
+  have hjQ : j < ((sigma x).flatMap sigma).length := by omega
+  have hpos : 1 ≤ ((t.flatMap sigma).flatMap sigma).length + j + 1 := by omega
+  have hle : ((t.flatMap sigma).flatMap sigma).length + j + 1 ≤ (iter (N + 2)).length := by
+    rw [hsucc2, List.length_append]
+    omega
+  have hmem : ((t.flatMap sigma).flatMap sigma).length + j + 1 ∈
+      Set.ofPred (fun i => 1 ≤ i ∧ a i = d) := by
+    show 1 ≤ _ ∧ a _ = d
+    refine ⟨hpos, ?_⟩
+    rw [agree (N + 2) _ hpos hle, hsucc2, hw, Nat.add_sub_cancel,
+      List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left,
+      List.getD_append _ _ _ _ (by simpa using hj)]
+    exact hd
+  have := hN hmem
+  omega
+
+lemma infinite_one : (Set.ofPred (fun i => 1 ≤ i ∧ a i = 1)).Infinite := by
+  exact infinite_of_sigma_two 1 0 (by decide) rfl
 
 lemma infinite_zero : (Set.ofPred (fun i => 1 ≤ i ∧ a i = 0)).Infinite := by
-  apply Set.infinite_of_not_bddAbove
-  rintro ⟨N, hN⟩
-  have hne : iter N ≠ [] := by
-    intro h; have := len_iter N; rw [h] at this; simp at this
-  obtain ⟨t, x, ht⟩ : ∃ t x, iter N = t ++ [x] :=
-    ⟨(iter N).dropLast, (iter N).getLast hne, (List.dropLast_concat_getLast hne).symm⟩
-  have hlen := len_iter N
-  rw [ht, List.length_append, List.length_singleton] at hlen
-  have hft := len_flatMap t
-  have hsucc : iter (N + 1) = t.flatMap sigma ++ sigma x := by
-    rw [iter_succ, ht, List.flatMap_append, List.flatMap_singleton]
-  rcases x with _ | x
-  · have hT : sigma 0 = [1] := rfl
-    have hsucc2 : iter (N + 2) = (t.flatMap sigma).flatMap sigma ++ [1, 0, 1, 0, 1] := by
-      rw [iter_succ, hsucc, hT, List.flatMap_append]; rfl
-    have hft2 := len_flatMap (t.flatMap sigma)
-    have hmem : ((t.flatMap sigma).flatMap sigma).length + 1 + 1 ∈
-        Set.ofPred (fun i => 1 ≤ i ∧ a i = 0) := by
-      show 1 ≤ _ ∧ a _ = 0
-      refine ⟨by omega, ?_⟩
-      have hl : (iter (N + 2)).length = ((t.flatMap sigma).flatMap sigma).length + 5 := by
-        rw [hsucc2, List.length_append]; rfl
-      rw [agree (N + 2) _ (by omega) (by omega), hsucc2, Nat.add_sub_cancel,
-        List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
-      rfl
-    have := hN hmem; omega
-  · have hT : sigma (x + 1) = [1, 0, 1, 0, 1] := rfl
-    have hmem : (t.flatMap sigma).length + 1 + 1 ∈
-        Set.ofPred (fun i => 1 ≤ i ∧ a i = 0) := by
-      show 1 ≤ _ ∧ a _ = 0
-      refine ⟨by omega, ?_⟩
-      have hl : (iter (N + 1)).length = (t.flatMap sigma).length + 5 := by
-        rw [hsucc, List.length_append, hT]; rfl
-      rw [agree (N + 1) _ (by omega) (by omega), hsucc, Nat.add_sub_cancel,
-        List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left, hT]
-      rfl
-    have := hN hmem; omega
+  exact infinite_of_sigma_two 0 1 (by decide) rfl
 
 lemma count0_add_count1 (w : List ℕ) (hw : ∀ y ∈ w, y ≤ 1) :
     w.count 0 + w.count 1 = w.length := by
