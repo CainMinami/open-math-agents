@@ -387,49 +387,7 @@ private lemma diffs_le_of_gap (a : ℕ) (l : List ℕ) (h : (a :: l).Pairwise (�
 private lemma list_eq_of_pairwise_lt {l1 l2 : List ℕ}
     (h1 : l1.Pairwise (· < ·)) (h2 : l2.Pairwise (· < ·))
     (hmem : ∀ x, x ∈ l1 ↔ x ∈ l2) : l1 = l2 := by
-  induction l1 generalizing l2 with
-  | nil =>
-    cases l2 with
-    | nil => rfl
-    | cons b bs =>
-      have := (hmem b).mpr List.mem_cons_self
-      simp at this
-  | cons a as ih =>
-    cases l2 with
-    | nil =>
-      have := (hmem a).mp List.mem_cons_self
-      simp at this
-    | cons b bs =>
-      have ha_in : a ∈ b :: bs := (hmem a).mp List.mem_cons_self
-      have hb_in : b ∈ a :: as := (hmem b).mpr List.mem_cons_self
-      have hab : a = b := by
-        simp only [List.mem_cons] at ha_in hb_in
-        rcases ha_in with h | h
-        · exact h
-        · rcases hb_in with h' | h'
-          · exact h'.symm
-          · have hlt1 : b < a := (List.pairwise_cons.mp h2).1 a h
-            have hlt2 : a < b := (List.pairwise_cons.mp h1).1 b h'
-            omega
-      subst hab
-      congr 1
-      refine ih (List.pairwise_cons.mp h1).2 (List.pairwise_cons.mp h2).2 ?_
-      intro x
-      have hne1 : a ∉ as := fun h => absurd ((List.pairwise_cons.mp h1).1 a h) (lt_irrefl a)
-      have hne2 : a ∉ bs := fun h => absurd ((List.pairwise_cons.mp h2).1 a h) (lt_irrefl a)
-      have hx := hmem x
-      simp only [List.mem_cons] at hx
-      constructor
-      · intro h
-        have hne : x ≠ a := fun heq => hne1 (heq ▸ h)
-        rcases hx.mp (Or.inr h) with rfl | h2'
-        · exact absurd rfl hne
-        · exact h2'
-      · intro h
-        have hne : x ≠ a := fun heq => hne2 (heq ▸ h)
-        rcases hx.mpr (Or.inr h) with rfl | h1'
-        · exact absurd rfl hne
-        · exact h1'
+    exact h1.eq_of_mem_iff h2 hmem
 
 private lemma sum_four_pow_lt (n : ℕ) : ∑ x ∈ Finset.range n, 4 ^ x < 4 ^ n := by
   induction n with
