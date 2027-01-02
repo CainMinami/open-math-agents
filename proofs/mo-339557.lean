@@ -5,57 +5,32 @@ open Filter
 
 namespace SeparationProof
 
-private noncomputable def small (h : ℝ) (z : Point) : ℝ :=
-  h / (2 * (h + 1 + |z.1| + |z.2|))
+open Topology
+noncomputable section
 
-private noncomputable def normal (h : ℝ) (z : Point) : Point :=
-  (-z.2 + small h z * z.1, z.1 + small h z * z.2)
+def N (e : ℝ) (z : Point) : Point := (-z.2 + e * z.1, z.1 + e * z.2)
+def C (e : ℝ) := e / (1 + e^2)
+def P (e : ℝ) (z : Point) : Point := (z.1 - C e * (N e z).1, z.2 - C e * (N e z).2)
 
-private noncomputable def coefficient (h : ℝ) (z : Point) : ℝ :=
-  small h z / (1 + small h z ^ 2)
+def small (h : ℝ) (z : Point) :=
+  Classical.epsilon (fun e => 0 < e ∧ z.1 - h/2 < (P e z).1)
 
-private noncomputable def projected (h : ℝ) (z : Point) : Point :=
-  (z.1 - coefficient h z * (normal h z).1, z.2 - coefficient h z * (normal h z).2)
+lemma spec (h : ℝ) (z : Point) (hh : 0 < h) :
+    0 < small h z ∧ z.1 - h/2 < (P (small h z) z).1 := by
+  refine Classical.epsilon_spec (p := fun e => 0 < e ∧ z.1 - h/2 < (P e z).1) ?_
+  have hc : Continuous (fun e => (P e z).1) := by
+    simp only [P,C,N]
+    fun_prop (disch := intro x; positivity)
+  have a : ∀ᶠ e in 𝓝 (0 : ℝ), z.1 - h/2 < (P e z).1 :=
+    hc.continuousAt.eventually (lt_mem_nhds (by simp [P,C,hh]))
+  exact ((eventually_mem_nhdsWithin.and (a.filter_mono nhdsWithin_le_nhds)) :
+    ∀ᶠ e in 𝓝[>] (0 : ℝ), e ∈ Set.Ioi 0 ∧ z.1 - h/2 < (P e z).1).exists
 
-private theorem denominator_pos (h : ℝ) (z : Point) (hh : 0 < h) :
-    0 < 2 * (h + 1 + |z.1| + |z.2|) := by positivity
+abbrev normal (h : ℝ) (z : Point) := N (small h z) z
+abbrev projected (h : ℝ) (z : Point) := P (small h z) z
 
-private theorem small_pos (h : ℝ) (z : Point) (hh : 0 < h) : 0 < small h z :=
-  div_pos hh (denominator_pos h z hh)
-
-private theorem coefficient_pos (h : ℝ) (z : Point) (hh : 0 < h) :
-    0 < coefficient h z := by
-  unfold coefficient
-  exact div_pos (small_pos h z hh) (by positivity)
-
-private theorem small_le_one (h : ℝ) (z : Point) (hh : 0 < h) : small h z ≤ 1 := by
-  unfold small
-  apply (div_le_iff₀ (denominator_pos h z hh)).2
-  linarith [abs_nonneg z.1, abs_nonneg z.2]
-
-private theorem projection_loss (h : ℝ) (z : Point) (hh : 0 < h) :
-    z.1 - h / 2 ≤ (projected h z).1 := by
-  let e := small h z
-  let c := coefficient h z
-  have h₀ : 0 ≤ e := (small_pos h z hh).le
-  have h₁ : e ≤ 1 := small_le_one h z hh
-  have hc : 0 ≤ c := (coefficient_pos h z hh).le
-  have hce : c ≤ e := div_le_self h₀ (by linarith [sq_nonneg e])
-  have hnormal : (normal h z).1 ≤ |z.1| + |z.2| := by
-    change -z.2 + e * z.1 ≤ |z.1| + |z.2|
-    have hx := (mul_le_mul_of_nonneg_left (le_abs_self z.1) h₀).trans
-      (mul_le_mul_of_nonneg_right h₁ (abs_nonneg z.1))
-    linarith [neg_le_abs z.2]
-  have hsmall : e * (|z.1| + |z.2|) ≤ h / 2 := by
-    dsimp only [e, small]
-    rw [div_mul_eq_mul_div]
-    apply (div_le_iff₀ (denominator_pos h z hh)).2
-    nlinarith [mul_nonneg hh.le (show 0 ≤ h + 1 by positivity)]
-  have hbound : c * (normal h z).1 ≤ h / 2 :=
-    (mul_le_mul_of_nonneg_left hnormal hc).trans
-      ((mul_le_mul_of_nonneg_right hce (add_nonneg (abs_nonneg _) (abs_nonneg _))).trans hsmall)
-  change z.1 - h / 2 ≤ z.1 - c * (normal h z).1
-  linarith only [hbound]
+lemma projection_loss (h : ℝ) (z : Point) (hh : 0 < h) :
+    z.1 - h/2 ≤ (projected h z).1 := (spec h z hh).2.le
 
 private theorem projection_gain (h : ℝ) (x : Point) (hh : 0 < h) :
     x.1 + h / 2 ≤ (projected h (advance h x)).1 := by
@@ -68,40 +43,35 @@ private theorem projection_correct (h : ℝ) (z : Point) (hh : 0 < h) (hz : z �
   let n := normal h z
   let p := projected h z
   let e := small h z
-  let c := coefficient h z
+  let c := C e
   have hs : 0 < z.1 ^ 2 + z.2 ^ 2 := by
     by_cases hx : z.1 = 0
     · have hy : z.2 ≠ 0 := fun h => hz (Prod.ext hx h)
       exact add_pos_of_nonneg_of_pos (sq_nonneg _) (sq_pos_of_ne_zero hy)
     · exact add_pos_of_pos_of_nonneg (sq_pos_of_ne_zero hx) (sq_nonneg _)
-  have hi : dot n z = e * (z.1 ^ 2 + z.2 ^ 2) := by
-    change (-z.2 + e * z.1) * z.1 + (z.1 + e * z.2) * z.2 = _
-    ring
-  have hn : dot n n = (1 + e ^ 2) * (z.1 ^ 2 + z.2 ^ 2) := by
-    change (-z.2 + e * z.1) * (-z.2 + e * z.1) +
-      (z.1 + e * z.2) * (z.1 + e * z.2) = _
-    ring
-  have hce : c * (1 + e ^ 2) = e :=
-    div_mul_cancel₀ e (by positivity)
+  have he : 0 < e := (spec h z hh).1
   have hboundary : dot n p = 0 := by
-    have hid : dot n p = dot n z - c * dot n n := by
-      change dot n (z.1 - c * n.1, z.2 - c * n.2) = _
-      unfold dot
-      ring
-    rw [hid, hi, hn, ← mul_assoc, hce, sub_self]
-  refine ⟨hi.symm ▸ mul_pos (small_pos h z hh) hs, hboundary, ?_⟩
+    change dot (N e z) (P e z) = 0
+    simp only [P,N,C,dot]
+    field_simp
+    ring
+  refine ⟨?_, hboundary, ?_⟩
+  · rw [show dot n z = e * (z.1 ^ 2 + z.2 ^ 2) by
+           change dot (N e z) z = _
+           simp only [dot,N]
+           ring]
+    exact mul_pos he hs
   intro w hw
   have hgap : sqDistance w z - sqDistance p z =
       sqDistance w p - 2 * c * (dot n w - dot n p) := by
-    change sqDistance w z - sqDistance (z.1 - c * n.1, z.2 - c * n.2) z =
-      sqDistance w (z.1 - c * n.1, z.2 - c * n.2) -
-        2 * c * (dot n w - dot n (z.1 - c * n.1, z.2 - c * n.2))
-    unfold sqDistance dot
+    change sqDistance w z - sqDistance (P e z) z =
+      sqDistance w (P e z) - 2 * C e * (dot (N e z) w - dot (N e z) (P e z))
+    simp only [sqDistance,dot,P]
     ring
   rw [hboundary, sub_zero] at hgap
   have hsq : 0 ≤ sqDistance w p := by unfold sqDistance; positivity
   have hnonpos : 2 * c * dot n w ≤ 0 :=
-    mul_nonpos_of_nonneg_of_nonpos (by positivity [coefficient_pos h z hh]) hw
+    mul_nonpos_of_nonneg_of_nonpos (by unfold c C; positivity) hw
   linarith only [hgap, hsq, hnonpos]
 
 private noncomputable def walk (steps : ℕ → ℝ) : ℕ → Point
@@ -212,6 +182,7 @@ theorem solution : type_of% @OMA.S_mo_339557.main := by
       have hnonneg : 0 ≤ (memoryWalk n).1 := memory_monotone (Nat.zero_le n)
       linarith only [hh, hnonneg, stepAt_pos (memoryWalk n)]
 
+end
 end SeparationProof
 
 theorem OMA.solution : type_of% @OMA.S_mo_339557.main := SeparationProof.solution
