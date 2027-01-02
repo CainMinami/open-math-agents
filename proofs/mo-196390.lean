@@ -5,8 +5,8 @@ namespace OMA.P_mo_196390
 
 open OMA.S_mo_196390 Complex Matrix
 
-noncomputable def cz (M : Matrix (Fin 2) (Fin 2) ℤ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  M.map (Int.cast : ℤ → ℂ)
+noncomputable def cz : Matrix (Fin 2) (Fin 2) ℤ →+* Matrix (Fin 2) (Fin 2) ℂ :=
+  (Int.castRingHom ℂ).mapMatrix
 
 lemma act_eq (γ : Sp4Z) (Z : Matrix (Fin 2) (Fin 2) ℂ) :
     act γ Z = (cz γ.A * Z + cz γ.B) * (cz γ.C * Z + cz γ.D)⁻¹ := rfl
@@ -14,20 +14,8 @@ lemma act_eq (γ : Sp4Z) (Z : Matrix (Fin 2) (Fin 2) ℂ) :
 lemma jfac_eq (γ : Sp4Z) (Z : Matrix (Fin 2) (Fin 2) ℂ) :
     jfac γ Z = (cz γ.C * Z + cz γ.D).det := rfl
 
-lemma cz_mul (M N : Matrix (Fin 2) (Fin 2) ℤ) : cz (M * N) = cz M * cz N := by
-  ext i j; simp [cz, Matrix.mul_apply, Fin.sum_univ_two]
-
-lemma cz_sub (M N : Matrix (Fin 2) (Fin 2) ℤ) : cz (M - N) = cz M - cz N := by
-  ext i j; simp [cz]
-
-lemma cz_add (M N : Matrix (Fin 2) (Fin 2) ℤ) : cz (M + N) = cz M + cz N := by
-  ext i j; simp [cz]
-
 lemma cz_smul (n : ℤ) (M : Matrix (Fin 2) (Fin 2) ℤ) : cz (n • M) = (n : ℂ) • cz M := by
-  ext i j; simp only [cz, Matrix.map_apply, Matrix.smul_apply, smul_eq_mul, Int.cast_mul]
-
-lemma cz_one : cz 1 = 1 := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [cz]
+  rw [map_zsmul, Int.cast_smul_eq_zsmul]
 
 lemma cz_transpose (M : Matrix (Fin 2) (Fin 2) ℤ) : cz Mᵀ = (cz M)ᵀ := by
   ext i j; simp [cz]
@@ -75,10 +63,10 @@ lemma relsC (γ : Sp4Z) :
     have := congrArg Matrix.transpose h3
     simpa [Matrix.transpose_sub, Matrix.transpose_mul] using this
   refine ⟨?_, ?_, ?_, ?_⟩
-  · simpa [cz_mul, cz_transpose] using congrArg cz h1
-  · simpa [cz_mul, cz_transpose] using congrArg cz h2
-  · simpa [cz_mul, cz_transpose, cz_sub, cz_one] using congrArg cz h3
-  · simpa [cz_mul, cz_transpose, cz_sub, cz_one] using congrArg cz h4
+  · simpa [map_mul cz, cz_transpose] using congrArg cz h1
+  · simpa [map_mul cz, cz_transpose] using congrArg cz h2
+  · simpa [map_mul cz, cz_transpose, map_sub cz, map_one cz] using congrArg cz h3
+  · simpa [map_mul cz, cz_transpose, map_sub cz, map_one cz] using congrArg cz h4
 
 lemma quad_im (W : Matrix (Fin 2) (Fin 2) ℂ) (hs : W 0 1 = W 1 0) (v : Fin 2 → ℂ) :
     (star v ⬝ᵥ ((W - Wᴴ) *ᵥ v)).im = 2 * ((W 0 0).im * ((v 0).re ^ 2 + (v 0).im ^ 2) +
@@ -94,29 +82,15 @@ lemma quad_im (W : Matrix (Fin 2) (Fin 2) ℂ) (hs : W 0 1 = W 1 0) (v : Fin 2 �
 lemma posq (y0 y1 y2 a b c d : ℝ) (h0 : 0 < y0) (hd : 0 < y0 * y2 - y1 ^ 2)
     (hne : a ≠ 0 ∨ b ≠ 0 ∨ c ≠ 0 ∨ d ≠ 0) :
     0 < 2 * (y0 * (a ^ 2 + b ^ 2) + 2 * y1 * (a * c + b * d) + y2 * (c ^ 2 + d ^ 2)) := by
+  have pos (x y : ℝ) (h : x ≠ 0 ∨ y ≠ 0) : 0 < x^2 + y^2 := by
+    rcases h with h | h <;> positivity
+  apply mul_pos (by norm_num)
   by_cases hcd : c = 0 ∧ d = 0
-  · obtain ⟨rfl, rfl⟩ := hcd
-    have hab : a ≠ 0 ∨ b ≠ 0 := by simpa using hne
-    have : 0 < a ^ 2 + b ^ 2 := by
-      rcases hab with h | h
-      · have := lt_of_le_of_ne (sq_nonneg a) (Ne.symm (pow_ne_zero 2 h))
-        nlinarith [sq_nonneg b]
-      · have := lt_of_le_of_ne (sq_nonneg b) (Ne.symm (pow_ne_zero 2 h))
-        nlinarith [sq_nonneg a]
-    nlinarith [mul_pos h0 this]
-  · have hcd' : 0 < c ^ 2 + d ^ 2 := by
-      rcases not_and_or.mp hcd with h | h
-      · have := lt_of_le_of_ne (sq_nonneg c) (Ne.symm (pow_ne_zero 2 h))
-        nlinarith [sq_nonneg d]
-      · have := lt_of_le_of_ne (sq_nonneg d) (Ne.symm (pow_ne_zero 2 h))
-        nlinarith [sq_nonneg c]
-    have key : y0 * (y0 * (a ^ 2 + b ^ 2) + 2 * y1 * (a * c + b * d) + y2 * (c ^ 2 + d ^ 2)) =
-        (y0 * a + y1 * c) ^ 2 + (y0 * b + y1 * d) ^ 2 + (y0 * y2 - y1 ^ 2) * (c ^ 2 + d ^ 2) := by
-      ring
-    have hQ : 0 < y0 * (y0 * (a ^ 2 + b ^ 2) + 2 * y1 * (a * c + b * d) + y2 * (c ^ 2 + d ^ 2)) := by
-      rw [key]
-      nlinarith [sq_nonneg (y0 * a + y1 * c), sq_nonneg (y0 * b + y1 * d), mul_pos hd hcd']
-    nlinarith
+  · obtain ⟨rfl,rfl⟩ := hcd
+    simpa using mul_pos h0 (pos a b (by simpa using hne))
+  · apply pos_of_mul_pos_right _ h0.le
+    nlinarith only [sq_nonneg (y0*a + y1*c), sq_nonneg (y0*b + y1*d),
+      mul_pos hd (pos c d (not_and_or.mp hcd))]
 
 lemma quad_pos {Z : Matrix (Fin 2) (Fin 2) ℂ} (hZ : Z ∈ SiegelH2) {v : Fin 2 → ℂ} (hv : v ≠ 0) :
     0 < (star v ⬝ᵥ ((Z - Zᴴ) *ᵥ v)).im := by
@@ -344,23 +318,15 @@ lemma depl_eq [NeZero p] (a : Idx → ℂ) (F : Matrix (Fin 2) (Fin 2) ℂ → �
 
 end Fourier
 
-lemma decomp1 {m : ℤ} {X : Matrix (Fin 2) (Fin 2) ℤ} (h : ∀ i j, m ∣ (X - 1) i j) :
-    ∃ X0 : Matrix (Fin 2) (Fin 2) ℤ, X = 1 + m • X0 := by
-  choose c hc using h
-  refine ⟨Matrix.of c, ?_⟩
-  ext i j
-  have := hc i j
-  rw [Matrix.sub_apply] at this
-  rw [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.of_apply]
-  linarith
-
 lemma decomp0 {m : ℤ} {X : Matrix (Fin 2) (Fin 2) ℤ} (h : ∀ i j, m ∣ X i j) :
     ∃ X0 : Matrix (Fin 2) (Fin 2) ℤ, X = m • X0 := by
   choose c hc using h
-  refine ⟨Matrix.of c, ?_⟩
-  ext i j
-  rw [Matrix.smul_apply, smul_eq_mul, Matrix.of_apply]
-  exact hc i j
+  exact ⟨Matrix.of c, Matrix.ext hc⟩
+
+lemma decomp1 {m : ℤ} {X : Matrix (Fin 2) (Fin 2) ℤ} (h : ∀ i j, m ∣ (X - 1) i j) :
+    ∃ X0 : Matrix (Fin 2) (Fin 2) ℤ, X = 1 + m • X0 := by
+  obtain ⟨Y, hY⟩ := decomp0 h
+  exact ⟨Y, by rw [← hY]; abel⟩
 
 lemma conj_exists {p : ℕ} [NeZero p] (N : ℕ) (γ : Sp4Z) (hγ : InPrincipal (N * p ^ 2) γ)
     (s : T3 p) :
@@ -384,14 +350,14 @@ lemma conj_exists {p : ℕ} [NeZero p] (N : ℕ) (γ : Sp4Z) (hγ : InPrincipal 
   let D' : Matrix (Fin 2) (Fin 2) ℤ := 1 + (N : ℤ) • D1
   have cA : cz A' = cz γ.A + Xs s * cz γ.C := by
     rw [eA, eC]
-    simp only [A', A1, cz_add, cz_smul, cz_one, cz_mul, hS, Matrix.smul_mul,
+    simp only [A', A1, map_add cz, cz_smul, map_one cz, map_mul cz, hS, Matrix.smul_mul,
       Matrix.mul_smul, smul_add, smul_smul]
     rw [hm]
     push_cast
     module
   have cB : cz B' = cz γ.B + Xs s * cz γ.D - (cz γ.A + Xs s * cz γ.C) * Xs s := by
     rw [eA, eB, eC, eD]
-    simp only [B', B1, cz_add, cz_sub, cz_smul, cz_one, cz_mul, hS, Matrix.smul_mul,
+    simp only [B', B1, map_add cz, map_sub cz, cz_smul, map_one cz, map_mul cz, hS, Matrix.smul_mul,
       Matrix.mul_smul, smul_add, smul_sub, smul_smul, Matrix.mul_add, Matrix.add_mul,
       Matrix.one_mul, Matrix.mul_one]
     rw [hm]
@@ -399,7 +365,7 @@ lemma conj_exists {p : ℕ} [NeZero p] (N : ℕ) (γ : Sp4Z) (hγ : InPrincipal 
     module
   have cD : cz D' = cz γ.D - cz γ.C * Xs s := by
     rw [eC, eD]
-    simp only [D', D1, cz_add, cz_sub, cz_smul, cz_one, cz_mul, hS, Matrix.smul_mul,
+    simp only [D', D1, map_add cz, map_sub cz, cz_smul, map_one cz, map_mul cz, hS, Matrix.smul_mul,
       Matrix.mul_smul, smul_sub, smul_smul]
     rw [hm]
     push_cast
@@ -413,14 +379,14 @@ lemma conj_exists {p : ℕ} [NeZero p] (N : ℕ) (γ : Sp4Z) (hγ : InPrincipal 
   set Dc := cz γ.D
   have h1 : A'ᵀ * γ.C = γ.Cᵀ * A' := by
     apply cz_inj
-    rw [cz_mul, cz_mul, cz_transpose, cz_transpose, cA, ← sub_eq_zero]
+    rw [map_mul cz, map_mul cz, cz_transpose, cz_transpose, cA, ← sub_eq_zero]
     have e : (Ac + X * Cc)ᵀ * Cc - Ccᵀ * (Ac + X * Cc) = Acᵀ * Cc - Ccᵀ * Ac := by
       rw [transpose_add, transpose_mul, hX]
       noncomm_ring
     rw [e, r1, sub_self]
   have h2 : B'ᵀ * D' = D'ᵀ * B' := by
     apply cz_inj
-    rw [cz_mul, cz_mul, cz_transpose, cz_transpose, cB, cD, ← sub_eq_zero]
+    rw [map_mul cz, map_mul cz, cz_transpose, cz_transpose, cB, cD, ← sub_eq_zero]
     have e : (Bc + X * Dc - (Ac + X * Cc) * X)ᵀ * (Dc - Cc * X) -
         (Dc - Cc * X)ᵀ * (Bc + X * Dc - (Ac + X * Cc) * X) =
         (Bcᵀ * Dc - Dcᵀ * Bc) + (Dcᵀ * Ac - Bcᵀ * Cc) * X - X * (Acᵀ * Dc - Ccᵀ * Bc) +
@@ -431,7 +397,7 @@ lemma conj_exists {p : ℕ} [NeZero p] (N : ℕ) (γ : Sp4Z) (hγ : InPrincipal 
     noncomm_ring
   have h3 : A'ᵀ * D' - γ.Cᵀ * B' = 1 := by
     apply cz_inj
-    rw [cz_sub, cz_mul, cz_mul, cz_transpose, cz_transpose, cA, cB, cD, cz_one]
+    rw [map_sub cz, map_mul cz, map_mul cz, cz_transpose, cz_transpose, cA, cB, cD, map_one cz]
     have e : (Ac + X * Cc)ᵀ * (Dc - Cc * X) - Ccᵀ * (Bc + X * Dc - (Ac + X * Cc) * X) =
         (Acᵀ * Dc - Ccᵀ * Bc) + (Ccᵀ * Ac - Acᵀ * Cc) * X := by
       simp only [transpose_add, transpose_mul, hX]
@@ -492,3 +458,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_196390.main := by
       rw [jfac_eq, jfac_eq, eC, eD, hM]
     rw [← h1, hF_mod γ' (hΓ γ' hγ') _ (add_Xs_mem hZ s), h2]
     ring
+

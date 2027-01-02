@@ -36,42 +36,31 @@ theorem OMA.solution : type_of% @OMA.S_mo_327721.main := by
   · simp [chart]
   · have := OMA.chart_deriv_327721 0 (by simp)
     convert this using 1; simp [mul_comm]
-  · set k : ℂ := exp (-(4 * Real.pi : ℝ)) with hk
-    have hk1 : ‖k‖ < 1 := by
-      rw [hk, ← Complex.ofReal_neg, Complex.norm_exp_ofReal, Real.exp_lt_one_iff]; linarith
+  · let k := exp (-(4 * Real.pi : ℂ))
+    have hk1 : ‖k‖ < 1 := by simp [k,norm_exp]; linarith
     refine ⟨fun u t => chart (u * exp (-(4 * Real.pi : ℂ) * t)), fun u t => exp (c * t), k,
       hk1, exp_ne_zero _, ?_⟩
     intro u hu
     have hden : ∀ t : ℝ, t ∈ Set.Icc (0 : ℝ) 1 → 1 - u * exp (-(4 * Real.pi : ℂ) * t) ≠ 0 := by
       intro t ht h0
-      have : ‖u * exp (-(4 * Real.pi : ℂ) * t)‖ < 1 := by
-        rw [norm_mul, norm_exp]
-        have : (-(4 * Real.pi : ℂ) * (t : ℂ)).re = -(4 * Real.pi * t) := by simp
-        rw [this]
-        have : Real.exp (-(4 * Real.pi * t)) ≤ 1 := by
-          rw [Real.exp_le_one_iff]; nlinarith [ht.1]
-        calc ‖u‖ * Real.exp (-(4 * Real.pi * t)) ≤ ‖u‖ * 1 :=
-              mul_le_mul_of_nonneg_left this (norm_nonneg _)
-          _ < 1 := by rw [mul_one]; exact hu
-      have h1 : u * exp (-(4 * Real.pi : ℂ) * t) = 1 := (sub_eq_zero.mp h0).symm
-      rw [h1] at this; simp at this
-    refine ⟨by simp, by simp, ?_, by simp [c, Complex.exp_two_pi_mul_I], ?_, ?_⟩
-    · simp only [hk]; congr 1; push_cast; ring
+      have h : ‖u * exp (-(4 * Real.pi : ℂ) * t)‖ < 1 := by
+        rw [norm_mul,norm_exp]
+        apply lt_of_le_of_lt (mul_le_of_le_one_right (norm_nonneg _) _) hu
+        rw [Real.exp_le_one_iff]
+        simp
+        have := ht.1
+        positivity
+      rw [(sub_eq_zero.mp h0).symm] at h; simp at h
+    refine ⟨by simp, by simp, by simp [k,mul_comm], by simp [c, Complex.exp_two_pi_mul_I], ?_, ?_⟩
     · intro hu0 heq
-      simp only [mul_zero, Complex.exp_zero, mul_one] at heq
-      have h0 : 1 - u ≠ 0 := by
-        intro h; have : u = 1 := (sub_eq_zero.mp h).symm; rw [this] at hu; simp at hu
-      have h1 : 1 - u * exp (-(4 * Real.pi : ℂ) * 1) ≠ 0 := hden 1 ⟨by norm_num, le_rfl⟩
-      unfold chart at heq
-      simp only [mul_one] at h1
+      simp only [mul_zero, Complex.exp_zero, mul_one,chart] at heq
+      have h0 := hden 0 (by simp)
+      have h1 := hden 1 (by simp)
+      simp only [Complex.ofReal_zero,Complex.ofReal_one,mul_zero, Complex.exp_zero, mul_one] at h0 h1
       field_simp at heq
-      have : u * (exp (-(4 * Real.pi : ℂ)) - 1) = 0 := by linear_combination heq / 2
-      rcases mul_eq_zero.mp this with h | h
-      · exact hu0 h
-      · have : exp (-(4 * Real.pi : ℂ)) = 1 := sub_eq_zero.mp h
-        have h2 := congrArg (‖·‖) this
-        simp only [norm_exp, norm_one] at h2
-        simp at h2 <;> linarith
+      have e : u * (k - 1) = 0 := by unfold k; linear_combination heq / 2
+      have : k = 1 := sub_eq_zero.mp ((mul_eq_zero.mp e).resolve_left hu0)
+      simp [this] at hk1
     · intro t ht
       refine ⟨rfl, ?_, ?_, ?_⟩
       · intro hu0; subst hu0; simp [chart]

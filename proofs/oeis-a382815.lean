@@ -71,12 +71,8 @@ theorem OMA.D_inv (m : ℕ) : 0 < OMA.D (m + 1) ∧ OMA.D m = x m * OMA.D (m + 1
       field_simp
 
 theorem OMA.D_nonneg (m : ℕ) : 0 ≤ OMA.D m := by
-  cases m with
-  | zero =>
-    have h := OMA.D_inv 0
-    rw [h.2]
-    exact mul_nonneg (le_trans zero_le_one (OMA.one_le_x 0)) h.1.le
-  | succ m => exact (OMA.D_inv m).1.le
+  rw [(OMA.D_inv m).2]
+  exact mul_nonneg (zero_le_one.trans (OMA.one_le_x m)) (OMA.D_inv m).1.le
 
 theorem OMA.D_le (m : ℕ) : (c m : ℝ) * OMA.D (m + 1) ≤ OMA.D m := by
   have h := OMA.D_nonneg (m + 2)
@@ -114,8 +110,6 @@ theorem OMA.L1 (m a b i : ℕ) (ha : 1 ≤ a) (hi1 : 1 ≤ i) (hi2 : i ≤ c m) 
     rw [e1, e2]
     have hD := OMA.D_le m
     have hD0 := OMA.D_nonneg (m + 1)
-    have hD2 := OMA.D_nonneg (m + 2)
-    rw [OMA.D_rec] at hD2
     have hi2' : (i : ℝ) ≤ c m := by exact_mod_cast hi2
     have ha' : (1 : ℝ) ≤ a := by exact_mod_cast ha
     have hb' : (b : ℝ) + c m ≤ i + a * c m := by exact_mod_cast hb
@@ -146,41 +140,11 @@ theorem OMA.L2 (m a b : ℕ) (hb1 : 1 ≤ b) (hb : b + 1 ≤ a * c (m + 1))
     have hD := OMA.D_le (m + 1)
     have hD2 : 0 ≤ OMA.D (m + 1 + 1) := OMA.D_nonneg (m + 2)
     have hb' : (b : ℝ) + 1 ≤ a * c (m + 1) := by exact_mod_cast hb
-    have h0 : |((0 : ℕ) : ℝ) * OMA.D (m + 1) - ((1 : ℕ) : ℝ) * OMA.D (m + 1 + 1)|
-        = OMA.D (m + 1 + 1) := by
-      rw [show ((0 : ℕ) : ℝ) * OMA.D (m + 1) - ((1 : ℕ) : ℝ) * OMA.D (m + 1 + 1)
-        = -OMA.D (m + 1 + 1) by push_cast; ring, abs_neg, abs_of_nonneg hD2]
-    rw [h0]
+    simp only [Nat.cast_zero, zero_mul, Nat.cast_one, one_mul, zero_sub, abs_neg,
+      abs_of_nonneg hD2]
     calc OMA.D (m + 1 + 1) ≤ a * OMA.D (m + 1) - b * OMA.D (m + 1 + 1) := by
           nlinarith [mul_le_mul_of_nonneg_right hb' hD2]
       _ ≤ |(a : ℝ) * OMA.D (m + 1) - b * OMA.D (m + 1 + 1)| := le_abs_self _
-
-theorem OMA.par1 (a A b B i : ℕ) (h : Odd (a * A + b * B)) (hB : Even B) :
-    Odd (A + i * B) := by
-  have h1 : Even (b * B) := hB.mul_left b
-  have h2 : Even (i * B) := hB.mul_left i
-  have h3 : Odd (a * A) := by
-    rcases Nat.even_or_odd (a * A) with h3 | h3
-    · exact absurd (h3.add h1) (Nat.not_even_iff_odd.mpr h)
-    · exact h3
-  have h4 : Odd A := (Nat.odd_mul.mp h3).2
-  exact h4.add_even h2
-
-theorem OMA.par2 (a A b B : ℕ) (h : Odd (a * A + b * B)) (hA : Even A) : Odd b := by
-  have h1 : Even (a * A) := hA.mul_left a
-  have h3 : Odd (b * B) := by
-    rcases Nat.even_or_odd (b * B) with h3 | h3
-    · exact absurd (h1.add h3) (Nat.not_even_iff_odd.mpr h)
-    · exact h3
-  exact (Nat.odd_mul.mp h3).1
-
-theorem OMA.par3 (a A b B : ℕ) (h : Odd (a * A + b * B)) (hA : Odd A) (hB : Odd B) :
-    Odd (a + b) := by
-  rcases Nat.even_or_odd a with ha | ha <;> rcases Nat.even_or_odd b with hb | hb
-  · exact absurd ((ha.mul_right A).add (hb.mul_right B)) (Nat.not_even_iff_odd.mpr h)
-  · exact ha.add_odd hb
-  · exact ha.add_even hb
-  · exact absurd ((ha.mul hA).add_odd (hb.mul hB)) (Nat.not_even_iff_odd.mpr h)
 
 theorem OMA.descent (n : ℕ) : ∀ m a b : ℕ, a + b ≤ n → 1 ≤ a → 1 ≤ b →
     Odd (a * Q m + b * Q (m + 1)) →
@@ -205,66 +169,45 @@ theorem OMA.descent (n : ℕ) : ∀ m a b : ℕ, a + b ≤ n → 1 ≤ a → 1 �
       rw [eP, eQ] at key
       exact key
     · rw [Nat.not_lt] at hlt
-      rcases Nat.even_or_odd (Q (m + 1)) with hB | hB
-      · have hpar : ∀ i, Odd (Q m + i * Q (m + 1)) :=
-          fun i => OMA.par1 a (Q m) b (Q (m + 1)) i hodd hB
-        by_cases hbc : b ≤ c m
-        · exact OMA.L1 m a b b ha hb hbc le_rfl (by omega) (hpar b)
-        · exact OMA.L1 m a b (c m) ha hc le_rfl (by omega) (by omega) (hpar _)
-      · rcases Nat.even_or_odd (Q m) with hA | hA
-        · have hbodd : Odd b := OMA.par2 a (Q m) b (Q (m + 1)) hodd hA
-          have hpar : ∀ i, Odd i → Odd (Q m + i * Q (m + 1)) :=
-            fun i hi => hA.add_odd (hi.mul hB)
-          by_cases hbc : b ≤ c m
-          · exact OMA.L1 m a b b ha hb hbc le_rfl (by omega) (hpar b hbodd)
-          · rcases Nat.even_or_odd (c m) with hC | hC
-            · obtain ⟨t, ht⟩ := hC
-              obtain ⟨s, hs⟩ := hbodd
-              have hM : a * c m = 2 * (a * t) := by
-                rw [ht]
-                ring
-              exact OMA.L1 m a b (c m - 1) ha (by omega) (by omega) (by omega) (by omega)
-                (hpar _ ⟨t - 1, by omega⟩)
-            · exact OMA.L1 m a b (c m) ha hc le_rfl (by omega) (by omega) (hpar _ hC)
-        · have hab : Odd (a + b) := OMA.par3 a (Q m) b (Q (m + 1)) hodd hA hB
-          have hpar : ∀ i, Even i → Odd (Q m + i * Q (m + 1)) :=
-            fun i hi => hA.add_even (hi.mul_right _)
-          by_cases hbc : b ≤ c m
-          · rcases Nat.even_or_odd b with hbe | hbo
-            · exact OMA.L1 m a b b ha hb hbc le_rfl (by omega) (hpar b hbe)
-            · obtain ⟨s, hs⟩ := hbo
-              obtain ⟨u, hu⟩ := hab
-              have h2a : 2 ≤ a := by omega
-              have h2C : 2 * c m ≤ a * c m := Nat.mul_le_mul_right _ h2a
-              by_cases hb3 : 3 ≤ b
-              · exact OMA.L1 m a b (b - 1) ha (by omega) (by omega) (by omega) (by omega)
-                  (hpar _ ⟨s, by omega⟩)
-              · have hb2 : b + 1 ≤ a * c m := by omega
-                cases m with
-                | zero =>
-                  have hQ1 : Q (0 + 1) = 0 := rfl
-                  rw [hQ1] at hB
-                  exact absurd hB (by decide)
-                | succ m' => exact OMA.L2 m' a b hb hb2 hB
-          · rcases Nat.even_or_odd (c m) with hC | hC
-            · exact OMA.L1 m a b (c m) ha hc le_rfl (by omega) (by omega) (hpar _ hC)
-            · obtain ⟨t, ht⟩ := hC
-              obtain ⟨u, hu⟩ := hab
-              have hM : a * c m = 2 * (a * t) + a := by
-                rw [ht]
-                ring
-              by_cases hc3 : 3 ≤ c m
-              · exact OMA.L1 m a b (c m - 1) ha (by omega) (by omega) (by omega) (by omega)
-                  (hpar _ ⟨t, by omega⟩)
-              · have hc1 : c m = 1 := by omega
-                have hM1 : a * c m = a := by rw [hc1, mul_one]
-                have hb2 : b + 1 ≤ a * c m := by omega
-                cases m with
-                | zero =>
-                  have hQ1 : Q (0 + 1) = 0 := rfl
-                  rw [hQ1] at hB
-                  exact absurd hB (by decide)
-                | succ m' => exact OMA.L2 m' a b hb hb2 hB
+      -- Start at the largest admissible index. When its denominator
+      -- is even we have slack in the bound and can take one step back.
+      let i := min b (c m)
+      have hi : 1 ≤ i := le_min hb hc
+      have hib : i ≤ b := min_le_left _ _
+      have hic : i ≤ c m := min_le_right _ _
+      rcases Nat.even_or_odd (Q m + i * Q (m + 1)) with he | ho
+      · have hB : Odd (Q (m+1)) := by
+          by_contra hn
+          have hq := Nat.not_odd_iff_even.mp hn
+          have hm := (Nat.even_add.mp he).mpr (hq.mul_left i)
+          exact Nat.not_even_iff_odd.mpr hodd ((hm.mul_left a).add (hq.mul_left b))
+        have gap : b + c m < i + a * c m := by
+          rcases le_total b (c m) with h | h
+          · have ha' : 1 < a := by
+              by_contra! le
+              have heq : a = 1 := by omega
+              rw [heq, one_mul] at hodd
+              rw [show i = b from min_eq_left h] at he
+              exact Nat.not_even_iff_odd.mpr hodd he
+            have hh := Nat.mul_lt_mul_of_pos_right ha' hc
+            rw [show i = b from min_eq_left h]
+            omega
+          · rw [show i = c m from min_eq_right h] at he ⊢
+            have hn : b ≠ a * c m := by
+              intro e
+              rw [e, mul_assoc, ← mul_add] at hodd
+              exact Nat.not_even_iff_odd.mpr hodd (he.mul_left a)
+            omega
+        by_cases hi' : 1 < i
+        · refine OMA.L1 m a b (i-1) ha (by omega) (by omega) (by omega) (by omega) ?_
+          by_contra hn
+          have h := (Nat.not_odd_iff_even.mp hn).add_odd hB
+          rw [add_assoc, ← Nat.succ_mul, Nat.succ_eq_add_one, Nat.sub_add_cancel hi] at h
+          exact Nat.not_even_iff_odd.mpr h he
+        · cases m with
+          | zero => exact absurd hB (by change ¬Odd 0; simp)
+          | succ m => exact OMA.L2 m a b hb (by omega) hB
+      · exact OMA.L1 m a b i ha hi hic hib (by unfold i; omega) ho
 
 theorem OMA.P_pos (m : ℕ) : 1 ≤ P (m + 1) ∧ 1 ≤ P (m + 1 + 1) := by
   induction m with
@@ -285,11 +228,8 @@ theorem OMA.abs_sin_eq (y : ℝ) (q : ℕ) (hq : Odd q) :
   have e : y = (y - ((2 * r + 1 : ℕ) : ℝ) * (Real.pi / 2)) + r * Real.pi + Real.pi / 2 := by
     push_cast
     ring
-  have e2 : Real.sin y
-      = Real.sin ((y - ((2 * r + 1 : ℕ) : ℝ) * (Real.pi / 2)) + r * Real.pi + Real.pi / 2) :=
-    congrArg Real.sin e
-  rw [e2, Real.sin_add_pi_div_two, Real.cos_add_nat_mul_pi, abs_mul, abs_pow, abs_neg, abs_one,
-    one_pow, one_mul]
+  rw [congrArg Real.sin e, Real.sin_add_pi_div_two, Real.cos_add_nat_mul_pi, abs_mul,
+    abs_pow, abs_neg, abs_one, one_pow, one_mul]
 
 theorem OMA.cos_abs_le (u v : ℝ) (h1 : |u| ≤ |v|) (h2 : |v| ≤ Real.pi / 2) :
     |Real.cos v| ≤ |Real.cos u| := by
@@ -313,9 +253,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a382815.main := by
   generalize ⌊(k : ℝ) / Real.pi⌋₊ = r at hr1 hr2
   have hg := OMA.descent ((2 * r + 1) + k) 0 (2 * r + 1) k le_rfl (by omega) hk1
     ⟨r, by simp [Q]⟩
-  have e1 : (2 * r + 1) * P 0 + k * P (0 + 1) = k := by simp [P]
-  have e2 : (2 * r + 1) * Q 0 + k * Q (0 + 1) = 2 * r + 1 := by simp [Q]
-  rw [e1, e2] at hg
+  simp only [Q, P, mul_zero, mul_one, zero_add, add_zero] at hg
   obtain ⟨m, i, hi1, hi2, hodd, hle, habs⟩ := hg
   rcases hle.eq_or_lt with heq | hlt
   · exact ⟨m, i, hi1, hi2, heq.symm, hodd⟩
@@ -329,14 +267,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a382815.main := by
       rw [abs_le]
       push_cast
       constructor <;> nlinarith
-    have hsk := OMA.abs_sin_eq (k : ℝ) (2 * r + 1) ⟨r, rfl⟩
-    have hsN := OMA.abs_sin_eq ((P m + i * P (m + 1) : ℕ) : ℝ) (Q m + i * Q (m + 1)) hodd
-    have hcos : |Real.sin (k : ℝ)| ≤ |Real.sin ((P m + i * P (m + 1) : ℕ) : ℝ)| := by
-      rw [hsk, hsN]
-      exact OMA.cos_abs_le _ _ habs hv
-    have h3 : |Real.sin (k : ℝ)| ^ k ≤ |Real.sin (k : ℝ)| ^ (P m + i * P (m + 1)) :=
-      pow_le_pow_of_le_one (abs_nonneg _) (Real.abs_sin_le_one _) hlt.le
-    have h4 : |Real.sin (k : ℝ)| ^ (P m + i * P (m + 1))
-        ≤ |Real.sin ((P m + i * P (m + 1) : ℕ) : ℝ)| ^ (P m + i * P (m + 1)) :=
-      pow_le_pow_left₀ (abs_nonneg _) hcos _
-    exact absurd hlt' (not_lt.mpr (le_trans h3 h4))
+    apply not_lt_of_ge _ hlt'
+    refine (pow_le_pow_of_le_one (abs_nonneg _) (Real.abs_sin_le_one _) hlt.le).trans
+      (pow_le_pow_left₀ (abs_nonneg _) ?_ _)
+    rw [OMA.abs_sin_eq _ _ (show Odd (2*r+1) from ⟨r, rfl⟩), OMA.abs_sin_eq _ _ hodd]
+    exact OMA.cos_abs_le _ _ habs hv

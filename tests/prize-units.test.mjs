@@ -23,13 +23,18 @@ const stubs = {
   "@/data/status_overrides.json": "export default {entries:[{id: 'h', status: 'open', summary: 'Editorial.', sources: ['https://example.invalid/proof', 'https://example.invalid/note']}]}",
   "@/content/prizes.json": "export default {prizes:{}}",
   "@/lib/outcome": "export const outcomeOf = () => 'open'",
+  "@/lib/clay": "export const CLAY = {}",
   "@/lib/levelcore": "export const levels = a => a.map(() => 1)",
   "@/data/settled_elsewhere/not_handed_out/list.json": "const e = {kind: 'settled', sources: ['https://example.invalid/proof']}; export default {entries: {a: e, h: e}}",
+  "@/lib/easiest": "export const easiestHonest = () => false, staleForEasiest = async () => null",
+  "@/lib/easiestcore": "export const honestEasiest = () => 0, staleLast = (l) => l, staleLastKept = (l) => l",
   "@/lib/d1": "export const catalogSearch = null, problemDetail = async () => ({}), problemDetails = null, excerpts = null",
 };
 registerHooks({
   resolve(s, context, next) {
+    if (s === "@/lib/corrections") return next(new URL("../lib/corrections.ts", import.meta.url).href, context);
     if (s === "@/lib/handoutstop") return next(new URL("../lib/handoutstop.ts", import.meta.url).href, context);   // the real one
+    if (s === "@/lib/knownopen") return next(new URL("../lib/knownopen.ts", import.meta.url).href, context);   // the real one
     return Object.hasOwn(stubs, s) ? {url: "data:text/javascript," + encodeURIComponent(stubs[s]), shortCircuit: true} : next(s, context);
   },
 });

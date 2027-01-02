@@ -74,16 +74,14 @@ private lemma digitChar (a b : Digit) (hab : a ≠ b) (t : ZMod m) :
   simp [eig]
   ring
 
-private lemma charSum {ι : Type*} (s : Finset ι) (f : ι → ℤ) (t : ZMod m) :
-    ch (((∑ i ∈ s, f i : ℤ) : ZMod m)*t) = ∏ i ∈ s, ch ((f i : ZMod m)*t) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih => rw [sum_insert hi,prod_insert hi,Int.cast_add,add_mul,AddChar.map_add_eq_mul,ih]
-
 private lemma charWord (n : ℕ) (a b : Digit) (hab : a ≠ b) (t : ZMod m) :
     (∑ w : Word n, ch ((score a b w : ZMod m)*t)) = (10*eig t)^n := by
-  simp only [score,charSum]
+  have step_prod (w : Word n) : ch ((score a b w : ZMod m)*t) =
+      ∏ i, ch ((step a b (w i) : ZMod m)*t) := by
+    rw [score, Int.cast_sum, sum_mul]
+    exact congrArg Additive.toMul (map_sum ch.toAddMonoidHom
+      (fun i => (step a b (w i) : ZMod m)*t) univ)
+  simp_rw [step_prod]
   rw [← Fintype.sum_pow (fun d : Digit => ch ((step a b d : ZMod m)*t)),digitChar a b hab]
 
 private theorem modLimit (a b : Digit) (hab : a ≠ b) (r : ZMod m) :
@@ -155,14 +153,6 @@ private lemma unionRare {ι : Type*} [Fintype ι] (P : ι → Event) (hP : ∀ i
     simpa [hi,show ∃ j, P j n w from ⟨i,hi⟩] using hh
   · simp only [he,if_false]; positivity
 
-private lemma orRare {P Q : Event} (hp : Rare P) (hq : Rare Q) :
-    Rare (fun n w => P n w ∨ Q n w) := by
-  let A : Bool → Event := fun b => if b then P else Q
-  apply subRare (unionRare A (by rintro (⟨⟩|⟨⟩) <;> simp_all [A]))
-  rintro n w (h|h)
-  · exact ⟨true,h⟩
-  · exact ⟨false,h⟩
-
 private lemma missing (d : Digit) : Rare (fun _ w => ∀ i, w i ≠ d) := by
   have h (n : ℕ) : prob (fun w : Word n => ∀ i, w i ≠ d) = ((9:ℝ)/10)^n := by
     have hsum : (∑ i : Digit, if i≠d then (1:ℝ) else 0) = 9 := by
@@ -182,18 +172,20 @@ private def Good {n : ℕ} (w : Word n) : Prop :=
 private lemma exceptions : Rare (fun _ w => ¬ Good w) := by
   let near : {p : Digit × Digit // p.1 ≠ p.2} × Fin 3 → Event :=
     fun ⟨p, i⟩ _ w => score p.val.1 p.val.2 w = (i.val : ℤ) - 1
-  apply subRare (orRare (unionRare _ missing)
-    (unionRare near fun ⟨p, _⟩ => atomLimit _ _ p.property _))
+  let bad : Digit ⊕ ({p : Digit × Digit // p.1 ≠ p.2} × Fin 3) → Event :=
+    Sum.elim (fun d _ w => ∀ i, w i ≠ d) near
+  apply subRare (unionRare bad (by
+    rintro (d | ⟨p,i⟩)
+    · exact missing d
+    · exact atomLimit _ _ p.property _))
   intro n w h
-  by_cases allDigits : ∀ d, ∃ i, w i = d
-  · right
-    have ng : ¬ ∀ a b, a ≠ b → score a b w < -1 ∨ 1 < score a b w :=
-      fun hs => h ⟨allDigits, hs⟩
-    push Not at ng
-    obtain ⟨a,b,hab,h₁,h₂⟩ := ng
-    let i : Fin 3 := ⟨(score a b w + 1).toNat, by omega⟩
-    exact ⟨(⟨(a,b), hab⟩, i), by dsimp [near, i]; omega⟩
-  · left; simpa using allDigits
+  rw [Good, not_and_or] at h
+  push Not at h
+  rcases h with ⟨d, hd⟩ | ⟨a,b,hab,h₁,h₂⟩
+  · exact ⟨.inl d, hd⟩
+  · let i : Fin 3 := ⟨(score a b w + 1).toNat, by omega⟩
+    exact ⟨.inr (⟨(a,b), hab⟩, i), by simp only [bad,Sum.elim_inr,near,i]; omega⟩
+
 private def Wins {n : ℕ} (w : Word n) (d : Digit) := ∀ e, e ≠ d → freq w e < freq w d
 
 private lemma winnerExists {n : ℕ} {w : Word n} (hg : Good w) : ∃ d, Wins w d := by
@@ -203,20 +195,6 @@ private lemma winnerExists {n : ℕ} {w : Word n} (hg : Good w) : ∃ d, Wins w 
   have hx := hg.2 e d he
   rw [score_eq] at hx
   omega
-
-private lemma probNot {n : ℕ} (P : Word n → Prop) :
-    prob (fun w => ¬ P w) = 1 - prob P := by
-  unfold prob
-  calc
-    _ = (∑ w : Word n, (1 - (if P w then (1:ℝ) else 0))) / 10^n := by
-      congr 1
-      apply sum_congr rfl
-      intro w _
-      by_cases h : P w <;> simp [h]
-    _ = _ := by
-      simp only [sum_sub_distrib,sum_const,card_univ,nsmul_eq_mul,Fintype.card_fun,
-        Fintype.card_fin,mul_one,Nat.cast_pow,Nat.cast_ofNat]
-      field_simp
 
 private lemma winProb (n : ℕ) (d e : Digit) :
     prob (fun w : Word n => Wins w d) = prob (fun w : Word n => Wins w e) := by
@@ -235,29 +213,30 @@ private lemma winProb (n : ℕ) (d e : Digit) :
 private lemma winLimit : Tendsto (fun n => prob (fun w : Word n => Wins w 9)) atTop (𝓝 (1/10:ℝ)) := by
   have hrare : Rare (fun _ w => ¬ ∃ d, Wins w d) :=
     subRare exceptions (fun _ _ h hg => h (winnerExists hg))
-  have h (n : ℕ) : (10:ℝ) * prob (fun w : Word n => Wins w 9) =
-      prob (fun w : Word n => ∃ d, Wins w d) := by
-    calc
-      _ = ∑ d : Digit, prob (fun w : Word n => Wins w d) := by
-        simp_rw [winProb n _ 9]; simp
-      _ = _ := by
-        unfold prob
-        rw [← sum_div,sum_comm]
-        congr 1
-        apply sum_congr rfl
-        intro w _
-        by_cases hex : ∃ d, Wins w d
-        · obtain ⟨d,hd⟩ := hex
-          rw [if_pos (show ∃ j, Wins w j from ⟨d,hd⟩)]
-          rw [sum_eq_single d, if_pos hd]
-          · intro e _ he
-            exact if_neg (fun h => (not_lt_of_ge (hd e he).le) (h d he.symm))
-          · simp
-        · simp_all
-  have h' (n : ℕ) : prob (fun w : Word n => Wins w 9) =
-      (1 - prob (fun w : Word n => ¬ ∃ d, Wins w d))/10 := by
-    rw [probNot]; linarith [h n]
-  simp_rw [h']
+  -- There is at most one strict winner and, off a rare set, exactly one.
+  have mass (n : ℕ) :
+      (10:ℝ) * prob (fun w : Word n => Wins w 9) +
+      prob (fun w : Word n => ¬ ∃ d, Wins w d) = 1 := by
+    have h : (10:ℝ) * prob (fun w : Word n => Wins w 9) =
+        ∑ d : Digit, prob (fun w : Word n => Wins w d) := by
+      simp_rw [winProb n _ 9]; simp
+    rw [h]
+    simp only [prob, ← sum_div, ← add_div, div_eq_iff (by positivity : (10:ℝ)^n ≠ 0)]
+    rw [sum_comm, ← sum_add_distrib, one_mul, show (10:ℝ)^n = ∑ _ : Word n, (1:ℝ) by
+      simp]
+    refine sum_congr rfl fun w _ => ?_
+    by_cases he : ∃ d, Wins w d
+    · rw [if_neg (not_not.mpr he), add_zero]
+      obtain ⟨d,hd⟩ := he
+      rw [sum_eq_single d, if_pos hd]
+      · intro e _ hne
+        exact if_neg (fun h => (hd e hne).asymm (h d hne.symm))
+      · simp
+    · push Not at he
+      simp [he]
+  have h (n : ℕ) : prob (fun w : Word n => Wins w 9) =
+      (1 - prob (fun w : Word n => ¬ ∃ d, Wins w d))/10 := by linarith [mass n]
+  simp_rw [h]
   simpa using ((tendsto_const_nhds (x := (1:ℝ))).sub hrare).div_const 10
 
 private def tail {n : ℕ} (w : Word n) := List.ofFn fun i => (w i).val
@@ -317,53 +296,43 @@ private lemma decode {n : ℕ} (x : Fin 9 × Word n) : digitWord (code x) = digi
   have hn : code x ≠ 0 := by
     intro hh; simp [hh,digits] at hd
   simp [digitWord,hn,hd]
-private lemma codeBound {n : ℕ} (x : Fin 9 × Word n) : code x < 10^(n+1) := by
-  simpa [code,lengthDigits] using Nat.ofDigits_lt_base_pow_length (by decide : 1 < 10)
-    (fun _ (hi : _ ∈ (digits x.1 x.2).reverse) => digitsBound _ _ (List.mem_reverse.mp hi))
-
-private lemma represent (k n : ℕ) (hn : 0 < n) (hk : (digitWord k).length = n+1) :
-    ∃ x : Fin 9 × Word n, digits x.1 x.2 = digitWord k := by
-  have hkn : k ≠ 0 := by rintro rfl; simp [digitWord] at hk; omega
-  have hb {d : ℕ} (hd : d ∈ digitWord k) : d < 10 :=
-    Nat.digits_lt_base (by decide : 1<10) (by simpa [digitWord,hkn] using hd)
-  have hhead (hne : digitWord k ≠ []) : (digitWord k).head hne ≠ 0 := by
-    simpa [digitWord,hkn,List.head_reverse] using Nat.getLast_digit_ne_zero 10 hkn
-  obtain ⟨a,l,hl⟩ := List.exists_cons_of_ne_nil (show digitWord k ≠ [] by intro h; simp [h] at hk)
-  have hal : a < 10 := hb (hl ▸ List.mem_cons_self)
-  have hap : a ≠ 0 := by simpa [hl] using hhead (hl ▸ List.cons_ne_nil _ _)
-  have hlen : l.length = n := by simpa [hl] using hk
-  subst n
-  let w : Word l.length := fun i => ⟨l[i], hb (hl ▸ (List.mem_cons_of_mem _ (List.getElem_mem i.isLt)))⟩
-  refine ⟨(⟨a-1,by omega⟩,w),?_⟩
-  simp [digits,tail,w,hl,show a-1+1=a by omega]
-
 private lemma catalogCount (n : ℕ) (hn : 0 < n) :
     (term (n+1) : ℝ) / 10^n =
     ∑ h : Fin 9, prob (fun w : Word n => qualifies (digits h w) = true) := by
-  let S := (univ : Finset (Fin 9 × Word n)).filter fun x => qualifies (digits x.1 x.2) = true
-  have hcard : S.card = term (n+1) := by
-    apply card_bij (fun x _ => code x)
-    · intro x hx
-      exact mem_filter.mpr ⟨mem_range.mpr (codeBound x), by rw [decode]; exact ⟨lengthDigits _ _,(mem_filter.mp hx).2⟩⟩
-    · rintro ⟨a,w⟩ _ ⟨b,v⟩ _ h
-      have he := congrArg digitWord h
-      rw [decode,decode] at he
-      have hlist := List.cons.inj he
-      apply Prod.ext
-      · apply Fin.ext; simpa using hlist.1
-      · have hh := List.ofFn_injective hlist.2
-        funext i; exact Fin.ext (congrFun hh i)
+  have inj : Function.Injective (code (n:=n)) := by
+    rintro ⟨a,w⟩ ⟨b,v⟩ h
+    have he := congrArg digitWord h
+    rw [decode,decode] at he
+    have hlist := List.cons.inj he
+    apply Prod.ext
+    · apply Fin.ext; simpa using hlist.1
+    · have hh := List.ofFn_injective hlist.2
+      funext i; exact Fin.ext (congrFun hh i)
+  -- Injectivity and the cardinality of the decimal interval give surjectivity.
+  have len (k : ℕ) : (digitWord k).length = n+1 ↔ 10^n ≤ k ∧ k < 10^(n+1) := by
+    by_cases h : k = 0
+    · subst k; simp [digitWord, hn.ne', pow_pos (by decide : 0 < 10)]
+    · simp only [digitWord, h, if_false, List.length_reverse, ← Nat.lt_digits_length_iff
+          (by decide : 1 < 10), ← Nat.digits_length_le_iff (by decide : 1 < 10)]
+      omega
+  have all : univ.image (code (n:=n)) = Ico (10^n) (10^(n+1)) := by
+    apply eq_of_subset_of_card_le
     · intro k hk
-      obtain ⟨hkn,hq⟩ := (mem_filter.mp hk).2
-      obtain ⟨x,hx⟩ := represent k n hn hkn
-      refine ⟨x, mem_filter.mpr ⟨mem_univ _,hx ▸ hq⟩,?_⟩
-      have hz : k ≠ 0 := by rintro rfl; simp [digitWord] at hkn; omega
-      simp [code,hx,digitWord,hz,Nat.ofDigits_digits]
-  rw [← hcard]
-  simp only [prob,← sum_div]
+      obtain ⟨x,_,rfl⟩ := mem_image.mp hk
+      rw [mem_Ico, ← len, decode, lengthDigits]
+    · simp [card_image_of_injective _ inj, pow_succ]
+      omega
+  have setEq : ((range (10^(n+1))).filter fun k =>
+      (digitWord k).length = n+1 ∧ qualifies (digitWord k) = true) =
+      (univ.filter (fun x : Fin 9 × Word n => qualifies (digits x.1 x.2) = true)).image code := by
+    have e := filter_image (s:=univ) (f:=code (n:=n)) (p := fun k => qualifies (digitWord k) = true)
+    simp only [decode, all] at e
+    rw [← e]
+    ext k; simp [len]; tauto
+  rw [term, setEq, card_image_of_injective _ inj]
+  simp only [prob,← sum_div,← Fintype.sum_prod_type']
+  simp only [Finset.card_filter,Nat.cast_sum,Nat.cast_ite,Nat.cast_one,Nat.cast_zero]
   congr 1
-  rw [← Fintype.sum_prod_type']
-  simp only [S,Finset.card_filter,Nat.cast_sum,Nat.cast_ite,Nat.cast_one,Nat.cast_zero]
   apply sum_congr rfl
   intro x _
   split_ifs <;> rfl

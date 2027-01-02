@@ -364,7 +364,7 @@ test("c11 P2: isoOk is strict: only ISO 8601 UTC with milliseconds that round-tr
   for (const bad of ["2026-11-31T10:00:00.000Z", "2026-12-17T24:00:00.000Z", "2026-12-18T11:40:00Z"]) assert.equal(ok(T("10:00"), bad), null, `through_at ${bad}`);
 });
 
-test("c11 P2: a seed's replace deletes the other generations' rows PR_LEDGER_MAX_ROWS a batch, by the gen index; completes only when none is left; a cut resumes", async () => {
+test("c11 P2: a seed's replace deletes the other generations' rows PR_LEDGER_MAX_ROWS a batch; completes only when none is left; a cut resumes", async () => {
   const t = await site();
   const N = 4500, M = AS.PR_LEDGER_MAX_ROWS;
   const rows = Array.from({ length: N }, (_, i) => ({ ...R, path: `proofs/p${String(i).padStart(5, "0")}.lean` }));
@@ -372,18 +372,17 @@ test("c11 P2: a seed's replace deletes the other generations' rows PR_LEDGER_MAX
     assert.equal((await post(t, { ...chunk(1, p, 3, true, p === 2 ? T("11:40") : null, rows.slice(p * 2000, (p + 1) * 2000)), epoch: 0 })).status, 200);
   }
   assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_rows").get().n, N);
-  // the index, and the delete's plan through it
+  // (the index stays: an older Worker's delete goes by it)
   assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND name = 'pr_ledger_c9_rows_gen'").get().n, 1);
-  const plan = t.db.prepare(`EXPLAIN QUERY PLAN SELECT path FROM pr_ledger_c9_rows WHERE (gen < ?1 OR gen > ?1) LIMIT ${M}`).all(2).map((x) => x.detail).join(" | ");
-  assert.match(plan, /USING INDEX pr_ledger_c9_rows_gen/, plan);
-  // a new seed (gen 2: a only, in two parts): each batch deletes at most M old rows; the request is cut after its 2nd
+  // a new seed (gen 2: a only, in two parts): each batch deletes at most M old rows; the request is cut after its 4th,
+  // two of them deletes: the first batch and the second chunk's copy delete nothing
   const old = () => t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_rows WHERE gen != 2").get().n;
   const drops = [];
   let cut = false, n = 0;
   const raw = t.dbx;
   const dbx = { prepare: raw.prepare.bind(raw), batch: async (s) => {
     const before = old(), r = await raw.batch(s); drops.push(before - old());
-    if (cut && ++n === 2) throw new Error("request cut short");
+    if (cut && ++n === 4) throw new Error("request cut short");
     return r;
   } };
   const put = async (body) => { const p = AS.parsePrLedgerPut({ ...body, contract: 12 }, NOW); return AS.prLedgerPut(dbx, p, NOW); };
@@ -417,4 +416,59 @@ test("c11: the PR ledger's DDL in lib/submitstore.ts (main reset) and lib/accept
   assert.deepEqual(idx([mig("0011_pr_ledger_c9.sql"), mig("0012_pr_ledger_epoch.sql"), mig("0016_pr_ledger_rows_gen.sql")]).filter((x) => x.type === "index"),
     idx(AS.PR_LEDGER_SCHEMA).filter((x) => x.type === "index"));
   assert.ok(idx(AS.PR_LEDGER_SCHEMA).some((x) => x.name === "pr_ledger_c9_rows_gen"));
+});
+
+test("2 Jan 2027: a seed that repeats the ledger writes only what changed, one stage row a chunk; the ledger is the seed exactly", async () => {
+  const t = await site();
+  const N = 4500, rows = Array.from({ length: N }, (_, i) => ({ ...R, path: `proofs/p${String(i).padStart(5, "0")}.lean` }));
+  const seed = async (gen, base, list, through) => {
+    const parts = Math.max(1, Math.ceil(list.length / 2000));
+    for (let p = 0; p < parts; p++) {
+      const r = await post(t, { ...chunk(gen, p, parts, true, p === parts - 1 ? through : null, list.slice(p * 2000, (p + 1) * 2000)), base_gen: base, epoch: 0 });
+      assert.equal(r.status, 200, JSON.stringify(r));
+      if (p < parts - 1) assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_stage").get().n, p + 1, "one stage row a chunk");
+    }
+  };
+  const written = () => Number(t.db.prepare("SELECT total_changes() AS n").get().n);
+  const ledger = () => t.db.prepare("SELECT path, filing_at, pr, merged, blob FROM pr_ledger_c9_rows ORDER BY path").all().map((x) => ({ ...x }));
+  const want = (list) => list.map((r) => ({ path: r.path, filing_at: r.filing_at, pr: r.pr, merged: r.merged ? 1 : 0, blob: r.blob })).sort((a, b) => (a.path < b.path ? -1 : 1));
+  await seed(1, 0, rows, T("11:30"));
+  assert.deepEqual(ledger(), want(rows));
+  // the same seed again: not one ledger row written (before: 3 x 4,500 changes); done_gen moves all the same
+  let w = written();
+  await seed(2, 1, rows, T("11:35"));
+  assert.ok(written() - w < 20, `the same seed again wrote ${written() - w} rows`);
+  assert.deepEqual(ledger(), want(rows));
+  assert.equal(await read(t), "free", "known, and complete");
+  // one of each column changed, one path gone, one new: those rows alone
+  const next = rows.slice(1).map((r) => ({ ...r }));
+  next[0].filing_at = T("09:00"); next[1].pr = 99; next[2].merged = true; next[2000].merged = true; next[2000].blob = B; next.push({ ...R });
+  w = written();
+  await seed(3, 2, next, T("11:40"));
+  assert.ok(written() - w < 30, `a seed with six changes wrote ${written() - w} rows`);
+  assert.deepEqual(ledger(), want(next));
+  assert.equal(await read(t), "filing");
+  assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_stage").get().n, 0);
+});
+
+test("2 Jan 2027: a generation another version of the Worker staged is refused (out_of_order), never completed from half of its rows; a part of a seed deletes nothing", async () => {
+  const t = await site();
+  assert.equal((await post(t, { ...chunk(1, 0, 1, true, T("11:30"), [{ ...R }]), epoch: 0 })).status, 200);
+  assert.equal(t.db.prepare("SELECT gen_seed FROM pr_ledger_c9_head").get().gen_seed, 1, "at rest: as older code writes it");
+  // an older Worker took part 0 of a seed: gen_seed 1, a stage row a path
+  t.db.prepare("UPDATE pr_ledger_c9_head SET gen = 2, next_part = 1, gen_parts = 2, gen_seed = 1, gen_base = 1, op = 'old'").run();
+  t.db.prepare("INSERT INTO pr_ledger_c9_stage (gen, path, filing_at, pr, merged, blob) VALUES (2, 'proofs/old.lean', ?, 5, 0, NULL)").run(T("10:00"));
+  const last = { ...chunk(2, 1, 2, true, T("11:40"), [{ ...R, path: "proofs/z.lean" }]), base_gen: 1, epoch: 0 };
+  assert.deepEqual(await post(t, last), { status: 409, error: "out_of_order" });
+  assert.equal(await read(t), "UNKNOWN");
+  // ours in flight: gen_seed 3, which an older Worker's own check (gen_seed 0 or 1) refuses
+  assert.equal((await post(t, { ...chunk(3, 0, 2, true, null, [{ ...R }]), base_gen: 1, epoch: 0 })).status, 200);
+  assert.equal(t.db.prepare("SELECT gen_seed FROM pr_ledger_c9_head").get().gen_seed, 3);
+  assert.deepEqual(t.db.prepare("SELECT path FROM pr_ledger_c9_stage").all().map((x) => x.path), [AS.ledgerChunkPath(0)], "the older one's rows dropped");
+  // a chunk lost from the stage (never expected): the final chunk neither deletes nor completes
+  t.db.exec("DELETE FROM pr_ledger_c9_stage");
+  const r = await post(t, { ...chunk(3, 1, 2, true, T("11:40"), []), base_gen: 1, epoch: 0 });
+  assert.deepEqual([r.status, r.answer.doneGen], [200, 1]);
+  assert.equal(t.db.prepare("SELECT COUNT(*) AS n FROM pr_ledger_c9_rows").get().n, 1, "the ledger kept");
+  assert.equal(await read(t), "UNKNOWN");
 });

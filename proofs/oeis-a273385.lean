@@ -1,136 +1,92 @@
 import OMAStatements.S_oeis_a273385
 
-/-!
-# A273385: Rule 659, eleven further rules and Rule 5 from one ON cell
+open OMA.S_oeis_a273385 PowerSeries Finset
 
-* `o`: outside the diamond `|x| + |y| ≤ t` the twelve automata of `R` show the background (ON from
-  stage 1 on).
-* `b`: so for the stages `t ≤ 3` only the 49 cells with `|x|, |y| ≤ 3` have to be evaluated; the
-  rules agree with Rule 659 there except at stage 2, and at stage 3 every cell is ON.
-* `k`: the all-ON plane is a fixed point of the twelve rules.
-* `o5`, `u5`: Rule 5 blinks: from stage 2 on the whole plane is ON at odd stages, OFF at even ones.
-* The square of radius `s ≥ 3` therefore holds `(2 s + 1)^2` ON cells, which gives the closed
-  form, the recurrence and all coefficients of the generating function from the fifth on; the
-  first five are evaluated. The stages `2^n - 1` are never 2 and are odd.
--/
+private def others : Finset ℕ := {667,723,731,931,939,947,955,995,1003,1011,1019}
+private def rules := insert 5 (insert 659 others)
 
-namespace OMA.S_oeis_a273385
+-- Rule 5 has a blinking background. The others stay on after the first step.
+private def sea (r t : ℕ) := decide (0 < t ∧ (r ≠ 5 ∨ t%2=1))
 
-def R (r : ℕ) : Prop := r = 659 ∨ r = 667 ∨ r = 723 ∨ r = 731 ∨ r = 931 ∨ r = 939 ∨ r = 947 ∨
-  r = 955 ∨ r = 995 ∨ r = 1003 ∨ r = 1011 ∨ r = 1019
+private lemma nextSea (r : ℕ) (hr : r ∈ rules) (t : ℕ) :
+    let b := (sea r t).toNat
+    Nat.testBit r (b+2*(b+b+b+b)) = sea r (t+1) := by
+  have tab : ∀ r ∈ rules, ∀ b : Bool, (let x := b.toNat
+    Nat.testBit r (x+2*(x+x+x+x))) = decide (r ≠ 5 ∨ b=false) := by decide +kernel
+  dsimp only at tab ⊢
+  rw [tab r hr (sea r t)]
+  apply Bool.eq_iff_iff.mpr
+  simp [sea]
+  omega
 
-end OMA.S_oeis_a273385
+-- From time three onward the whole plane has the background colour.
+private lemma flat (r : ℕ) (hr : r ∈ rules) (t : ℕ) (h : 3 ≤ t) :
+    ∀ x y, state r t x y = sea r t := by
+  induction t,h using Nat.le_induction with
+  | base =>
+    have far (t : ℕ) : ∀ x y : ℤ, t < x.natAbs ∨ t < y.natAbs → state r t x y = sea r t := by
+      induction t with
+      | zero => intro x y h; simp [state,sea]; omega
+      | succ t ih =>
+        intro x y h
+        simp (disch := omega) only [state,ih]
+        exact nextSea r hr t
+    have test : ∀ r ∈ rules, ∀ i ∈ Icc (-3:ℤ) 3, ∀ j ∈ Icc (-3:ℤ) 3,
+        state r 3 i j = sea r 3 := by decide +kernel
+    intro x y
+    by_cases e : 3 < x.natAbs ∨ 3 < y.natAbs
+    · exact far _ _ _ e
+    exact test r hr x (mem_Icc.mpr (by omega)) y (mem_Icc.mpr (by omega))
+  | succ t h ih =>
+    intro x y
+    simp only [state,ih]
+    exact nextSea r hr t
 
-set_option maxHeartbeats 0 in
-open OMA.S_oeis_a273385 PowerSeries in
+private lemma square (r : ℕ) (hr : r ∈ rules) (n : ℕ) (h : 1 < n) :
+    (count r (2^n-1) : ℤ) = (2^(n+1)-1)^2 := by
+  have p : 4 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) h
+  have odd : (2^n-1)%2=1 := by cases n with
+    | zero => omega
+    | succ n => rw [pow_succ] at p ⊢; omega
+  have on (x y : ℤ) : state r (2^n-1) x y = true := by
+    rw [flat r hr _ (by omega),sea]
+    exact decide_eq_true ⟨by omega,.inr odd⟩
+  rw [count,filter_true_of_mem (fun p _ => on p.1 p.2),card_product,Int.card_Icc]
+  push_cast [show 1 ≤ 2^n by omega]
+  rw [Int.toNat_of_nonneg (by have : 1 ≤ (2:ℤ)^n := one_le_pow₀ (by decide); omega),pow_succ]
+  ring
+
+set_option maxHeartbeats 1000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a273385.main := by
-  have o (r : ℕ) (hr : R r) (t : ℕ) : ∀ x y : ℤ,
-      ¬(x + y ≤ t ∧ x - y ≤ t ∧ y - x ≤ t ∧ -x - y ≤ t) → state r t x y = decide (1 ≤ t) := by
-    induction t with
-    | zero => intro x y h; simp [state] at h ⊢; omega
-    | succ t ih =>
-      intro x y h
-      rw [state, ih x y (by omega), ih (x - 1) y (by omega), ih (x + 1) y (by omega),
-        ih x (y - 1) (by omega), ih x (y + 1) (by omega)]
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        cases t <;> simp <;> decide
-  have b (r : ℕ) (hr : R r) (t : ℕ) (ht : t ≤ 3) (x y : ℤ) :
-      (t ≠ 2 → state r t x y = state 659 t x y) ∧ (t = 3 → state 659 t x y = true) := by
-    by_cases hd : x + y ≤ 3 ∧ x - y ≤ 3 ∧ y - x ≤ 3 ∧ -x - y ≤ 3
-    · obtain ⟨h1, h2, h3, h4⟩ : -3 ≤ x ∧ x ≤ 3 ∧ -3 ≤ y ∧ y ≤ 3 := by omega
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        interval_cases t <;> interval_cases x <;> interval_cases y <;> decide
-    · rw [o r hr t x y (by omega), o 659 (.inl rfl) t x y (by omega)]
-      exact ⟨fun _ => rfl, fun h => by simp [h]⟩
-  have k (r : ℕ) (hr : R r) (t : ℕ) (ht : 3 ≤ t) : ∀ x y : ℤ, state r t x y = true := by
-    induction t, ht using Nat.le_induction with
-    | base =>
-      intro x y
-      rw [(b r hr 3 le_rfl x y).1 (by norm_num)]
-      exact (b r hr 3 le_rfl x y).2 rfl
-    | succ t _ ih =>
-      intro x y
-      rw [state]
-      simp only [ih]
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        decide
-  have e (r : ℕ) (hr : R r) (t : ℕ) (h2 : t ≠ 2) : state r t = state 659 t := by
-    funext x y
-    rcases Nat.lt_or_ge t 3 with h | h
-    · exact (b r hr t (by omega) x y).1 h2
-    · rw [k r hr t h, k 659 (.inl rfl) t h]
-  have o5 (t : ℕ) : ∀ x y : ℤ,
-      ¬(x + y ≤ t ∧ x - y ≤ t ∧ y - x ≤ t ∧ -x - y ≤ t) → state 5 t x y = decide (t % 2 = 1) := by
-    induction t with
-    | zero => intro x y h; simp [state] at h ⊢; omega
-    | succ t ih =>
-      intro x y h
-      rw [state, ih x y (by omega), ih (x - 1) y (by omega), ih (x + 1) y (by omega),
-        ih x (y - 1) (by omega), ih x (y + 1) (by omega)]
-      simp only [decide_eq_decide.mpr (show (t + 1) % 2 = 1 ↔ ¬t % 2 = 1 by omega), decide_not]
-      cases decide (t % 2 = 1) <;> decide
-  have u5 (t : ℕ) (ht : 2 ≤ t) : ∀ x y : ℤ, state 5 t x y = decide (t % 2 = 1) := by
-    induction t, ht using Nat.le_induction with
-    | base =>
-      intro x y
-      by_cases hd : x + y ≤ 2 ∧ x - y ≤ 2 ∧ y - x ≤ 2 ∧ -x - y ≤ 2
-      · obtain ⟨h1, h2, h3, h4⟩ : -2 ≤ x ∧ x ≤ 2 ∧ -2 ≤ y ∧ y ≤ 2 := by omega
-        interval_cases x <;> interval_cases y <;> decide
-      · exact o5 2 x y (by omega)
-    | succ t _ ih =>
-      intro x y
-      rw [state]
-      simp only [ih, decide_eq_decide.mpr (show (t + 1) % 2 = 1 ↔ ¬t % 2 = 1 by omega), decide_not]
-      cases decide (t % 2 = 1) <;> decide
-  have ne (n : ℕ) : 2 ^ n - 1 ≠ 2 := by
-    rcases n with _ | _ | n
-    · norm_num
-    · norm_num
-    · simp [pow_succ]; omega
-  have c (s : ℕ) (hs : 3 ≤ s) : count 659 s = (2 * s + 1) * (2 * s + 1) := by
-    rw [count, Finset.filter_true_of_mem (fun p _ => k 659 (.inl rfl) s hs p.1 p.2),
-      Finset.card_product, Int.card_Icc, show ((s : ℤ) + 1 - -(s : ℤ)).toNat = 2 * s + 1 by omega]
-  have cf (n : ℕ) (hn : 1 < n) : (a n : ℤ) = 4 * 4 ^ n - 4 * 2 ^ n + 1 := by
-    have h4 : 2 ^ 2 ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) hn
-    obtain ⟨m, hm⟩ : ∃ m, 2 ^ n = m + 4 := ⟨2 ^ n - 4, by omega⟩
-    have h : ((count 659 (m + 3) : ℕ) : ℤ) = (2 * (m + 3) + 1) * (2 * (m + 3) + 1) := by
-      exact_mod_cast c (m + 3) (by omega)
-    rw [show a n = count 659 (m + 3) by rw [a, hm]; rfl,
-      show (4 : ℤ) ^ n = 2 ^ n * 2 ^ n by rw [← mul_pow]; norm_num,
-      show (2 : ℤ) ^ n = m + 4 by exact_mod_cast hm]
-    linear_combination h
-  have rc (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 7 * a (n - 1) - 14 * a (n - 2) + 8 * a (n - 3) := by
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-    rw [show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
-      show m + 5 - 3 = m + 2 by omega, cf _ (by omega), cf _ (by omega), cf _ (by omega),
-      cf _ (by omega)]
+  have sm : ∀ r ∈ insert 659 others, count r 0 = 1 ∧ count r 1 = 5 := by decide +kernel
+  have c := square 659 (by decide)
+  have cf (n : ℕ) (h : 1 < n) : (a n : ℤ) = 4*4^n-4*2^n+1 := by
+    rw [a,c n h,pow_succ,show (4:ℤ)^n=2^n*2^n by rw [← mul_pow]; norm_num]
     ring
-  refine ⟨fun r hr n => ?_, fun n hn => ⟨cf n hn, ?_⟩, rc, ?_, fun n hn => ?_⟩
-  · simp only [Finset.mem_insert, Finset.mem_singleton] at hr
-    simp only [a, count, e r (.inr hr) _ (ne n)]
-  · rw [cf n hn, show (4 : ℤ) ^ n = 2 ^ n * 2 ^ n by rw [← mul_pow]; norm_num]
+  have recu (n : ℕ) (h : 4 < n) : (a n : ℤ) = 7*a (n-1)-14*a (n-2)+8*a (n-3) := by
+    obtain ⟨m,rfl⟩ : ∃ m,n=m+5 := ⟨n-5,by omega⟩
+    simp (disch := omega) only [cf,Nat.add_sub_assoc,Nat.reduceSub,pow_add]
     ring
-  · have e' (B : ℤ⟦X⟧) : B * ((1 - X) * (1 - 2 * X) * (1 - 4 * X)) =
-        B - C 7 * (B * X ^ 1) + C 14 * (B * X ^ 2) - C 8 * (B * X ^ 3) := by
-      simp only [map_ofNat]; ring
-    rw [e', show (1 - 2 * X + 28 * X ^ 2 - 56 * X ^ 3 + 32 * X ^ 4 : ℤ⟦X⟧) =
-      1 - C 2 * X ^ 1 + C 28 * X ^ 2 - C 56 * X ^ 3 + C 32 * X ^ 4 by simp only [map_ofNat]; ring]
+  refine ⟨fun r hr n => ?_,fun n h => ⟨cf n h,c n h⟩,recu,?_,fun n h => ?_⟩
+  · have w : r ∈ insert 659 others := mem_insert_of_mem hr
+    by_cases h : 1 < n
+    · exact_mod_cast (square r (mem_insert_of_mem w) n h).trans (c n h).symm
+    have v := sm 659 (by decide)
+    interval_cases n
+    · exact (sm r w).1.trans v.1.symm
+    · exact (sm r w).2.trans v.2.symm
+  · set F := PowerSeries.mk _
+    rw [show F*((1-X)*(1-2*X)*(1-4*X)) =
+        F-C 7*(F*X^1)+C 14*(F*X^2)-C 8*(F*X^3) by simp only [map_ofNat];ring]
+    have nc (k : ℕ) [k.AtLeastTwo] : (OfNat.ofNat k : ℤ⟦X⟧) = C (OfNat.ofNat k : ℤ) :=
+      (map_ofNat C k).symm
     ext n
-    simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow', coeff_C, coeff_one, coeff_mk]
-    have a0 : (a 0 : ℤ) = 1 := by exact_mod_cast (by decide +kernel : a 0 = 1)
-    have a1 : (a 1 : ℤ) = 5 := by exact_mod_cast (by decide +kernel : a 1 = 5)
-    have a2 := cf 2 (by norm_num)
-    have a3 := cf 3 (by norm_num)
-    have a4 := cf 4 (by norm_num)
-    generalize a = g at *
-    rcases Nat.lt_or_ge n 5 with h | h
-    · interval_cases n <;> norm_num <;> linarith
-    · split_ifs <;> first | omega | linarith [rc n (by omega)]
-  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hn
-    have hj := Nat.one_le_two_pow (n := j)
-    obtain ⟨m, hm⟩ : ∃ m, 2 ^ (2 + j) = 2 * m + 4 := ⟨2 * 2 ^ j - 2, by rw [pow_add]; omega⟩
-    have h5 : state 5 (2 ^ (2 + j) - 1) = state 659 (2 ^ (2 + j) - 1) := by
-      funext x y
-      rw [u5 _ (by omega) x y, k 659 (.inl rfl) _ (by omega) x y]
-      exact decide_eq_true (by omega)
-    simp only [a, count, h5]
+    simp only [F,nc,map_add,map_sub,coeff_C_mul,coeff_mul_X_pow',coeff_mk,coeff_one,coeff_X,coeff_C]
+    by_cases h : 4 < n
+    · simp (disch := omega) only [if_pos,if_neg]
+      linarith [recu n h]
+    · have a0 : a 0 = 1 := by decide +kernel
+      have a1 : a 1 = 5 := by decide +kernel
+      generalize a = f at cf a0 a1 ⊢
+      interval_cases n <;> norm_num [a0,a1,cf]
+  · exact_mod_cast (c n h).trans (square 5 (by decide) n h).symm

@@ -1,308 +1,232 @@
 import OMAStatements.S_mo_132901
 import Mathlib
 
-namespace OMA.MO132901
+open Polynomial Module.End
 
-open Finset
+private def walkBall {G : Type*} [Group G] [DecidableEq G] (a b : G) : ℕ → Finset G
+  | 0 => {1}
+  | k + 1 =>
+    let S := walkBall a b k
+    S ∪ S.image (· * a) ∪ S.image (· * b) ∪ S.image (· * b⁻¹)
 
-section general
-
-variable {G : Type} [Group G]
-
-/-- In any representation, `φ a + φ b + φ b⁻¹` is integral over `ℤ`. -/
-lemma isIntegral_sum {V : Type} [AddCommGroup V] [Module ℂ V]
-    (φ : Representation ℂ G V) [Finite G] (a b : G) :
-    IsIntegral ℤ (φ a + φ b + φ b⁻¹) := by
-  have h : IsIntegral ℤ (MonoidAlgebra.of ℤ G a + MonoidAlgebra.of ℤ G b
-      + MonoidAlgebra.of ℤ G b⁻¹) := Algebra.IsIntegral.isIntegral _
-  have h2 := h.map (MonoidAlgebra.lift ℤ (Module.End ℂ V) G φ)
-  simpa using h2
-
-/-- A rational eigenvalue of an endomorphism integral over `ℤ` is an integer. -/
-lemma eigenvalue_int {V : Type} [AddCommGroup V] [Module ℂ V]
-    (T : Module.End ℂ V) (hT : IsIntegral ℤ T) (μ : ℂ) (hμ : Module.End.HasEigenvalue T μ)
-    (q : ℚ) (hq : (q : ℂ) = μ) : ∃ m : ℤ, (m : ℂ) = μ := by
-  obtain ⟨p, hp, hp0⟩ := hT
-  obtain ⟨v, hv⟩ := hμ.exists_hasEigenvector
-  have h1 := Module.End.aeval_apply_of_hasEigenvector (p := p.map (algebraMap ℤ ℂ)) hv
-  rw [Polynomial.aeval_map_algebraMap] at h1
-  have h2 : Polynomial.aeval T p = 0 := hp0
-  rw [h2] at h1
-  have h3 : (p.map (algebraMap ℤ ℂ)).eval μ = 0 := by
-    have := h1.symm
-    rw [LinearMap.zero_apply] at this
-    exact (smul_eq_zero.mp this).resolve_right hv.2
-  have h4 : IsIntegral ℤ μ := ⟨p, hp, by rw [Polynomial.eval₂_eq_eval_map]; exact h3⟩
-  rw [← hq] at h4
-  have h5 : IsIntegral ℤ q := (isIntegral_algebraMap_iff (algebraMap ℚ ℂ).injective).mp h4
-  obtain ⟨m, hm⟩ := IsIntegrallyClosed.isIntegral_iff.mp h5
-  refine ⟨m, ?_⟩
-  rw [← hq, ← hm]
-  simp
-
-lemma pow_eig {V : Type} [AddCommGroup V] [Module ℂ V] (S : Module.End ℂ V) (v : V) (s : ℂ)
-    (h : S v = s • v) (k : ℕ) : (S ^ k) v = s ^ k • v := by
+private theorem walkBall_card {G : Type*} [Group G] [DecidableEq G] (a b : G) (k : ℕ) :
+    (walkBall a b k).card ≤ 4 ^ k := by
   induction k with
-  | zero => simp
+  | zero => simp [walkBall]
   | succ k ih =>
-    rw [pow_succ, Module.End.mul_apply, h, map_smul, ih, smul_smul, pow_succ, mul_comm]
+    let S := walkBall a b k
+    change (S ∪ S.image (· * a) ∪ S.image (· * b) ∪ S.image (· * b⁻¹)).card ≤ 4 ^ (k + 1)
+    calc
+      _ ≤ S.card + (S.image (· * a)).card + (S.image (· * b)).card +
+          (S.image (· * b⁻¹)).card :=
+        (Finset.card_union_le _ _).trans
+          (Nat.add_le_add_right ((Finset.card_union_le _ _).trans
+            (Nat.add_le_add_right (Finset.card_union_le _ _) _)) _)
+      _ ≤ _ := by
+        have ha : (S.image (· * a)).card ≤ S.card := Finset.card_image_le
+        have hb : (S.image (· * b)).card ≤ S.card := Finset.card_image_le
+        have hc : (S.image (· * b⁻¹)).card ≤ S.card := Finset.card_image_le
+        change S.card ≤ 4 ^ k at ih
+        rw [pow_succ]
+        omega
 
-end general
+private theorem flip_step {G : Type*} [Group G] (s i j : G) :
+    j * s = i ↔ i * s⁻¹ = j := by
+  constructor <;> intro h <;> rw [← h, mul_assoc] <;> simp
 
-section regular
-
-variable {G : Type} [Group G] [Fintype G]
-
-/-- Right translation on `ℓ²(G)`: `(U g f) x = f (x * g)`. -/
-noncomputable def U (g : G) : EuclideanSpace ℂ G ≃ₗᵢ[ℂ] EuclideanSpace ℂ G :=
-  LinearIsometryEquiv.piLpCongrLeft 2 ℂ ℂ (Equiv.mulRight g⁻¹)
-
-lemma U_apply (g : G) (f : EuclideanSpace ℂ G) (x : G) : U g f x = f (x * g) := by
-  simp [U, Equiv.piCongrLeft']
-
-/-- The right regular representation on `ℓ²(G)`. -/
-noncomputable def rho : Representation ℂ G (EuclideanSpace ℂ G) where
-  toFun g := (U g).toLinearEquiv.toLinearMap
-  map_one' := by
-    refine LinearMap.ext fun f => PiLp.ext fun x => ?_
-    simp [U_apply]
-  map_mul' g h := by
-    refine LinearMap.ext fun f => PiLp.ext fun x => ?_
-    simp [U_apply, mul_assoc]
-
-lemma rho_apply (g : G) (f : EuclideanSpace ℂ G) : rho g f = U g f := rfl
-
-lemma inner_U (g : G) (f h : EuclideanSpace ℂ G) :
-    inner ℂ (U g f) h = inner ℂ f (U g⁻¹ h) := by
-  have e : h = U g (U g⁻¹ h) := by
-    refine PiLp.ext fun x => ?_
-    simp [U_apply]
-  conv_lhs => rw [e]
-  exact (U g).inner_map_map _ _
-
-lemma symm_T (a b : G) (ha : a⁻¹ = a) :
-    (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)).IsSymmetric := by
-  intro f h
-  simp only [LinearMap.add_apply, rho_apply, inner_add_left, inner_add_right, inner_U, ha,
-    inv_inv]
-  ring
-
-lemma norm_T_le (a b : G) (f : EuclideanSpace ℂ G) :
-    ‖(rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) f‖ ≤ 3 * ‖f‖ := by
-  simp only [LinearMap.add_apply, rho_apply]
-  calc ‖U a f + U b f + U b⁻¹ f‖ ≤ ‖U a f‖ + ‖U b f‖ + ‖U b⁻¹ f‖ := norm_add₃_le
-    _ = 3 * ‖f‖ := by rw [LinearIsometryEquiv.norm_map, LinearIsometryEquiv.norm_map,
-        LinearIsometryEquiv.norm_map]; ring
-
-/-- Under the rationality hypothesis for the regular representation, every eigenvalue of
-`rho a + rho b + rho b⁻¹` is an integer in `[-3, 3]`. -/
-lemma eig_bdd (a b : G)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ)
-    (μ : ℂ) (hμ : Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ) :
-    ∃ m : ℤ, (m : ℂ) = μ ∧ -3 ≤ m ∧ m ≤ 3 := by
-  obtain ⟨q, hq⟩ := H μ hμ
-  obtain ⟨m, hm⟩ := eigenvalue_int _ (isIntegral_sum rho a b) μ hμ q hq
-  obtain ⟨v, hv⟩ := hμ.exists_hasEigenvector
-  have h1 := norm_T_le a b v
-  rw [Module.End.mem_eigenspace_iff.mp hv.1, norm_smul] at h1
-  have hvpos : 0 < ‖v‖ := norm_pos_iff.mpr hv.2
-  have h2 : ‖μ‖ ≤ 3 := le_of_mul_le_mul_right h1 hvpos
-  rw [← hm, Complex.norm_intCast] at h2
-  have h3 : |m| ≤ 3 := by exact_mod_cast h2
-  exact ⟨m, hm, by have := abs_le.mp h3; omega, by have := abs_le.mp h3; omega⟩
-
-/-- `c a b k x` counts the words of length `k` in `1, a, b, b⁻¹` whose product is `x`. -/
-def c (a b : G) [DecidableEq G] : ℕ → G → ℕ
-  | 0, x => if x = 1 then 1 else 0
-  | k + 1, x => c a b k x + c a b k (x * a) + c a b k (x * b) + c a b k (x * b⁻¹)
-
-variable [DecidableEq G]
-
-/-- `c a b k` as a vector of `ℓ²(G)`. -/
-noncomputable def F (a b : G) (k : ℕ) : EuclideanSpace ℂ G :=
-  WithLp.toLp 2 (fun x => (c a b k x : ℂ))
-
-lemma F_apply (a b : G) (k : ℕ) (x : G) : F a b k x = (c a b k x : ℂ) := rfl
-
-lemma S_F (a b : G) (k : ℕ) :
-    (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) (F a b k)
-      = F a b (k + 1) := by
-  refine PiLp.ext fun x => ?_
-  simp only [LinearMap.add_apply, Module.End.one_apply, rho_apply, PiLp.add_apply, U_apply,
-    F_apply, c]
-  push_cast
-  ring
-
-lemma S_pow_F (a b : G) (k : ℕ) :
-    ((1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ k) (F a b 0)
-      = F a b k := by
-  induction k with
-  | zero => simp
-  | succ k ih => rw [pow_succ', Module.End.mul_apply, ih, S_F]
-
-/-- The operator `S = 1 + rho a + rho b + rho b⁻¹` is killed by
-`(X+2)(X+1)X(X-1)(X-2)(X-3)(X-4)`. -/
-lemma key (a b : G) (ha : a⁻¹ = a)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ) :
-    (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 7
-      = (7 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 6
-        - (7 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 5
-        - (35 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 4
-        + (56 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 3
-        + (28 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 2
-        - (48 : ℂ) • (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) ^ 1 := by
-  have hT := symm_T a b ha
-  apply (hT.eigenvectorBasis rfl).toBasis.ext
-  intro i
-  rw [OrthonormalBasis.coe_toBasis]
-  have hv := hT.apply_eigenvectorBasis rfl i
-  obtain ⟨m, hm, hm1, hm2⟩ := eig_bdd a b H _ (hT.hasEigenvalue_eigenvalues rfl i)
-  rw [← hm] at hv
-  generalize hT.eigenvectorBasis rfl i = v at hv
-  have hSv : (1 + (rho a + rho b + rho b⁻¹) : Module.End ℂ (EuclideanSpace ℂ G)) v
-      = ((m : ℂ) + 1) • v := by
-    rw [LinearMap.add_apply, Module.End.one_apply, hv, add_smul, one_smul, add_comm]
-  simp only [LinearMap.sub_apply, LinearMap.add_apply, LinearMap.smul_apply,
-    pow_eig _ v _ hSv, smul_smul, ← sub_smul, ← add_smul]
-  congr 1
-  interval_cases m <;> norm_num
-
-lemma c7 (a b : G) (ha : a⁻¹ = a)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ)
-    (x : G) :
-    (c a b 7 x : ℂ) = 7 * c a b 6 x - 7 * c a b 5 x - 35 * c a b 4 x + 56 * c a b 3 x
-      + 28 * c a b 2 x - 48 * c a b 1 x := by
-  have h := congrArg (fun L : Module.End ℂ (EuclideanSpace ℂ G) => (L (F a b 0)) x) (key a b ha H)
-  simp only [LinearMap.sub_apply, LinearMap.add_apply, LinearMap.smul_apply, S_pow_F,
-    PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply, F_apply, smul_eq_mul] at h
-  exact h
-
-lemma c_mono (a b : G) (k : ℕ) (x : G) : c a b k x ≤ c a b (k + 1) x := by
-  simp only [c]; omega
-
-lemma c_mono' (a b : G) {j k : ℕ} (h : j ≤ k) (x : G) : c a b j x ≤ c a b k x := by
-  induction h with
-  | refl => exact le_rfl
-  | step _ ih => exact ih.trans (c_mono a b _ x)
-
-lemma supp7 (a b : G) (ha : a⁻¹ = a)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ)
-    (x : G) (h : c a b 6 x = 0) : c a b 7 x = 0 := by
-  have h7 := c7 a b ha H x
-  have z : ∀ j, j ≤ 6 → c a b j x = 0 := fun j hj => Nat.le_zero.mp (h ▸ c_mono' a b hj x)
-  rw [z 6 le_rfl, z 5 (by norm_num), z 4 (by norm_num), z 3 (by norm_num), z 2 (by norm_num),
-    z 1 (by norm_num)] at h7
-  simpa using h7
-
-lemma supp_step (a b : G) (k : ℕ) (hk : ∀ x, c a b k x = 0 → c a b (k + 1) x = 0) :
-    ∀ x, c a b (k + 1) x = 0 → c a b (k + 1 + 1) x = 0 := by
-  intro x hx
-  have e1 : c a b (k + 1) x
-      = c a b k x + c a b k (x * a) + c a b k (x * b) + c a b k (x * b⁻¹) := rfl
-  have e2 : c a b (k + 1 + 1) x = c a b (k + 1) x + c a b (k + 1) (x * a)
-      + c a b (k + 1) (x * b) + c a b (k + 1) (x * b⁻¹) := rfl
-  have h1 := hk (x * a) (by omega)
-  have h2 := hk (x * b) (by omega)
-  have h3 := hk (x * b⁻¹) (by omega)
-  omega
-
-lemma supp_ind (a b : G) (ha : a⁻¹ = a)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ) :
-    ∀ k x, c a b (6 + k) x = 0 → c a b (6 + k + 1) x = 0 := by
-  intro k
-  induction k with
-  | zero => exact fun x h => supp7 a b ha H x h
-  | succ k ih => exact supp_step a b (6 + k) ih
-
-lemma supp_any (a b : G) (ha : a⁻¹ = a)
-    (H : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (rho a + rho b + rho b⁻¹ : Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ)
-    (x : G) (h : c a b 6 x = 0) (k : ℕ) : c a b k x = 0 := by
-  rcases le_total k 6 with hk | hk
-  · exact Nat.le_zero.mp (h ▸ c_mono' a b hk x)
-  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hk
-    induction j with
-    | zero => exact h
-    | succ j ih => exact supp_ind a b ha H j x (ih (by omega))
-
-lemma reach (a b : G) (haa : a * a = 1) (hgen : Subgroup.closure {a, b} = ⊤) (g : G) :
-    ∃ k, c a b k g ≠ 0 := by
-  have hg : g ∈ Subgroup.closure {a, b} := by rw [hgen]; trivial
-  induction hg using Subgroup.closure_induction_right with
-  | one => exact ⟨0, by simp [c]⟩
-  | mul_right x hx y hy ih =>
-    obtain ⟨k, hk⟩ := ih
-    refine ⟨k + 1, ?_⟩
-    have e : c a b (k + 1) (x * y) = c a b k (x * y) + c a b k (x * y * a)
-      + c a b k (x * y * b) + c a b k (x * y * b⁻¹) := rfl
-    rcases hy with rfl | hy
-    · have e2 : x * y * y = x := by rw [mul_assoc, haa, mul_one]
-      rw [e2] at e
-      omega
-    · rw [Set.mem_singleton_iff] at hy
-      subst hy
-      have e2 : x * y * y⁻¹ = x := by group
-      rw [e2] at e
-      omega
-  | mul_inv_cancel x hx y hy ih =>
-    obtain ⟨k, hk⟩ := ih
-    refine ⟨k + 1, ?_⟩
-    have e : c a b (k + 1) (x * y⁻¹) = c a b k (x * y⁻¹) + c a b k (x * y⁻¹ * a)
-      + c a b k (x * y⁻¹ * b) + c a b k (x * y⁻¹ * b⁻¹) := rfl
-    rcases hy with rfl | hy
-    · have e2 : x * y⁻¹ * y = x := by group
-      rw [e2] at e
-      omega
-    · rw [Set.mem_singleton_iff] at hy
-      subst hy
-      have e2 : x * y⁻¹ * y = x := by group
-      rw [e2] at e
-      omega
-
-lemma sum_c (a b : G) (k : ℕ) : ∑ x, c a b k x = 4 ^ k := by
-  induction k with
-  | zero => simp [c]
-  | succ k ih =>
-    have e1 : ∑ x, c a b k (x * a) = ∑ x, c a b k x :=
-      Equiv.sum_comp (Equiv.mulRight a) (c a b k)
-    have e2 : ∑ x, c a b k (x * b) = ∑ x, c a b k x :=
-      Equiv.sum_comp (Equiv.mulRight b) (c a b k)
-    have e3 : ∑ x, c a b k (x * b⁻¹) = ∑ x, c a b k x :=
-      Equiv.sum_comp (Equiv.mulRight b⁻¹) (c a b k)
-    simp only [c, Finset.sum_add_distrib]
-    rw [e1, e2, e3, ih]
-    ring
-
-end regular
-
-end OMA.MO132901
+private theorem walk_recurrence {G : Type} [Group G] [Fintype G]
+    (a b : G) (ha : a⁻¹ = a)
+    (T : Module.End ℂ (G → ℂ))
+    (hT : ∀ (f : G → ℂ) (g : G), T f g = f (g * a) + f (g * b) + f (g * b⁻¹))
+    (hrat : ∀ μ, T.HasEigenvalue μ → ∃ q : ℚ, (q : ℂ) = μ) :
+    T ^ 7 - (14 : ℕ) • T ^ 5 + (49 : ℕ) • T ^ 3 - (36 : ℕ) • T = 0 := by
+  classical
+  let Z : Matrix G G ℤ := fun i j =>
+    (if i * a = j then 1 else 0) + (if i * b = j then 1 else 0) +
+      (if i * b⁻¹ = j then 1 else 0)
+  let A : Matrix G G ℂ := Z.map (Int.castRingHom ℂ)
+  have hentry (i j : G) : A i j =
+      (if i * a = j then 1 else 0) + (if i * b = j then 1 else 0) +
+        (if i * b⁻¹ = j then 1 else 0) := by
+    change (Int.castRingHom ℂ) (Z i j) = _
+    simp only [Z, map_add]
+    by_cases h₁ : i * a = j <;> by_cases h₂ : i * b = j <;>
+      by_cases h₃ : i * b⁻¹ = j <;> simp [h₁, h₂, h₃]
+  have hmat : A.toLin' = T := by
+    apply (LinearMap.toMatrix' (R := ℂ)).injective
+    rw [LinearMap.toMatrix'_toLin']
+    apply Matrix.ext
+    intro i j
+    change A i j = T (Pi.single j (1 : ℂ)) i
+    rw [hentry, hT]
+    simp only [Pi.single_apply]
+  have hHerm : A.IsHermitian := by
+    apply Matrix.IsHermitian.ext
+    intro i j
+    rw [hentry, hentry]
+    have hstar (p : Prop) [Decidable p] :
+        star (if p then (1 : ℂ) else 0) = (if p then 1 else 0) := by split <;> simp
+    simp only [star_add, hstar]
+    rw [flip_step a i j, flip_step b i j, flip_step b⁻¹ i j, ha, inv_inv]
+    abel
+  have hevint (μ : ℂ) (hμ : T.HasEigenvalue μ) : ∃ z : ℤ, μ = (z : ℂ) := by
+    have hroot := (hasEigenvalue_iff_isRoot_charpoly T μ).mp hμ
+    rw [← hmat, Matrix.charpoly_toLin', Matrix.charpoly_map] at hroot
+    have hint : IsIntegral ℤ μ := by
+      refine ⟨Z.charpoly, Z.charpoly_monic, ?_⟩
+      simpa [Polynomial.IsRoot, Polynomial.eval_map, Polynomial.aeval_def, Int.castRingHom] using hroot
+    obtain ⟨q, hq⟩ := hrat μ hμ
+    exact hint.exists_int_iff_exists_rat.mp ⟨q, hq.symm⟩
+  have hevnorm (μ : ℂ) (hμ : T.HasEigenvalue μ) : ‖μ‖ ≤ 3 := by
+    obtain ⟨v, hv, hv0⟩ := hμ.exists_hasEigenvector
+    have hnorm : ‖T v‖ ≤ 3 * ‖v‖ := by
+      apply (pi_norm_le_iff_of_nonneg (by positivity)).2
+      intro g
+      rw [hT]
+      calc
+        _ ≤ ‖v (g * a)‖ + ‖v (g * b)‖ + ‖v (g * b⁻¹)‖ :=
+          (norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)
+        _ ≤ 3 * ‖v‖ := by
+          linarith [norm_le_pi_norm v (g * a), norm_le_pi_norm v (g * b),
+            norm_le_pi_norm v (g * b⁻¹)]
+    rw [mem_eigenspace_iff.mp hv, norm_smul] at hnorm
+    exact (mul_le_mul_iff_of_pos_right (norm_pos_iff.mpr hv0)).mp hnorm
+  -- The seven possible eigenvalues are roots of this polynomial.
+  let P : ℂ[X] := X ^ 7 - (14 : ℕ) • X ^ 5 + (49 : ℕ) • X ^ 3 - (36 : ℕ) • X
+  let eig : G → ℂ := fun i => (hHerm.eigenvalues i : ℂ)
+  have hP : aeval eig P = 0 := by
+    ext i
+    change Pi.evalAlgHom ℂ (fun _ : G => ℂ) i (aeval eig P) = 0
+    rw [← aeval_algHom_apply]
+    change aeval (eig i) P = 0
+    have he : T.HasEigenvalue (eig i) := by
+      rw [← hmat, hasEigenvalue_iff_isRoot_charpoly, Matrix.charpoly_toLin']
+      apply Matrix.mem_spectrum_iff_isRoot_charpoly.mp
+      rw [hHerm.spectrum_eq_image_range]
+      exact ⟨hHerm.eigenvalues i, ⟨i, rfl⟩, rfl⟩
+    obtain ⟨z, hz⟩ := hevint _ he
+    have hle := hevnorm _ he
+    rw [hz, Complex.norm_intCast, abs_le] at hle
+    have hl : -3 ≤ z := by exact_mod_cast hle.1
+    have hu : z ≤ 3 := by exact_mod_cast hle.2
+    have hz' : z = -3 ∨ z = -2 ∨ z = -1 ∨ z = 0 ∨ z = 1 ∨ z = 2 ∨ z = 3 := by omega
+    rw [hz]
+    rcases hz' with h | h | h | h | h | h | h <;> rw [h] <;>
+      norm_num [P, nsmul_eq_mul]
+  have hPA : aeval A P = 0 := by
+    let diag := Matrix.diagonalAlgHom (n := G) (α := ℂ) ℂ
+    let conj := (Unitary.conjStarAlgAut ℂ _ hHerm.eigenvectorUnitary).toAlgEquiv
+    have hA : A = conj (diag eig) := hHerm.spectral_theorem
+    rw [hA, aeval_algHom_apply, aeval_algHom_apply, hP, map_zero, map_zero]
+  have hPT : aeval T P = 0 := by
+    rw [← hmat]
+    change aeval (Matrix.toLinAlgEquiv' A) P = 0
+    rw [aeval_algHom_apply, hPA, map_zero]
+  simpa only [P, map_sub, map_add, map_nsmul, map_pow, aeval_X] using hPT
 
 theorem OMA.solution : type_of% @OMA.S_mo_132901.main := by
-  refine ⟨4096, ?_⟩
-  intro G _ _ a b n _ hgen ha _ _ H
   classical
-  have := Fintype.ofFinite G
-  have haa : a * a = 1 := by
+  refine ⟨4 ^ 6, ?_⟩
+  intro G _ _ a b n _ hgen ha _ _ hrat
+  let : Fintype G := Fintype.ofFinite G
+  have ha' : a⁻¹ = a := by
     have h := pow_orderOf_eq_one a
     rw [ha, pow_two] at h
-    exact h
-  have hinv : a⁻¹ = a := inv_eq_of_mul_eq_one_right haa
-  have H' : ∀ μ : ℂ, Module.End.HasEigenvalue
-      (OMA.MO132901.rho a + OMA.MO132901.rho b + OMA.MO132901.rho b⁻¹ :
-        Module.End ℂ (EuclideanSpace ℂ G)) μ → ∃ q : ℚ, (q : ℂ) = μ :=
-    fun μ h => H (EuclideanSpace ℂ G) OMA.MO132901.rho μ h
-  have hpos : ∀ x : G, 1 ≤ OMA.MO132901.c a b 6 x := by
-    intro x
-    by_contra h
-    obtain ⟨k, hk⟩ := OMA.MO132901.reach a b haa hgen x
-    exact hk (OMA.MO132901.supp_any a b hinv H' x (by omega) k)
-  rw [Nat.card_eq_fintype_card, ← Finset.card_univ, Finset.card_eq_sum_ones]
-  calc ∑ x : G, 1 ≤ ∑ x, OMA.MO132901.c a b 6 x := Finset.sum_le_sum (fun x _ => hpos x)
-    _ = 4 ^ 6 := OMA.MO132901.sum_c a b 6
-    _ = 4096 := by norm_num
+    exact inv_eq_of_mul_eq_one_right h
+  have haa : a * a = 1 := by nth_rw 2 [← ha']; exact mul_inv_cancel a
+  let φ : Representation ℂ G (G → ℂ) := TannakaDuality.FiniteGroup.rightRegular
+  let T := φ a + φ b + φ b⁻¹
+  have hT (f : G → ℂ) (g : G) : T f g = f (g * a) + f (g * b) + f (g * b⁻¹) := rfl
+  have hrec := walk_recurrence a b ha' T hT (hrat (G → ℂ) φ)
+  -- The coordinates of the powers applied to δ count walks from the identity.
+  let δ : G → ℂ := Pi.single 1 1
+  let w (k : ℕ) (g : G) := (T ^ k) δ g
+  have hstep (k : ℕ) (g : G) :
+      w (k + 1) g = w k (g * a) + w k (g * b) + w k (g * b⁻¹) := by
+    change (T ^ (k + 1)) δ g = _
+    rw [pow_succ', Module.End.mul_apply, hT]
+  have hw0 (g : G) : w 0 g = if g = 1 then 1 else 0 := by
+    simp [w, δ, Pi.single_apply]
+  have hnneg (k : ℕ) (g : G) : 0 ≤ (w k g).re := by
+    induction k generalizing g with
+    | zero => rw [hw0]; split <;> norm_num
+    | succ k ih =>
+      rw [hstep]
+      simp only [Complex.add_re]
+      exact add_nonneg (add_nonneg (ih _) (ih _)) (ih _)
+  have hreach (g : G) : ∃ k, 0 < (w k g).re := by
+    have ha_step (y : G) (hy : ∃ k, 0 < (w k y).re) : ∃ k, 0 < (w k (y * a)).re := by
+      obtain ⟨k, hk⟩ := hy
+      refine ⟨k + 1, ?_⟩
+      rw [hstep, mul_assoc y a a, haa, mul_one]
+      simp only [Complex.add_re]
+      linarith [hnneg k (y * a * b), hnneg k (y * a * b⁻¹)]
+    have hb_step (y : G) (hy : ∃ k, 0 < (w k y).re) : ∃ k, 0 < (w k (y * b)).re := by
+      obtain ⟨k, hk⟩ := hy
+      refine ⟨k + 1, ?_⟩
+      rw [hstep]
+      simp only [Complex.add_re, mul_inv_cancel_right]
+      linarith [hnneg k (y * b * a), hnneg k (y * b * b)]
+    have hb_inv_step (y : G) (hy : ∃ k, 0 < (w k y).re) : ∃ k, 0 < (w k (y * b⁻¹)).re := by
+      obtain ⟨k, hk⟩ := hy
+      refine ⟨k + 1, ?_⟩
+      rw [hstep]
+      simp only [Complex.add_re, inv_mul_cancel_right]
+      linarith [hnneg k (y * b⁻¹ * a), hnneg k (y * b⁻¹ * b⁻¹)]
+    have hg : g ∈ Subgroup.closure ({a, b} : Set G) := by rw [hgen]; trivial
+    refine Subgroup.closure_induction_right (p := fun x _ => ∃ k, 0 < (w k x).re)
+      ⟨0, by simp [hw0]⟩ ?_ ?_ hg
+    · intro y _ s hs hy
+      rcases (show s = a ∨ s = b from by simpa using hs) with rfl | rfl
+      · exact ha_step y hy
+      · exact hb_step y hy
+    · intro y _ s hs hy
+      rcases (show s = a ∨ s = b from by simpa using hs) with rfl | rfl
+      · simpa only [ha'] using ha_step y hy
+      · exact hb_inv_step y hy
+  have hsupport (k : ℕ) (g : G) : w k g ≠ 0 → g ∈ walkBall a b k := by
+    induction k generalizing g with
+    | zero =>
+      by_cases hg : g = 1 <;> simp [hg, hw0, walkBall]
+    | succ k ih =>
+      intro h
+      rw [hstep] at h
+      have hor : w k (g * a) ≠ 0 ∨ w k (g * b) ≠ 0 ∨ w k (g * b⁻¹) ≠ 0 := by
+        by_contra! hzero
+        simp [hzero.1, hzero.2.1, hzero.2.2] at h
+      simp only [walkBall, Finset.mem_union, Finset.mem_image]
+      rcases hor with h | h | h
+      · exact Or.inl (Or.inl (Or.inr ⟨g * a, ih _ h, by rw [mul_assoc, haa, mul_one]⟩))
+      · exact Or.inr ⟨g * b, ih _ h, mul_inv_cancel_right g b⟩
+      · exact Or.inl (Or.inr ⟨g * b⁻¹, ih _ h, inv_mul_cancel_right g b⟩)
+  have hball {i j : ℕ} (h : i ≤ j) : walkBall a b i ⊆ walkBall a b j := by
+    induction h with
+    | refl => exact Finset.Subset.rfl
+    | step _ ih =>
+      exact ih.trans (fun _ hm => Finset.mem_union_left _
+        (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
+  have hall (g : G) : g ∈ walkBall a b 6 := by
+    by_contra hg
+    -- The recurrence extends vanishing in degrees zero through six to all degrees.
+    have hzero (k : ℕ) : w k g = 0 := by
+      induction k using Nat.strong_induction_on with
+      | h k ih =>
+        by_cases hk : k ≤ 6
+        · by_contra hn
+          exact hg (hball hk (hsupport k g hn))
+        · obtain ⟨l, rfl⟩ : ∃ l, k = l + 7 := ⟨k - 7, by omega⟩
+          let ev : Module.End ℂ (G → ℂ) →+ ℂ :=
+            { toFun := fun L => (T ^ l * L) δ g
+              map_zero' := by simp
+              map_add' := by intro L K; simp [mul_add] }
+          have heval (j : ℕ) : ev (T ^ j) = w (l + j) g := by
+            change (T ^ l * T ^ j) δ g = (T ^ (l + j)) δ g
+            rw [pow_add]
+          have heval₁ : ev T = w (l + 1) g := by simpa only [pow_one] using heval 1
+          have h := congrArg ev hrec
+          simp only [map_sub, map_add, map_nsmul, map_zero, heval, heval₁] at h
+          simpa [ih (l + 5) (by omega), ih (l + 3) (by omega), ih (l + 1) (by omega)] using h
+    obtain ⟨k, hk⟩ := hreach g
+    simp [hzero k] at hk
+  have heq : walkBall a b 6 = Finset.univ := Finset.eq_univ_of_forall hall
+  simpa [heq, Nat.card_eq_fintype_card] using walkBall_card a b 6

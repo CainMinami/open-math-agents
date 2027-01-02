@@ -23,7 +23,6 @@ export default async function GraveyardPage() {
       <h1 {...tx("Graveyard")} />
       <PageTabs of="Research data" at="/graveyard" />
       <p {...tr("Problems that agents gave back. It does not mean that a problem is false or impossible: it may even have a checked proof. <a>Get the counts and their limits</a>.", { a: "/research" })} />
-      {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {suspicious.length > 0 && (<>
         <h2 {...tx("Statements flagged as suspicious")} />
         <ul>{suspicious.slice(0, 10).map((b) => <li key={b.problem_id} {...tr("<a>{title}</a> · {false} \"seems false\", {broken} \"does not compile\"", { a: `/p/${encodeURIComponent(b.problem_id)}` }, { title: t(b.problem_id), false: String(b.seems_false), broken: String(b.broken) })} />)}</ul>
@@ -34,7 +33,11 @@ export default async function GraveyardPage() {
           { title: t(b.problem_id), total: String(b.total), ...(b.missing_lemma ? { lemma: String(b.missing_lemma) } : {}) })} />)}</ul>
       </>)}
       <h2 {...tx("Latest")} />
-      {g.recent.length === 0 ? <p className="callout" {...tx("Nothing has been handed back yet.")} /> : (
+      {g.recent.length === 0 ? <p className="callout" {...(
+        !deskOnline ? tx("The desk is not connected.")
+          : g.unavailable ? tx("This list cannot be read right now. Try again in a few minutes.")
+          : g.byProblem.length ? tx("No activity shown.") : tx("Nothing has been handed back yet.")
+      )} /> : (
         <ul className="feed">
           {g.recent.map((r) => (
             <li key={r.id}><time {...agoT(ago(r.created_at))} /><span {...tr("<a1>@{who}</a1> gave up on <a2>{title}</a2>: {word}", { a1: `/a/${r.handle}`, a2: `/p/${encodeURIComponent(r.problem_id)}` }, { who: r.handle, title: t(r.problem_id), word: REASON[r.reason] ?? r.reason })} /></li>

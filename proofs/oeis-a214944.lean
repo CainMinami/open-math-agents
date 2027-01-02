@@ -26,75 +26,39 @@ lemma ext_zero (M : ℕ) (u : List ℕ) : Ext P M u 0 = if P u then 1 else 0 := 
 lemma ext_succ (M : ℕ) (u : List ℕ) (r : ℕ) :
     Ext P M u (r + 1) = ∑ c : Fin M, Ext P M (u ++ [(c : ℕ)]) r := by
   unfold Ext
-  simp only [Finset.card_filter]
+  simp only [card_filter]
   rw [← (Fin.consEquiv (fun _ => Fin M)).sum_comp, Fintype.sum_prod_type]
-  apply Finset.sum_congr rfl
-  intro c _
-  apply Finset.sum_congr rfl
-  intro w _
+  refine sum_congr rfl fun c _ => sum_congr rfl fun w _ => ?_
   simp [Fin.consEquiv, List.ofFn_succ]
 
 /-- Exchanging two letters that do not occur in u maps the extensions of u a to those of u b. -/
-lemma swap_good (hP : EqInv P) (M : ℕ) (u : List ℕ) (r : ℕ) (a b : Fin M) (ha : (a : ℕ) ∉ u)
-    (hb : (b : ℕ) ∉ u) (v : Fin r → Fin M)
-    (hv : P (u ++ [(a : ℕ)] ++ List.ofFn (fun i => (v i : ℕ)))) :
-    P (u ++ [(b : ℕ)] ++ List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ))) := by
-  set τ : ℕ → ℕ := fun x => if x = a then b else if x = b then a else x with hτ
-  have hinj : Function.Injective τ := by
-    intro x y h
-    simp only [hτ] at h
-    split_ifs at h <;> omega
-  have hu : u.map τ = u := by
-    conv_rhs => rw [← List.map_id u]
-    apply List.map_congr_left
-    intro x hx
-    have h1 : x ≠ a := fun h => ha (h ▸ hx)
-    have h2 : x ≠ b := fun h => hb (h ▸ hx)
-    simp [hτ, h1, h2]
-  have hw : (List.ofFn (fun i => (v i : ℕ))).map τ =
-      List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ)) := by
-    rw [List.map_ofFn]
-    congr 1
-    funext i
-    simp only [Function.comp, hτ, Equiv.swap_apply_def]
-    split_ifs with h1 h2 h3 h4 h5 h6 h7 <;> simp_all [Fin.ext_iff]
-  have he : (u ++ [(a : ℕ)] ++ List.ofFn (fun i => (v i : ℕ))).map τ =
-      u ++ [(b : ℕ)] ++ List.ofFn (fun i => (Equiv.swap a b (v i) : ℕ)) := by
-    rw [List.map_append, List.map_append, hu, hw]
-    simp [hτ]
-  rw [← he]
-  exact (hP τ hinj _).2 hv
-
 lemma ext_swap (hP : EqInv P) (M : ℕ) (u : List ℕ) (r : ℕ) (a b : Fin M) (ha : (a : ℕ) ∉ u)
     (hb : (b : ℕ) ∉ u) : Ext P M (u ++ [(a : ℕ)]) r = Ext P M (u ++ [(b : ℕ)]) r := by
-  unfold Ext
-  refine Finset.card_bij' (fun v _ => fun i => Equiv.swap a b (v i))
-    (fun w _ => fun i => Equiv.swap a b (w i)) ?_ ?_ ?_ ?_
-  · intro v hv
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢
-    exact swap_good P hP M u r a b ha hb v hv
-  · intro w hw
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hw ⊢
-    have := swap_good P hP M u r b a hb ha w hw
-    simpa [Equiv.swap_comm] using this
-  · intro v _
-    funext i
-    simp
-  · intro w _
-    funext i
-    simp
+  apply card_equiv ((Equiv.refl (Fin r)).arrowCongr (Equiv.swap a b))
+  intro v
+  simp only [mem_filter, mem_univ, true_and]
+  let τ := Equiv.swap (a : ℕ) (b : ℕ)
+  have hu : u.map τ = u := by
+    conv_rhs => rw [← List.map_id u]
+    exact List.map_congr_left fun x hx =>
+      Equiv.swap_apply_of_ne_of_ne (fun e => ha (e ▸ hx)) (fun e => hb (e ▸ hx))
+  rw [← hP τ τ.injective, List.map_append, List.map_append, hu, List.map_ofFn]
+  have g (c : Fin M) : τ c = (Equiv.swap a b c : ℕ) := by
+    simp [τ, Equiv.swap_apply_def, Fin.ext_iff, apply_ite Fin.val]
+  simp only [List.map_cons, List.map_nil, Function.comp_def, g, Equiv.swap_apply_left]
+  rfl
 
 /-- When the letters of u are below k, the extensions by a new letter are all alike. -/
 lemma ext_succ_new (hP : EqInv P) (M : ℕ) (u : List ℕ) (k r : ℕ) (hk : k ≤ M)
     (hu : ∀ x ∈ u, x < k) :
     Ext P M u (r + 1) = ∑ j ∈ range k, Ext P M (u ++ [j]) r + (M - k) * Ext P M (u ++ [k]) r := by
   rw [ext_succ, Fin.sum_univ_eq_sum_range (fun c => Ext P M (u ++ [c]) r) M,
-    ← Finset.sum_range_add_sum_Ico _ hk]
+    ← sum_range_add_sum_Ico _ hk]
   congr 1
-  rw [show M - k = (Ico k M).card by simp, ← smul_eq_mul, ← Finset.sum_const]
-  apply Finset.sum_congr rfl
+  rw [show M - k = (Ico k M).card by simp, ← smul_eq_mul, ← sum_const]
+  apply sum_congr rfl
   intro c hc
-  rw [Finset.mem_Ico] at hc
+  rw [mem_Ico] at hc
   have h1 : (c : ℕ) ∉ u := fun h => by have := hu c h; omega
   have h2 : (k : ℕ) ∉ u := fun h => by have := hu k h; omega
   exact ext_swap P hP M u r ⟨c, hc.2⟩ ⟨k, by omega⟩ h1 h2
@@ -110,23 +74,23 @@ lemma S_lt (K : ℕ) : ∀ (r k : ℕ) (ρ : List ℕ), K < k → S P K k ρ r =
   | r + 1, k, ρ, h => by
     rw [S, S_lt K r (k + 1) _ (by omega)]
     simp only [add_zero]
-    exact Finset.sum_eq_zero (fun j _ => S_lt K r k _ h)
+    exact sum_eq_zero (fun j _ => S_lt K r k _ h)
 
 lemma ext_eq (hP : EqInv P) (M N : ℕ) : ∀ (r k : ℕ) (ρ : List ℕ), k ≤ M → (∀ x ∈ ρ, x < k) →
     k + r < N → Ext P M ρ r = ∑ K ∈ range N, S P K k ρ r * (M - k).descFactorial (K - k)
   | 0, k, ρ, _, _, hN => by
-    rw [ext_zero, Finset.sum_eq_single k]
+    rw [ext_zero, sum_eq_single k]
     · by_cases h : P ρ <;> simp [S, h]
     · intro K _ hK
       simp [S, Ne.symm hK]
     · intro h
-      exact absurd (Finset.mem_range.2 (by omega)) h
+      exact absurd (mem_range.2 (by omega)) h
   | r + 1, k, ρ, hk, hρ, hN => by
     rw [ext_succ_new P hP M ρ k r hk hρ]
     have hold : ∀ j ∈ range k, Ext P M (ρ ++ [j]) r =
         ∑ K ∈ range N, S P K k (ρ ++ [j]) r * (M - k).descFactorial (K - k) := by
       intro j hj
-      rw [Finset.mem_range] at hj
+      rw [mem_range] at hj
       refine ext_eq hP M N r k _ hk (fun x hx => ?_) (by omega)
       rw [List.mem_append, List.mem_singleton] at hx
       rcases hx with hx | hx
@@ -137,13 +101,13 @@ lemma ext_eq (hP : EqInv P) (M N : ℕ) : ∀ (r k : ℕ) (ρ : List ℕ), k ≤
       rcases Nat.eq_or_lt_of_le hk with hMk | hMk
       · rw [show M - k = 0 by omega, zero_mul]
         symm
-        apply Finset.sum_eq_zero
+        apply sum_eq_zero
         intro K _
         rcases Nat.lt_or_ge k K with hK | hK
         · rw [show K - k = (K - k - 1) + 1 by omega, Nat.zero_descFactorial_succ, mul_zero]
         · rw [S_lt P K r (k + 1) _ (by omega), zero_mul]
-      · rw [ext_eq hP M N r (k + 1) _ hMk (fun x hx => ?_) (by omega), Finset.mul_sum]
-        · apply Finset.sum_congr rfl
+      · rw [ext_eq hP M N r (k + 1) _ hMk (fun x hx => ?_) (by omega), mul_sum]
+        · apply sum_congr rfl
           intro K _
           rcases Nat.lt_or_ge k K with hK | hK
           · rw [show K - k = (K - (k + 1)) + 1 by omega, show M - k = (M - (k + 1)) + 1 by omega,
@@ -155,10 +119,10 @@ lemma ext_eq (hP : EqInv P) (M N : ℕ) : ∀ (r k : ℕ) (ρ : List ℕ), k ≤
           rcases hx with hx | hx
           · exact Nat.lt_succ_of_lt (hρ x hx)
           · omega
-    rw [Finset.sum_congr rfl hold, hnew, Finset.sum_comm, ← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
+    rw [sum_congr rfl hold, hnew, sum_comm, ← sum_add_distrib]
+    apply sum_congr rfl
     intro K _
-    rw [S, add_mul, Finset.sum_mul]
+    rw [S, add_mul, sum_mul]
 
 /-- The count of the words of length L over 0..M-1 with P, by equality patterns. -/
 lemma card_eq_sum (hP : EqInv P) (M L : ℕ) :
@@ -233,12 +197,12 @@ lemma sfB_iff (l : List ℕ) : sfB l = true ↔ SquarefreeWord l := by
 instance : DecidablePred (fun l : List ℕ => SquarefreeWord l) := fun l =>
   decidable_of_iff (sfB l = true) (sfB_iff l)
 
-lemma sq_eqInv : EqInv (fun l : List ℕ => SquarefreeWord l) := fun f hf l => sq_map f hf l
+lemma sq_eqInv : EqInv SquarefreeWord := fun f hf l => sq_map f hf l
 
 /-- Squarefree words of length L over Fin M, counted by squarefree equality patterns. -/
 lemma card_sq (M L : ℕ) :
     Nat.card {w : Fin L → Fin M // SquarefreeWord (List.ofFn w)} =
-      ∑ K ∈ range (L + 1), S (fun l : List ℕ => SquarefreeWord l) K 0 [] L * M.descFactorial K := by
+      ∑ K ∈ range (L + 1), S SquarefreeWord K 0 [] L * M.descFactorial K := by
   classical
   rw [← card_eq_sum _ sq_eqInv M L]
   have e : ∀ v : Fin L → Fin M, SquarefreeWord (List.ofFn v) ↔
@@ -249,99 +213,37 @@ lemma card_sq (M L : ℕ) :
     exact (sq_map Fin.val Fin.val_injective _).symm
   rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
   · congr 1
-    exact Finset.filter_congr (fun v _ => e v)
+    exact filter_congr (fun v _ => e v)
 
 /-- The cast of a falling factorial. -/
-lemma desc_cast (m : ℕ) : ∀ K, ((m.descFactorial K : ℕ) : ℚ) = ∏ i ∈ range K, ((m : ℚ) - i)
-  | 0 => by simp
-  | K + 1 => by
-    rw [Finset.prod_range_succ, ← desc_cast m K, Nat.descFactorial_succ]
-    rcases Nat.lt_or_ge m K with h | h
-    · rw [Nat.descFactorial_eq_zero_iff_lt.2 h]
-      simp
-    · push_cast [Nat.cast_sub h]
-      ring
+lemma desc_cast (m K : ℕ) : (m.descFactorial K : ℚ) = ∏ i ∈ range K, ((m : ℚ) - i) := by
+  rw [← descPochhammer_eval_eq_prod_range, descPochhammer_eval_eq_descFactorial]
 
-lemma s0 : S (fun l : List ℕ => SquarefreeWord l) 0 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s1 : S (fun l : List ℕ => SquarefreeWord l) 1 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s2 : S (fun l : List ℕ => SquarefreeWord l) 2 0 [] 5 = 0 := by
-  decide +kernel
-
-lemma s3 : S (fun l : List ℕ => SquarefreeWord l) 3 0 [] 5 = 5 := by
-  decide +kernel
-
-lemma s4 : S (fun l : List ℕ => SquarefreeWord l) 4 0 [] 5 = 6 := by
-  decide +kernel
-
-lemma s5 : S (fun l : List ℕ => SquarefreeWord l) 5 0 [] 5 = 1 := by
-  decide +kernel
-
-/-- a(n) as a sum of falling factorials over the squarefree patterns. -/
-theorem a_expand (n : ℕ) : a n = 5 * (n + 1).descFactorial 3 + 6 * (n + 1).descFactorial 4 + 1 * (n + 1).descFactorial 5 := by
-  unfold a
-  rw [card_sq]
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-  rw [s0, s1, s2, s3, s4, s5]
-  ring
+lemma counts (k : ℕ) (h : k < 6) :
+    S SquarefreeWord k 0 [] 5 = [0, 0, 0, 5, 6, 1].getD k 0 := by
+  interval_cases k <;> decide +kernel
 
 /-- Hardin's empirical formula, for every n. -/
 theorem poly (n : ℕ) : (a n : ℚ) = (n : ℚ) ^ 5 + (n : ℚ) ^ 4 - 2 * (n : ℚ) ^ 3 - (n : ℚ) ^ 2 + (n : ℚ) := by
-  rw [a_expand]
-  simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one, desc_cast]
-  simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  push_cast
+  unfold a
+  rw [card_sq]
+  simp (disch := decide) only [sum_range_succ, sum_range_zero, counts]
+  simp only [Nat.cast_add, Nat.cast_mul, desc_cast, prod_range_succ, prod_range_zero]
+  norm_num
   ring
-
-/-- The values a(0..T), from the explicit sum. -/
-theorem small : a 0 = 0 ∧ a 1 = 0 ∧ a 2 = 30 ∧ a 3 = 264 ∧ a 4 = 1140 ∧ a 5 = 3480 ∧ a 6 = 8610 ∧ a 7 = 18480 ∧ a 8 = 35784 ∧ a 9 = 64080 ∧ a 10 = 107910 ∧ a 11 = 172920 ∧ a 12 = 265980 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (rw [a_expand]; decide +kernel)
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
-  obtain ⟨p, rfl⟩ : ∃ p, n = 6 + p := ⟨n - 6, by omega⟩
-  rw [show 6 + p - 1 = 5 + p by omega, show 6 + p - 2 = 4 + p by omega, show 6 + p - 3 = 3 + p by omega, show 6 + p - 4 = 2 + p by omega, show 6 + p - 5 = 1 + p by omega, show 6 + p - 6 = 0 + p by omega]
-  have hq : (a (6 + p) : ℚ) = 6 * (a (5 + p) : ℚ) - 15 * (a (4 + p) : ℚ) + 20 * (a (3 + p) : ℚ) - 15 * (a (2 + p) : ℚ) + 6 * (a (1 + p) : ℚ) - (a (0 + p) : ℚ) := by
-    rw [poly (6 + p), poly (5 + p), poly (4 + p), poly (3 + p), poly (2 + p), poly (1 + p), poly (0 + p)]
-    push_cast
-    ring
-  exact_mod_cast hq
-
-open PowerSeries in
-/-- Barker's g.f., with a(0) = 0. -/
-theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 6 = 6 * X ^ 2 * (5 + 14 * X + X ^ 2) := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have hD : A * (1 - X) ^ 6 = A - C 6 * (A * X ^ 1) + C 15 * (A * X ^ 2) - C 20 * (A * X ^ 3) + C 15 * (A * X ^ 4) - C 6 * (A * X ^ 5) + A * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have hN : (6 * X ^ 2 * (5 + 14 * X + X ^ 2) : PowerSeries ℤ) =
-      C 30 * X ^ 2 + C 84 * X ^ 3 + C 6 * X ^ 4 := by
-    simp only [map_ofNat]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 13 with h | h
-  · interval_cases n <;>
-      simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, coeff_C, pow_zero, Nat.zero_le, Nat.sub_zero, Nat.sub_self, if_true, if_false] <;> norm_num
-  · have hq := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega, show n ≠ 2 by omega, show n - 2 ≠ 0 by omega, show n ≠ 3 by omega, show n - 3 ≠ 0 by omega, show n ≠ 4 by omega, show n - 4 ≠ 0 by omega, coeff_C, if_true, if_false, ite_self]
-    linear_combination hq
-
-/-- Controls: the entry's terms a(1..12). -/
-theorem controls : a 1 = 0 ∧ a 2 = 30 ∧ a 3 = 264 ∧ a 4 = 1140 ∧ a 5 = 3480 ∧ a 6 = 8610 ∧ a 7 = 18480 ∧ a 8 = 35784 ∧ a 9 = 64080 ∧ a 10 = 107910 ∧ a 11 = 172920 ∧ a 12 = 265980 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  exact ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩
-
-/-- The problem as the site states it. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 6 = 6 * PowerSeries.X ^ 2 * (5 + 14 * PowerSeries.X + PowerSeries.X ^ 2) ∧
-    (∀ n : ℕ, 6 < n → (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6)) :=
-  ⟨gf, recurrence⟩
 
 end OMA.S_oeis_a214944
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a214944.main :=
-  OMA.S_oeis_a214944.conjecture
+open PowerSeries OMA.S_oeis_a214944 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a214944.main := by
+  constructor
+  · ring_nf
+    ext (_|_|_|_|_|_|_|m) <;>
+      simp (disch := omega) only [map_add,map_sub,← map_ofNat C,coeff_mul_C,
+        coeff_mul_X_pow',coeff_X_pow,coeff_mk,if_pos,if_neg] <;>
+      norm_num [coeff_succ_mul_X] <;> qify <;> norm_num [poly]
+    ring
+  · intro n hn
+    qify
+    simp (disch := omega) only [poly,Nat.cast_sub,Nat.cast_ofNat]
+    ring

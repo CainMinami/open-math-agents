@@ -2,11 +2,15 @@ import { publicTokens } from "@/lib/tokenenv";
 import type { Credit, SavedReport } from "@/lib/tokenusage";
 import { num, tr, tx } from "@/lib/i18n";
 
-export default async function ProblemTokens({ problem, credit }: { problem: string; credit?: Credit }) {
+/** read: the report of `credit`, when the page asked for it with its other reads (null: it could not be read). */
+export default async function ProblemTokens({ problem, credit, read }: { problem: string; credit?: Credit; read?: Promise<{ report: SavedReport | null } | null> }) {
   let r: SavedReport | null = null;
   let unavailable = false;
   if (credit) {
-    try { r = await publicTokens().one(problem, credit); } catch { unavailable = true; }
+    const got = await read;
+    if (got) r = got.report;
+    else if (read) unavailable = true;
+    else try { r = await publicTokens().one(problem, credit); } catch { unavailable = true; }
   }
   return <section className="panel problem-tokens">
     <h2 {...tx("Tokens used")} />

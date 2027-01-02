@@ -8,25 +8,9 @@ import Mathlib
 open Finset OMA.S_oeis_a008676 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a008676.main := by
   intro n
-  let l := 3 * ((n : ℤ) + 3) / 5
-  let u := 2 * ((n : ℤ) + 3) / 3
-  let code (p : ℕ × ℕ) := ((p.1 : ℤ) + 3 * n) / 5 + 2
-  have count : (representations n).card = (Ioc l u).card := by
-    refine card_bij (fun p _ => code p) ?_ ?_ ?_
-    · rintro ⟨x, y⟩ hp
-      simp [representations] at hp
-      simp [code, l, u]
-      omega
-    · rintro ⟨x, y⟩ hp ⟨x', y'⟩ hq e
-      simp [representations] at hp hq
-      simp [code] at e
-      congr <;> omega
-    · intro k hk
-      simp [l, u] at hk
-      refine ⟨((5*k-3*n-10).toNat, (2*n+6-3*k).toNat), ?_, ?_⟩
-      · simp [representations]
-        omega
-      · dsimp [code]
-        omega
-  rw [a, count]
-  exact Int.card_Ioc_of_le (a := l) (b := u) (by dsimp [l, u]; omega)
+  refine Eq.trans ?_ (Int.card_Ioc_of_le (3 * (n + 3 : ℤ) / 5) (2 * (n + 3 : ℤ) / 3) (by omega))
+  rw [a]
+  congr 1
+  refine card_bij' (fun p _ => ((p.1 : ℤ) + 3*n) / 5 + 2)
+    (fun k _ => ((5*k - 3*n - 10).toNat, (2*n + 6 - 3*k).toNat)) ?_ ?_ ?_ ?_ <;>
+    simp [representations, Prod.ext_iff] <;> intros <;> omega

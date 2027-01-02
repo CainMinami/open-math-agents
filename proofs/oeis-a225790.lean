@@ -23,12 +23,8 @@ private theorem coord_injective (n : ℕ) : Function.Injective (coord n) := by
     first | exact congrArg (fun t => (t, _)) (Fin.ext (by omega)) | omega
 
 private theorem coord_surjective (n : ℕ) : Function.Surjective (coord n) := by
-  intro i
-  have hi := i.isLt
-  by_cases h : i.val < n
-  · exact ⟨(⟨i.val, h⟩, false), Fin.ext rfl⟩
-  · have hr : i.rev.val < n := by simp only [Fin.val_rev]; omega
-    exact ⟨(⟨i.rev.val, hr⟩, true), Fin.rev_injective (Fin.ext (by simp [coord]))⟩
+  exact ((Fintype.bijective_iff_injective_and_card _).mpr
+    ⟨coord_injective n, by simp [mul_comm]⟩).2
 
 private theorem coord_not (n : ℕ) (i : Fin n) (b : Bool) :
     coord n (i, !b) = (coord n (i, b)).rev := by
@@ -93,9 +89,7 @@ private theorem embed_row {n : ℕ} (i : Fin n) (b : Bool) :
       coord n (y, (row i b (x, y) (s, t)).2)) =
     (if coord n (x, s) = coord n (i, b) then (coord n (x, s), (coord n (y, t)).rev)
       else (coord n (x, s), coord n (y, t)))
-  have h : coord n (x, s) = coord n (i, b) ↔ x = i ∧ s = b := by
-    rw [(coord_injective n).eq_iff, Prod.mk.injEq]
-  simp only [h]
+  simp only [(coord_injective n).eq_iff, Prod.mk.injEq]
   by_cases hx : x = i <;> by_cases hs : s = b <;>
     simp [row, rowEdge_apply, hx, hs, coord_not]
 
@@ -109,9 +103,7 @@ private theorem embed_col {n : ℕ} (j : Fin n) (b : Bool) :
       coord n (y, (col j b (x, y) (s, t)).2)) =
     (if coord n (y, t) = coord n (j, b) then ((coord n (x, s)).rev, coord n (y, t))
       else (coord n (x, s), coord n (y, t)))
-  have h : coord n (y, t) = coord n (j, b) ↔ y = j ∧ t = b := by
-    rw [(coord_injective n).eq_iff, Prod.mk.injEq]
-  simp only [h]
+  simp only [(coord_injective n).eq_iff, Prod.mk.injEq]
   by_cases hy : y = j <;> by_cases ht : t = b <;>
     simp [col, colEdge_apply, hy, ht, coord_not]
 
@@ -126,21 +118,13 @@ private theorem col_mem {n : ℕ} (j : Fin n) (b : Bool) : col j b ∈ moves n :
   Subgroup.subset_closure (Or.inl ⟨(j, b), rfl⟩)
 
 private theorem card_moves (n : ℕ) : OMA.S_oeis_a225790.a (2 * n) = Nat.card (moves n) := by
-  have hc : embed n '' Set.range (fun p : Fin n × Bool => col p.1 p.2) =
-      Set.range (colFlip (2 * n)) := by
-    rw [← Set.range_comp]
-    change Set.range (fun p : Fin n × Bool => embed n (col p.1 p.2)) = _
-    simp only [embed_col]
-    exact (coord_surjective n).range_comp (colFlip (2 * n))
-  have hr : embed n '' Set.range (fun p : Fin n × Bool => row p.1 p.2) =
-      Set.range (rowFlip (2 * n)) := by
-    rw [← Set.range_comp]
-    change Set.range (fun p : Fin n × Bool => embed n (row p.1 p.2)) = _
-    simp only [embed_row]
-    exact (coord_surjective n).range_comp (rowFlip (2 * n))
   have h : (moves n).map (embed n) =
       Subgroup.closure (Set.range (colFlip (2 * n)) ∪ Set.range (rowFlip (2 * n))) := by
-    rw [moves, MonoidHom.map_closure, Set.image_union, hc, hr]
+    rw [moves, MonoidHom.map_closure, Set.image_union, ← Set.range_comp, ← Set.range_comp]
+    simp only [Function.comp_def, embed_col, embed_row]
+    rw [← (coord_surjective n).range_comp (colFlip (2*n)),
+        ← (coord_surjective n).range_comp (rowFlip (2*n))]
+    rfl
   unfold OMA.S_oeis_a225790.a
   rw [← h]
   exact Nat.card_congr (Subgroup.equivMapOfInjective (moves n) (embed n) (embed_injective n)).toEquiv.symm
@@ -171,12 +155,9 @@ private theorem all_even_mem {n : ℕ} (f : BlockPerm n) (h : ∀ k, (f k).sign 
   apply Subgroup.pi_mem_of_mulSingle_mem
   rintro ⟨i, j⟩
   obtain ⟨u, v, w, hp⟩ := even_word (f (i, j)) (h (i, j))
-  rw [hp, Pi.mulSingle_mul, Pi.mulSingle_mul, Pi.mulSingle_pow, Pi.mulSingle_pow,
-    Pi.mulSingle_pow]
-  exact (moves n).mul_mem
-    ((moves n).mul_mem ((moves n).pow_mem (localCycle_mem i j false) _)
-      ((moves n).pow_mem (localCycle_mem i j true) _))
-    ((moves n).pow_mem (localCycle_mem i j false) _)
+  rw [hp]
+  simp only [Pi.mulSingle_mul, Pi.mulSingle_pow]
+  repeat' first | apply Subgroup.mul_mem | apply Subgroup.pow_mem | apply localCycle_mem
 
 private def signs (n : ℕ) : BlockPerm n →* (Block n → ℤˣ) where
   toFun f k := (f k).sign
@@ -310,13 +291,7 @@ theorem order_formula (n : ℕ) (hn : 1 ≤ n) :
   let j₀ : Fin n := ⟨0, hn⟩
   rw [card_moves, ← (moveSigns n).ker.card_mul_index, Subgroup.index_ker,
     card_even, card_signs j₀, show (12 : ℕ) = 2 ^ 2 * 3 by decide, mul_pow, ← pow_mul]
-  calc
-    2 ^ (2 * n ^ 2) * 3 ^ (n ^ 2) * 2 ^ (2 * n - 1) =
-        (2 ^ (2 * n ^ 2) * 2 ^ (2 * n - 1)) * 3 ^ (n ^ 2) := by ac_rfl
-    _ = _ := by
-      rw [← pow_add]
-      congr 2
-      omega
+  rw [mul_right_comm, ← pow_add, Nat.add_sub_assoc (by omega : 1 ≤ 2*n)]
 
 end Proof_S_oeis_a225790
 

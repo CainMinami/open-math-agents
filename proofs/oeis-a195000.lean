@@ -187,33 +187,6 @@ lemma V_edge (N : ℕ) (z : Fin N → ℕ) (hz : V back R N z) (a b : Fin N) (h 
     rwa [fin_val_eq z (N - 1 - (N - 1 - b)) b (by omega) b.2 (by omega),
       fin_val_eq z (N - 1 - (N - 1 - a)) a (by omega) a.2 (by omega)] at this
 
-/-- Values at distance at most dist a b along neighbors differ by at most d dist a b. -/
-lemma bound (N d : ℕ) (dist : ℕ → ℕ → ℕ) (hR : ∀ δ, R δ → |δ| ≤ d)
-    (hzero : ∀ a b : Fin N, dist a b = 0 → a = b)
-    (hstep : ∀ a b : Fin N, 0 < dist a b → ∃ c : Fin N, edge back N a c ∧ dist c b + 1 = dist a b)
-    (z : Fin N → ℕ) (hz : V back R N z) :
-    ∀ k (a b : Fin N), dist a b = k → |(z a : ℤ) - z b| ≤ d * k := by
-  intro k
-  induction k with
-  | zero =>
-    intro a b h
-    rw [hzero a b h]
-    simp
-  | succ k ih =>
-    intro a b h
-    obtain ⟨c, hc, hcb⟩ := hstep a b (by omega)
-    have h1 := ih c b (by omega)
-    have h2 : |(z a : ℤ) - z c| ≤ d := by
-      rcases V_edge back R N z hz a c hc with h | h
-      · exact hR _ h
-      · have := hR _ h
-        rwa [abs_sub_comm] at this
-    calc |(z a : ℤ) - z b| = |((z a : ℤ) - z c) + ((z c : ℤ) - z b)| := by ring_nf
-      _ ≤ |(z a : ℤ) - z c| + |(z c : ℤ) - z b| := abs_add_le _ _
-      _ ≤ d + d * k := add_le_add h2 h1
-      _ = d * (k + 1) := by ring
-      _ = d * ((k + 1 : ℕ) : ℤ) := by push_cast; ring
-
 /-- The arrays with values in 0..m. -/
 def cnt (N m : ℕ) : ℕ :=
   (univ.filter (fun z : Fin N → Fin (m + 1) => V back R N (fun i => (z i : ℕ)))).card
@@ -310,21 +283,6 @@ instance : DecidablePred Rel := fun δ => by unfold Rel; infer_instance
 
 instance (p q : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}) : Decidable (Nbr p q) := by unfold Nbr; infer_instance
 
-/-- Distances in the neighbor graph, by row-major index. -/
-def distTab : List (List ℕ) :=
-  [[0, 1, 2, 2, 3, 4, 3, 4, 5, 6],
-   [1, 0, 1, 1, 2, 3, 2, 3, 4, 5],
-   [2, 1, 0, 2, 1, 2, 3, 2, 3, 4],
-   [2, 1, 2, 0, 1, 2, 1, 2, 3, 4],
-   [3, 2, 1, 1, 0, 1, 2, 1, 2, 3],
-   [4, 3, 2, 2, 1, 0, 3, 2, 1, 2],
-   [3, 2, 3, 1, 2, 3, 0, 1, 2, 3],
-   [4, 3, 2, 2, 1, 2, 1, 0, 1, 2],
-   [5, 4, 3, 3, 2, 1, 2, 1, 0, 1],
-   [6, 5, 4, 4, 3, 2, 3, 2, 1, 0]]
-
-def dst (a b : ℕ) : ℕ := (distTab.getD a []).getD b 0
-
 /-- The row-major index of a cell. -/
 def idx (p : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}) : Fin 10 :=
   ⟨(p.1.1 * (p.1.1 + 1) / 2 + p.1.2) % 10, Nat.mod_lt _ (by norm_num)⟩
@@ -335,16 +293,6 @@ lemma idx_bij : Function.Bijective idx := by
 noncomputable def eC : {p : Fin 4 × Fin 4 // p.2 ≤ p.1} ≃ Fin 10 := Equiv.ofBijective idx idx_bij
 
 lemma tab_nbr : ∀ p q : {p : Fin 4 × Fin 4 // p.2 ≤ p.1}, Nbr p q ↔ edge bk 10 (idx p) (idx q) := by
-  decide +kernel
-
-lemma tab_zero : ∀ a b : Fin 10, dst a b = 0 → a = b := by
-  decide +kernel
-
-lemma tab_step : ∀ a b : Fin 10, 0 < dst a b →
-    ∃ c : Fin 10, edge bk 10 a c ∧ dst c b + 1 = dst a b := by
-  decide +kernel
-
-lemma tab_diam : ∀ a b : Fin 10, dst a b ≤ 6 := by
   decide +kernel
 
 lemma good_iff {n : ℕ} (x : {p : Fin 4 × Fin 4 // p.2 ≤ p.1} → Fin (n + 1)) :
@@ -383,44 +331,33 @@ lemma a_cnt (n : ℕ) : a n = cnt bk Rel 10 n := by
     Fintype.card_subtype]
 
 lemma diff_le (z : Fin 10 → ℕ) (hz : V bk Rel 10 z) (a b : Fin 10) : (z a : ℤ) - z b ≤ 6 := by
-  have := bound bk Rel 10 1 dst
-    (fun δ h => by unfold Rel at h; rw [Int.abs_eq_natAbs, h]) tab_zero tab_step z hz
-    (dst a b) a b rfl
-  have h2 := tab_diam a b
-  have h3 := le_abs_self ((z a : ℤ) - z b)
-  push_cast at this
+  -- Every cell is within three steps of (2,1), whose row-major index is 4.
+  have paths : ∀ i : Fin 10, ∃ j k : Fin 10, (i = j ∨ edge bk 10 i j) ∧
+      (j = k ∨ edge bk 10 j k) ∧ (k = 4 ∨ edge bk 10 k 4) := by decide +kernel
+  have step (i j : Fin 10) (h : i = j ∨ edge bk 10 i j) : (z i : ℤ) - z j ≤ 1 ∧
+      (z j : ℤ) - z i ≤ 1 := by
+    rcases h with rfl | h
+    · simp
+    rcases V_edge bk Rel 10 z hz i j h with h | h <;> unfold Rel at h <;> omega
+  have center (i : Fin 10) : (z i : ℤ) - z 4 ≤ 3 ∧ (z 4 : ℤ) - z i ≤ 3 := by
+    obtain ⟨j,k,h₁,h₂,h₃⟩ := paths i
+    have := step i j h₁
+    have := step j k h₂
+    have := step k 4 h₃
+    omega
+  have := center a
+  have := center b
   omega
 
-lemma c0 : cnt bk Rel 10 0 = 0 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
+lemma small : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 := by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_⟩ <;> rw [a_cnt,cnt,card_eq_dfs] <;> decide +kernel
 
-lemma c1 : cnt bk Rel 10 1 = 2 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c2 : cnt bk Rel 10 2 = 80 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c3 : cnt bk Rel 10 3 = 248 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c4 : cnt bk Rel 10 4 = 458 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c5 : cnt bk Rel 10 5 = 672 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-lemma c6 : cnt bk Rel 10 6 = 888 := by
-  rw [cnt, card_eq_dfs]
-  decide +kernel
-
-/-- a(n) for n ≥ 6. -/
-theorem a_lin (p : ℕ) : a (6 + p) = 888 + p * 216 := by
+lemma closed (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 24 * (9*n-17) := by
+  obtain ⟨_,_,_,_,_,c5,c6⟩ := small
+  by_cases e : n = 5
+  · subst n;omega
+  obtain ⟨p,rfl⟩ : ∃ p,n = 6+p := ⟨n-6,by omega⟩
+  rw [a_cnt] at c5 c6
   have h := lin_of (cnt bk Rel 10) (cnt0 bk Rel 10) 6 (cnt_succ bk Rel 10)
     (fun m hm => cnt0_stable bk Rel 10 m 6 hm diff_le) p
   have h0 : cnt0 bk Rel 10 6 = 216 := by
@@ -429,76 +366,19 @@ theorem a_lin (p : ℕ) : a (6 + p) = 888 + p * 216 := by
     omega
   rw [a_cnt, h, h0, c6]
 
-/-- The values a(0..T). -/
-theorem small : a 0 = 0 ∧ a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 ∧ a 7 = 1104 ∧ a 8 = 1320 ∧ a 9 = 1536 ∧ a 10 = 1752 ∧ a 11 = 1968 ∧ a 12 = 2184 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [a_cnt]; exact c0
-  · rw [a_cnt]; exact c1
-  · rw [a_cnt]; exact c2
-  · rw [a_cnt]; exact c3
-  · rw [a_cnt]; exact c4
-  · rw [a_cnt]; exact c5
-  · rw [a_cnt]; exact c6
-  · rw [show 7 = 6 + 1 from rfl, a_lin]
-  · rw [show 8 = 6 + 2 from rfl, a_lin]
-  · rw [show 9 = 6 + 3 from rfl, a_lin]
-  · rw [show 10 = 6 + 4 from rfl, a_lin]
-  · rw [show 11 = 6 + 5 from rfl, a_lin]
-  · rw [show 12 = 6 + 6 from rfl, a_lin]
-
-/-- Barker's closed form, for n > 4. -/
-theorem closed (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 24 * (9 * n - 17) := by
-  rcases Nat.lt_or_ge n 6 with h | h
-  · obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-    interval_cases n <;> simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12] <;> norm_num
-  · obtain ⟨p, rfl⟩ : ∃ p, n = 6 + p := ⟨n - 6, by omega⟩
-    rw [a_lin]
-    push_cast
-    ring
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) : (a n : ℤ) = 2 * a (n - 1) - a (n - 2) := by
-  rcases Nat.lt_or_ge n 8 with h | h
-  · obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-    interval_cases n <;> simp only [Nat.reduceSub, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12] <;> norm_num
-  · obtain ⟨p, rfl⟩ : ∃ p, n = 6 + (2 + p) := ⟨n - (6 + 2), by omega⟩
-    rw [show 6 + (2 + p) - 1 = 6 + (1 + p) by omega, show 6 + (2 + p) - 2 = 6 + (0 + p) by omega, a_lin, a_lin, a_lin]
-    push_cast
-    ring
-
-open PowerSeries in
-/-- Barker's g.f., with a(0) = 0. -/
-theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 2 = 2 * X * (1 + 38 * X + 45 * X ^ 2 + 21 * X ^ 3 + 2 * X ^ 4 + X ^ 5) := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have hD : A * (1 - X) ^ 2 = A - C 2 * (A * X ^ 1) + A * X ^ 2 := by
-    simp only [map_ofNat]; ring
-  have hN : (2 * X * (1 + 38 * X + 45 * X ^ 2 + 21 * X ^ 3 + 2 * X ^ 4 + X ^ 5) : PowerSeries ℤ) =
-      C 2 * X ^ 1 + C 76 * X ^ 2 + C 90 * X ^ 3 + C 42 * X ^ 4 + C 4 * X ^ 5 + C 2 * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 13 with h | h
-  · interval_cases n <;>
-      simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, coeff_C, pow_zero, Nat.zero_le, Nat.sub_zero, Nat.sub_self, if_true, if_false] <;> norm_num
-  · have hq := recurrence n (by omega)
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show n ≠ 1 by omega, show n - 1 ≠ 0 by omega, show n ≠ 2 by omega, show n - 2 ≠ 0 by omega, show n ≠ 3 by omega, show 3 ≤ n by omega, show n - 3 ≠ 0 by omega, show n ≠ 4 by omega, show 4 ≤ n by omega, show n - 4 ≠ 0 by omega, show n ≠ 5 by omega, show 5 ≤ n by omega, show n - 5 ≠ 0 by omega, show n ≠ 6 by omega, show 6 ≤ n by omega, show n - 6 ≠ 0 by omega, coeff_C, if_true, if_false, ite_self]
-    linear_combination hq
-
-/-- Controls: the entry's terms a(1..12). -/
-theorem controls : a 1 = 2 ∧ a 2 = 80 ∧ a 3 = 248 ∧ a 4 = 458 ∧ a 5 = 672 ∧ a 6 = 888 ∧ a 7 = 1104 ∧ a 8 = 1320 ∧ a 9 = 1536 ∧ a 10 = 1752 ∧ a 11 = 1968 ∧ a 12 = 2184 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩ := small
-  exact ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12⟩
-
-/-- The problem as the site states it. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 2 = 2 * PowerSeries.X * (1 + 38 * PowerSeries.X + 45 * PowerSeries.X ^ 2 + 21 * PowerSeries.X ^ 3 + 2 * PowerSeries.X ^ 4 + PowerSeries.X ^ 5) ∧
-    (∀ n : ℕ, 4 < n → (a n : ℤ) = 24 * (9 * n - 17)) ∧
-    (∀ n : ℕ, 6 < n → (a n : ℤ) = 2 * a (n - 1) - a (n - 2)) :=
-  ⟨gf, closed, recurrence⟩
+  omega
 
 end OMA.S_oeis_a195000
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a195000.main :=
-  OMA.S_oeis_a195000.conjecture
+open PowerSeries OMA.S_oeis_a195000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a195000.main := by
+  refine ⟨?_,closed,?_⟩
+  · obtain ⟨v0,v1,v2,v3,v4,v5,v6⟩ := small
+    ring_nf
+    ext (_|_|_|_|_|_|_|k) <;>
+      simp (disch := omega) [← map_ofNat C,-eq_intCast,coeff_mul_X_pow',coeff_X_pow,coeff_X,
+        v0,v1,v2,v3,v4,v5,v6,Nat.add_assoc,closed] <;> ring
+  · intro n hn
+    rw [closed n (by omega),closed _ (by omega),closed _ (by omega)]
+    omega
+

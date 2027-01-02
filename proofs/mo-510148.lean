@@ -8,45 +8,44 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
 -- Counterexample by @Genbox.
+-- Two independent signs suffice. The sum reveals their product, which
+-- determines the squared difference. Scale both forms by the square root
+-- of the ambient dimension to maintain the covariance bounds.
 
 open OMA.S_mo_510148 MeasureTheory ProbabilityTheory
 open scoped BigOperators
 
-universe u
 
 private noncomputable def sign (b : Bool) : ℝ := if b then 1 else -1
 
-lemma Q2 (b : Bool) : sign b ^ 2 = 1 := by
+lemma sign_sq (b : Bool) : sign b ^ 2 = 1 := by
   cases b <;> norm_num [sign]
 
-lemma Q0 {Ω : Type*} [Fintype Ω] [MeasurableSpace Ω]
+lemma finiteMemLp {Ω : Type*} [Fintype Ω] [MeasurableSpace Ω]
     [MeasurableSingletonClass Ω] (μ : Measure Ω) [IsFiniteMeasure μ] (f : Ω → ℝ) :
     MemLp f 2 μ :=
-  (memLp_top_of_bound (measurable_of_countable f).aestronglyMeasurable
-    (∑ x, ‖f x‖) (Filter.Eventually.of_forall fun x =>
-      Finset.single_le_sum (fun _ _ => norm_nonneg _) (Finset.mem_univ x))).mono_exponent le_top
+  (memLp_two_iff_integrable_sq (measurable_of_countable f).aestronglyMeasurable).mpr
+    Integrable.of_finite
 
-lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_510148.main) := by
   classical
   intro h
   obtain ⟨C, hC, hbound⟩ := h 1 1 2 2 (by norm_num) (by norm_num) le_rfl
-  let m : ℕ := ⌈C⌉₊ + 2
-  let n : ℕ := m ^ 2
-  let r : ℝ := m
+  let n : ℕ := ⌈C^2⌉₊ + 2
+  have hn : 0 < n := by unfold n; omega
+  let r := Real.sqrt n
+  have hnr : (n : ℝ) = r ^ 2 := (Real.sq_sqrt (by positivity)).symm
+  have hr : 0 < r := by unfold r; positivity
   have hrC : C < r := by
-    have hc := Nat.le_ceil C
-    dsimp [r, m]
-    push_cast
-    linarith
-  have hr : 0 < r := hC.trans_lt hrC
-  have hn : 0 < n := by dsimp [n, m]; positivity
-  have hn2 : 2 ≤ n := (by decide : 2 ≤ 2 ^ 2).trans (Nat.pow_le_pow_left (by dsimp [m]; omega) _)
-  have hnr : (n : ℝ) = r ^ 2 := by simp [n, r]
+    have hc := Nat.le_ceil (C^2)
+    unfold n at hnr
+    push_cast at hnr
+    nlinarith
   let i₀ : Fin n := ⟨0, hn⟩
-  let i₁ : Fin n := ⟨1, by omega⟩
-  have hne : i₀ ≠ i₁ := by simp [i₀, i₁, Fin.ext_iff]
-  let Ω := Fin n → ULift.{u} Bool
-  let ν : Measure (ULift.{u} Bool) :=
+  let i₁ : Fin n := ⟨1, by unfold n; omega⟩
+  have hne : i₀ ≠ i₁ := by simp [i₀, i₁]
+  let Ω := Fin n → ULift.{_} Bool
+  let ν : Measure (ULift.{_} Bool) :=
     (2 : ENNReal)⁻¹ • (Measure.dirac ⟨true⟩ + Measure.dirac ⟨false⟩)
   have : IsProbabilityMeasure ν := ⟨by
     simp only [ν, Measure.smul_apply, Measure.add_apply, measure_univ,
@@ -55,10 +54,10 @@ lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
   let μ : Measure Ω := Measure.pi (fun _ : Fin n => ν)
   let : IsProbabilityMeasure μ := by dsimp [μ]; infer_instance
   let X : Fin n → Ω → ℝ := fun i ω => sign (ω i).down
-  have v5 (i : Fin n) : Measurable (X i) := measurable_of_countable _
+  have measX (i : Fin n) : Measurable (X i) := measurable_of_countable _
   have hInd : iIndepFun X μ :=
     iIndepFun_pi (fun _ => (measurable_of_countable (sign ∘ ULift.down)).aemeasurable)
-  have v0 (i : Fin n) : (∫ ω, X i ω ∂μ) = 0 := by
+  have centered (i : Fin n) : (∫ ω, X i ω ∂μ) = 0 := by
     change (∫ ω : Ω, sign (ω i).down ∂Measure.pi (fun _ : Fin n => ν)) = 0
     rw [integral_comp_eval (μ := fun _ : Fin n => ν) (i := i) (f := fun b => sign b.down)
       (measurable_of_countable _).aestronglyMeasurable]
@@ -66,25 +65,25 @@ lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
     rw [integral_smul_measure,
       integral_add_measure Integrable.of_finite Integrable.of_finite]
     simp [sign]
-  have hXsq (i : Fin n) (ω : Ω) : X i ω ^ 2 = 1 := Q2 _
-  have v4 (i : Fin n) : variance (X i) μ = 1 := by
-    rw [variance_of_integral_eq_zero (v5 i).aemeasurable (v0 i)]
-    simp [X, Q2]
+  have hXsq (i : Fin n) (ω : Ω) : X i ω ^ 2 = 1 := sign_sq _
+  have varX (i : Fin n) : variance (X i) μ = 1 := by
+    rw [variance_of_integral_eq_zero (measX i).aemeasurable (centered i)]
+    simp [X, sign_sq]
   have hX : ∀ i : Fin n, Measurable (X i) ∧ (∫ ω, X i ω ∂μ) = 0 ∧
       (∀ᵐ ω ∂μ, |X i ω| ≤ 1) ∧ 1 ≤ variance (X i) μ := by
     intro i
-    refine ⟨v5 i, v0 i, Filter.Eventually.of_forall ?_, (v4 i).ge⟩
+    refine ⟨measX i, centered i, Filter.Eventually.of_forall ?_, (varX i).ge⟩
     intro ω
     change |sign (ω i).down| ≤ 1
     cases (ω i).down <;> norm_num [sign]
   let R : Ω → ℝ := fun ω => X i₀ ω * X i₁ ω
-  have v6 : covariance (X i₀) (X i₁) μ = 0 :=
-    (hInd.indepFun hne).covariance_eq_zero (Q0 μ _) (Q0 μ _)
-  have v3 : (∫ ω, R ω ∂μ) = 0 := by
-    rw [covariance_eq_sub (Q0 μ _) (Q0 μ _), v0, v0] at v6
-    simpa [R, Pi.mul_apply] using v6
+  have orthogonal : covariance (X i₀) (X i₁) μ = 0 :=
+    (hInd.indepFun hne).covariance_eq_zero (finiteMemLp μ _) (finiteMemLp μ _)
+  have meanR : (∫ ω, R ω ∂μ) = 0 := by
+    rw [covariance_eq_sub (finiteMemLp μ _) (finiteMemLp μ _), centered, centered] at orthogonal
+    simpa [R, Pi.mul_apply] using orthogonal
   have hRsq (ω : Ω) : R ω ^ 2 = 1 := by
-    simp [R, X, mul_pow, Q2]
+    simp [R, X, mul_pow, sign_sq]
   let a : Option (Fin 1) → Fin n → ℝ := fun j i =>
     (if i = i₀ then r else 0) + (if i = i₁ then (if j = none then -r else r) else 0)
   let Y : Option (Fin 1) → Ω → ℝ := fun j ω => ∑ i, a j i * X i ω
@@ -94,7 +93,7 @@ lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
     simp [L, Y, a, add_mul, Finset.sum_add_distrib, ite_mul, sub_eq_add_neg]
   have hP (ω : Ω) (j : Fin 1) : P ω j = r * X i₀ ω + r * X i₁ ω := by
     simp [P, Y, a, add_mul, Finset.sum_add_distrib, ite_mul]
-  have v1 : CovarianceBracket μ n 2 2 Y := by
+  have bracket : CovarianceBracket μ n 2 2 Y := by
     intro u
     let B := u none
     let D := u (some 0)
@@ -107,27 +106,24 @@ lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
     have hv : variance (fun ω => ∑ j, u j * Y j ω) μ =
         2 * (n : ℝ) * (B ^ 2 + D ^ 2) := by
       rw [show (fun ω => ∑ j, u j * Y j ω) = _ from funext hu,
-        variance_fun_add (Q0 μ _) (Q0 μ _),
+        variance_fun_add (finiteMemLp μ _) (finiteMemLp μ _),
         variance_const_mul, variance_const_mul, covariance_const_mul_left,
-        covariance_const_mul_right, v6, v4, v4, hnr]
+        covariance_const_mul_right, orthogonal, varX, varX, hnr]
       ring
-    change 2 * (∑ j, u j ^ 2) ≤ variance (fun ω => ∑ j, u j * Y j ω) μ / (n : ℝ) ∧ _
-    have hs : 2 * (∑ j, u j ^ 2) =
-        variance (fun ω => ∑ j, u j * Y j ω) μ / (n : ℝ) := by
-      rw [Fintype.sum_option, Fin.sum_univ_one, hv]
-      dsimp [B, D]
-      field_simp [(by exact_mod_cast hn.ne' : (n : ℝ) ≠ 0)]
-    exact ⟨hs.le, hs.ge⟩
-  have v8 : (∫ ω, L ω ∂μ) = 0 := by
+    apply le_antisymm_iff.mp
+    rw [Fintype.sum_option, Fin.sum_univ_one, hv]
+    dsimp [B, D]
+    field_simp
+  have meanL : (∫ ω, L ω ∂μ) = 0 := by
     simp_rw [hL]
     rw [integral_sub Integrable.of_finite Integrable.of_finite]
-    simp [integral_const_mul, v0]
-  have v10 (j : Fin 1) : covariance L (fun ω => P ω j) μ = 0 := by
-    rw [covariance_eq_sub (Q0 μ L) (Q0 μ (fun ω => P ω j)), v8]
-    have v11 (ω : Ω) : L ω * P ω j = 0 := by
+    simp [integral_const_mul, centered]
+  have uncorrelated (j : Fin 1) : covariance L (fun ω => P ω j) μ = 0 := by
+    rw [covariance_eq_sub (finiteMemLp μ L) (finiteMemLp μ (fun ω => P ω j)), meanL]
+    have zeroProduct (ω : Ω) : L ω * P ω j = 0 := by
       rw [hL, hP]
       linear_combination r ^ 2 * (hXsq i₀ ω - hXsq i₁ ω)
-    simp [Pi.mul_apply, v11]
+    simp [Pi.mul_apply, zeroProduct]
   let f : (Fin 1 → ℝ) → ℝ := fun z => if z 0 = 0 then -1 else 1
   have hf : Measurable f :=
     Measurable.ite ((measurable_pi_apply 0) (measurableSet_singleton 0))
@@ -146,28 +142,25 @@ lemma Q1 : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
     rw [hL, hnr]
     dsimp [R]
     linear_combination r ^ 2 * (hXsq i₀ ω + hXsq i₁ ω)
-  have v2 : AEMeasurable R μ := (measurable_of_countable _).aemeasurable
-  have v7 : variance R μ = 1 := by
-    rw [variance_of_integral_eq_zero v2 v3]
+  have measR : AEMeasurable R μ := (measurable_of_countable _).aemeasurable
+  have varR : variance R μ = 1 := by
+    rw [variance_of_integral_eq_zero measR meanR]
     simp [hRsq]
-  have v9 : variance Z μ = (2 * (n : ℝ)) ^ 2 := by
+  have varZ : variance Z μ = (2 * (n : ℝ)) ^ 2 := by
     rw [hZ, variance_const_sub (measurable_of_countable _).aestronglyMeasurable,
-      variance_const_mul, v7, mul_one]
+      variance_const_mul, varR, mul_one]
   have hZR : covariance Z R μ = -(2 * (n : ℝ)) := by
     rw [hZ, covariance_const_sub_left Integrable.of_finite,
-      covariance_const_mul_left, covariance_self v2, v7, mul_one]
-  have hb := hbound n hn Ω μ X a hInd hX v1 v10 f hf
+      covariance_const_mul_left, covariance_self measR, varR, mul_one]
+  have hb := hbound n hn Ω μ X a hInd hX bracket uncorrelated f hf
     ⟨1, fun z => by dsimp [f]; split <;> norm_num⟩
-    (by change (∫ ω, (f ∘ P) ω ∂μ) = 0; rw [hF, v3]) 2 (Or.inr rfl)
+    (by change (∫ ω, (f ∘ P) ω ∂μ) = 0; rw [hF, meanR]) 2 (Or.inr rfl)
   change |covariance Z (f ∘ P) μ| ≤
     C * Real.sqrt (variance Z μ) * Real.sqrt (∫ ω, (f ∘ P) ω ^ 2 ∂μ) / Real.sqrt (n : ℝ) at hb
-  rw [hF, hZR, v9, abs_neg, abs_of_nonneg (by positivity),
+  rw [hF, hZR, varZ, abs_neg, abs_of_nonneg (by positivity),
     Real.sqrt_sq (by positivity), hnr, Real.sqrt_sq hr.le] at hb
   simp [hRsq, integral_const] at hb
-  have hpos : 0 < 2 * r ^ 2 := by positivity
-  have hle : r ≤ C := (mul_le_mul_iff_right₀ hpos).mp (by
-    have hh := (le_div_iff₀ hr).mp hb
-    simpa only [mul_comm, mul_assoc, mul_left_comm] using hh)
-  exact hrC.not_ge hle
+  field_simp at hb
+  exact hrC.not_ge hb
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_510148.main) := Q1
+

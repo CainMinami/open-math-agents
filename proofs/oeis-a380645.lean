@@ -1,435 +1,342 @@
 import OMAStatements.S_oeis_a380645
-import Mathlib
 -- Credit: @pankajarm
 
-namespace OMA.X127w3
-open OMA.S_oeis_a380645
+open OMA.S_oeis_a380645 Finset
+namespace HankelWalk
 
-def G (w : ℕ → ℕ) : ℕ → ℕ → ℕ → ℕ
-  | 0, h, g => if h = g then 1 else 0
-  | t+1, h, g => (if g = 0 then 0 else G w t h (g-1)) + w g * G w t h (g+1)
+-- Return walks give the fixed point. Splitting them at even or odd times
+-- gives the two Hankel factorizations for arbitrary nonnegative weights.
 
-lemma G_zero_of_lt (w : ℕ → ℕ) : ∀ t h g, h + t < g → G w t h g = 0 := by
-  intro t
-  induction t with
-  | zero => intro h g hg; simp [G]; omega
+-- P t h counts weighted prefixes ending at h. D h is the extra factor
+-- acquired by reversing such a prefix.
+def P (w : ℕ → ℕ) : ℕ → ℕ → ℕ
+  | 0, h => if h = 0 then 1 else 0
+  | t+1, 0 => w 0 * P w t 1
+  | t+1, h+1 => P w t h + w (h+1) * P w t (h+2)
+
+def D (w : ℕ → ℕ) (h : ℕ) := ∏ k ∈ range h, w k
+
+variable (w : ℕ → ℕ)
+
+lemma ds (h : ℕ) : D w (h+1) = D w h * w h := prod_range_succ _ _
+
+lemma high (t h : ℕ) (ht : t < h) : P w t h = 0 := by
+  induction t generalizing h with
+  | zero => simp [P, show h ≠ 0 by omega]
   | succ t ih =>
-    intro h g hg
-    simp only [G]
-    rw [ih h (g-1) (by omega), ih h (g+1) (by omega)]
-    simp
+    cases h with
+    | zero => omega
+    | succ h => rw [P, ih h (by omega), ih (h+2) (by omega)]; simp
 
-lemma G_parity (w : ℕ → ℕ) : ∀ t h g, (t + h + g) % 2 = 1 → G w t h g = 0 := by
-  intro t
+lemma diag (t : ℕ) : P w t t = 1 := by
   induction t with
-  | zero => intro h g hg; simp [G]; omega
+  | zero => simp [P]
+  | succ t ih => rw [P, ih, high w t (t+2) (by omega)]; simp
+
+lemma parity (t h : ℕ) (ht : t % 2 ≠ h % 2) : P w t h = 0 := by
+  induction t generalizing h with
+  | zero => simp [P, show h ≠ 0 by omega]
   | succ t ih =>
-    intro h g hg
-    simp only [G]
-    rw [ih h (g+1) (by omega)]
-    rcases Nat.eq_zero_or_pos g with h0 | h0
-    · simp [h0]
-    · rw [ih h (g-1) (by omega)]; simp
+    cases h with
+    | zero => rw [P, ih 1 (by omega), mul_zero]
+    | succ h => rw [P, ih h (by omega), ih (h+2) (by omega)]; simp
 
-lemma G_diag (w : ℕ → ℕ) : ∀ t, G w t 0 t = 1 := by
-  intro t
-  induction t with
-  | zero => simp [G]
-  | succ t ih =>
-    simp only [G]
-    rw [G_zero_of_lt w t 0 (t+1+1) (by omega)]
-    simp [ih]
+def edge (w : ℕ → ℕ) (i j : ℕ) :=
+  (if j = i+1 then 1 else 0) + (if i = j+1 then w j else 0)
 
-lemma G_add (w : ℕ → ℕ) (s h B : ℕ) (hB : h + s < B) :
-    ∀ t g, G w (s+t) h g = ∑ k ∈ Finset.range B, G w s h k * G w t k g := by
-  intro t
-  induction t with
-  | zero =>
-    intro g
-    simp only [G, add_zero, mul_ite, mul_one, mul_zero]
-    rw [Finset.sum_ite_eq']
-    split_ifs with hg
-    · rfl
-    · exact G_zero_of_lt w s h g (by simp at hg; omega)
-  | succ t ih =>
-    intro g
-    rw [show s + (t+1) = (s+t)+1 by ring]
-    simp only [G]
-    rw [ih (g+1)]
-    split_ifs with hg
-    · simp [Finset.mul_sum, mul_left_comm]
-    · rw [ih (g-1), Finset.mul_sum, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      ring
+def path {N t : ℕ} (p : Fin (t+1) → Fin (N+1)) :=
+  (∏ i : Fin t, edge w (p i.castSucc).val (p i.succ).val) *
+    (if p (Fin.last t) = 0 then 1 else 0)
 
-lemma G_one (w : ℕ → ℕ) (h k : ℕ) :
-    G w 1 h k = (if k = h + 1 then 1 else 0) + (if k + 1 = h then w k else 0) := by
-  simp only [G]
-  congr 1
-  · split_ifs <;> omega
-  · split_ifs <;> first | omega | simp_all
+def Z (N t h : ℕ) :=
+  ∑ p : Fin (t+1) → Fin (N+1), if (p 0).val = h then path w p else 0
 
-lemma G_succ_left (w : ℕ → ℕ) (t h g : ℕ) :
-    G w (t+1) h g = G w t (h+1) g + (if h = 0 then 0 else w (h-1) * G w t (h-1) g) := by
-  rw [show t + 1 = 1 + t by ring, G_add w 1 h (h+2) (by omega)]
-  simp only [G_one, add_mul, Finset.sum_add_distrib, ite_mul, one_mul, zero_mul]
-  rw [Finset.sum_ite_eq' (Finset.range (h+2)) (h+1)]
-  simp only [Finset.mem_range, show h + 1 < h + 2 by omega, if_true]
-  congr 1
-  rcases Nat.eq_zero_or_pos h with h0 | h0
-  · subst h0; simp
-  · rw [if_neg (by omega)]
-    rw [Finset.sum_eq_single (h-1)]
-    · rw [if_pos (by omega)]
-    · intro b _ hb; rw [if_neg (by omega)]
-    · intro hb; simp at hb; omega
+lemma cut {N t : ℕ} (x : Fin (N+1)) (p : Fin (t+1) → Fin (N+1)) :
+    path w (Fin.cons x p : Fin (t+2) → Fin (N+1)) =
+      edge w x.val (p 0).val * path w p := by
+  unfold path
+  rw [Fin.prod_univ_succ]
+  simp [← Fin.succ_last, Fin.castSucc_succ]
 
-def Wt (w : ℕ → ℕ) (h : ℕ) : ℕ := ∏ i ∈ Finset.range h, w i
-
-lemma G_rev (w : ℕ → ℕ) : ∀ t h g, Wt w h * G w t g h = Wt w g * G w t h g := by
-  intro t
-  induction t with
-  | zero =>
-    intro h g
-    simp only [G]
-    by_cases e : h = g
-    · subst e; rfl
-    · rw [if_neg (Ne.symm e), if_neg e]; simp
-  | succ t ih =>
-    intro h g
-    rw [G_succ_left w t h g]
-    simp only [G]
-    rcases Nat.eq_zero_or_pos h with h0 | h0
-    · subst h0
-      have e := ih 1 g
-      simp only [Wt, Finset.prod_range_succ, Finset.prod_range_zero, one_mul] at e ⊢
-      simp only [if_true, zero_add, mul_zero, add_zero]
-      rw [← e]
-    · obtain ⟨k, rfl⟩ : ∃ k, h = k + 1 := ⟨h - 1, by omega⟩
-      have e1 := ih k g
-      have e2 := ih (k+2) g
-      simp only [show k + 1 - 1 = k by omega, show k + 1 + 1 = k + 2 by omega,
-        show k + 1 ≠ 0 by omega, if_false] at e1 e2 ⊢
-      have W1 : Wt w (k+1) = Wt w k * w k := Finset.prod_range_succ _ _
-      have W2 : Wt w (k+2) = Wt w (k+1) * w (k+1) := Finset.prod_range_succ _ _
-      calc Wt w (k + 1) * (G w t g k + w (k + 1) * G w t g (k + 2))
-          = w k * (Wt w k * G w t g k) + Wt w (k+2) * G w t g (k + 2) := by
-            rw [W2, W1]; ring
-        _ = Wt w g * (G w t (k + 2) g + w k * G w t k g) := by
-            rw [e1, e2]; ring
-
-def stepOK {L B : ℕ} (p : Fin (L+1) → Fin (B+1)) : Prop :=
-  ∀ i : Fin L, (p i.succ).val = (p i.castSucc).val + 1 ∨ (p i.castSucc).val = (p i.succ).val + 1
-
-def wtp (w : ℕ → ℕ) {L B : ℕ} (p : Fin (L+1) → Fin (B+1)) : ℕ :=
-  ∏ i : Fin L, (if (p i.succ).val < (p i.castSucc).val then w (p i.succ).val else 1)
-
-instance stepOK_dec {L B : ℕ} (p : Fin (L+1) → Fin (B+1)) : Decidable (stepOK p) := by
-  unfold stepOK; infer_instance
-
-def S (w : ℕ → ℕ) (B L h : ℕ) : ℕ :=
-  ∑ p : Fin (L+1) → Fin (B+1),
-    if (p 0).val = 0 ∧ (p (Fin.last L)).val = h ∧ stepOK p then wtp w p else 0
-
-lemma S_gt (w : ℕ → ℕ) (B L h : ℕ) (hh : B < h) : S w B L h = 0 := by
-  unfold S
-  refine Finset.sum_eq_zero fun p _ => ?_
-  rw [if_neg]
-  rintro ⟨-, h2, -⟩
-  have := (p (Fin.last L)).isLt
-  omega
-
-lemma S_zero (w : ℕ → ℕ) (B h : ℕ) : S w B 0 h = if h = 0 then 1 else 0 := by
-  unfold S
-  rw [Fintype.sum_eq_single (fun _ => (0 : Fin (B+1)))]
-  · simp [stepOK, wtp]
-    split_ifs <;> omega
-  · intro p hp
-    rw [if_neg]
-    rintro ⟨h1, -, -⟩
-    apply hp
-    funext i
-    obtain rfl : i = 0 := Fin.ext (by have := i.isLt; omega)
-    exact Fin.ext h1
-
-lemma snoc_stepOK {L B : ℕ} (q : Fin (L+1) → Fin (B+1)) (x : Fin (B+1)) :
-    stepOK (Fin.snoc q x : Fin (L+2) → Fin (B+1)) ↔ stepOK q ∧
-      (x.val = (q (Fin.last L)).val + 1 ∨ (q (Fin.last L)).val = x.val + 1) := by
-  unfold stepOK
-  rw [Fin.forall_fin_succ']
-  simp only [Fin.succ_castSucc, Fin.snoc_castSucc, Fin.succ_last, Fin.snoc_last]
-
-lemma snoc_wtp (w : ℕ → ℕ) {L B : ℕ} (q : Fin (L+1) → Fin (B+1)) (x : Fin (B+1)) :
-    wtp w (Fin.snoc q x : Fin (L+2) → Fin (B+1)) = wtp w q *
-      (if x.val < (q (Fin.last L)).val then w x.val else 1) := by
-  unfold wtp
-  rw [Fin.prod_univ_castSucc]
-  simp only [Fin.succ_castSucc, Fin.snoc_castSucc, Fin.succ_last, Fin.snoc_last]
-
-lemma snoc_zero' {L B : ℕ} (q : Fin (L+1) → Fin (B+1)) (x : Fin (B+1)) :
-    (Fin.snoc q x : Fin (L+2) → Fin (B+1)) 0 = q 0 := by
-  rw [← Fin.castSucc_zero, Fin.snoc_castSucc]
-
-lemma S_succ (w : ℕ → ℕ) (B L h : ℕ) (hh : h ≤ B) :
-    S w B (L+1) h = (if h = 0 then 0 else S w B L (h-1)) + w h * S w B L (h+1) := by
-  unfold S
-  rw [← (Fin.snocEquiv fun _ : Fin (L+2) => Fin (B+1)).sum_comp, Fintype.sum_prod_type,
-    Finset.sum_comm]
-  have hE : ∀ (x : Fin (B+1)) (y : Fin (L+1) → Fin (B+1)),
-      (Fin.snocEquiv fun _ : Fin (L+2) => Fin (B+1)) (x, y) = Fin.snoc y x := fun _ _ => rfl
-  simp only [hE, snoc_zero', Fin.snoc_last, snoc_stepOK, snoc_wtp]
-  have key : ∀ q : Fin (L+1) → Fin (B+1),
-      (∑ x : Fin (B+1), if (q 0).val = 0 ∧ x.val = h ∧ stepOK q ∧
-        (x.val = (q (Fin.last L)).val + 1 ∨ (q (Fin.last L)).val = x.val + 1) then
-        wtp w q * (if x.val < (q (Fin.last L)).val then w x.val else 1) else 0) =
-      (if h = 0 then 0 else
-        (if (q 0).val = 0 ∧ (q (Fin.last L)).val = h - 1 ∧ stepOK q then wtp w q else 0)) +
-      w h * (if (q 0).val = 0 ∧ (q (Fin.last L)).val = h + 1 ∧ stepOK q then wtp w q else 0) := by
-    intro q
-    rw [Fintype.sum_eq_single (⟨h, by omega⟩ : Fin (B+1))]
-    · simp only
-      by_cases c0 : (q 0).val = 0 <;> by_cases cs : stepOK q <;> simp only [c0, cs, true_and,
-        and_true, false_and, and_false, if_false, mul_zero, add_zero] <;>
-        by_cases ch : h = 0 <;> simp only [ch, if_true, if_false, zero_add] <;>
-        split_ifs <;> (try simp only [false_or] at *) <;> first | omega | ring | skip
-    · intro x hx
-      rw [if_neg]
-      rintro ⟨-, h2, -⟩
-      exact hx (Fin.ext h2)
-  simp only [key, Finset.sum_add_distrib, ← Finset.mul_sum]
-  congr 1
-  split_ifs
+lemma peel (N t h : ℕ) (hh : h ≤ N) :
+    Z w N (t+1) h = ∑ p : Fin (t+1) → Fin (N+1), edge w h (p 0).val * path w p := by
+  unfold Z
+  rw [← (Fin.consEquiv (fun _ : Fin (t+2) => Fin (N+1))).sum_comp, Fintype.sum_prod_type]
+  let x : Fin (N+1) := ⟨h, by omega⟩
+  rw [sum_eq_single x]
+  · simp [Fin.consEquiv, cut, x]
+  · intro y _ hy
+    have ne : y.val ≠ h := fun e => hy (Fin.ext e)
+    simp [Fin.consEquiv, ne]
   · simp
-  · rfl
 
-lemma S_eq_G (w : ℕ → ℕ) (B : ℕ) : ∀ L h, L + h ≤ 2 * B → S w B L h = G w L 0 h := by
-  intro L
-  induction L with
+lemma Zstep (N t h : ℕ) (hh : h ≤ N) :
+    Z w N (t+1) h = Z w N t (h+1) +
+      (if h = 0 then 0 else w (h-1) * Z w N t (h-1)) := by
+  rw [peel w N t h hh]
+  cases h with
+  | zero => simp [edge, Z, ite_mul]
+  | succ h =>
+    simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Z, mul_sum, ← sum_add_distrib]
+    apply sum_congr rfl
+    intro p _
+    simp [edge, add_mul, ite_mul, mul_ite, eq_comm]
+    split <;> simp_all
+
+lemma Z_eq (N t h : ℕ) (ht : t+h ≤ 2*N) : Z w N t h = D w h * P w t h := by
+  induction t generalizing h with
   | zero =>
-    intro h _
-    rw [S_zero]; simp only [G]
-    split_ifs <;> omega
-  | succ L ih =>
-    intro h hL
-    by_cases hB : B < h
-    · rw [S_gt w B _ h hB, G_zero_of_lt w _ 0 h (by omega)]
-    · rw [S_succ w B L h (by omega)]
-      simp only [G]
-      rw [ih (h+1) (by omega)]
-      congr 1
-      split_ifs
-      · rfl
-      · exact ih (h-1) (by omega)
-
-lemma moment_eq (a : ℕ → ℕ) (n : ℕ) : moment a n = G (weight a) (2*n) 0 0 := by
-  rw [← S_eq_G (weight a) n (2*n) 0 (by omega)]
-  unfold moment S
-  refine Finset.sum_congr rfl fun p _ => ?_
-  have hiff : IsDyck p ↔ ((p 0).val = 0 ∧ (p (Fin.last (2*n))).val = 0 ∧ stepOK p) := by
-    unfold IsDyck stepOK
-    constructor
-    · rintro ⟨h1, h2, h3⟩
-      exact ⟨by rw [h1]; rfl, by rw [h2]; rfl, h3⟩
-    · rintro ⟨h1, h2, h3⟩
-      exact ⟨Fin.ext h1, Fin.ext h2, h3⟩
-  by_cases hd : IsDyck p
-  · rw [if_pos hd, if_pos (hiff.mp hd)]; rfl
-  · rw [if_neg hd, if_neg (fun h => hd (hiff.mpr h))]
-
-lemma G_congr (w w' : ℕ → ℕ) : ∀ t g, (∀ x, 2*x+2 ≤ t+g → w x = w' x) →
-    G w t 0 g = G w' t 0 g := by
-  intro t
-  induction t with
-  | zero => intro g _; rfl
+    unfold Z
+    rw [sum_eq_single 0]
+    · cases h <;> simp [path, D, P]
+    · intro p _ hp
+      have ne : p 0 ≠ 0 := by
+        intro e
+        apply hp
+        funext j
+        rw [show j = 0 by omega]; exact e
+      simp [path, ne]
+    · simp
   | succ t ih =>
-    intro g hw
-    simp only [G]
-    rw [ih (g+1) (fun x hx => hw x (by omega))]
-    congr 1
-    · split_ifs
-      · rfl
-      · exact ih (g-1) (fun x hx => hw x (by omega))
-    · by_cases hg : g + 1 ≤ t
-      · rw [hw g (by omega)]
-      · rw [G_zero_of_lt w' t 0 (g+1) (by omega)]; simp
+    by_cases hn : h ≤ N
+    · rw [Zstep w N t h hn, ih (h+1) (by omega)]
+      cases h with
+      | zero => simp [P, D]
+      | succ h =>
+        simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
+        rw [ih h (by omega), P, ds w (h+1), ds w h]
+        ring
+    · rw [high w (t+1) h (by omega), mul_zero]
+      exact sum_eq_zero fun p _ => if_neg (by have := (p 0).isLt; omega)
 
-lemma weight_idx (h : ℕ) (hh : h ≠ 0) : 1 + (h - 2 ^ h.log2) ≤ h := by
-  have h1 := Nat.log2_self_le hh
-  have h2 : 1 ≤ 2 ^ h.log2 := Nat.one_le_two_pow
-  omega
+lemma moment_eq (a : ℕ → ℕ) (n : ℕ) : moment a n = P (weight a) (2*n) 0 := by
+  classical
+  have he := Z_eq (weight a) n (2*n) 0 (by omega)
+  simp [D] at he
+  rw [← he]
+  unfold moment Z
+  apply sum_congr rfl
+  intro p _
+  by_cases hp : IsDyck p
+  · rw [if_pos hp, if_pos (by simp [hp.1])]
+    unfold path
+    rw [if_pos hp.2.1, mul_one]
+    apply prod_congr rfl
+    intro i _
+    rcases hp.2.2 i with h | h
+    · simp [edge, h]; omega
+    · simp [edge, h]; omega
+  · rw [if_neg hp]
+    by_cases hs : p 0 = 0
+    · rw [if_pos (by simp [hs])]
+      unfold path
+      by_cases hl : p (Fin.last (2*n)) = 0
+      · have hb : ¬ ∀ i : Fin (2*n), (p i.succ).val = (p i.castSucc).val + 1 ∨
+            (p i.castSucc).val = (p i.succ).val + 1 := fun hv => hp ⟨hs, hl, hv⟩
+        push Not at hb
+        obtain ⟨i, hi, hj⟩ := hb
+        rw [prod_eq_zero (mem_univ i) (by simp [edge, hi, hj]), zero_mul]
+      · simp [hl]
+    · rw [if_neg (show (p 0).val ≠ 0 from fun e => hs (Fin.ext e))]
 
-def Aseq : ℕ → ℕ
-  | n => G (weight (fun k => if _hk : k < n then Aseq k else 0)) (2*n) 0 0
+-- Discrete summation by parts. The two boundary terms account for
+-- crossings of the top edge of the truncated sum.
+def pair (t u m : ℕ) := ∑ h ∈ range m, P w t h * D w h * P w u h
 
-lemma Aseq_eq (n : ℕ) : Aseq n = G (weight Aseq) (2*n) 0 0 := by
-  conv_lhs => rw [Aseq]
-  apply G_congr
-  intro x hx
-  unfold weight
-  split_ifs with h0
-  · rfl
-  · exact dif_pos (by have := weight_idx x h0; omega)
-
-lemma G_pos (w : ℕ → ℕ) (hw : w 0 = 1) : ∀ m, 1 ≤ G w (2*m) 0 0 := by
-  intro m
+lemma transfer (t u m : ℕ) :
+    pair w (t+1) u (m+1) + P w t m * D w (m+1) * P w u (m+1) =
+    pair w t (u+1) (m+1) + P w t (m+1) * D w (m+1) * P w u m := by
   induction m with
-  | zero => simp [G]
-  | succ m ih =>
-    rw [show 2 * (m+1) = (2*m+1)+1 by ring]
-    simp only [G, if_true, zero_add, hw, one_mul]
-    simp only [one_ne_zero, if_false, Nat.sub_self]
-    omega
-
-lemma Aseq_pos (m : ℕ) : 1 ≤ Aseq m := by
-  rw [Aseq_eq]; exact G_pos _ (by simp [weight]) m
-
-lemma weight_pos (h : ℕ) : 1 ≤ weight Aseq h := by
-  unfold weight; split_ifs
-  · rfl
-  · exact Aseq_pos _
-
-def wv (x : ℕ) : ℕ := if x = 3 then 2 else 1
-
-lemma Aseq_val (n : ℕ) (hn : n ≤ 5) (h1 : n ≥ 2 → Aseq 1 = 1) (h2 : n ≥ 4 → Aseq 2 = 2) :
-    Aseq n = G wv (2*n) 0 0 := by
-  rw [Aseq_eq]
-  apply G_congr
-  intro x hx
-  have hx4 : x ≤ 4 := by omega
-  have l1 : Nat.log2 1 = 0 := by decide
-  have l2 : Nat.log2 2 = 1 := by decide
-  have l3 : Nat.log2 3 = 1 := by decide
-  have l4 : Nat.log2 4 = 2 := by decide
-  interval_cases x <;> simp [weight, wv, l1, l2, l3, l4]
-  · exact h1 (by omega)
-  · exact h1 (by omega)
-  · exact h2 (by omega)
-  · exact h1 (by omega)
-
-lemma Aseq_vals : Aseq 0 = 1 ∧ Aseq 1 = 1 ∧ Aseq 2 = 2 ∧ Aseq 3 = 5 ∧ Aseq 4 = 15 ∧
-    Aseq 5 = 52 := by
-  have e0 : Aseq 0 = 1 := by rw [Aseq_val 0 (by omega) (by omega) (by omega)]; decide
-  have e1 : Aseq 1 = 1 := by rw [Aseq_val 1 (by omega) (by omega) (by omega)]; decide
-  have e2 : Aseq 2 = 2 := by rw [Aseq_val 2 (by omega) (fun _ => e1) (by omega)]; decide
-  have e3 : Aseq 3 = 5 := by rw [Aseq_val 3 (by omega) (fun _ => e1) (by omega)]; decide
-  have e4 : Aseq 4 = 15 := by rw [Aseq_val 4 (by omega) (fun _ => e1) (fun _ => e2)]; decide
-  have e5 : Aseq 5 = 52 := by rw [Aseq_val 5 (by omega) (fun _ => e1) (fun _ => e2)]; decide
-  exact ⟨e0, e1, e2, e3, e4, e5⟩
-
-lemma sum_range_double (f : ℕ → ℕ) (n : ℕ) :
-    ∑ k ∈ Finset.range (2*n), f k = ∑ m ∈ Finset.range n, (f (2*m) + f (2*m+1)) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [show 2 * (n+1) = 2*n + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih,
-      Finset.sum_range_succ]
+  | zero =>
+    unfold pair
+    rw [sum_range_succ, sum_range_succ]
+    simp [P, ds]
     ring
+  | succ m ih =>
+    unfold pair at *
+    rw [sum_range_succ _ (m+1), sum_range_succ _ (m+1), ds w (m+1)]
+    simp only [P]
+    convert congrArg (· + (P w t (m+2) * w (m+1) * D w (m+1) * P w u (m+1) +
+      P w t (m+1) * D w (m+1) * w (m+1) * P w u (m+2))) ih using 1 <;> ring
 
-lemma Wt_zero (w : ℕ → ℕ) : Wt w 0 = 1 := by simp [Wt]
+lemma splitAt (t u m : ℕ) (ht : t < m) : pair w t u m = P w (t+u) 0 := by
+  induction t generalizing u with
+  | zero =>
+    unfold pair
+    rw [sum_eq_single 0]
+    · simp [P, D]
+    · intro h _ hh; simp [P, hh]
+    · simp [ht]
+  | succ t ih =>
+    obtain _ | m := m
+    · omega
+    have e := transfer w t u m
+    rw [high w t m (by omega), high w t (m+1) (by omega)] at e
+    simpa [ih (u+1) (by omega), Nat.succ_add, Nat.add_assoc] using e
 
-lemma entry (w : ℕ → ℕ) (n i j r : ℕ) (hi : i < n) (hr : r ≤ 1) :
-    G w ((2*i+r) + (2*j+r)) 0 0 = ∑ m ∈ Finset.range n,
-      G w (2*i+r) 0 (2*m+r) * Wt w (2*m+r) * G w (2*j+r) 0 (2*m+r) := by
-  rw [G_add w (2*i+r) 0 (2*n) (by omega), sum_range_double]
-  refine Finset.sum_congr rfl fun m _ => ?_
-  have rv : ∀ k, G w (2*j+r) k 0 = Wt w k * G w (2*j+r) 0 k := by
-    intro k; have := G_rev w (2*j+r) k 0; rw [Wt_zero, one_mul] at this; exact this.symm
-  rw [rv, rv]
-  rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl
-  · rw [G_parity w (2*i+0) 0 (2*m+1) (by omega)]; simp; ring
-  · rw [G_parity w (2*i+1) 0 (2*m) (by omega)]; simp; ring
+lemma halves (b i j n : ℕ) (hb : b ≤ 1) (hi : i < n) :
+    P w (2*(b+i+j)) 0 = ∑ k ∈ range n,
+      P w (2*i+b) (2*k+b) * D w (2*k+b) * P w (2*j+b) (2*k+b) := by
+  rw [show 2*(b+i+j) = (2*i+b)+(2*j+b) by omega, ← splitAt w _ _ (2*n) (by omega)]
+  clear hi
+  induction n with
+  | zero => simp [pair]
+  | succ n ih =>
+    unfold pair at *
+    rw [Nat.mul_succ, sum_range_succ, sum_range_succ, ih, sum_range_succ]
+    interval_cases b
+    · rw [parity w (2*i+0) (2*n+1) (by omega)]; simp
+    · rw [parity w (2*i+1) (2*n) (by omega)]; simp
 
-lemma hankel_eq (a : ℕ → ℕ) (ha : ∀ m, a m = G (weight a) (2*m) 0 0) (r : ℕ) (hr : r ≤ 1)
-    (n : ℕ) : hankel a r n = ∏ m ∈ Finset.range n, ((Wt (weight a) (2*m+r) : ℕ) : ℤ) := by
-  unfold hankel
-  set w := weight a with hwdef
-  let Lm : Matrix (Fin n) (Fin n) ℤ := fun i m => (G w (2*i.val+r) 0 (2*m.val+r) : ℤ)
-  have hM : (fun i j : Fin n => (a (r + i.val + j.val) : ℤ)) =
-      Lm * Matrix.diagonal (fun m : Fin n => (Wt w (2*m.val+r) : ℤ)) * Lm.transpose := by
+-- The even and odd blocks both have a unit lower triangular left factor.
+lemma determinant (a : ℕ → ℕ) (ha : ∀ n, a n = P w (2*n) 0)
+    (b n : ℕ) (hb : b ≤ 1) :
+    hankel a b n = ∏ k ∈ range n, (D w (2*k+b) : ℤ) := by
+  let L : Matrix (Fin n) (Fin n) ℤ := fun i k => P w (2*i.val+b) (2*k.val+b)
+  let d : Fin n → ℤ := fun k => D w (2*k.val+b)
+  have hl : L.IsLowerTriangular := by
+    intro i j hij
+    change i.val < j.val at hij
+    simp [L, high w (2*i.val+b) (2*j.val+b) (by omega)]
+  have hone : L.det = 1 := by
+    rw [Matrix.det_of_isLowerTriangular L hl]
+    simp [L, diag]
+  have fac : (fun i j : Fin n => (a (b+i.val+j.val) : ℤ) : Matrix (Fin n) (Fin n) ℤ) =
+      L * Matrix.diagonal d * L.transpose := by
     ext i j
     rw [Matrix.mul_apply]
-    rw [ha, show 2 * (r + i.val + j.val) = (2*i.val+r) + (2*j.val+r) by omega,
-      entry w n i.val j.val r i.isLt hr]
+    rw [ha (b+i.val+j.val), halves w b i.val j.val n hb i.isLt,
+      ← Fin.sum_univ_eq_sum_range (fun k => P w (2*i.val+b) (2*k+b) * D w (2*k+b) * P w (2*j.val+b) (2*k+b)) n]
     push_cast
-    rw [← Fin.sum_univ_eq_sum_range (fun m => (G w (2*i.val+r) 0 (2*m+r) : ℤ) *
-      (Wt w (2*m+r) : ℤ) * (G w (2*j.val+r) 0 (2*m+r) : ℤ)) n]
-    refine Finset.sum_congr rfl fun m _ => ?_
-    rw [Matrix.mul_diagonal]; rfl
-  have hL : Lm.IsLowerTriangular := by
-    intro i j hij
-    have : i < j := hij
-    simp only [Lm]
-    rw [G_zero_of_lt w _ 0 _ (by have : i.val < j.val := this; omega)]
-    simp
-  rw [hM, Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose, Matrix.det_diagonal,
-    Matrix.det_of_isLowerTriangular Lm hL]
-  have hd : ∀ i : Fin n, Lm i i = 1 := by
-    intro i; simp only [Lm]; rw [G_diag]; simp
-  simp only [hd, Finset.prod_const_one, one_mul, mul_one]
-  exact Fin.prod_univ_eq_prod_range (fun m => (Wt w (2*m+r) : ℤ)) n
+    apply sum_congr rfl
+    intro k _
+    rw [Matrix.mul_diagonal, Matrix.transpose_apply]
+  unfold hankel
+  rw [fac, Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose, hone,
+    one_mul, mul_one, Matrix.det_diagonal]
+  exact Fin.prod_univ_eq_prod_range (fun k => (D w (2*k+b) : ℤ)) n
 
-lemma Wt_even (w : ℕ → ℕ) (m : ℕ) :
-    Wt w (2*m) = ∏ i ∈ Finset.range m, (w (2*i) * w (2*i+1)) := by
-  induction m with
-  | zero => simp [Wt]
-  | succ m ih =>
-    rw [show 2 * (m+1) = 2*m+1+1 by ring]
-    unfold Wt at *
-    rw [Finset.prod_range_succ, Finset.prod_range_succ, ih, Finset.prod_range_succ]
-    ring
-
-lemma Wt_odd (w : ℕ → ℕ) (m : ℕ) :
-    Wt w (2*m+1) = w 0 * ∏ i ∈ Finset.range m, (w (2*i+1) * w (2*i+2)) := by
-  induction m with
-  | zero => simp [Wt]
-  | succ m ih =>
-    rw [show 2 * (m+1) + 1 = 2*m+1+1+1 by ring]
-    unfold Wt at *
-    rw [Finset.prod_range_succ, Finset.prod_range_succ, ih, Finset.prod_range_succ]
-    rw [show 2 * m + 1 + 1 = 2 * m + 2 by ring]
-    ring
-
-lemma prodTri (c : ℕ → ℕ) (n : ℕ) :
-    ∏ m ∈ Finset.range n, ∏ i ∈ Finset.range m, c i =
-      ∏ i ∈ Finset.range (n-1), c i ^ (n-1-i) := by
+lemma blocks (b n : ℕ) :
+    (D w (2*n+b) : ℤ) = D w b *
+      ∏ i ∈ range n, ((w (2*i+b) * w (2*i+b+1) : ℕ) : ℤ) := by
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [Finset.prod_range_succ, ih]
-    rcases Nat.eq_zero_or_pos n with h0 | h0
-    · subst h0; simp
-    · obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-      simp only [show k + 1 - 1 = k by omega, show k + 1 + 1 - 1 = k + 1 by omega]
-      rw [Finset.prod_range_succ (fun i => c i ^ (k + 1 - i)), Finset.prod_range_succ c,
-        show k + 1 - k = 1 by omega, pow_one, ← mul_assoc, ← Finset.prod_mul_distrib]
-      congr 1
-      refine Finset.prod_congr rfl fun i hi => ?_
-      have : i < k := Finset.mem_range.mp hi
-      rw [show k + 1 - i = (k - i) + 1 by omega, pow_succ]
+    rw [show 2*(n+1)+b = 2*n+b+1+1 by omega, ds, ds, prod_range_succ]
+    push_cast at *
+    rw [ih]
+    ring
 
-lemma Wt_pos (k : ℕ) : 0 < Wt (weight Aseq) k :=
-  Finset.prod_pos fun i _ => weight_pos i
+lemma collect (f : ℕ → ℤ) (n : ℕ) :
+    (∏ k ∈ range n, ∏ i ∈ range k, f i) = ∏ i ∈ range (n-1), f i ^ (n-1-i) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [prod_range_succ, ih]
+    cases n with
+    | zero => simp
+    | succ n =>
+      simp only [Nat.add_sub_cancel]
+      rw [prod_range_succ f, ← mul_assoc, ← prod_mul_distrib, prod_range_succ _ n]
+      simp only [show n+1-n = 1 by omega, pow_one]
+      apply congrArg (· * f n)
+      apply prod_congr rfl
+      intro i hi
+      have := mem_range.mp hi
+      rw [show n+1-i = n-i+1 by omega, pow_succ]
 
-theorem solution' : type_of% @OMA.S_oeis_a380645.main := by
-  refine ⟨Aseq, fun n => (Aseq_eq n).trans (moment_eq Aseq n).symm, Aseq_vals.1, Aseq_vals.2.1,
-    Aseq_vals.2.2.1, Aseq_vals.2.2.2.1, Aseq_vals.2.2.2.2.1, Aseq_vals.2.2.2.2.2, fun n => ?_⟩
-  have h0 := hankel_eq Aseq Aseq_eq 0 (by omega) n
-  have h1 := hankel_eq Aseq Aseq_eq 1 (by omega) n
-  simp only [add_zero] at h0
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [h0]
-    simp only [Wt_even]
-    rw [← Nat.cast_prod, prodTri]
-    push_cast; rfl
-  · rw [h1]
-    simp only [Wt_odd]
-    rw [← Nat.cast_prod, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, prodTri]
-    push_cast; rfl
-  · rw [h0]
-    exact Finset.prod_pos fun m _ => by exact_mod_cast Wt_pos _
-  · rw [h1]
-    exact Finset.prod_pos fun m _ => by exact_mod_cast Wt_pos _
+lemma formula (b n : ℕ) :
+    (∏ k ∈ range n, (D w (2*k+b) : ℤ)) =
+    (D w b : ℤ)^n * ∏ i ∈ range (n-1), ((w (2*i+b) * w (2*i+b+1) : ℕ) : ℤ)^(n-1-i) := by
+  simp_rw [blocks w b]
+  rw [prod_mul_distrib, prod_const, card_range, collect]
 
-end OMA.X127w3
+-- A return walk of length 2n never uses an edge whose lower end is n.
+lemma depends (v : ℕ → ℕ) (n : ℕ) (e : ∀ i < n, w i = v i)
+    (t h : ℕ) (ht : t+h ≤ 2*n) : P w t h = P v t h := by
+  induction t generalizing h with
+  | zero => rfl
+  | succ t ih =>
+    cases h with
+    | zero => rw [P, P, e 0 (by omega), ih 1 (by omega)]
+    | succ h =>
+      rw [P, P, ih h (by omega), ih (h+2) (by omega)]
+      by_cases hh : h+1 < n
+      · rw [e (h+1) hh]
+      · rw [high v t (h+2) (by omega), mul_zero, mul_zero]
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a380645.main := OMA.X127w3.solution'
+noncomputable def selfMoments : ℕ → ℕ := fun n =>
+  Nat.strongRecOn n fun m prev =>
+    P (weight (fun i => if h : i < m then prev i h else 0)) (2*m) 0
+
+lemma idx (i : ℕ) (hi : 0 < i) : 1 + (i - 2 ^ i.log2) ≤ i := by
+  have hp : 0 < (2:ℕ)^i.log2 := by positivity
+  omega
+
+lemma fixed (n : ℕ) : selfMoments n = P (weight selfMoments) (2*n) 0 := by
+  conv => lhs; unfold selfMoments; rw [Nat.strongRecOn_eq]
+  refine depends _ _ n ?_ _ _ (by omega)
+  intro i hi
+  unfold weight
+  split
+  · rfl
+  · simp only [dif_pos (lt_of_le_of_lt (idx i (by omega)) hi)]; rfl
+
+lemma positive (n : ℕ) : 0 < selfMoments n := by
+  induction n with
+  | zero => rw [fixed]; simp [P]
+  | succ n ih =>
+    rw [fixed] at ih
+    rw [fixed, Nat.mul_succ, P, P]
+    simp only [weight, ↓reduceIte, one_mul]
+    exact lt_of_lt_of_le ih (Nat.le_add_right _ _)
+
+lemma initial : selfMoments 0 = 1 ∧ selfMoments 1 = 1 ∧ selfMoments 2 = 2 ∧ selfMoments 3 = 5 ∧ selfMoments 4 = 15 ∧ selfMoments 5 = 52 := by
+  let v : ℕ → ℕ := fun i => if i = 3 then 2 else 1
+  have h0 : selfMoments 0 = 1 := by rw [fixed]; rfl
+  have h1 : selfMoments 1 = 1 := by rw [fixed]; rfl
+  have h2 : selfMoments 2 = 2 := by
+    rw [fixed, depends (weight selfMoments) v 2 ?_ 4 0 (by decide)]
+    · decide +kernel
+    · intro i hi
+      interval_cases i
+      · rfl
+      · exact h1
+  have eq (n : ℕ) (hn : n ≤ 5) : selfMoments n = P v (2*n) 0 := by
+    rw [fixed]
+    refine depends _ _ 5 ?_ _ _ (by omega)
+    intro i hi
+    interval_cases i
+    · rfl
+    · exact h1
+    · exact h1
+    · exact h2
+    · exact h1
+  refine ⟨h0, h1, h2, ?_, ?_, ?_⟩
+  · rw [eq 3 (by decide)]; decide +kernel
+  · rw [eq 4 (by decide)]; decide +kernel
+  · rw [eq 5 (by decide)]; decide +kernel
+
+end HankelWalk
+open HankelWalk
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a380645.main := by
+  obtain ⟨h0,h1,h2,h3,h4,h5⟩ := initial
+  refine ⟨selfMoments, fun n => (fixed n).trans (moment_eq selfMoments n).symm, h0,h1,h2,h3,h4,h5, ?_⟩
+  intro n
+  have pos (b : ℕ) (hb : b ≤ 1) : 0 < hankel selfMoments b n := by
+    rw [determinant (weight selfMoments) selfMoments fixed b n hb]
+    apply prod_pos
+    intro k _
+    apply Int.natCast_pos.mpr
+    apply prod_pos
+    intro i _
+    unfold weight
+    split
+    · decide
+    · exact positive _
+  refine ⟨?_, ?_, pos 0 (by decide), pos 1 (by decide)⟩
+  · rw [determinant _ _ fixed 0 n (by decide), formula]
+    simp [D]
+  · rw [determinant _ _ fixed 1 n (by decide), formula]
+    simp [D, Nat.add_assoc]
