@@ -11,70 +11,33 @@ namespace OMA.MO162399
 
 open OMA.S_mo_162399 Matrix
 
-lemma transfer_mul (t : ℂ) (P : Matrix (Fin 2) (Fin 2) ℂ) :
-    transfer t * P = !![t * P 0 0 - P 1 0, t * P 0 1 - P 1 1; P 0 0, P 0 1] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [transfer, Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-lemma mul_transfer (t : ℂ) (P : Matrix (Fin 2) (Fin 2) ℂ) :
-    P * transfer t = !![P 0 0 * t + P 0 1, -P 0 0; P 1 0 * t + P 1 1, -P 1 0] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [transfer, Matrix.mul_apply, Fin.sum_univ_two]
-
-private lemma grow (t p q : ℂ) (ht : 2 < ‖t‖) (hp : ‖q‖ + 1 ≤ ‖p‖) :
-    ‖p‖ + 1 ≤ ‖t * p - q‖ := by
-  have h := norm_sub_norm_le (t * p) q
-  rw [norm_mul] at h
-  nlinarith [norm_nonneg p, norm_nonneg q]
-
-/-- First column: `|p| ≥ |r| + 1`. -/
-lemma col (ts : List ℂ) (h : ∀ t ∈ ts, 2 < ‖t‖) :
-    ‖transferProduct ts 1 0‖ + 1 ≤ ‖transferProduct ts 0 0‖ := by
-  induction ts with
-  | nil => simp [transferProduct]
-  | cons t ts ih =>
-    have ht : 2 < ‖t‖ := h t (List.mem_cons_self)
-    have ih' := ih (fun s hs => h s (List.mem_cons_of_mem _ hs))
-    have e : transferProduct (t :: ts) = transfer t * transferProduct ts := by
-      simp [transferProduct]
-    rw [e, transfer_mul]
-    simp only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_fin_one]
-    exact grow t _ _ ht ih'
-
-/-- First row: `|p| ≥ |q| + 1`. -/
-lemma row (ts : List ℂ) (h : ∀ t ∈ ts, 2 < ‖t‖) :
-    ‖transferProduct ts 0 1‖ + 1 ≤ ‖transferProduct ts 0 0‖ := by
-  induction ts using List.reverseRecOn with
-  | nil => simp [transferProduct]
-  | append_singleton ts t ih =>
-    have ht : 2 < ‖t‖ := h t (by simp)
-    have ih' := ih (fun s hs => h s (by simp [hs]))
-    have e : transferProduct (ts ++ [t]) = transferProduct ts * transfer t := by
-      simp [transferProduct]
-    rw [e, mul_transfer]
-    simp only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_fin_one, norm_neg]
-    simpa only [mul_comm t, sub_neg_eq_add] using
-      grow t (transferProduct ts 0 0) (-transferProduct ts 0 1) ht (by simpa using ih')
+/-- `|p| ≥ |r| + 1` for a product of matrices `!![t, b; c, 0]` with `|t| > 2` and `|b| = |c| = 1`. -/
+lemma col (l : List (Matrix (Fin 2) (Fin 2) ℂ))
+    (h : ∀ M ∈ l, 2 < ‖M 0 0‖ ∧ ‖M 0 1‖ = 1 ∧ ‖M 1 0‖ = 1 ∧ M 1 1 = 0) :
+    ‖l.prod 1 0‖ + 1 ≤ ‖l.prod 0 0‖ := by
+  induction l with
+  | nil => simp
+  | cons M l ih =>
+    obtain ⟨⟨h0, h1, h2, h3⟩, h⟩ := List.forall_mem_cons.1 h
+    have := norm_sub_le_norm_add (M 0 0 * l.prod 0 0) (M 0 1 * l.prod 1 0)
+    rw [norm_mul, norm_mul, h1] at this
+    simp [mul_apply, h2, h3]
+    nlinarith [ih h, norm_nonneg (l.prod 0 0)]
 
 end OMA.MO162399
 
 open OMA.S_mo_162399 OMA.MO162399 Matrix in
 theorem OMA.solution : OMA.R_mo_162399_R1.H2 := by
   intro ts hne hts
-  obtain ⟨t, ts', rfl⟩ := List.exists_cons_of_ne_nil hne
-  have ht : 2 < ‖t‖ := hts t (List.mem_cons_self)
-  have hrest : ∀ s ∈ ts', 2 < ‖s‖ := fun s hs => hts s (List.mem_cons_of_mem _ hs)
-  let P := transferProduct ts'
-  have hc : ‖P 1 0‖ + 1 ≤ ‖P 0 0‖ := col ts' hrest
-  have hr : ‖P 0 1‖ + 1 ≤ ‖P 0 0‖ := row ts' hrest
-  change 2 < ‖(transfer t * P).trace‖
-  rw [transfer_mul, Matrix.trace_fin_two]
-  simp only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-    Matrix.cons_val_fin_one]
-  have h1 := norm_sub_norm_le (t * P 0 0) (P 1 0 - P 0 1)
-  rw [norm_mul] at h1
-  have h2 := norm_sub_le (P 1 0) (P 0 1)
-  rw [show t * P 0 0 - P 1 0 + P 0 1 = t * P 0 0 - (P 1 0 - P 0 1) by ring]
-  nlinarith [norm_nonneg (P 1 0), norm_nonneg (P 0 1)]
+  obtain ⟨t, ts, rfl⟩ := List.exists_cons_of_ne_nil hne
+  rw [List.forall_mem_cons] at hts
+  have hc := col (ts.map transfer) (by simpa [transfer] using hts.2)
+  have hr := col ((ts.map transfer).map transpose).reverse (by simpa [transfer] using hts.2)
+  rw [← transpose_list_prod] at hr
+  change 2 < ‖(transfer t * (ts.map transfer).prod).trace‖
+  generalize (ts.map transfer).prod = P at hc hr ⊢
+  have h := norm_add₃_le (a := (transfer t * P).trace) (b := P 1 0) (c := -P 0 1)
+  rw [show (transfer t * P).trace + P 1 0 + -P 0 1 = t * P 0 0 by
+    simp [trace_fin_two, transfer, vecMul, dotProduct]; ring, norm_mul, norm_neg] at h
+  simp only [transpose_apply] at hr
+  nlinarith [norm_nonneg (P 1 0), hts.1]

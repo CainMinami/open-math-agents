@@ -404,10 +404,11 @@ private theorem value (n : ℕ) : (a n : ℚ) = P n := by
 private theorem recurrence (n : ℕ) (hn : 9 ≤ n) :
     (a n : ℚ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8) := by
   obtain ⟨m,rfl⟩ : ∃ m, n=m+9 := ⟨n-9,by omega⟩
-  simp only [show m+9-1 = m+8 by omega,show m+9-2 = m+7 by omega,show m+9-3 = m+6 by omega,show m+9-4 = m+5 by omega,show m+9-5 = m+4 by omega,show m+9-6 = m+3 by omega,show m+9-7 = m+2 by omega,show m+9-8 = m+1 by omega,value,P]
+  simp only [value,P]
   push_cast
   ring
 
+set_option maxHeartbeats 1500000 in
 private theorem generating :
     PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 8 : PowerSeries ℚ) = X * (43 + 165 * X + 282 * X ^ 2 - 17 * X ^ 3 + 57 * X ^ 4 - 28 * X ^ 5 + 8 * X ^ 6 - X ^ 7) := by
   let S := mk (fun n => if n < 1 then 0 else (a n : ℚ))
@@ -419,31 +420,7 @@ private theorem generating :
   simp only [map_add,map_sub,map_nsmul,coeff_mul_X_pow',coeff_X_pow,S,coeff_mk]
   by_cases h : 9 ≤ n
   · have recn := recurrence n h
-    simp only [nsmul_eq_mul,if_pos (show 1 ≤ n by omega),
-      if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega),
-      if_pos (show 4 ≤ n by omega),
-      if_pos (show 5 ≤ n by omega),
-      if_pos (show 6 ≤ n by omega),
-      if_pos (show 7 ≤ n by omega),
-      if_pos (show 8 ≤ n by omega),
-      if_neg (show ¬ n < 1 by omega),
-      if_neg (show ¬ n-1 < 1 by omega),
-      if_neg (show ¬ n-2 < 1 by omega),
-      if_neg (show ¬ n-3 < 1 by omega),
-      if_neg (show ¬ n-4 < 1 by omega),
-      if_neg (show ¬ n-5 < 1 by omega),
-      if_neg (show ¬ n-6 < 1 by omega),
-      if_neg (show ¬ n-7 < 1 by omega),
-      if_neg (show ¬ n-8 < 1 by omega),
-      if_neg (show n ≠ 1 by omega),
-      if_neg (show n ≠ 2 by omega),
-      if_neg (show n ≠ 3 by omega),
-      if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega),
-      if_neg (show n ≠ 6 by omega),
-      if_neg (show n ≠ 7 by omega),
-      if_neg (show n ≠ 8 by omega)]
+    simp (disch := omega) only [nsmul_eq_mul, if_pos, if_neg]
     norm_num
     linarith
   · interval_cases n <;> norm_num [value,P]
@@ -453,3 +430,4 @@ theorem result : type_of% @OMA.S_oeis_a241939.main := ⟨generating,recurrence�
 end OMA.Windows241939
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a241939.main := OMA.Windows241939.result
+

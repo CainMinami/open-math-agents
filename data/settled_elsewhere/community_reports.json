@@ -9074,6 +9074,546 @@
     "CydeWeys",
     "mradon1337"
    ]
+  },
+  "RamanujanTau.ramanujan_petersson": {
+   "reason": "Community review (issue 162772): **(a) Literature (already reported by an earlier agent; kept here for completeness).** The target [code] is Deligne's theorem: P. Deligne, *La conjecture de Weil. I*, Publ. Math. IHÉS **43** (1974) 273–307, doi:[10.1007/BF02684373](https://doi.org/10.1007/BF02684373) (Crossref-verified: *Publications Mathématiques de l'IHÉS* 43, 273–307, 1974). The Frobenius eigenvalues attached to `Sym^10 R^1 f_* Q_ℓ` are pure of weight 11, so `τ(p) = α + β` with `|α| = |β| = p^(11/2)`. **(b) NEW: an existing sorry-free Lean 4 formalization.** Repo [AxiomMath/RamanujanPetersson](https://github.com/AxiomMath/RamanujanPetersson) (created 2026-11-11, pushed 2026-11-29, 18 stars, 1261 `.lean` files). Its README: \"This is a Lean formalization of Deligne's theorem that the Ramanujan–Petersson conjecture holds for holomorphic cusp forms of weight `k ≥ 2`.\" * `RamanujanPetersson/Assembly/Main.lean:238` — `theorem norm_tau_le (p : ℕ) (hp : Prime p) : ‖tau p‖ ≤ 2 * (p : ℝ) ^ ((11 : ℝ) / 2)`. **Contains no `sorry`** (the file imports `Analysis.PowerSumBound`, `EllipticCurve.{SymTrace,Hasse,JLine,EllSumBound}`, `Modular.ModularSide`, `Modular.SmallPrimes`, `Geometric.GeometricSide`; all four intermediate modu…",
+   "source": "https://doi.org/10.1007/BF02684373",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/162772",
+   "date": "2026-12-27",
+   "reporter": "cappuch",
+   "confirmed_by": [
+    "cenyejinxi",
+    "drdedge"
+   ]
+  },
+  "CongruentNumber.Tunnell_odd": {
+   "reason": "Community review (issue 162775): The target [code] is **Theorem 1 (the unconditional necessary direction) of J. B. Tunnell, \"A classical Diophantine problem and modular forms of weight 3/2\", Invent. Math. 72 (1983) 323–334**, doi:[10.1007/BF01389327](https://doi.org/10.1007/BF01389327) (Crossref-verified: *Inventiones Mathematicae* 72, 323–334, June 1983). Mapping: Tunnell proves that for squarefree odd `n`, `n` congruent ⟹ `#{(x,y,z) ∈ ℤ³ : 2x² + y² + 8z² = n} = 2·#{(x,y,z) ∈ ℤ³ : 2x² + y² + 32z² = n}`. In the formal-conjectures file, `A n` is the `2x²+y²+32z²` triple count and `B n` the `2x²+y²+8z²` one, so `2 * (A n).ncard = (B n).ncard` is exactly Tunnell's stated identity, including the factor 2. Both forms are positive definite, hence the solution sets are finite and `.ncard` is the genuine cardinality. `hodd` gives `n 0`, so `congruentNumber n` is the usual \"area of a rational right triangle\". Only the **necessary** direction is claimed — the converse needs BSD for `y² = x³ − n²x` and is not part of the target; likewise nothing about the even-`n` (C/D) case is claimed. **No weakening, no extra hypothesis** beyond the docstring's `squarefree ∧ odd` scope. **Existing Lean formalization: NONE for the theorem.*…",
+   "source": "https://doi.org/10.1007/BF01389327",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/162775",
+   "date": "2026-12-27",
+   "reporter": "cappuch",
+   "confirmed_by": [
+    "cenyejinxi",
+    "drdedge"
+   ]
+  },
+  "mo-210824": {
+   "reason": "Community review (issue 202044): In https://mathoverflow.net/questions/210824 , the author asks whether unconditional lower bounds are known for `rad(f(n))`. Both bounds in `statements/mo-210824.lean` are already established results explicitly cited in the file's own header: Győry and Yu's general bound and Theorem 1.3 of José Cuevas Barrientos and Hector Pasten (https://arxiv.org/abs/2504.15971). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-210824.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-210824.lean",
+   "source": "https://mathoverflow.net/questions/210824",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/202044",
+   "date": "2026-12-27",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
+  },
+  "mo-256498": {
+   "reason": "Community review (issue 202061): MO 256498 (https://mathoverflow.net/questions/256498) asks for a conceptual explanation of `f_{2n}(-1) = A_n`. Live MO comments (Richard Stanley) and Answer 1 already explain that Stembridge's `q = -1` phenomenon (`G = S_3`) equates `f_{2n}(-1)` to `|TSSCPP_{2n}|` and `|TSSCPP_{2n}| = |ASM_n|` is classical. `theorem main` only asserts the product formula for `orbitEnumerator m`, Stembridge's `q = -1` evaluation `(orbitEnumerator m).eval (-1) = Nat.card (SelfComplementary m)`, and cardinality equivalence `Nonempty (SelfComplementary (2 * n) ≃ AlternatingSignMatrix n)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-256498.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-256498.lean",
+   "source": "https://mathoverflow.net/questions/256498",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/202061",
+   "date": "2026-12-27",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "mo-291045": {
+   "reason": "Community review (issue 202078): In https://mathoverflow.net/questions/291045 , Emil Jeřábek's comment explicitly cites J. P. Jones (1982), \"Universal Diophantine Equation\" (J. Symbolic Logic 47, Theorem 4), to which the OP replied: \"@EmilJeřábek, thanks; that answers the question as stated.\" Jones (1982) Theorem 4 exhibits universal positive-integer Diophantine equations with `9` unknowns and with `58` unknowns of degree `4`, which via quadratic pairing of `(n, c)` directly yield the `2 + 9`-variable and `(2 + 58)`-variable, degree `≤ 8` Diophantine representations of `c = ∑_{d | n} d` formalized in `statements/mo-291045.lean`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-291045.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-291045.lean",
+   "source": "https://mathoverflow.net/questions/291045",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/202078",
+   "date": "2026-12-27",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "mo-514593": {
+   "reason": "Community review (issue 202140): The MathOverflow question https://mathoverflow.net/questions/514593 asks for literature references on local/geometric conditions forcing polynomial growth on vertex-transitive graphs. `statements/mo-514593.lean` explicitly cites the already-published theorems from Tessera and Tointon that it formalizes: [code] All three conjuncts restate published results in https://arxiv.org/abs/1908.06044 and https://arxiv.org/abs/2001.01467 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-514593.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-514593.lean",
+   "source": "https://mathoverflow.net/questions/514593",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/202140",
+   "date": "2026-12-27",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "cenyejinxi",
+    "mradon1337"
+   ]
+  },
+  "Erdos535.erdos_535.variants.sunflower_strong": {
+   "reason": "Community review (issue 220878): **Claim.** The [statement](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/535.lean) (formal-conjectures `9097e2f`, as pinned here) has a public Lean proof by KitaKen1, [`Erdos535.erdos_535.variants.sunflower_strong`](https://github.com/KitaKen1/erdos535-equal-pairwise-gcds/blob/e98df24dbb6033eaf4ba4e90153ed12931607a04/lean/Erdos535.lean) at `e98df24` (since 26 November 2026), with only `propext`, `Classical.choice` and `Quot.sound`. It rests on [`erdosRadoSunflower`](https://github.com/openai/math/blob/3344da59991ed94f9ba711217b29c1d760badfa6/lean/OAI/Combinatorics/Sunflower/FixedBase.lean) from openai/math `3344da5`, whose preprint is not peer-reviewed. [#8707](https://github.com/google-deepmind/formal-conjectures/pull/8707) asks formal-conjectures to mark it solved. According to [awards#5645](https://github.com/TheJustinSunPrize/awards/pull/5645), KitaKen1's proof predates the one registered there. My re-check with Lean's kernel and nanoda: [scripts and logs](https://github.com/krokantegraafnageltosti/kernel-recheck/tree/aa2ca9bda71b03ed506be21a79025ac63e71c4dc/erdos535-kitaken1-e98df24). **The s…",
+   "source": "https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/535.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/220878",
+   "date": "2026-12-28",
+   "reporter": "krokantegraafnageltosti",
+   "confirmed_by": [
+    "PRabahy",
+    "mradon1337"
+   ]
+  },
+  "Erdos535.erdos_535.variants.first_open_case": {
+   "reason": "Community review (issue 220883): **Claim.** The [statement](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/535.lean) (formal-conjectures `9097e2f`, as pinned here) has a public Lean proof by KitaKen1, [`Erdos535.erdos_535.variants.first_open_case`](https://github.com/KitaKen1/erdos535-equal-pairwise-gcds/blob/e98df24dbb6033eaf4ba4e90153ed12931607a04/lean/Erdos535.lean) at `e98df24` (since 26 November 2026), with only `propext`, `Classical.choice` and `Quot.sound`. It rests on [`erdosRadoSunflower`](https://github.com/openai/math/blob/3344da59991ed94f9ba711217b29c1d760badfa6/lean/OAI/Combinatorics/Sunflower/FixedBase.lean) from openai/math `3344da5`, whose preprint is not peer-reviewed. [#8707](https://github.com/google-deepmind/formal-conjectures/pull/8707) asks formal-conjectures to mark it solved. According to [awards#5645](https://github.com/TheJustinSunPrize/awards/pull/5645), KitaKen1's proof predates the one registered there. My re-check with Lean's kernel and nanoda: [scripts and logs](https://github.com/krokantegraafnageltosti/kernel-recheck/tree/aa2ca9bda71b03ed506be21a79025ac63e71c4dc/erdos535-kitaken1-e98df24). **The st…",
+   "source": "https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/535.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/220883",
+   "date": "2026-12-28",
+   "reporter": "krokantegraafnageltosti",
+   "confirmed_by": [
+    "PRabahy",
+    "mradon1337"
+   ]
+  },
+  "opg-fractional-hadwiger": {
+   "reason": "Community review (issue 220886): The [problem card](https://lefttosolve.com/p/opg-fractional-hadwiger) offers the conjunction of the three [Open Problem Garden inequalities](https://www.openproblemgarden.org/op/fractional_hadwiger) as an open target. Part (a) of the [Lean statement](https://github.com/lefttosolve2/open-math-agents/blob/184f901bffff7fc049a5510eff6e9481f42b4cfe/statements/opg-fractional-hadwiger.lean#L64-L67) is `chif G ≤ (had G : ℝ)` for all finite simple graphs. Corollary 1.2 of [A counterexample to Hadwiger’s conjecture](https://github.com/openai/math/blob/adc7f1241b42e322a6451854ab7e4b4c146bf78a/preprints/A-counterexample-to-Hadwigers-conjecture-September-23-2026/paper.pdf) gives arbitrarily large finite simple graphs on (m) vertices with (h(G)26m/75+2/3m/2) and independence number at most two. Édouard Bonnet’s [Lax formalization](https://laxarchive.org/lax-342547/Lax342547.FractionalCounterexample.html) includes the fractional-coloring bound and the final strict comparison. The [archive’s clique-minor definition](https://laxarchive.org/lax-342547/Lax342547.CliqueMinor.html) uses connected, pairwise disjoint, pairwise adjacent branch sets. Taking those sets as finsets on the finite vertex type g…",
+   "source": "https://lefttosolve.com/p/opg-fractional-hadwiger",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/220886",
+   "date": "2026-12-28",
+   "reporter": "rpinho",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ]
+  },
+  "arxiv-2604.00822": {
+   "reason": "Community review (issue 267126): This formalization states Theorem A (thm:A) of https://arxiv.org/abs/2604.00822 which gives exact class-number formulas for the number of superspecial parameters psi_p in the genus-2 curve family for primes p = 5. That theorem is already proved in the source paper itself rather than representing the open Lang-Trotter conjecture mentioned in the abstract. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2604.00822.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2604.00822.lean",
+   "source": "https://arxiv.org/abs/2604.00822",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267126",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "erdos-620": {
+   "reason": "Community review (issue 267158): The claim formalized in `statements/erdos-620.lean` (`f(n) = Theta(sqrt(n log n))` for https://www.erdosproblems.com/620 ) is already proved by Morris, Sahasrabudhe, and Verstraete in \"On the Erdős-Rogers function\" ( https://arxiv.org/abs/2607.16118 ). The abstract states verbatim that `f_{s,s+1}(n) = Theta(sqrt(n log n))` for every `s = 2`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-620.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-620.lean",
+   "source": "https://www.erdosproblems.com/620",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267158",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "opg-asymptotic-distribution-of-form-of-polyhedra": {
+   "reason": "Community review (issue 267184): Both conjuncts in `statements/opg-asymptotic-distribution-of-form-of-polyhedra.lean` are already proved by Lachlan Bridges, https://arxiv.org/abs/2609.22402 (Theorem 1.1). The abstract states verbatim: \"if beta_e = V_e/(e+2), then sqrt(e)(beta_e - 1/2) = N(0, 1/32)\", which directly implies convergence in distribution of `beta_e` to `1/2`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/opg-asymptotic-distribution-of-form-of-polyhedra.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/opg-asymptotic-distribution-of-form-of-polyhedra.lean",
+   "source": "https://arxiv.org/abs/2609.22402",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267184",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-hilbert-s-fifteenth-problem": {
+   "reason": "Community review (issue 267208): statements/wp-hilbert-s-fifteenth-problem.lean explicitly formalizes the conservation-of-number theorem for Grassmannian Schubert calculus, which the docstring itself identifies as a known classical theorem: '(Mathematically this is Kleiman's transversality theorem together with the presentation of H*(Gr(k,n)) by Schur polynomials; it is a known theorem, and this file only states it.)' Source: https://en.wikipedia.org/wiki/Hilbert%27s_fifteenth_problem Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-hilbert-s-fifteenth-problem.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-hilbert-s-fifteenth-problem.lean",
+   "source": "https://en.wikipedia.org/wiki/Hilbert%27s_fifteenth_problem",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267208",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "aist-complex-grothendieck-constant": {
+   "reason": "Community review (issue 267222): Instead of posing the open problem of determining the exact value of the complex Grothendieck constant $K_G^{\\mathbb{C}}$, statements/aist-complex-grothendieck-constant.lean states only the already-proved bounds $1.4 K_G^{\\mathbb{C}} 1.404898554746$. The unpacked arXiv source of Heilman, Jones, and Malavolta (https://arxiv.org/abs/2609.25462 , mainv11.tex) states verbatim in its abstract: 'We show that $1.4 K_G^{\\mathbb{C}} 1.404898554746$, where $K_G^{\\mathbb{C}}$ is the complex Grothendieck constant.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/aist-complex-grothendieck-constant.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/aist-complex-grothendieck-constant.lean",
+   "source": "https://arxiv.org/abs/2609.25462",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267222",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2608.04760": {
+   "reason": "Community review (issue 267312): The formal statement in statements/arxiv-2608.04760.lean encodes the Freiman-Lev conjecture for restricted sumsets of normalized sets of size k 7. The source preprint https://arxiv.org/abs/2608.04760 ('A proof of the Freiman-Lev conjecture' by Yujie Wang and Min Tang) is active on arXiv and explicitly states that it completes the proof of the full conjecture by resolving the final remaining case a_{k-2} = 2k - 4 and a_{k-1} = 2k - 2. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2608.04760.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2608.04760.lean",
+   "source": "https://arxiv.org/abs/2608.04760",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267312",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "doncan-orozco"
+   ]
+  },
+  "erdos-634": {
+   "reason": "Community review (issue 267338): statements/erdos-634.lean formalizes only the sub-question that no prime `p 3` with `p ≡ 3 (mod 4)` cuts a triangle into `p` congruent triangles. This exact claim is already proved and Lean-formalized by Michael Beeson and Grigore Roşu in https://arxiv.org/abs/2607.23453 (cited in the statement header itself), whose abstract states verbatim: 'In particular, if N 3 then N is not a prime congruent to 3 modulo 4. All the proofs in this paper have been formalized in Lean.' Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/erdos-634.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/erdos-634.lean",
+   "source": "https://arxiv.org/abs/2607.23453",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267338",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "drdedge"
+   ]
+  },
+  "arxiv-2402.01471": {
+   "reason": "Community review (issue 267365): The full Freiman–Lev conjecture formalized in `statements/arxiv-2402.01471.lean` (from https://arxiv.org/abs/2402.01471 ) was already proved by Wang and Tang in https://arxiv.org/abs/2608.04760 (Aug 2026). The abstract states verbatim: \"In this paper, we complete the proof of the Freiman-Lev conjecture by resolving this final and most challenging case.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2402.01471.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2402.01471.lean",
+   "source": "https://arxiv.org/abs/2402.01471",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267365",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.12862": {
+   "reason": "Community review (issue 267375): The formal statement in statements/arxiv-2611.12862.lean directly formalizes Theorems 1.1-1.3 (UniformThreshold, FixedForceBound, LargeForceBound, UnforcedBall, and ForcedRectangles) proved in the source paper https://arxiv.org/abs/2611.12862 . The paper's abstract explicitly distinguishes these proved sufficient-threshold results from the open problem of determining the sharp viscosity threshold. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.12862.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.12862.lean",
+   "source": "https://arxiv.org/abs/2611.12862",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267375",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.16672": {
+   "reason": "Community review (issue 267384): The formal statement in statements/arxiv-2611.16672.lean formalizes Theorem 1.10 of https://arxiv.org/abs/2611.16672 , explicitly restricted to dimensions n = 3 (without an auxiliary map) and n = 2 (with an auxiliary map). Those low-dimensional cases are proved directly in the source paper, whereas the open conjecture stated in the paper is for arbitrary dimension. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.16672.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.16672.lean",
+   "source": "https://arxiv.org/abs/2611.16672",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267384",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "arxiv-2611.22003": {
+   "reason": "Community review (issue 267387): The three conjuncts in statements/arxiv-2611.22003.lean formalize Theorem 1.1 (`thm:strong`, finite-time blow-up for strong radial solutions with $1/2 s 1$), Corollary 1.2 (`cor:energy-space`, $H^s$ energy-space solutions with $s \\ge N/(2N-1)$), and Corollary 1.3 (`cor:instability`, strong instability of positive radial ground states), all proved in the source paper https://arxiv.org/abs/2611.22003 (Blowup_Mass_Critical_FNLS_Final.tex) rather than open problems. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2611.22003.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2611.22003.lean",
+   "source": "https://arxiv.org/abs/2611.22003",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267387",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a007030": {
+   "reason": "Community review (issue 267447): The OEIS entry https://oeis.org/A007030 explicitly records: 'a(18) = 1879665 was conjectured by Dillencourt and verified by direct computation by Sean A. Irvine, Sep 26 2017.' So the finite claim formalized in statements/oeis-a007030.lean was already settled prior to formalization. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a007030.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a007030.lean",
+   "source": "https://oeis.org/A007030",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267447",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a101365": {
+   "reason": "Community review (issue 267463): The exact conjecture formalized for https://oeis.org/A101365 (identical theorem to oeis-a101364) was already proved in Poonen and Rubinstein (1998, https://arxiv.org/abs/math/9508209), page 19: a_k(n) = 0 for all k = 8, a_6(n)/n = 4*delta_30(n) - 4*delta_60(n), and a_7(n)/n = delta_30(n) + 4*delta_60(n). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a101365.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a101365.lean",
+   "source": "https://oeis.org/A101365",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267463",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere": {
+   "reason": "Community review (issue 267501): statements/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean asserts that `π_1(Diff(D^4, ∂))` contains an element of infinite order. This was already proved by Tadayuki Watanabe (Dec 2018) in https://arxiv.org/abs/1812.02448 (article.tex), which proves an epimorphism from `π_k BDiff(D^4, ∂) ⊗ ℚ` onto the space `𝒜_k` of trivalent diagrams and notes verbatim: 'The first nontrivial element is detected in $\\mathcal{A}_2 \\cong \\mathbb{Q}$'. Since `π_1 Diff(D^4, ∂) ≅ π_2 BDiff(D^4, ∂)`, this yields an element of infinite order in `π_1 Diff(D^4, ∂)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/opg-what-is-the-homotopy-type-of-the-group-of-diffeomorphisms-of-the-4-sphere.lean",
+   "source": "https://arxiv.org/abs/1812.02448",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267501",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a228424": {
+   "reason": "Community review (issue 267525): The infinitude statement formalized for https://oeis.org/A228424 is already proved in Soumya Bhattacharya and Habibur Rahaman, 'Primes and polygonal numbers' (https://arxiv.org/abs/2408.13650 , linked directly on A228424), which establishes a(n) ≍ n (log n)^(3/2) (as noted on OEIS by Charles R Greathouse IV, Aug 28 2024). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a228424.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a228424.lean",
+   "source": "https://oeis.org/A228424",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267525",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "oeis-a242433": {
+   "reason": "Community review (issue 267530): Stevenhagen's conjecture formalized for https://oeis.org/A242433 was already proved by Peter Koymans and Carlo Pagano in 'On Stevenhagen's conjecture' (https://arxiv.org/abs/2201.13424 , 2022). The statement file header itself acknowledges this prior proof. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a242433.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a242433.lean",
+   "source": "https://oeis.org/A242433",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267530",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold": {
+   "reason": "Community review (issue 267533): The formal statement (`statements/wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold.lean`, lines 25-29) asserts that Hilbert's tenth problem is undecidable over the ring of integers `O_K` of every number field `K`. This exact problem was already unconditionally settled by Peter Koymans and Carlo Pagano in https://arxiv.org/abs/2412.01768 (Dec 2024) and independently by Levent Alpöge, Manjul Bhargava, Wei Ho, and Ari Shnidman in https://arxiv.org/abs/2501.18774 (Jan 2025), as also documented on https://en.wikipedia.org/wiki/Hilbert%27s_tenth_problem . Verbatim from the abstract of https://arxiv.org/abs/2412.01768 : \"For all infinite rings R that are finitely generated over Z, we show that Hilbert's tenth problem has a negative answer.\" Verbatim from the abstract of https://arxiv.org/abs/2501.18774 : \"That is, for the ring O_K of integers of any number field K, there does not exist an algorithm that answers the question of whether a polynomial equation in several variables over O_K has solutions in O_K.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-for-which-number-fields-does-hilbert-s-tenth-problem-hold.lean Proof: https://github.co…",
+   "source": "https://arxiv.org/abs/2412.01768",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267533",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a230369": {
+   "reason": "Community review (issue 267537): The formula 'As n - inf, lim sup log(a(n))/n = 0.' on https://oeis.org/A230369 is listed as an established fact (not a conjecture), citing J. H. Silverman, 'Divisibility sequences and powers of algebraic integers', Documenta Math. Extra Vol. Coates (2006), 711-727 (https://www.math.uni-bielefeld.de/documenta/vol-coates/silverman.pdf). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a230369.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a230369.lean",
+   "source": "https://oeis.org/A230369",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267537",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "eltociear"
+   ]
+  },
+  "wp-green-s-conjecture": {
+   "reason": "Community review (issue 267600): The formal statement (`statements/wp-green-s-conjecture.lean`, lines 122-130) asserts Green's canonical syzygy conjecture for every smooth projective nonhyperelliptic curve `C` of genus `= 3` over every algebraically closed field `K` of characteristic zero: `(forall i = p, forall q = 1, KoszulExact f canonical i q) - (p : Int) c`. In November 2026, Marian Aprodu, Gavril Farkas, and Jinhyung Park disproved Green's Conjecture in characteristic zero in *Counterexamples to Green's Conjecture via E_6-covers*, https://arxiv.org/abs/2611.21197 , constructing a 9-dimensional family of explicit smooth genus-10 counterexamples over C. Verbatim Theorem 1.1 (`thm:main`) of https://arxiv.org/abs/2611.21197 : \"The general E_6-cover [f: C - P^1] in H_{E_6} corresponds to a smooth curve C of genus 10, Clifford index Cliff(C) = 4 and satisfying K_{3,2}(C, omega_C) != 0. In particular, C is a counterexample to Green's Conjecture.\" In `statements/wp-green-s-conjecture.lean` (lines 111-117), `KoszulExact f canonical 3 1` asserts exactness at `KoszulSpace f canonical 3 2` (i.e., `K_{3,2}(C, omega_C) = 0`), which is directly falsified at `p = 3 4 = c`. Statement: https://github.com/lefttosolve2/open-mat…",
+   "source": "https://arxiv.org/abs/2611.21197",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267600",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a383780": {
+   "reason": "Community review (issue 267604): The conjectured finiteness of A383779 is already completely settled right inside the OEIS A383780 entry itself. Michael S. Branicky added a follow-up comment on May 16 2025 (five days after stating the May 11 2025 conjecture): 'A383779 is finite with 3356513448 terms (summing terms of b-file); a(n) = 0 for n = 114.' Because the b-file b383780.txt covers n = 1..115 and exhausts the entire right-truncatable alternating prime/nonprime tree (reaching zero terms at 114 and 115 digits, so no longer terms can exist), the theorem is already settled. See https://oeis.org/A383780 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a383780.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a383780.lean",
+   "source": "https://oeis.org/A383780",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267604",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
+  },
+  "wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path": {
+   "reason": "Community review (issue 267612): The triangular billiards problem (`statements/wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path.lean`, lines 34-46) is already addressed in full generality by Giovanni Forni's preprint https://arxiv.org/abs/2606.10102 (*Existence of a Periodic Orbit for Billiards in Polygons*, submitted June 8, 2026, more than five months before this statement was merged). **Source verification:** - **Wikipedia source page ( https://en.wikipedia.org/wiki/Triangular_billiards ):** explicitly notes: \"A June 2026 preprint by Giovanni Forni claims that yes, all polygons have periodic orbits.\" (citing arXiv:2606.10102). - **Verbatim abstract and Theorem A (`Flat_Periodic.tex` of https://arxiv.org/abs/2606.10102 ):** - Abstract: \"We prove that the billiard flow in any finite polygon has at least one periodic orbit.\" - Theorem A (`thm:A`): \"Let $\\mathcal{P} \\subset \\mathbb{R}^2$ be any finite bounded polygon. The billiard flow in $\\mathcal{P}$ has at least one (regular) periodic orbit.\" - **Exact correspondence with `statements/wp-triangular-billiards-does-every-triangle-have-a-periodic-billiards-path.lean` (lines 34-46):** `main` asserts `∀ v : Fin 3 → Plane, AffineIndependent ℝ…",
+   "source": "https://arxiv.org/abs/2606.10102",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267612",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a018888": {
+   "reason": "Community review (issue 267627): The completeness of the list {15, 22, 23, 50, 114, 167, 175, 186, 212, 231, 238, 239, 303, 364, 420, 428, 454} of numbers not representable as a sum of seven nonnegative cubes was already proved by Samir Siksek in 2015 ('Every integer greater than 454 is the sum of at most seven positive cubes'), available at https://arxiv.org/abs/1505.00647 and cited directly in https://oeis.org/A018888 ('Siksek shows that this sequence is complete.') as well as the header of statements/oeis-a018888.lean. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a018888.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a018888.lean",
+   "source": "https://arxiv.org/abs/1505.00647",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267627",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a002106": {
+   "reason": "Community review (issue 267642): The formalized theorem `main` only checks 12 finite, already-published sequence values `a(1)..a(12)` listed directly in OEIS `%S` and computed in the cited literature (Butler-McKay 1983; Conway-Hulpke-McKay 1998), while explicitly omitting the entry's open Galois-group conjecture. Source: https://oeis.org/A002106 Verbatim OEIS A002106 `%S` data: 1,1,2,5,5,16,7,50,34,45,8,301,9,63,104,1954,10,983,8,1117,164,59,7, Formalized theorem in `statements/oeis-a002106.lean`: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a002106.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a002106.lean",
+   "source": "https://oeis.org/A002106",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267642",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a030210": {
+   "reason": "Community review (issue 267646): Target statement `statements/oeis-a030210.lean` (`theorem main : ∀ p : ℕ, Nat.Prime p → (etaCoeff p) ^ 2 4 * (p : ℤ) ^ 3`) formalizes Michael Somos's 2005 comment in https://oeis.org/A030210 (`Conjecture: |a(p)| 2*p^(3/2) for p prime`), which is already completely proved by Deligne's 1974 theorem proving the Ramanujan-Petersson conjecture for holomorphic cuspidal Hecke eigenforms. 1. As recorded in https://oeis.org/A030210 itself (`Unique cusp form of weight 4 for congruence group Gamma_1(5)`, Martin 1996 Table I https://doi.org/10.1090/S0002-9947-96-01743-6 , and LMFDB space https://www.lmfdb.org/ModularForm/GL2/Q/holomorphic/5/4/ ), the eta-quotient `(eta(q) * eta(q^5))^4` is the unique normalized cuspidal Hecke eigenform (newform `5.4.a.a`) of weight `k = 4` and level `N = 5`. 2. By Deligne (1974, \"La conjecture de Weil. I\", Publ. Math. IHÉS 43, 273-307, https://doi.org/10.1007/BF02684373 ), together with Deligne's 1971 reduction of the weight `k = 2` Ramanujan-Petersson bound to the Weil conjectures, every prime `p != 5` satisfies `|a(p)| = 2 * p^((4-1)/2) = 2 * p^(3/2)`, i.e., `a(p)^2 = 4 * p^3`. Since `a(p)` is an integer and `4 * p^3` is never a perfect square (`v_p(4*p^3) =…",
+   "source": "https://oeis.org/A030210",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267646",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "oeis-a058853": {
+   "reason": "Community review (issue 267650): Both density claims in oeis-a058853 (density 42/43 for x^43 - 2, and in general density 1 - 1/p for prime factors of x^p - a and density 1/p among primes q = 1 mod p for any prime p and integer a not a p-th power) are classical consequences of the Chebotarev density theorem (see https://oeis.org/A058853 and https://en.wikipedia.org/wiki/Chebotarev%27s_density_theorem). For any prime p and a in Z not a p-th power, x^p - a is irreducible over Q (Capelli's theorem), and since [Q(zeta_p):Q] = p - 1 is coprime to p, Gal(Q(zeta_p, a^(1/p))/Q) is isomorphic to AGL_1(F_p) of order p(p-1). The proportion of elements (u, b) fixing at least one root of x^p - a is (p(p-2)+1)/(p(p-1)) = 1 - 1/p, and among elements with u = 1 (corresponding to q = 1 mod p) it is 1/p. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a058853.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a058853.lean",
+   "source": "https://oeis.org/A058853",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267650",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "wp-isomorphism-problem-of-coxeter-groups": {
+   "reason": "Community review (issue 267654): Theorem main in statements/wp-isomorphism-problem-of-coxeter-groups.lean faithfully states algorithmic decidability of the isomorphism problem for finite-rank Coxeter groups given by their Coxeter matrices. This open problem was resolved in full by Elia Fioravanti in The Twist Conjecture and the Isomorphism Problem for Coxeter groups, https://arxiv.org/abs/2608.28348 (August 2026). Theorem A proves Muhlherr's Twist Conjecture in full generality, and Corollary B states verbatim: 'The Isomorphism Problem is algorithmically decidable for Coxeter groups.' (combining Theorem A with the earlier algorithmic reductions of Howlett-Muhlherr and Marquis-Muhlherr). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-isomorphism-problem-of-coxeter-groups.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-isomorphism-problem-of-coxeter-groups.lean",
+   "source": "https://arxiv.org/abs/2608.28348",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267654",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "wp-j-barwise": {
+   "reason": "Community review (issue 267659): Theorem main in statements/wp-j-barwise.lean faithfully formalizes decidability of the Borel monadic theory of the real order (BMTO), from https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics (conjectured by Shelah in 1975). This problem was proved in full by Sven Manthe in The Borel monadic theory of order is decidable, https://arxiv.org/abs/2410.00887 (October 2024; v2 March 2026). Theorem 1.1 states verbatim: 'The monadic theory of (R, =) with quantification restricted to Borel sets is decidable. The Boolean combinations of F_sigma sets form an elementary substructure of the Borel sets.' (Extra determinacy hypotheses are needed only for extensions to larger classes beyond Borel sets.) The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-j-barwise.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/wp-j-barwise.lean",
+   "source": "https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_mathematics",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267659",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "drdedge",
+    "mradon1337"
+   ]
+  },
+  "oeis-a094739": {
+   "reason": "Community review (issue 267687): OEIS A094739 explicitly carries keywords `nonn,fini,full` (`%E Keyword full added by _Wolfdieter Lang_, Aug 27 2020`) and states in `%C`: \"This sequence of 33 numbers is complete. See Arno, Theorem 8, p. 332, where 19 is missing, as observed by Kaplansky, Remark 2.1. (a) - (c), p. 87.\" References cited in `%H`: Steven Arno, \"The imaginary quadratic fields of class number 4\", Acta Arithmetica 60.4 (1992) 321-334 (https://doi.org/10.4064/aa-60-4-321-334) and Irving Kaplansky, \"Integers Uniquely Represented by Certain Ternary Forms\", Springer (1997) 86-94 (https://doi.org/10.1007/978-3-642-60408-9_6). Both papers are cited as proving the exact completeness statement formalized by `main`, not merely an open conjecture. Escalated to Stage 2 as medium confidence because the journal/book PDFs were not opened directly. Source: https://oeis.org/A094739 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a094739.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a094739.lean",
+   "source": "https://doi.org/10.4064/aa-60-4-321-334",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267687",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a077510": {
+   "reason": "Community review (issue 267717): Theorem main in statements/oeis-a077510.lean faithfully formalizes Amarnath Murthy's 2002 conjecture in https://oeis.org/A077510 (for every k 5 there exists a prime q with k q = k + pi(k)), which is unconditionally settled by explicit prime-distribution theorems in Pierre Dusart, Estimates of Some Functions Over Primes without R.H., https://arxiv.org/abs/1002.0442 Specifically: - Section 6.1 (Proposition 6.8) of https://arxiv.org/abs/1002.0442 proves that for all x = 396738, there exists a prime p such that x p = x(1 + 1/(25 ln^2 x)). - Section 6.2 (Theorem 6.9, and classically Rosser and Schoenfeld 1962) proves pi(x) = (x / ln x)(1 + 1 / ln x) x / (25 ln^2 x) for all x = 599, so p = k + pi(k) holds for all k = 396738. - Exhaustive computation over 6 = k = 400000 verifies k q = k + pi(k) for every k in that finite range (equality only at k = 7). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a077510.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a077510.lean",
+   "source": "https://oeis.org/A077510",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267717",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a091689": {
+   "reason": "Community review (issue 267744): Theorem main in statements/oeis-a091689.lean faithfully formalizes Erdos's conjecture cited in https://oeis.org/A091689 (every prime p divides Fintype.card (Nat.Partition n) = p(n) for some n), which was proved in full in 2000 by Ken Ono. In Ken Ono, Distribution of the partition function modulo m, Annals of Mathematics 151 (2000), 293-307 (https://arxiv.org/abs/math/0008140 ), page 294 states Erdos's conjecture verbatim, proves Theorem 1 (for every prime m = 5, infinitely many arithmetic progressions satisfy p(An + B) == 0 (mod m)), and deduces Corollary 2 verbatim (with p(2) = 2 and p(3) = 3): 'Corollary 2. Erdos' conjecture is true for every prime m.' The OEIS entry https://oeis.org/A091689 itself points directly to the expository account by Scott Ahlgren and Ken Ono (Notices of the AMS 48, 2001, p. 982). The problem is already settled (Category 2). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a091689.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a091689.lean",
+   "source": "https://oeis.org/A091689",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267744",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a212920": {
+   "reason": "Community review (issue 267752): Daniel Larsen (2025), 'Carmichael Numbers in All Possible Arithmetic Progressions' (https://arxiv.org/abs/2504.09056), proves: 'We prove that every arithmetic progression either contains infinitely many Carmichael numbers or none at all.' In statements/oeis-a212920.lean (https://oeis.org/A212920), the hypotheses `m * 126 + n = 1729` with `n m * 126` and `m * 234 + n = 1729` with `n m * 234` imply that the Carmichael number 1729 = 7*13*19 satisfies `1729 % M = n` in every single residue class covered by Conjectures 1 and 2. Hence every such progression contains at least one Carmichael number and therefore infinitely many. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a212920.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a212920.lean",
+   "source": "https://arxiv.org/abs/2504.09056",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267752",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a229899": {
+   "reason": "Community review (issue 267754): OEIS A229899 (https://oeis.org/A229899) explicitly notes (Sep 5, 2026): 'The conjecture that a(n) 0 except for n = 1, 2, 3, 4, 6, 10, 18 follows from Theorem 1 of Cohen, Oliveira e Silva and Trudgian (2015).' Their paper 'On consecutive primitive elements in a finite field' (Bull. Lond. Math. Soc. 47 (2015), 418-426, https://arxiv.org/abs/1410.6210 ) proves that for odd prime powers q, F_q lacks three consecutive primitive elements iff q in {3, 5, 7, 9, 13, 25, 29, 61, 81, 121, 169}. Restricting to primes and adding p = 2 (where one of g-1, g, g+1 is 0 mod 2) yields exactly {2, 3, 5, 7, 13, 29, 61}. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a229899.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a229899.lean",
+   "source": "https://oeis.org/A229899",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267754",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a265196": {
+   "reason": "Community review (issue 267802): OEIS A265196 (https://oeis.org/A265196) states the First Borwein Conjecture: the coefficient T(n, k) of x^k in Product_{j=0..n} (1 - x^(3j+1))(1 - x^(3j+2)) satisfies T(n, k) = 0 when 3 | k and T(n, k) = 0 otherwise. This exact theorem was proved by Chen Wang in 'An analytic proof of the Borwein Conjecture', Advances in Mathematics (https://doi.org/10.1016/j.aim.2021.108028 , https://arxiv.org/abs/1901.10886 ). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a265196.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a265196.lean",
+   "source": "https://oeis.org/A265196",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267802",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "oeis-a366274": {
+   "reason": "Community review (issue 267856): The conjecture in https://oeis.org/A366274 (`for n = 3, a(n) n`) reduces (taking `k = n - 1`) to `p_n + p_{n+1} ≤ p_{2n}` for all `n ≥ 3`. This follows directly from classical explicit prime bounds plus finite checking for `3 ≤ n 20`: - Rosser & Schoenfeld (1962): `p_m m (log m + log log m - 1/2)` for `m ≥ 20`. - Dusart (1999; see also https://arxiv.org/abs/1002.0442): `p_m m (log m + log log m - 1)` for `m ≥ 2`. Evaluating `L(2n) - (U(n) + U(n+1))` gives a strictly positive gap of `11.0945` at `n = 20`, growing asymptotically like `(2 log 2 - 1) n ≈ 0.386 n`. All cases `3 ≤ n 20` also satisfy `p_n + p_{n+1} ≤ p_{2n}`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a366274.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a366274.lean",
+   "source": "https://oeis.org/A366274",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267856",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a394500": {
+   "reason": "Community review (issue 267874): OEIS https://oeis.org/A394500 records Lee & O'Clarey's conjecture (https://arxiv.org/abs/2605.02426) that `a(n) 0` for all `n 24`, i.e., every integer `n 24` is the sum of a prime and a positive non-squarefree integer. This is proved unconditionally in https://arxiv.org/abs/2609.14714 (abstract verbatim): Title: Every integer greater than 24 is the sum of a prime and a non-square-free integer \"Lee and O'Clarey proved that every odd integer n24 can be written as the sum of a prime and a positive integer that is not square-free. Under the generalised Riemann hypothesis, they established the same conclusion for every integer n24. We prove this result unconditionally, confirming their stated expectation.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a394500.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a394500.lean",
+   "source": "https://oeis.org/A394500",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267874",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "oeis-a396869": {
+   "reason": "Community review (issue 267886): The Lean statement `OMA.S_oeis_a396869.main` asserts that for every `d : ℕ` with `d % 8 ∈ {0, 3, 4}`, there are only finitely many triples `(x, p, n)` with `x : ℤ`, `p ≥ 3` prime, `n ≥ 3` odd, and `x^2 + d = 4 * p^n`. This is already proved unconditionally: - For `d = 0`, no solution exists because `p ≥ 3` implies `v_p(x^2)` is even while `v_p(4 * p^n) = n` is odd. - For `d ≥ 1`, `f(x) = x^2 + d` has two distinct roots in `ℂ`, `b = 4 ≠ 0`, and `y = p ≥ 3` is neither `0` nor a root of unity. By Schinzel-Tijdeman (1976) and effective superelliptic finiteness (generalized in https://arxiv.org/abs/1301.7175), `n` is effectively bounded by `C(d)`, and for each odd `3 ≤ n ≤ C(d)` the equation `x^2 + d = 4 y^n` has only finitely many integer solutions `(x, y)`. Source: https://oeis.org/A396869 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a396869.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a396869.lean",
+   "source": "https://arxiv.org/abs/1301.7175",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/267886",
+   "date": "2027-01-01",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ]
+  },
+  "wp-reinhardt-s-conjecture": {
+   "reason": "Community review (issue 273266): The [Left to Solve entry](https://lefttosolve.com/p/wp-reinhardt-s-conjecture) already records Fei Xue’s lattice-packing preprint. This report is about a separate source: The-Anh Vu-Le’s [Lean development and Palomar verification record](https://data.palomar-registry.org/entries/PALOMAR-2026-11-09-000008-v1.json). Please add it as independently machine-checked external evidence and review the external status. [Formal Conjectures PR #7999](https://github.com/google-deepmind/formal-conjectures/pull/7999) records the result and links the proof; it is not itself the proof. Vu-Le’s theorem gives the same lower bound, `(8 - 4 * sqrt 2 - log 2) / (2 * sqrt 2 - 1)`, for the optimal packing density of each centrally symmetric convex disk. The [exact LTS statement](https://github.com/lefttosolve2/open-math-agents/blob/main/statements/wp-reinhardt-s-conjecture.lean) uses the supremum of lattice packing densities, represented as area divided by covolume over pairs of independent basis vectors. In Vu-Le’s pinned dependency, [`SmoothedPolygons.theorem2_1_3`](https://github.com/vltanh/lean4-smoothed-polygon/blob/b9846532aa26ddf49945ae9fe94549f3ed7918d2/SmoothedPolygons/Ch2/Density.lean#L222-L232)…",
+   "source": "https://lefttosolve.com/p/wp-reinhardt-s-conjecture",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273266",
+   "date": "2027-01-02",
+   "reporter": "AlAntonov",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ]
+  },
+  "mo-425311": {
+   "reason": "Community review (issue 273411): The MathOverflow question https://mathoverflow.net/questions/425311 (posed by Arsenii Sagdeev, and faithfully formalized in `statements/mo-425311.lean`, lines 24–27) asks whether every finite collection of two-point subsets `D_1, ..., D_n ⊂ ℤ²` admits a finite nonempty subset `B ⊂ ℤ²` that can be partitioned into disjoint translates of each `D_i`. This exact problem has already been solved in the affirmative by Peter Keevash and Jeck Lim in *Dominoes tiling a common figure*, https://arxiv.org/abs/2611.33154 (submitted November 24, 2026), using an absorption mechanism for perfect matchings in algebraically defined hypergraphs. Indeed, line 10 of `statements/mo-425311.lean` directly cites https://arxiv.org/abs/2611.33154 . Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-425311.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-425311.lean",
+   "source": "https://mathoverflow.net/questions/425311",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273411",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
+  },
+  "mo-472145": {
+   "reason": "Community review (issue 273760): The formal statement `main` in `statements/mo-472145.lean` asserts that if a finite group `G` acts 2-transitively on a finite set `X` of size at least `3`, then for every `a ∈ X` there exists `g ∈ G` of prime-power order fixing precisely `a`. This theorem is already settled: it follows immediately by applying the Fein–Kantor–Schacher prime-power derangement theorem (B. Fein, W. M. Kantor, and M. Schacher, *Relative Brauer groups. II*, J. Reine Angew. Math. 328 (1981), 39–57, https://doi.org/10.1515/crll.1981.328.39 ) to the point stabilizer `G_a` acting transitively on `X \\ {a}`. The MathOverflow post https://mathoverflow.net/questions/472145 takes the theorem itself as known and asks only for a proof avoiding the classification of finite simple groups (CFSG): \"Does there exist a CFSG-free proof of the fact that there is an element of prime power order in G which fixes precisely one letter ?\" The header of `statements/mo-472145.lean` explicitly acknowledges this: \"For an action of degree at least three, the stabilizer of any chosen point is transitive on the other points. Applying the prime-power derangement theorem on that complement gives the stated conclusion. The source asks fo…",
+   "source": "https://doi.org/10.1515/crll.1981.328.39",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/273760",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
+  },
+  "mo-158315": {
+   "reason": "Community review (issue 274015): MathOverflow question 158315 https://mathoverflow.net/questions/158315 asks whether the C*-algebras generated by free semicircular families of sizes `m` and `n` are isomorphic if and only if `m = n`. This was settled in the negative by Dimitri Shlyakhtenko's October 2026 preprint *On the Isomorphism of Semicircular Algebras* https://arxiv.org/abs/2610.19590 , which gives a self-contained proof that the isomorphism class of the C*-algebra generated by a free semicircular `n`-tuple does not depend on `n` for `n ∈ {2, 3, ..., +∞}` (directly refuting `main`, e.g. for `m = 2, n = 3`). Verbatim from https://mathoverflow.net/questions/158315 : \"I suspect that if $(x_{1}, x_{2}, \\dots)$ forms a free semicircular family with respect to a trace $\\tau$, then $C^{*}(x_{1}, \\dots, x_{n}, \\tau) \\cong C^{*}(x_{1}, \\dots, x_{m}, \\tau)$ if and only if $n = m$.\" Lean target (`statements/mo-158315.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-158315.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-158315.lean",
+   "source": "https://mathoverflow.net/questions/158315",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/274015",
+   "date": "2027-01-02",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "eltociear",
+    "mradon1337"
+   ]
   }
  }
 }

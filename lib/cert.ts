@@ -2,7 +2,7 @@ import "server-only";
 import keyInfo from "@/public/certificate-key.json";
 import { getProblem, KIND_LABEL, settledEntry } from "@/lib/catalog";
 import { CERTIFICATE_TYPE, isCertificateV1, type CertificateReview } from "@/lib/certificate-format";
-import { getContributions, getContributionsOrNull, getProfileRead, getSolvedNear, type Contribution, type Solved } from "@/lib/db";
+import { getContributions, getContributionsOrNull, getCertificateProfile, getCertificateRowFromShares, getCertificateRows, type Contribution, type Profile, type Solved } from "@/lib/db";
 import { outcomeOf, reviewOf, type Outcome } from "@/lib/outcome";
 import { ID_RE } from "@/lib/params";
 import { SITE } from "@/lib/site";
@@ -91,11 +91,15 @@ export async function contributorsOf(problemId: string): Promise<Contribution[] 
   return list.length ? list : null;
 }
 
-/** Thrown by certificateFor when the records cannot be read now (database down): the solution itself is known. `credited`:
- * whether the solved list credits this person with it (false: they may have a later proof, which could not be read). */
+/** An incomplete read is never evidence against a contributor. Only the credited case
+ * has a known solution to display when the shares are unavailable. */
 export class CertificateUnavailable extends Error {
-  constructor(public solution: Solved, public credited = true) {
+  constructor(private readonly row: Solved | null, public readonly credited = row !== null) {
     super("certificate_unavailable");
+  }
+  get solution(): Solved {
+    if (!this.row) throw new Error("solution_unavailable");
+    return this.row;
   }
 }
 
@@ -105,8 +109,9 @@ export class CertificateUnavailable extends Error {
  * a profile then comes from the ledger alone without saying so. null: no such proof (one recorded before the
  * solution of record is not a later one: no certificate, rather than one that says "already solved"). */
 async function laterProof(problemId: string, handle: string, sol: Solved, down: boolean) {
-  const { value, ok } = await getProfileRead(handle);
-  const row = value?.solutions.filter((s) => s.problem_id === problemId && Date.parse(s.created_at) >= Date.parse(sol.created_at)).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const matches = (s: Profile["solutions"][number]) => s.problem_id === problemId && Date.parse(s.created_at) >= Date.parse(sol.created_at);
+  const { value, ok } = await getCertificateProfile(handle, matches);
+  const row = value?.solutions.filter(matches).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   if (row) return { handle: value!.handle, row };
   if (!ok || down || value?.asOf) throw new CertificateUnavailable(sol, false); // (read in part, late, or from the ledger alone: never a no)
   return null;
@@ -114,10 +119,13 @@ async function laterProof(problemId: string, handle: string, sol: Solved, down: 
 
 /** The signed certificate of one contributor, or null if this person did not contribute to a solution of it.
  * A later accepted proof has one too, which never says that it is the first (certificate.note, solutionOfRecord).
- * Throws CertificateUnavailable when the problem is solved and credits this person, but the shares cannot be read. */
+ * Throws CertificateUnavailable when the records needed to decide credit cannot be read. */
 export async function certificateFor(problemId: string, handle: string) {
-  const [contribRead, solved] = await Promise.all([getContributionsOrNull(problemId), getSolvedNear(problemId)]);
+  const [contribRead, merged] = await Promise.all([getContributionsOrNull(problemId), getCertificateRows(problemId)]);
+  const solved = merged ?? await getCertificateRowFromShares(problemId, contribRead);
+  if (!solved) throw new CertificateUnavailable(null);
   const sol = solved.find((s) => s.problem_id === problemId);
+  if (sol && !sol.handle) throw new CertificateUnavailable(null);
   const credited = sol && [sol.handle, ...(sol.contributors ?? [])].some((h) => h.toLowerCase() === handle.toLowerCase());
   if (contribRead === null && sol && credited) throw new CertificateUnavailable(sol);
   let contrib = contribRead?.length ? contribRead : null;

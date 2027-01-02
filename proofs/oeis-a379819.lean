@@ -2,12 +2,13 @@ import OMAStatements.S_oeis_a379819
 import Mathlib.NumberTheory.Padics.PadicVal.Basic
 import Mathlib.LinearAlgebra.Pi
 import Mathlib.Tactic
+import Mathlib.Data.Nat.BinaryRec
 
 -- Problem: oeis-a379819 (statement written in this run, statements/oeis-a379819.lean)
--- Credit: @julianibarz
 
 namespace OMA.A379819Proof
 
+-- Credit: @julianibarz
 open OMA.S_oeis_a379819
 
 abbrev Row := ℕ → ℚ
@@ -18,38 +19,16 @@ def gap (k : ℕ) : ℚ := ((k : ℚ) + 1) * ((k : ℚ) + 2) + 1
 
 def unitRow (i : ℕ) : Row := fun k => if k = i then 1 else 0
 
-def up : Row →ₗ[ℚ] Row where
-  toFun x k := ((k : ℚ) + 1) * x k + if k = 0 then 0 else x (k - 1)
-  map_add' x y := by
-    funext k
-    by_cases h : k = 0
-    · simp [h]
-    · simp [h, Pi.add_apply]
-      ring
-  map_smul' r x := by
-    funext k
-    by_cases h : k = 0
-    · simp [h]
-    · simp [h, Pi.smul_apply]
-      ring
+def up : Row →ₗ[ℚ] Row := LinearMap.pi fun
+  | 0 => atIndex 0
+  | k+1 => ((k : ℚ)+2) • atIndex (k+1) + atIndex k
 
-def down : Row →ₗ[ℚ] Row where
-  toFun x k := ((k : ℚ) + 1) * x k + gap k * x (k + 1)
-  map_add' x y := by
-    funext k
-    simp [Pi.add_apply]
-    ring
-  map_smul' r x := by
-    funext k
-    simp [Pi.smul_apply]
-    ring
+def down : Row →ₗ[ℚ] Row := LinearMap.pi fun k =>
+  ((k : ℚ)+1) • atIndex k + gap k • atIndex (k+1)
 
-lemma up_zero (x : Row) : up x 0 = x 0 := by simp [up]
+lemma up_zero (x : Row) : up x 0 = x 0 := rfl
 
-lemma up_succ (x : Row) (k : ℕ) : up x (k + 1) = ((k : ℚ) + 2) * x (k + 1) + x k := by
-  change (((k + 1 : ℕ) : ℚ) + 1) * x (k + 1) + (if k + 1 = 0 then 0 else x (k + 1 - 1)) = _
-  simp only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one]
-  ring
+lemma up_succ (x : Row) (k : ℕ) : up x (k + 1) = ((k : ℚ) + 2) * x (k + 1) + x k := rfl
 
 lemma down_apply (x : Row) (k : ℕ) : down x k = ((k : ℚ) + 1) * x k + gap k * x (k + 1) := rfl
 
@@ -77,54 +56,39 @@ lemma row_zero : row 0 = unitRow 0 := by rw [row]; simp
 
 lemma row_odd (n : ℕ) : row (2 * n + 1) = up (row n) := by
   rw [row]
-  have h₂ : (2 * n + 1) % 2 = 1 := by omega
-  have h₃ : (2 * n + 1) / 2 = n := by omega
-  simp [h₂, h₃]
+  simp [show (2*n+1)%2=1 by omega,show (2*n+1)/2=n by omega]
 
 lemma row_even (n : ℕ) : row (2 * n) = down (row n) := by
   by_cases hn : n = 0
   · simp [hn, row_zero, down_unit]
   · rw [row]
-    have h₁ : 2 * n ≠ 0 := by omega
-    have h₃ : (2 * n) / 2 = n := by omega
-    simp [h₁, h₃]
+    simp [hn,show 2*n/2=n by omega]
 
 lemma weight_zero : weight 0 = 0 := by rw [weight]; simp
 
 lemma weight_odd (n : ℕ) : weight (2 * n + 1) = weight n + 1 := by
   rw [weight]
-  have h₂ : (2 * n + 1) % 2 = 1 := by omega
-  have h₃ : (2 * n + 1) / 2 = n := by omega
-  simp [h₂, h₃]
+  simp [show (2*n+1)%2=1 by omega,show (2*n+1)/2=n by omega]
 
 lemma weight_even (n : ℕ) : weight (2 * n) = weight n := by
   by_cases hn : n = 0
   · simp [hn]
   · rw [weight]
-    have h₁ : 2 * n ≠ 0 := by omega
-    have h₂ : (2 * n) % 2 = 0 := by omega
-    have h₃ : (2 * n) / 2 = n := by omega
-    simp [h₁, h₂, h₃]
+    simp [hn,show 2*n/2=n by omega]
 
 lemma row_support (n k : ℕ) (h : weight n < k) : row n k = 0 := by
-  induction n using Nat.strong_induction_on generalizing k with
-  | h n ih =>
-    by_cases hn : n = 0
-    · subst n
-      simpa [row_zero, unitRow, weight_zero] using (show k ≠ 0 by omega)
-    have hdiv : n / 2 < n := by omega
-    by_cases ho : n % 2 = 1
-    · have hn' : n = 2 * (n / 2) + 1 := by omega
-      conv at h => lhs; rw [hn', weight_odd]
-      conv => lhs; rw [hn', row_odd]
+  induction n using Nat.binaryRec generalizing k with
+  | zero => simpa [row_zero,unitRow,weight_zero] using (show k ≠ 0 by omega)
+  | bit b n ih =>
+    cases b
+    · rw [Nat.bit_false_apply,weight_even] at h
+      rw [Nat.bit_false_apply,row_even,down_apply,ih k h,ih _ (by omega)]
+      ring
+    · rw [Nat.bit_true_apply,weight_odd] at h
+      rw [Nat.bit_true_apply,row_odd]
       cases k with
       | zero => omega
-      | succ k => rw [up_succ, ih _ hdiv _ (by omega), ih _ hdiv _ (by omega)]; ring
-    · have hn' : n = 2 * (n / 2) := by omega
-      conv at h => lhs; rw [hn', weight_even]
-      conv => lhs; rw [hn', row_even]
-      rw [down_apply, ih _ hdiv _ h, ih _ hdiv _ (by omega)]
-      ring
+      | succ k => rw [up_succ,ih _ (by omega),ih _ (by omega)]; ring
 
 lemma allOnes_succ (n : ℕ) : 2 ^ (n + 1) - 1 = 2 * (2 ^ n - 1) + 1 := by
   have hp := Nat.two_pow_pos n
@@ -399,14 +363,8 @@ lemma residual_map (j : ℕ) : ∃ r, observe j - combination j r = diagonal j �
 
 lemma fits_iff_rows (j : ℕ) (r : Fin j → ℚ) : Fits j r ↔
     ∀ i < j, (observe j - combination j r) (row (2 ^ i - 1)) = 0 := by
-  constructor
-  · intro h i hi
-    simp only [LinearMap.sub_apply, combination_apply, observe_row, ← allOnes_succ, sub_eq_zero]
-    exact h ⟨i, hi⟩
-  · intro h i
-    have he := h i.val i.isLt
-    simp only [LinearMap.sub_apply, combination_apply, observe_row, ← allOnes_succ, sub_eq_zero] at he
-    exact he
+  simp only [LinearMap.sub_apply,combination_apply,observe_row,← allOnes_succ,sub_eq_zero]
+  exact ⟨fun h i hi => h ⟨i,hi⟩,fun h i => h i i.isLt⟩
 
 lemma fits_iff_map (j : ℕ) (r : Fin j → ℚ) : Fits j r ↔
     observe j - combination j r = diagonal j • atIndex j := by
@@ -445,34 +403,24 @@ lemma edge_even (n : ℕ) (hn : n ≠ 0) : edge (2 * n) = (weight n + 1) * edge 
   simp [hn, show 2 * n / 2 = n by omega]
 
 lemma edge_top (n : ℕ) : (edge n : ℚ) = row n (weight n) := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases hz : n = 0
-    · subst n
-      have he : edge 0 = 1 := by rw [edge]; simp
-      simp [he, weight_zero, row_zero, unitRow]
-    have hn : n / 2 < n := by omega
-    have he := ih (n / 2) hn
-    by_cases ho : n % 2 = 1
-    · have h : n = 2 * (n / 2) + 1 := by omega
-      conv => lhs; rw [h, edge_odd]
-      conv => rhs; rw [h, weight_odd, row_odd]
-      rw [up_succ, row_support _ _ (by omega)]
-      simpa using he
-    · have h : n = 2 * (n / 2) := by omega
-      conv => lhs; rw [h, edge_even _ (by omega)]
-      conv => rhs; rw [h, weight_even, row_even]
-      rw [down_apply, row_support (n / 2) (weight (n / 2) + 1) (by omega), ← he]
+  induction n using Nat.binaryRec' with
+  | zero =>
+    rw [edge]
+    simp [weight_zero,row_zero,unitRow]
+  | bit b n hn ih =>
+    cases b
+    · rw [Nat.bit_false_apply,edge_even n (by simpa using hn),weight_even,row_even,down_apply,
+        row_support n (weight n + 1) (by omega),← ih]
       push_cast
       ring
+    · rw [Nat.bit_true_apply,edge_odd,weight_odd,row_odd,up_succ,row_support _ _ (by omega)]
+      simpa using ih
 
 lemma c_at_zero (n : ℕ) : c n 0 = edge n := by
-  by_cases hz : n = 0
-  · subst n
-    rw [c, edge]
-    simp
-  · rw [c]
-    simp [hz]
+  rw [c]
+  by_cases h : n=0
+  · subst n; rw [edge]; simp
+  · simp [h]
 
 lemma c_odd (n j : ℕ) (hj : j ≠ 0) :
     c (2 * n + 1) j = c n j + ((weight n : ℚ) - j + 2) * c n (j - 1) := by
@@ -508,27 +456,15 @@ lemma c_odd_coeff (n : ℕ)
       simp [h, h', h₁]
 
 lemma c_coeff (n j : ℕ) : c n j = if j ≤ weight n then row n (weight n - j) else 0 := by
-  induction n using Nat.strong_induction_on generalizing j with
-  | h n ih =>
-    by_cases hz : n = 0
-    · subst n
-      rw [c]
-      by_cases hj : j = 0 <;> simp [hj, weight_zero, row_zero, unitRow]
-    have hdiv : n / 2 < n := by omega
-    have hh := ih (n / 2) hdiv
-    have hodd := c_odd_coeff (n / 2) hh
-    by_cases ho : n % 2 = 1
-    · have he : n = 2 * (n / 2) + 1 := by omega
-      conv => lhs; rw [he]
-      conv_rhs => rw [he]
-      exact hodd j
-    · let m := n / 2
-      have he : n = 2 * m := by dsimp [m]; omega
-      have hm : m ≠ 0 := by omega
-      have hh' : ∀ j, c m j = if j ≤ weight m then row m (weight m - j) else 0 := hh
-      have hodd' := c_odd_coeff m hh'
-      conv => lhs; rw [he]
-      conv_rhs => rw [he]
+  induction n using Nat.binaryRec' generalizing j with
+  | zero =>
+    rw [c]
+    by_cases hj : j = 0 <;> simp [hj,weight_zero,row_zero,unitRow]
+  | bit b m hn hh' =>
+    have hodd' := c_odd_coeff m hh'
+    cases b
+    · rw [Nat.bit_false_apply]
+      have hm : m ≠ 0 := by simpa using hn
       by_cases hj : j = 0
       · subst j
         simp [c_at_zero, edge_top]
@@ -545,6 +481,7 @@ lemma c_coeff (n j : ℕ) : c n j = if j ≤ weight n then row n (weight n - j) 
           rw [h₁]
           simp [Nat.cast_add]
         · simp [h, h']
+    · exact hodd' j
 
 lemma row_coeff (n k : ℕ) (h : k ≤ weight n) : row n k = c n (weight n - k) := by
   rw [c_coeff, if_pos (by omega), show weight n - (weight n - k) = k by omega]

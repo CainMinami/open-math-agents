@@ -4,153 +4,73 @@ namespace A273331Aux
 
 open OMA.S_oeis_a273331
 
-private def C (t : ℕ) (i j : ℤ) : Bool :=
+def C (t : ℕ) (i j : ℤ) : Bool :=
   cell 654 t i j
 
-private def stepRule (c n1 n2 n3 n4 : Bool) : Bool :=
+def stepRule (c n1 n2 n3 n4 : Bool) : Bool :=
   (654 : ℕ).testBit (c.toNat + 2 * (n1.toNat + n2.toNat + n3.toNat + n4.toNat))
 
-private lemma C_succ (t : ℕ) (i j : ℤ) :
+lemma C_succ (t : ℕ) (i j : ℤ) :
     C (t + 1) i j =
       stepRule (C t i j) (C t (i + 1) j) (C t (i - 1) j) (C t i (j + 1)) (C t i (j - 1)) :=
   rfl
 
-private lemma stepRule_comm12 (c n1 n2 n3 n4 : Bool) :
-    stepRule c n2 n1 n3 n4 = stepRule c n1 n2 n3 n4 := by
-  cases c <;> cases n1 <;> cases n2 <;> cases n3 <;> cases n4 <;> decide
-
-private lemma stepRule_comm34 (c n1 n2 n3 n4 : Bool) :
-    stepRule c n1 n2 n4 n3 = stepRule c n1 n2 n3 n4 := by
-  cases c <;> cases n1 <;> cases n2 <;> cases n3 <;> cases n4 <;> decide
-
-private lemma stepRule_swap12_34 (c n1 n2 n3 n4 : Bool) :
-    stepRule c n3 n4 n1 n2 = stepRule c n1 n2 n3 n4 := by
-  cases c <;> cases n1 <;> cases n2 <;> cases n3 <;> cases n4 <;> decide
-
-private lemma stepRule_false_all :
-    stepRule false false false false false = false := by
-  decide
-
-private lemma stepRule_true_quad (a : Bool) :
-    stepRule true a a a a = true := by
-  cases a <;> decide
-
-private lemma stepRule_false_pairs (a b : Bool) :
-    stepRule false a b a b = false := by
-  cases a <;> cases b <;> decide
-
-private lemma stepRule_true_three (a b : Bool) :
-    stepRule true b a b b = true := by
-  cases a <;> cases b <;> decide
-
-private lemma stepRule_false_ge2 (n1 n2 n3 n4 : Bool)
+lemma stepRule_false_ge2 (n1 n2 n3 n4 : Bool)
     (h : 2 ≤ n1.toNat + n2.toNat + n3.toNat + n4.toNat) :
     stepRule false n1 n2 n3 n4 = false := by
-  cases n1 <;> cases n2 <;> cases n3 <;> cases n4 <;>
-    (try exact absurd h (by decide)) <;> decide
+  revert h; revert n1 n2 n3 n4; decide
 
-private lemma stepRule_false_one :
-    stepRule false false true false false = true := by
-  decide
+lemma stepRule_true_three (a b : Bool) : stepRule true b a b b = true := by
+  revert a b; decide
 
-/-! ### Global symmetries, light cone, origin, and diagonal firewall -/
-
-private lemma C_neg_x (t : ℕ) : ∀ i j : ℤ, C t (-i) j = C t i j := by
+lemma C_neg_x (t : ℕ) : ∀ i j : ℤ, C t (-i) j = C t i j := by
   induction t with
-  | zero =>
-    intro i j
-    simp [C, cell]
+  | zero => simp [C, cell]
   | succ t ih =>
     intro i j
-    rw [C_succ, C_succ]
-    have h1 : (-i : ℤ) + 1 = -(i - 1) := by ring
-    have h2 : (-i : ℤ) - 1 = -(i + 1) := by ring
-    rw [h1, h2, ih i j, ih (i - 1) j, ih (i + 1) j, ih i (j + 1), ih i (j - 1)]
-    exact stepRule_comm12 _ _ _ _ _
+    rw [C_succ, C_succ, show -i + 1 = -(i - 1) by ring, show -i - 1 = -(i + 1) by ring, ih, ih, ih, ih, ih]
+    unfold stepRule; rw [Nat.add_comm (C t (i + 1) j).toNat]
 
-private lemma C_neg_y (t : ℕ) : ∀ i j : ℤ, C t i (-j) = C t i j := by
+lemma C_swap (t : ℕ) : ∀ i j : ℤ, C t j i = C t i j := by
   induction t with
-  | zero =>
-    intro i j
-    simp [C, cell]
+  | zero => simp [C, cell, and_comm]
   | succ t ih =>
     intro i j
-    rw [C_succ, C_succ]
-    have h1 : (-j : ℤ) + 1 = -(j - 1) := by ring
-    have h2 : (-j : ℤ) - 1 = -(j + 1) := by ring
-    rw [h1, h2, ih i j, ih (i + 1) j, ih (i - 1) j, ih i (j - 1), ih i (j + 1)]
-    exact stepRule_comm34 _ _ _ _ _
+    rw [C_succ, C_succ, ih i j, ih i (j + 1), ih i (j - 1), ih (i + 1) j, ih (i - 1) j]
+    unfold stepRule; congr 2; ring
 
-private lemma C_swap (t : ℕ) : ∀ i j : ℤ, C t j i = C t i j := by
-  induction t with
-  | zero =>
-    intro i j
-    simp only [C, cell, and_comm]
-  | succ t ih =>
-    intro i j
-    rw [C_succ, C_succ]
-    rw [ih i j, ih i (j + 1), ih i (j - 1), ih (i + 1) j, ih (i - 1) j]
-    exact stepRule_swap12_34 _ _ _ _ _
+lemma C_neg_y (t : ℕ) (i j : ℤ) : C t i (-j) = C t i j := by
+  rw [C_swap, C_neg_x, C_swap]
 
-private lemma C_abs (t : ℕ) (i j : ℤ) : C t (i.natAbs : ℤ) (j.natAbs : ℤ) = C t i j := by
-  have hx : C t (i.natAbs : ℤ) (j.natAbs : ℤ) = C t i (j.natAbs : ℤ) := by
-    rcases le_or_gt 0 i with hi | hi
-    · rw [show (i.natAbs : ℤ) = i by omega]
-    · rw [show (i.natAbs : ℤ) = -i by omega, C_neg_x]
-  rw [hx]
-  rcases le_or_gt 0 j with hj | hj
-  · rw [show (j.natAbs : ℤ) = j by omega]
-  · rw [show (j.natAbs : ℤ) = -j by omega, C_neg_y]
+lemma C_abs (t : ℕ) (i j : ℤ) : C t (i.natAbs : ℤ) (j.natAbs : ℤ) = C t i j := by
+  rcases Int.natAbs_eq i with h | h <;> rcases Int.natAbs_eq j with h' | h' <;>
+    (conv_rhs => rw [h, h']) <;> simp only [C_neg_x, C_neg_y]
 
-private lemma C_lightcone (t : ℕ) :
+lemma C_lightcone (t : ℕ) :
     ∀ i j : ℤ, (t : ℤ) < (i.natAbs : ℤ) + (j.natAbs : ℤ) → C t i j = false := by
   induction t with
-  | zero =>
-    intro i j h
-    simp only [C, cell, decide_eq_false_iff_not]
-    omega
-  | succ t ih =>
-    intro i j h
-    rw [C_succ]
-    rw [ih i j (by omega), ih (i + 1) j (by omega), ih (i - 1) j (by omega),
-        ih i (j + 1) (by omega), ih i (j - 1) (by omega)]
-    exact stepRule_false_all
+  | zero => intro i j h; simp only [C, cell, decide_eq_false_iff_not]; omega
+  | succ t ih => intro i j h; rw [C_succ, ih, ih, ih, ih, ih] <;> first | rfl | omega
 
-private lemma C_origin (t : ℕ) : C t 0 0 = true := by
+lemma C_origin (t : ℕ) : C t 0 0 = true := by
   induction t with
   | zero => rfl
   | succ t ih =>
-    rw [C_succ, ih]
-    have h1 : C t (0 + 1) 0 = C t 1 0 := by norm_num
-    have h2 : C t (0 - 1) 0 = C t 1 0 := by
-      rw [show (0 : ℤ) - 1 = -(1 : ℤ) by ring, C_neg_x]
-    have h3 : C t 0 (0 + 1) = C t 1 0 := by
-      rw [show (0 : ℤ) + 1 = 1 by ring, C_swap]
-    have h4 : C t 0 (0 - 1) = C t 1 0 := by
-      rw [show (0 : ℤ) - 1 = -(1 : ℤ) by ring, C_neg_y, C_swap]
-    rw [h1, h2, h3, h4]
-    exact stepRule_true_quad _
+    rw [C_succ, ih, zero_add, zero_sub, C_neg_x, C_neg_y, C_swap t 0 1]
+    generalize C t 0 1 = b; cases b <;> rfl
 
-private lemma C_diag_pos (t : ℕ) : ∀ k : ℤ, 0 < k → C t k k = false := by
-  induction t with
-  | zero =>
-    intro k hk
-    simp only [C, cell, decide_eq_false_iff_not]
-    omega
-  | succ t ih =>
-    intro k hk
-    rw [C_succ, ih k hk]
-    rw [C_swap t k (k + 1), C_swap t k (k - 1)]
-    exact stepRule_false_pairs _ _
-
-private lemma C_diag (t : ℕ) (i j : ℤ) (heq : i.natAbs = j.natAbs) (hne : i ≠ 0) :
+lemma C_diag (t : ℕ) (i j : ℤ) (heq : i.natAbs = j.natAbs) (hne : i ≠ 0) :
     C t i j = false := by
   rw [← C_abs, ← heq]
-  exact C_diag_pos t (i.natAbs : ℤ) (by omega)
+  have hk : 0 < (i.natAbs : ℤ) := by omega
+  generalize (i.natAbs : ℤ) = k at hk ⊢
+  induction t with
+  | zero => simp only [C, cell, decide_eq_false_iff_not]; omega
+  | succ t ih =>
+    rw [C_succ, ih, C_swap t k (k + 1), C_swap t k (k - 1)]
+    generalize C t k (k + 1) = a; generalize C t k (k - 1) = b; cases a <;> cases b <;> rfl
 
-/-! ### Fast O(1) lookup table for t = 0 .. 8 -/
-
-private def baseMask : ℕ → ℕ → ℕ
+def baseMask : ℕ → ℕ → ℕ
   | 0, 0 => 1
   | 1, 0 => 1 | 1, 1 => 1
   | 2, 0 => 1 | 2, 1 => 1 | 2, 2 => 1
@@ -162,102 +82,53 @@ private def baseMask : ℕ → ℕ → ℕ
   | 8, 0 => 1 | 8, 1 => 1 | 8, 2 => 2 | 8, 3 => 5 | 8, 4 => 13 | 8, 5 => 4 | 8, 6 => 3 | 8, 7 => 1 | 8, 8 => 1
   | _, _ => 0
 
-private def baseCell (t : ℕ) (i j : ℤ) : Bool :=
+def baseCell (t : ℕ) (i j : ℤ) : Bool :=
   let a := i.natAbs
   let b := j.natAbs
-  if b ≤ a then (baseMask t a).testBit b else (baseMask t b).testBit a
+  a + b ≤ t && if b ≤ a then (baseMask t a).testBit b else (baseMask t b).testBit a
 
-private lemma baseCell_abs (t : ℕ) (i j : ℤ) :
+lemma baseCell_abs (t : ℕ) (i j : ℤ) :
     baseCell t (i.natAbs : ℤ) (j.natAbs : ℤ) = baseCell t i j := by
   simp only [baseCell, Int.natAbs_natCast]
 
-private lemma baseCell_swap (t : ℕ) (i j : ℤ) : baseCell t j i = baseCell t i j := by
-  simp only [baseCell]
-  by_cases h1 : i.natAbs ≤ j.natAbs
-  · by_cases h2 : j.natAbs ≤ i.natAbs
-    · have heq : i.natAbs = j.natAbs := le_antisymm h1 h2
-      simp [heq]
-    · simp [h1, h2]
-  · have h2 : j.natAbs ≤ i.natAbs := by omega
-    simp [h1, h2]
+lemma baseCell_swap (t : ℕ) (i j : ℤ) : baseCell t j i = baseCell t i j := by
+  simp only [baseCell, Nat.add_comm j.natAbs]
+  split_ifs <;> first | rfl | omega | rw [show i.natAbs = j.natAbs by omega]
 
-private lemma baseMask_zero_gt8 (t a : ℕ) (ha : 9 ≤ a) : baseMask t a = 0 := by
-  rcases a with _ | _ | _ | _ | _ | _ | _ | _ | _ | a
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · rcases t with _ | _ | _ | _ | _ | _ | _ | _ | _ | t <;> rfl
-
-private lemma base_step_fin :
+lemma base_fin :
     ∀ t : Fin 8, ∀ a b : Fin 9, b.1 ≤ a.1 → a.1 + b.1 ≤ t.1 + 1 →
       stepRule (baseCell t.1 a.1 b.1) (baseCell t.1 ((a.1 : ℤ) + 1) b.1)
         (baseCell t.1 ((a.1 : ℤ) - 1) b.1) (baseCell t.1 a.1 ((b.1 : ℤ) + 1))
         (baseCell t.1 a.1 ((b.1 : ℤ) - 1)) = baseCell (t.1 + 1) a.1 b.1 := by
   decide
 
-private lemma base_zero_fin :
-    ∀ t : Fin 9, ∀ a b : Fin 9, b.1 ≤ a.1 → t.1 < a.1 + b.1 →
-      (baseMask t.1 a.1).testBit b.1 = false := by
-  decide
-
-private lemma baseCell_lightcone (t : ℕ) (ht : t ≤ 8) (i j : ℤ)
-    (h : (t : ℤ) < (i.natAbs : ℤ) + (j.natAbs : ℤ)) :
-    baseCell t i j = false := by
-  have hab : t < i.natAbs + j.natAbs := by omega
-  simp only [baseCell]
-  split_ifs with hba
-  · by_cases ha : i.natAbs < 9
-    · have hb : j.natAbs < 9 := by omega
-      exact base_zero_fin ⟨t, by omega⟩ ⟨i.natAbs, ha⟩ ⟨j.natAbs, hb⟩ hba hab
-    · rw [baseMask_zero_gt8 t i.natAbs (by omega)]
-      simp
-  · by_cases hb : j.natAbs < 9
-    · have ha : i.natAbs < 9 := by omega
-      exact base_zero_fin ⟨t, by omega⟩ ⟨j.natAbs, hb⟩ ⟨i.natAbs, ha⟩ (by dsimp; omega) (by dsimp; omega)
-    · rw [baseMask_zero_gt8 t j.natAbs (by omega)]
-      simp
-
-private lemma C_eq_base : ∀ t : ℕ, t ≤ 8 → ∀ i j : ℤ, C t i j = baseCell t i j := by
+lemma C_eq_base : ∀ t : ℕ, t ≤ 8 → ∀ i j : ℤ, C t i j = baseCell t i j := by
   intro t ht
   induction t with
   | zero =>
     intro i j
     by_cases h : i = 0 ∧ j = 0
-    · rcases h with ⟨rfl, rfl⟩; rfl
-    · have hgt : (0 : ℤ) < (i.natAbs : ℤ) + (j.natAbs : ℤ) := by omega
-      rw [C_lightcone 0 i j hgt, baseCell_lightcone 0 (by omega) i j hgt]
+    · rw [h.1, h.2]; rfl
+    · rw [C_lightcone 0 i j (by omega)]; simp [baseCell]; omega
   | succ t ih =>
-    have iht := ih (by omega)
     intro i j
-    by_cases hgt : ((t + 1 : ℕ) : ℤ) < (i.natAbs : ℤ) + (j.natAbs : ℤ)
-    · rw [C_lightcone (t + 1) i j hgt, baseCell_lightcone (t + 1) ht i j hgt]
-    · rw [← C_abs, ← baseCell_abs]
-      have hsum : i.natAbs + j.natAbs ≤ t + 1 := by omega
-      suffices hmain : ∀ a b : ℕ, b ≤ a → a + b ≤ t + 1 →
-          C (t + 1) a b = baseCell (t + 1) a b by
-        rcases le_or_gt j.natAbs i.natAbs with hle | hlt
-        · exact hmain i.natAbs j.natAbs hle hsum
-        · rw [C_swap, baseCell_swap]
-          exact hmain j.natAbs i.natAbs (le_of_lt hlt) (by omega)
-      intro a b hba hab
-      rw [C_succ, iht, iht, iht, iht, iht]
-      exact base_step_fin ⟨t, by omega⟩ ⟨a, by omega⟩ ⟨b, by omega⟩ hba hab
+    by_cases h : t + 1 < i.natAbs + j.natAbs
+    · rw [C_lightcone _ i j (by omega)]; simp [baseCell]; omega
+    rw [← C_abs, ← baseCell_abs]
+    wlog hba : j.natAbs ≤ i.natAbs generalizing i j
+    · rw [C_swap, baseCell_swap]; exact this j i (by omega) (by omega)
+    rw [C_succ, ih (by omega), ih (by omega), ih (by omega), ih (by omega), ih (by omega)]
+    exact base_fin ⟨t, by omega⟩ ⟨i.natAbs, by omega⟩ ⟨j.natAbs, by omega⟩ hba (by dsimp; omega)
 
-private lemma C_1_0_1 : C 1 0 1 = true := by
+lemma C_1_0_1 : C 1 0 1 = true := by
   rw [C_eq_base 1 (by omega)]; decide
 
-private lemma C_2_0_1 : C 2 0 1 = true := by
+lemma C_2_0_1 : C 2 0 1 = true := by
   rw [C_eq_base 2 (by omega)]; decide
 
 /-! ### Local patch around (M, 0) inside Region A -/
 
-private def patchCell (s : ℕ) (dx dy : ℤ) (old : Bool) : Bool :=
+def patchCell (s : ℕ) (dx dy : ℤ) (old : Bool) : Bool :=
   if dx = -1 ∧ dy = 0 then decide (s = 0 ∨ 3 ≤ s)
   else if dx = -2 ∧ dy = 0 then decide (s ≤ 1)
   else if dx = -3 ∧ dy = 0 then decide (3 ≤ s)
@@ -265,28 +136,28 @@ private def patchCell (s : ℕ) (dx dy : ℤ) (old : Bool) : Bool :=
   else if dx = -4 ∧ (dy = 1 ∨ dy = -1) then decide (5 ≤ s)
   else old
 
-private def inChanging (dx dy : ℤ) : Bool :=
+def inChanging (dx dy : ℤ) : Bool :=
   decide ((dx = -1 ∧ dy = 0) ∨ (dx = -2 ∧ dy = 0) ∨ (dx = -3 ∧ dy = 0) ∨
     (dx = -4 ∧ dy = 0) ∨ (dx = -4 ∧ dy = 1) ∨ (dx = -4 ∧ dy = -1))
 
-private def inCore (dx dy : ℤ) : Bool :=
+def inCore (dx dy : ℤ) : Bool :=
   decide (inChanging dx dy = true ∨
     (dx = -5 ∧ dy = -1) ∨ (dx = -5 ∧ dy = 0) ∨ (dx = -5 ∧ dy = 1) ∨
     (dx = -4 ∧ dy = -2) ∨ (dx = -4 ∧ dy = 2) ∨
     (dx = -3 ∧ dy = -1) ∨ (dx = -3 ∧ dy = 1) ∨
     (dx = -2 ∧ dy = -1) ∨ (dx = -2 ∧ dy = 1))
 
-private def localVal (k : ℕ) (dx dy : ℤ) : Bool :=
+def localVal (k : ℕ) (dx dy : ℤ) : Bool :=
   if dx = 0 ∧ dy = 0 then true
   else if dx + (dy.natAbs : ℤ) = 0 then false
   else patchCell k dx dy (baseCell 7 (8 + dx) dy)
 
-private lemma patchCell_min5 (s : ℕ) (dx dy : ℤ) (old : Bool) :
+lemma patchCell_min5 (s : ℕ) (dx dy : ℤ) (old : Bool) :
     patchCell s dx dy old = patchCell (min s 5) dx dy old := by
   unfold patchCell
   split_ifs <;> simp
 
-private lemma patchCell_not_changing (s : ℕ) (dx dy : ℤ) (old : Bool)
+lemma patchCell_not_changing (s : ℕ) (dx dy : ℤ) (old : Bool)
     (h : inChanging dx dy = false) : patchCell s dx dy old = old := by
   unfold inChanging at h
   unfold patchCell
@@ -298,14 +169,14 @@ private lemma patchCell_not_changing (s : ℕ) (dx dy : ℤ) (old : Bool)
     · exact h6 ⟨rfl, rfl⟩
   simp [h1, h2, h3, h4, h56]
 
-private lemma patchCell_zero_base (dx dy : ℤ) (h : inChanging dx dy = true) :
+lemma patchCell_zero_base (dx dy : ℤ) (h : inChanging dx dy = true) :
     patchCell 0 dx dy (baseCell 7 (8 + dx) dy) = baseCell 7 (8 + dx) dy := by
   unfold inChanging at h
   simp only [decide_eq_true_eq] at h
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
     decide
 
-private lemma localVal_step_fin :
+lemma localVal_step_fin :
     ∀ k : Fin 6, ∀ a : Fin 5, ∀ b : Fin 5,
       let dx : ℤ := -(a.1 + 1 : ℤ)
       let dy : ℤ := (b.1 : ℤ) - 2
@@ -315,7 +186,7 @@ private lemma localVal_step_fin :
       localVal (min (k.1 + 1) 5) dx dy := by
   decide
 
-private lemma inCore_bounds (dx dy : ℤ) (hc : inCore dx dy = true) :
+lemma inCore_bounds (dx dy : ℤ) (hc : inCore dx dy = true) :
     -5 ≤ dx ∧ dx ≤ -1 ∧ -2 ≤ dy ∧ dy ≤ 2 ∧
       dx + (dy.natAbs : ℤ) ≤ -1 ∧ (dy.natAbs : ℤ) - dx ≤ 6 := by
   unfold inCore inChanging at hc
@@ -325,7 +196,7 @@ private lemma inCore_bounds (dx dy : ℤ) (hc : inCore dx dy = true) :
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
 
-private lemma localVal_step (k : ℕ) (hk : k ≤ 5) (dx dy : ℤ) (hc : inCore dx dy = true) :
+lemma localVal_step (k : ℕ) (hk : k ≤ 5) (dx dy : ℤ) (hc : inCore dx dy = true) :
     stepRule (localVal k dx dy) (localVal k (dx + 1) dy) (localVal k (dx - 1) dy)
       (localVal k dx (dy + 1)) (localVal k dx (dy - 1)) =
     localVal (min (k + 1) 5) dx dy := by
@@ -339,7 +210,7 @@ private lemma localVal_step (k : ℕ) (hk : k ≤ 5) (dx dy : ℤ) (hc : inCore 
   rw [hdx, hdy] at h
   exact h hc
 
-private lemma not_inChanging_fin :
+lemma not_inChanging_fin :
     ∀ a : Fin 6, ∀ b : Fin 5,
       let dx : ℤ := -(a.1 : ℤ)
       let dy : ℤ := (b.1 : ℤ) - 2
@@ -349,7 +220,7 @@ private lemma not_inChanging_fin :
       inCore dx dy = true := by
   decide
 
-private lemma not_inChanging_of_not_inCore (dx dy dx' dy' : ℤ)
+lemma not_inChanging_of_not_inCore (dx dy dx' dy' : ℤ)
     (hnc : inCore dx dy = false)
     (hnb : (dx' = dx ∧ dy' = dy) ∨ (dx' = dx + 1 ∧ dy' = dy) ∨ (dx' = dx - 1 ∧ dy' = dy) ∨
       (dx' = dx ∧ dy' = dy + 1) ∨ (dx' = dx ∧ dy' = dy - 1))
@@ -385,7 +256,7 @@ private lemma not_inChanging_of_not_inCore (dx dy dx' dy' : ℤ)
 
 /-! ### Main inductive invariant at scale M = 2^n (n >= 3) -/
 
-private structure Inv (M : ℕ) : Prop where
+structure Inv (M : ℕ) : Prop where
   hM : 8 ≤ M
   heven : Even M
   hbnd : ∀ x y : ℤ, (x.natAbs : ℤ) + (y.natAbs : ℤ) = (M : ℤ) - 1 → C (M - 1) x y = true
@@ -393,7 +264,7 @@ private structure Inv (M : ℕ) : Prop where
     C (M - 1) ((M : ℤ) + dx) dy = baseCell 7 (8 + dx) dy
   hstill : ∀ x y : ℤ, (x.natAbs : ℤ) + (y.natAbs : ℤ) ≤ (M : ℤ) - 1 → C M x y = C (M - 1) x y
 
-private lemma inv_eight : Inv 8 where
+lemma inv_eight : Inv 8 where
   hM := le_rfl
   heven := ⟨4, rfl⟩
   hbnd := by
@@ -413,7 +284,7 @@ private lemma inv_eight : Inv 8 where
 
 /-! ### Unified Evolution Theorem for M + s (0 <= s <= M) -/
 
-private lemma evolve {M : ℕ} (hI : Inv M) :
+lemma evolve {M : ℕ} (hI : Inv M) :
     ∀ s : ℕ, s ≤ M →
       (∀ x y : ℤ, (y.natAbs : ℤ) < x → x + (y.natAbs : ℤ) ≤ (M : ℤ) - 1 →
         C (M + s) x y = patchCell s (x - M) y (C (M - 1) x y)) ∧
@@ -465,7 +336,7 @@ private lemma evolve {M : ℕ} (hI : Inv M) :
           hI.hbnd ((M : ℤ) - 1) 0 (by omega),
           C_lightcone (M - 1) M 1 (by omega),
           C_lightcone (M - 1) M (-1) (by omega)]
-      exact stepRule_false_one
+      rfl
     · intro x y hlt hgt
       simp only [Nat.add_zero]
       rw [C_lightcone M x y (by omega)]
@@ -661,7 +532,7 @@ private lemma evolve {M : ℕ} (hI : Inv M) :
 
 /-! ### Doubling the invariant: Inv M -> Inv (2 * M) -/
 
-private lemma inv_double {M : ℕ} (hI : Inv M) : Inv (2 * M) := by
+lemma inv_double {M : ℕ} (hI : Inv M) : Inv (2 * M) := by
   have hM8 : 8 ≤ M := hI.hM
   have hev1 := evolve hI (M - 1) (by omega)
   have hev2 := evolve hI M le_rfl
@@ -721,7 +592,7 @@ private lemma inv_double {M : ℕ} (hI : Inv M) : Inv (2 * M) := by
           rw [e2C a b (by omega) hC, e1C a b (by omega) hC]
           exact hI.hstill (a - M) b (by omega)
 
-private lemma inv_pow2 (n : ℕ) (hn : 3 ≤ n) : Inv (2 ^ n) := by
+lemma inv_pow2 (n : ℕ) (hn : 3 ≤ n) : Inv (2 ^ n) := by
   induction n, hn using Nat.le_induction with
   | base => exact inv_eight
   | succ n hn ih =>
@@ -730,19 +601,19 @@ private lemma inv_pow2 (n : ℕ) (hn : 3 ≤ n) : Inv (2 ^ n) := by
 
 /-! ### Exact counting recurrence: onCount 654 (2 * M - 1) = 4 * onCount 654 (M - 1) + 5 -/
 
-private def ind (t : ℕ) (x y : ℤ) : ℕ :=
+def ind (t : ℕ) (x y : ℤ) : ℕ :=
   if C t x y then 1 else 0
 
-private noncomputable def box (t : ℕ) : Finset (ℤ × ℤ) :=
+noncomputable def box (t : ℕ) : Finset (ℤ × ℤ) :=
   Finset.Icc (-(t : ℤ)) t ×ˢ Finset.Icc (-(t : ℤ)) t
 
-private noncomputable def east (t : ℕ) : Finset (ℤ × ℤ) :=
+noncomputable def east (t : ℕ) : Finset (ℤ × ℤ) :=
   (box t).filter (fun p => (p.2.natAbs : ℤ) < p.1)
 
-private noncomputable def west (t : ℕ) : Finset (ℤ × ℤ) :=
+noncomputable def west (t : ℕ) : Finset (ℤ × ℤ) :=
   (box t).filter (fun p => (p.2.natAbs : ℤ) < -p.1)
 
-private lemma onCount_eq_box (t : ℕ) :
+lemma onCount_eq_box (t : ℕ) :
     onCount 654 t = ∑ p ∈ box t, ind t p.1 p.2 := by
   unfold onCount box ind C
   rw [Finset.sum_product]
@@ -768,128 +639,40 @@ private lemma onCount_eq_box (t : ℕ) :
   refine Finset.sum_congr rfl fun x _ => ?_
   exact hbij (fun y => if cell 654 t x y then 1 else 0)
 
-private lemma west_sum_eq_east_sum (t : ℕ) :
+lemma negsum (t : ℕ) (f : ℤ → ℕ) :
+    ∑ x ∈ Finset.Icc (-(t : ℤ)) t, f (-x) = ∑ x ∈ Finset.Icc (-(t : ℤ)) t, f x :=
+  Finset.sum_nbij' (- ·) (- ·) (by intro x; simp; omega) (by intro x; simp; omega) (by simp) (by simp)
+    (by simp)
+
+def ev (t : ℕ) (x y : ℤ) : ℕ := if (y.natAbs : ℤ) < x then ind t x y else 0
+
+lemma east_eq (t : ℕ) : ∑ p ∈ east t, ind t p.1 p.2 =
+    ∑ x ∈ Finset.Icc (-(t : ℤ)) t, ∑ y ∈ Finset.Icc (-(t : ℤ)) t, ev t x y := by
+  rw [east, Finset.sum_filter, box, Finset.sum_product]; rfl
+
+lemma west_sum_eq_east_sum (t : ℕ) :
     ∑ p ∈ west t, ind t p.1 p.2 = ∑ p ∈ east t, ind t p.1 p.2 := by
-  refine Finset.sum_nbij (fun p : ℤ × ℤ => (-p.1, p.2)) ?_ ?_ ?_ ?_
-  · intro p hp
-    simp only [west, east, box, Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at hp ⊢
-    omega
-  · intro p1 _ p2 _ h
-    simp only [Prod.mk.injEq] at h
-    exact Prod.ext (by omega) h.2
-  · intro q hq
-    simp only [Finset.mem_coe, east, box, Finset.mem_filter, Finset.mem_product,
-      Finset.mem_Icc] at hq
-    refine ⟨(-q.1, q.2), ?_, ?_⟩
-    · simp only [Finset.mem_coe, west, box, Finset.mem_filter, Finset.mem_product, Finset.mem_Icc]
-      omega
-    · simp
-  · intro p _
-    simp only [ind, C_neg_x]
+  rw [east_eq, west, Finset.sum_filter, box, Finset.sum_product, ← negsum]
+  simp [ev, ind, C_neg_x]
 
-private lemma onCount_eq_four_east (t : ℕ) :
+lemma onCount_eq_four_east (t : ℕ) :
     onCount 654 t = 1 + 4 * ∑ p ∈ east t, ind t p.1 p.2 := by
-  rw [onCount_eq_box]
-  set E := east t
-  set W := west t
-  set N := (box t).filter (fun p => (p.1.natAbs : ℤ) < p.2)
-  set S := (box t).filter (fun p => (p.1.natAbs : ℤ) < -p.2)
-  set O : Finset (ℤ × ℤ) := {(0, 0)}
-  set D := (box t).filter (fun p => p.1.natAbs = p.2.natAbs ∧ p.1 ≠ 0)
-  have hsum_eq : ∑ p ∈ box t, ind t p.1 p.2 =
-      ∑ p ∈ (O ∪ D ∪ E ∪ W ∪ N ∪ S), ind t p.1 p.2 := by
-    refine Finset.sum_congr ?_ (fun _ _ => rfl)
-    ext ⟨x, y⟩
-    simp only [O, D, E, W, N, S, east, west, box, Finset.mem_union, Finset.mem_singleton,
-      Finset.mem_filter, Finset.mem_product, Finset.mem_Icc, Prod.mk.injEq]
-    constructor
-    · intro h
-      by_cases hxy : x.natAbs = y.natAbs
-      · by_cases hx0 : x = 0
-        · left; left; left; left; left; omega
-        · left; left; left; left; right; exact ⟨h, hxy, hx0⟩
-      · rcases lt_or_gt_of_ne hxy with hlt | hgt
-        · rcases lt_or_gt_of_ne (show y ≠ 0 by omega) with hy | hy
-          · right; exact ⟨h, by omega⟩
-          · left; right; exact ⟨h, by omega⟩
-        · rcases lt_or_gt_of_ne (show x ≠ 0 by omega) with hx | hx
-          · left; left; right; exact ⟨h, by omega⟩
-          · left; left; left; right; exact ⟨h, by omega⟩
-    · rintro (((((⟨rfl, rfl⟩ | ⟨h, _⟩) | ⟨h, _⟩) | ⟨h, _⟩) | ⟨h, _⟩) | ⟨h, _⟩)
-      · omega
-      · exact h
-      · exact h
-      · exact h
-      · exact h
-      · exact h
-  rw [hsum_eq]
-  have hd1 : Disjoint O D := by
-    rw [Finset.disjoint_left]; intro p hp1 hp2
-    simp only [O, D, Finset.mem_singleton, Finset.mem_filter] at hp1 hp2
-    subst hp1; exact hp2.2.2 rfl
-  have hd2 : Disjoint (O ∪ D) E := by
-    rw [Finset.disjoint_left]; intro p hp1 hp2
-    simp only [O, D, E, east, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter] at hp1 hp2
-    rcases hp1 with rfl | ⟨_, h, _⟩ <;> omega
-  have hd3 : Disjoint (O ∪ D ∪ E) W := by
-    rw [Finset.disjoint_left]; intro p hp1 hp2
-    simp only [O, D, E, W, east, west, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter] at hp1 hp2
-    rcases hp1 with (rfl | ⟨_, h, _⟩) | ⟨_, h⟩ <;> omega
-  have hd4 : Disjoint (O ∪ D ∪ E ∪ W) N := by
-    rw [Finset.disjoint_left]; intro p hp1 hp2
-    simp only [O, D, E, W, N, east, west, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter] at hp1 hp2
-    rcases hp1 with ((rfl | ⟨_, h, _⟩) | ⟨_, h⟩) | ⟨_, h⟩ <;> omega
-  have hd5 : Disjoint (O ∪ D ∪ E ∪ W ∪ N) S := by
-    rw [Finset.disjoint_left]; intro p hp1 hp2
-    simp only [O, D, E, W, N, S, east, west, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter] at hp1 hp2
-    rcases hp1 with (((rfl | ⟨_, h, _⟩) | ⟨_, h⟩) | ⟨_, h⟩) | ⟨_, h⟩ <;> omega
-  rw [Finset.sum_union hd5, Finset.sum_union hd4, Finset.sum_union hd3,
-      Finset.sum_union hd2, Finset.sum_union hd1]
-  have hO : ∑ p ∈ O, ind t p.1 p.2 = 1 := by
-    simp only [O, Finset.sum_singleton, ind, C_origin, ↓reduceIte]
-  have hD : ∑ p ∈ D, ind t p.1 p.2 = 0 := by
-    refine Finset.sum_eq_zero fun p hp => ?_
-    simp only [D, Finset.mem_filter] at hp
-    simp [ind, C_diag t p.1 p.2 hp.2.1 hp.2.2]
-  have hW : ∑ p ∈ W, ind t p.1 p.2 = ∑ p ∈ E, ind t p.1 p.2 := west_sum_eq_east_sum t
-  have hN : ∑ p ∈ N, ind t p.1 p.2 = ∑ p ∈ E, ind t p.1 p.2 := by
-    refine Finset.sum_nbij (fun p : ℤ × ℤ => (p.2, p.1)) ?_ ?_ ?_ ?_
-    · intro p hp
-      simp only [N, E, east, box, Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at hp ⊢
-      omega
-    · intro p1 _ p2 _ h
-      simp only [Prod.mk.injEq] at h
-      exact Prod.ext h.2 h.1
-    · intro q hq
-      simp only [Finset.mem_coe, E, east, box, Finset.mem_filter, Finset.mem_product,
-        Finset.mem_Icc] at hq
-      exact ⟨(q.2, q.1),
-        by simp only [Finset.mem_coe, N, box, Finset.mem_filter, Finset.mem_product,
-          Finset.mem_Icc]; omega,
-        by simp⟩
-    · intro p _; simp only [ind, C_swap]
-  have hS : ∑ p ∈ S, ind t p.1 p.2 = ∑ p ∈ E, ind t p.1 p.2 := by
-    refine Finset.sum_nbij (fun p : ℤ × ℤ => (-p.2, p.1)) ?_ ?_ ?_ ?_
-    · intro p hp
-      simp only [S, E, east, box, Finset.mem_filter, Finset.mem_product, Finset.mem_Icc] at hp ⊢
-      omega
-    · intro p1 _ p2 _ h
-      simp only [Prod.mk.injEq] at h
-      exact Prod.ext h.2 (by omega)
-    · intro q hq
-      simp only [Finset.mem_coe, E, east, box, Finset.mem_filter, Finset.mem_product,
-        Finset.mem_Icc] at hq
-      exact ⟨(q.2, -q.1),
-        by simp only [Finset.mem_coe, S, box, Finset.mem_filter, Finset.mem_product,
-          Finset.mem_Icc]; omega,
-        by simp⟩
-    · intro p _
-      unfold ind
-      rw [C_neg_x, C_swap]
-  rw [hO, hD, hW, hN, hS]
-  omega
+  have key : ∀ x y, ind t x y = (if x = 0 then if y = 0 then 1 else 0 else 0) + ev t x y + ev t (-x) y +
+      ev t y x + ev t (-y) x := by
+    intro x y
+    simp only [ev, ind, C_neg_x, C_swap t y x]
+    by_cases hd : x.natAbs = y.natAbs
+    · by_cases h0 : x = 0
+      · rw [h0, show y = 0 by omega, C_origin]; simp
+      · rw [C_diag t y x hd.symm (by omega)]; simp [h0]
+    · split_ifs <;> omega
+  rw [onCount_eq_box, box, Finset.sum_product, east_eq]
+  simp only [key, Finset.sum_add_distrib]
+  rw [negsum t fun x => ∑ y ∈ _, ev t x y, Finset.sum_comm (f := fun x y => ev t (-y) x),
+    negsum t fun y => ∑ x ∈ _, ev t y x, Finset.sum_comm (f := fun x y => ev t y x)]
+  simp; omega
 
-private lemma east_double {M : ℕ} (hI : Inv M) :
+lemma east_double {M : ℕ} (hI : Inv M) :
     ∑ p ∈ east (2 * M - 1), ind (2 * M - 1) p.1 p.2 = onCount 654 (M - 1) + 1 := by
   have hM8 : 8 ≤ M := hI.hM
   have hev := evolve hI (M - 1) (by omega)
@@ -997,77 +780,27 @@ private lemma east_double {M : ℕ} (hI : Inv M) :
           · intro ⟨a, b⟩; exact hpF.2.2.2.2 (Prod.ext (by omega) b)
         rw [patchCell_not_changing (M - 1) (p.1 - M) p.2 _ hnc]
     have hF_new : ∑ p ∈ F, ind (2 * M - 1) p.1 p.2 = 3 := by
-      have hne1 : q1 ∉ ({q2, q3, q4, q5} : Finset (ℤ × ℤ)) := by simp [q1, q2, q3, q4, q5]
-      have hne2 : q2 ∉ ({q3, q4, q5} : Finset (ℤ × ℤ)) := by simp [q2, q3, q4, q5]
-      have hne3 : q3 ∉ ({q4, q5} : Finset (ℤ × ℤ)) := by simp [q3, q4, q5]
-      have hne4 : q4 ∉ ({q5} : Finset (ℤ × ℤ)) := by simp [q4, q5]
-      rw [show F = insert q1 (insert q2 (insert q3 (insert q4 {q5}))) from rfl,
-          Finset.sum_insert hne1, Finset.sum_insert hne2, Finset.sum_insert hne3,
-          Finset.sum_insert hne4, Finset.sum_singleton]
-      have hq1 : C (2 * M - 1) q1.1 q1.2 = false := by
-        rw [eA q1.1 q1.2 (by simp [q1]; omega) (by simp [q1])]
-        simp only [q1, show (M : ℤ) - 4 - M = -4 by ring, patchCell]
-        simp only [show ¬(-4 : ℤ) = -1 by omega, show ¬(-4 : ℤ) = -2 by omega,
-          show ¬(-4 : ℤ) = -3 by omega, false_and, ↓reduceIte, and_self, decide_eq_false_iff_not]
-        omega
-      have hq2 : C (2 * M - 1) q2.1 q2.2 = false := by
-        rw [eA q2.1 q2.2 (by simp [q2]; omega) (by simp [q2])]
-        simp only [q2, show (M : ℤ) - 2 - M = -2 by ring, patchCell]
-        simp only [show ¬(-2 : ℤ) = -1 by omega, false_and, ↓reduceIte, and_self,
-          decide_eq_false_iff_not]
-        omega
-      have hq3 : C (2 * M - 1) q3.1 q3.2 = true := by
-        rw [eA q3.1 q3.2 (by simp [q3]; omega) (by simp [q3])]
-        simp only [q3, show (M : ℤ) - 3 - M = -3 by ring, patchCell]
-        simp only [show ¬(-3 : ℤ) = -1 by omega, show ¬(-3 : ℤ) = -2 by omega,
-          false_and, ↓reduceIte, and_self, decide_eq_true_eq]
-        omega
-      have hq4 : C (2 * M - 1) q4.1 q4.2 = true := by
-        rw [eA q4.1 q4.2 (by simp [q4]; omega) (by simp [q4]; omega)]
-        simp only [q4, show (M : ℤ) - 4 - M = -4 by ring, patchCell]
-        simp only [show ¬(-4 : ℤ) = -1 by omega, show ¬(-4 : ℤ) = -2 by omega,
-          show ¬(-4 : ℤ) = -3 by omega, show ¬(1 : ℤ) = 0 by omega,
-          and_false, ↓reduceIte, true_or, and_self, decide_eq_true_eq]
-        omega
-      have hq5 : C (2 * M - 1) q5.1 q5.2 = true := by
-        rw [eA q5.1 q5.2 (by simp [q5]; omega) (by simp [q5]; omega)]
-        simp only [q5, show (M : ℤ) - 4 - M = -4 by ring, patchCell]
-        simp only [show ¬(-4 : ℤ) = -1 by omega, show ¬(-4 : ℤ) = -2 by omega,
-          show ¬(-4 : ℤ) = -3 by omega, show ¬(-1 : ℤ) = 0 by omega,
-          and_false, ↓reduceIte, or_true, and_self, decide_eq_true_eq]
-        omega
-      simp only [ind, hq1, hq2, hq3, hq4, hq5]
-      rfl
+      have h : ∀ d e : ℤ, -4 ≤ d → d ≤ -2 → e.natAbs ≤ 1 →
+          C (2 * M - 1) (M + d) e = patchCell 5 d e (C (M - 1) (M + d) e) := by
+        intro d e _ _ _
+        rw [eA _ _ (by omega) (by omega), patchCell_min5, show min (M - 1) 5 = 5 by omega,
+          add_sub_cancel_left]
+      simp only [F, q1, q2, q3, q4, q5, sub_eq_add_neg]
+      rw [Finset.sum_insert (by simp), Finset.sum_insert (by simp), Finset.sum_insert (by simp),
+        Finset.sum_insert (by simp), Finset.sum_singleton]
+      simp only [ind, h (-4) 0 (by norm_num) (by norm_num) (by norm_num), h (-2) 0 (by norm_num) (by norm_num) (by norm_num),
+        h (-3) 0 (by norm_num) (by norm_num) (by norm_num), h (-4) 1 (by norm_num) (by norm_num) (by norm_num),
+        h (-4) (-1) (by norm_num) (by norm_num) (by norm_num)]
+      simp [patchCell]
     have hF_old : ∑ p ∈ F, ind (M - 1) p.1 p.2 = 2 := by
-      have hne1 : q1 ∉ ({q2, q3, q4, q5} : Finset (ℤ × ℤ)) := by simp [q1, q2, q3, q4, q5]
-      have hne2 : q2 ∉ ({q3, q4, q5} : Finset (ℤ × ℤ)) := by simp [q2, q3, q4, q5]
-      have hne3 : q3 ∉ ({q4, q5} : Finset (ℤ × ℤ)) := by simp [q3, q4, q5]
-      have hne4 : q4 ∉ ({q5} : Finset (ℤ × ℤ)) := by simp [q4, q5]
-      rw [show F = insert q1 (insert q2 (insert q3 (insert q4 {q5}))) from rfl,
-          Finset.sum_insert hne1, Finset.sum_insert hne2, Finset.sum_insert hne3,
-          Finset.sum_insert hne4, Finset.sum_singleton]
-      have hq1 : C (M - 1) q1.1 q1.2 = true := by
-        have h := hI.htip (-4) 0 (by omega) (by omega) (by omega)
-        have hb : baseCell 7 (8 + (-4)) 0 = true := by decide
-        simpa [q1, sub_eq_add_neg] using h.trans hb
-      have hq2 : C (M - 1) q2.1 q2.2 = true := by
-        have h := hI.htip (-2) 0 (by omega) (by omega) (by omega)
-        have hb : baseCell 7 (8 + (-2)) 0 = true := by decide
-        simpa [q2, sub_eq_add_neg] using h.trans hb
-      have hq3 : C (M - 1) q3.1 q3.2 = false := by
-        have h := hI.htip (-3) 0 (by omega) (by omega) (by omega)
-        have hb : baseCell 7 (8 + (-3)) 0 = false := by decide
-        simpa [q3, sub_eq_add_neg] using h.trans hb
-      have hq4 : C (M - 1) q4.1 q4.2 = false := by
-        have h := hI.htip (-4) 1 (by omega) (by omega) (by omega)
-        have hb : baseCell 7 (8 + (-4)) 1 = false := by decide
-        simpa [q4, sub_eq_add_neg] using h.trans hb
-      have hq5 : C (M - 1) q5.1 q5.2 = false := by
-        have h := hI.htip (-4) (-1) (by omega) (by omega) (by omega)
-        have hb : baseCell 7 (8 + (-4)) (-1) = false := by decide
-        simpa [q5, sub_eq_add_neg] using h.trans hb
-      simp only [ind, hq1, hq2, hq3, hq4, hq5]
-      rfl
+      have h := hI.htip
+      simp only [F, q1, q2, q3, q4, q5, sub_eq_add_neg]
+      rw [Finset.sum_insert (by simp), Finset.sum_insert (by simp), Finset.sum_insert (by simp),
+        Finset.sum_insert (by simp), Finset.sum_singleton]
+      simp only [ind, h (-4) 0 (by decide) (by decide) (by decide), h (-2) 0 (by decide) (by decide) (by decide),
+        h (-3) 0 (by decide) (by decide) (by decide), h (-4) 1 (by decide) (by decide) (by decide),
+        h (-4) (-1) (by decide) (by decide) (by decide)]
+      decide
     rw [hrest, hF_new, hF_old]
   -- 4. PC sum + east (M - 1) sum = onCount 654 (M - 1)
   have hPC : ∑ p ∈ PC, ind (2 * M - 1) p.1 p.2 + ∑ p ∈ east (M - 1), ind (M - 1) p.1 p.2 =
@@ -1125,12 +858,12 @@ private lemma east_double {M : ℕ} (hI : Inv M) :
     rw [hrem, zero_add]
   omega
 
-private lemma onCount_double {M : ℕ} (hI : Inv M) :
+lemma onCount_double {M : ℕ} (hI : Inv M) :
     onCount 654 (2 * M - 1) = 4 * onCount 654 (M - 1) + 5 := by
   rw [onCount_eq_four_east (2 * M - 1), east_double hI]
   omega
 
-private lemma onCount_seven : onCount 654 7 = 69 := by
+lemma onCount_seven : onCount 654 7 = 69 := by
   have h1 : onCount 654 7 =
       ∑ i ∈ Finset.range 15, ∑ j ∈ Finset.range 15,
         if baseCell 7 ((i : ℤ) - (7 : ℕ)) ((j : ℤ) - (7 : ℕ)) then 1 else 0 := by
@@ -1142,7 +875,7 @@ private lemma onCount_seven : onCount 654 7 = 69 := by
   rw [h1]
   decide
 
-private lemma main_aux :
+lemma main_aux :
     ∀ n : ℕ, 3 ≤ n → (a n : ℚ) = (53 * (4 : ℚ) ^ (n - 2) - 5) / 3 := by
   intro n hn
   induction n, hn using Nat.le_induction with

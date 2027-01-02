@@ -1,92 +1,49 @@
 import OMAReductions.R_oeis_a330433_R1
-
 -- Step oeis-a330433.R1.H1: every even 6 ≤ n ≤ 1000 is p + q with primes p ≤ q and n < 4p.
 -- Credit: @NickLeko (claude-code, model unknown)
 -- A Boolean search over n ≤ 1000 and p < n is evaluated by the kernel, using a trial-division
 -- primality test proved equivalent to Nat.Prime below.
 
-namespace A330433H1
+def t (F B : ℕ) : ℕ → Bool
+  | 0 => false
+  | k + 1 => Nat.blt 0 k && Nat.blt k.succ ((B + 1) ^ 2) &&
+    Nat.beq (Nat.gcd k.succ (bif Nat.blt k B then k.factorial else F)) 1
 
-/-- Trial division by `d, d+1, …` while `d * d ≤ n`, with fuel. -/
-def trial (n : ℕ) : ℕ → ℕ → Bool
-  | 0, _ => true
-  | fuel + 1, d => if n < d * d then true else if n % d = 0 then false else trial n fuel (d + 1)
+theorem tp (B m : ℕ) (h : t B.factorial B m = true) : m.Prime := by
+  cases m with
+  | zero => exact absurd h (by simp [t])
+  | succ k =>
+    simp only [t, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.succ_eq_add_one] at h
+    obtain ⟨⟨h1, h2⟩, g⟩ := h
+    have := Nat.sqrt_lt'.2 h2
+    have := Nat.sqrt_lt_self (show 1 < k + 1 by omega)
+    refine Nat.prime_def_le_sqrt.2 ⟨by omega, fun d d2 hd hdv => ?_⟩
+    have e : ∃ j, d ≤ j ∧ Nat.gcd (k + 1) j.factorial = 1 := by
+      cases q : Nat.blt k B <;> rw [q] at g
+      · exact ⟨B, by omega, g⟩
+      · exact ⟨k, by omega, g⟩
+    obtain ⟨j, hj, g⟩ := e
+    have := Nat.dvd_gcd hdv (Nat.dvd_factorial (by omega) hj)
+    rw [g, Nat.dvd_one] at this
+    omega
 
-theorem trial_spec (n : ℕ) : ∀ fuel d, 2 ≤ d → n < d + fuel →
-    (trial n fuel d = true ↔ ∀ m, d ≤ m → m * m ≤ n → ¬ m ∣ n) := by
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro d hd hn
-    simp only [trial, true_iff]
-    intro m hm hmm
-    nlinarith
-  | succ f ih =>
-    intro d hd hn
-    simp only [trial]
-    by_cases h1 : n < d * d
-    · simp only [h1, if_true, true_iff]
-      intro m hm hmm
-      nlinarith [Nat.mul_le_mul hm hm]
-    · simp only [h1, if_false]
-      by_cases h2 : n % d = 0
-      · simp only [h2, if_true]
-        constructor
-        · intro h; exact absurd h (by decide)
-        · intro h; exact absurd (Nat.dvd_of_mod_eq_zero h2) (h d le_rfl (by omega))
-      · simp only [h2, if_false]
-        rw [ih (d + 1) (by omega) (by omega)]
-        constructor
-        · intro h m hm hmm
-          rcases Nat.eq_or_lt_of_le hm with rfl | hlt
-          · exact fun hd' => h2 (Nat.mod_eq_zero_of_dvd hd')
-          · exact h m hlt hmm
-        · intro h m hm hmm
-          exact h m (by omega) hmm
+def fo (f : ℕ → Bool) : ℕ → Bool
+  | 0 => f 0
+  | k + 1 => f k.succ
 
-/-- A Boolean primality test that the kernel can evaluate. -/
-def isPrimeB (n : ℕ) : Bool := decide (2 ≤ n) && trial n n 2
+theorem fo_t (f : ℕ → Bool) (x : ℕ) : fo f x = f x := by cases x <;> rfl
 
-theorem isPrimeB_iff (n : ℕ) : isPrimeB n = true ↔ n.Prime := by
-  unfold isPrimeB
-  rw [Bool.and_eq_true, decide_eq_true_iff]
-  constructor
-  · rintro ⟨h2, ht⟩
-    rw [trial_spec n n 2 le_rfl (by omega)] at ht
-    by_contra hp
-    have hm := Nat.minFac_prime (show n ≠ 1 by omega)
-    have hsq := Nat.minFac_sq_le_self (by omega) hp
-    exact ht n.minFac hm.two_le (by nlinarith) (Nat.minFac_dvd n)
-  · intro hp
-    refine ⟨hp.two_le, ?_⟩
-    rw [trial_spec n n 2 le_rfl (by have := hp.two_le; omega)]
-    intro m hm hmm hdvd
-    rcases (Nat.dvd_prime hp).1 hdvd with h | h
-    · omega
-    · subst h; nlinarith [hp.two_le]
-/-- The finite search, as a Boolean the kernel can evaluate. -/
-def chk : Bool :=
-  (List.range 1001).all fun n =>
-    !(decide (6 ≤ n) && n % 2 == 0) ||
-      (List.range n).any fun p =>
-        isPrimeB p && isPrimeB (n - p) && decide (p ≤ n - p) && decide (n < 4 * p)
-
-theorem chk_true : chk = true := by decide +kernel
-
-theorem holds : ∀ n : ℕ, 6 ≤ n → n ≤ 1000 → Even n →
-    ∃ p q : ℕ, p.Prime ∧ q.Prime ∧ p + q = n ∧ p ≤ q ∧ n < 4 * p := by
-  intro n h6 h1000 hev
-  have h := chk_true
-  unfold chk at h
-  rw [List.all_eq_true] at h
-  have hn := h n (List.mem_range.2 (by omega))
-  have he : n % 2 = 0 := Nat.even_iff.1 hev
-  have h6' : decide (6 ≤ n) = true := decide_eq_true h6
-  simp only [h6', he, beq_self_eq_true, Bool.and_self, Bool.not_true, Bool.false_or,
-    List.any_eq_true, List.mem_range, Bool.and_eq_true, decide_eq_true_iff] at hn
-  obtain ⟨p, hpn, ⟨⟨⟨hp, hq⟩, hle⟩, h4⟩⟩ := hn
-  exact ⟨p, n - p, (isPrimeB_iff p).1 hp, (isPrimeB_iff _).1 hq, by omega, hle, h4⟩
-
-end A330433H1
-
-theorem OMA.solution : OMA.R_oeis_a330433_R1.H1 := A330433H1.holds
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : OMA.R_oeis_a330433_R1.H1 := fun n g1 g2 g3 => by
+  have := Nat.even_iff.1 g3
+  have T : ∀ b < 2, fo (fun F => (List.range' (6 + 500 * b) 500).all (fo fun n =>
+      Nat.beq (n % 2) 1 ||
+        (List.range 63).any fun i => Nat.ble (n / 4 + 1 + i) n && Nat.ble (n / 4 + 1 + i) (n - (n / 4 + 1 + i)) && t F 32 (n / 4 + 1 + i) && t F 32 (n - (n / 4 + 1 + i)))) (Nat.factorial 32) = true := by
+    intro b hb
+    interval_cases b <;> decide +kernel
+  have T := List.all_eq_true.1 ((fo_t _ _).symm.trans (T ((n - 6) / 500) (by omega))) n
+    (List.mem_range'_1.2 ⟨by omega, by omega⟩)
+  simp only [fo_t, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.beq_eq, List.mem_range] at T
+  rcases T with T | ⟨i, -, ⟨⟨⟨s1, c4⟩, c1⟩, c2⟩⟩
+  · omega
+  · exact ⟨n / 4 + 1 + i, n - (n / 4 + 1 + i), tp _ _ c1, tp _ _ c2, by omega, c4, by omega⟩

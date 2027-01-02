@@ -1,7 +1,8 @@
 import OMAStatements.S_oeis_a195279
 open Finset
 
-namespace OMA.S_oeis_a195279
+namespace StepCounts
+open OMA.S_oeis_a195279
 
 open PowerSeries
 
@@ -12,14 +13,14 @@ theorem good_iff (n : ℕ) (x : Fin 3 → Fin 3 → ℤ) : good n x ↔
   unfold good nbr
   constructor
   · rintro ⟨hu, hn⟩
-    exact ⟨⟨hu 0 1 (by decide), hu 0 2 (by decide), hu 1 2 (by decide)⟩, hn 0 0 1 0 (by decide),
-      hn 1 0 2 0 (by decide), hn 1 1 2 1 (by decide), hn 1 0 1 1 (by decide), hn 2 0 2 1 (by decide),
-      hn 2 1 2 2 (by decide)⟩
+    exact ⟨⟨hu 0 1 (by decide +kernel), hu 0 2 (by decide +kernel), hu 1 2 (by decide +kernel)⟩, hn 0 0 1 0 (by decide +kernel),
+      hn 1 0 2 0 (by decide +kernel), hn 1 1 2 1 (by decide +kernel), hn 1 0 1 1 (by decide +kernel), hn 2 0 2 1 (by decide +kernel),
+      hn 2 1 2 2 (by decide +kernel)⟩
   · rintro ⟨⟨h01, h02, h12⟩, e1, e2, e3, e4, e5, e6⟩
     refine ⟨fun i j hij => ?_, fun i j i' j' h => ?_⟩
-    · fin_cases i <;> fin_cases j <;> first | exact absurd hij (by decide) | assumption
+    · fin_cases i <;> fin_cases j <;> first | exact absurd hij (by decide +kernel) | assumption
     · fin_cases i <;> fin_cases j <;> fin_cases i' <;> fin_cases j' <;>
-        first | exact absurd h (by decide) | assumption | (rw [abs_sub_comm]; assumption)
+        first | exact absurd h (by decide +kernel) | assumption | (rw [abs_sub_comm]; assumption)
 
 /-- The triangle with top 0 and steps k - n along the tree edges: k1 from (0,0) to (1,0), k2 from
 (1,0) to (2,0), k3 from (1,0) to (1,1), k4 from (2,0) to (2,1), k5 from (2,1) to (2,2). The tuple
@@ -60,7 +61,7 @@ theorem ext9 {x y : Fin 3 → Fin 3 → ℤ} (h00 : x 0 0 = y 0 0) (h01 : x 0 1 
 theorem set_eq (n : ℕ) :
     {x : Fin 3 → Fin 3 → ℤ | good n x ∧ x 0 0 = 0} = φ n '' (Steps n : Set _) := by
   ext x
-  simp only [Set.mem_setOf_eq, Set.mem_image, mem_coe, Steps, Tri, mem_product,
+  simp only [Set.mem_ofPred_eq, Set.mem_image, mem_coe, Steps, Tri, mem_product,
     mem_filter, mem_range, Prod.exists]
   rw [good_iff]
   constructor
@@ -87,109 +88,57 @@ theorem card_steps (n : ℕ) : (Steps n).card = (2 * n + 1) ^ 2 * (Tri (2 * n)).
   rw [card_product, card_product, card_range]
   ring
 
-/-- Gauss's sum, reflected. -/
-theorem L1 (q : ℕ) : (∑ p ∈ range (q + 1), (q - p)) * 2 = q * (q + 1) := by
-  induction q with
-  | zero => simp
-  | succ q ih =>
-    rw [sum_range_succ, Nat.sub_self, add_zero]
-    have : ∑ p ∈ range (q + 1), (q + 1 - p) = ∑ p ∈ range (q + 1), ((q - p) + 1) := by
-      refine sum_congr rfl (fun p hp => ?_)
-      rw [mem_range] at hp
+
+-- Fix the sum s of the first and third steps. The first and second
+-- steps then range independently over the very same interval.
+private theorem fiber (m s : ℕ) :
+    ((Tri m).filter fun t => t.1+t.2.2 = s).card = (min s m + 1 - (s-m))^2 := by
+  let I := Icc (s-m) (min s m)
+  have size : I.card = min s m + 1 - (s-m) := Nat.card_Icc _ _
+  rw [← size, sq, ← card_product]
+  refine card_nbij' (fun t => (t.1,t.2.1)) (fun p => (p.1,p.2,s-p.1)) ?_ ?_ ?_ ?_
+  · rintro ⟨x,y,z⟩ h
+    simp [Tri, I] at h ⊢
+    omega
+  · rintro ⟨x,y⟩ h
+    simp [Tri, I] at h ⊢
+    omega
+  · rintro ⟨x,y,z⟩ h
+    simp [Tri] at h ⊢
+    omega
+  · intro p _
+    rfl
+
+private theorem card_tri (m : ℕ) :
+    (Tri m).card * 3 + m * (m + 1) * (m + 2) = 3 * (m + 1) ^ 3 := by
+  have count : (Tri m).card =
+      (∑ i ∈ range (m+1), (i+1)^2) + ∑ i ∈ range m, (i+1)^2 := by
+    rw [card_eq_sum_card_fiberwise (f := fun t => t.1+t.2.2)
+      (t := range (m+1+m)) (by
+        rintro ⟨x,y,z⟩ h
+        simp [Tri] at h ⊢
+        omega), sum_range_add]
+    congr 1
+    · refine sum_congr rfl fun s hs => ?_
+      rw [fiber]
+      have := mem_range.mp hs
+      congr 1
       omega
-    rw [this, sum_add_distrib, sum_const, card_range, smul_eq_mul, mul_one,
-      add_mul, ih]
-    ring
-
-theorem L2 (m : ℕ) : (∑ q ∈ range (m + 1), q * (q + 1)) * 3 = m * (m + 1) * (m + 2) := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [sum_range_succ, add_mul, ih]
-    ring
-
-/-- The triples with p + r < q. -/
-def B1 (m : ℕ) : Finset (ℕ × ℕ × ℕ) :=
-  (range (m + 1) ×ˢ range (m + 1) ×ˢ range (m + 1)).filter
-    fun t => t.1 + t.2.2 < t.2.1
-
-/-- The triples with p + r > q + m. -/
-def B2 (m : ℕ) : Finset (ℕ × ℕ × ℕ) :=
-  (range (m + 1) ×ˢ range (m + 1) ×ˢ range (m + 1)).filter
-    fun t => t.2.1 + m < t.1 + t.2.2
-
-theorem card_split (m : ℕ) : (Tri m).card + (B1 m).card + (B2 m).card = (m + 1) ^ 3 := by
-  have hc : (range (m + 1) ×ˢ range (m + 1) ×ˢ range (m + 1)).card =
-      (m + 1) ^ 3 := by
-    rw [card_product, card_product, card_range]
-    ring
-  rw [← hc]
-  unfold Tri B1 B2
-  rw [card_filter, card_filter, card_filter, ← sum_add_distrib,
-    ← sum_add_distrib, card_eq_sum_ones]
-  refine sum_congr rfl (fun t _ => ?_)
-  split_ifs <;> omega
-
-theorem card_B2 (m : ℕ) : (B2 m).card = (B1 m).card := by
-  unfold B1 B2
-  apply card_nbij' (fun t => (m - t.1, m - t.2.1, m - t.2.2))
-    (fun t => (m - t.1, m - t.2.1, m - t.2.2))
-  · rintro ⟨p, q, r⟩ ht
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq] at ht ⊢
-    omega
-  · rintro ⟨p, q, r⟩ ht
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq] at ht ⊢
-    omega
-  · rintro ⟨p, q, r⟩ ht
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq] at ht
-    simp only [Prod.mk.injEq]
-    omega
-  · rintro ⟨p, q, r⟩ ht
-    simp only [coe_filter, mem_product, mem_range, Set.mem_setOf_eq] at ht
-    simp only [Prod.mk.injEq]
-    omega
-
-theorem card_B1 (m : ℕ) : (B1 m).card * 6 = m * (m + 1) * (m + 2) := by
-  have inner : ∀ q ∈ range (m + 1), ∀ p ∈ range (m + 1),
-      (∑ r ∈ range (m + 1), if p + r < q then 1 else 0) = q - p := by
-    intro q hq p _
-    rw [mem_range] at hq
-    rw [← card_filter]
-    have : (range (m + 1)).filter (fun r => p + r < q) = range (q - p) := by
-      ext r
-      simp only [mem_filter, mem_range]
+    · rw [← sum_range_reflect (fun j => (j+1)^2) m]
+      refine sum_congr rfl fun s hs => ?_
+      rw [fiber]
+      have := mem_range.mp hs
+      congr 1
       omega
-    rw [this, card_range]
-  have mid : ∀ q ∈ range (m + 1),
-      (∑ p ∈ range (m + 1), ∑ r ∈ range (m + 1), if p + r < q then 1 else 0) * 2 =
-        q * (q + 1) := by
-    intro q hq
-    rw [sum_congr rfl (inner q hq)]
-    rw [mem_range] at hq
-    have hs : ∑ p ∈ range (m + 1), (q - p) = ∑ p ∈ range (q + 1), (q - p) := by
-      symm
-      apply sum_subset
-      · exact range_subset_range.2 (by omega)
-      · intro p _ hp
-        rw [mem_range] at hp
-        omega
-    rw [hs]
-    exact L1 q
-  have hB : (B1 m).card = ∑ p ∈ range (m + 1), ∑ q ∈ range (m + 1),
-      ∑ r ∈ range (m + 1), if p + r < q then 1 else 0 := by
-    unfold B1
-    rw [card_filter]
-    simp only [sum_product]
-  rw [hB, sum_comm, ← L2 m, ← sum_congr rfl mid, ← sum_mul]
-  ring
-
-theorem card_tri (m : ℕ) : (Tri m).card * 3 + m * (m + 1) * (m + 2) = 3 * (m + 1) ^ 3 := by
-  have h1 := card_split m
-  have h2 := card_B2 m
-  have h3 := card_B1 m
-  omega
-
-/-- The closed form 3 a(n) = (2n+1)^3 (8n^2 + 8n + 3). -/
+  have squares : (∑ i ∈ range m, (i+1)^2)*6 = m*(m+1)*(2*m+1) := by
+    clear count
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      rw [sum_range_succ, add_mul, ih]
+      ring
+  rw [count, sum_range_succ]
+  nlinarith
 theorem a_closed (n : ℕ) : 3 * (a n : ℤ) = (2 * n + 1) ^ 3 * (8 * n ^ 2 + 8 * n + 3) := by
   have h1 : (a n : ℤ) = (2 * n + 1) ^ 2 * (Tri (2 * n)).card := by
     rw [a_eq, card_steps]
@@ -249,20 +198,13 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X
   · interval_cases n <;> simp [v1, v2, v3, v4, v5, v6]
   · obtain ⟨q, rfl⟩ : ∃ q, n = q + 7 := ⟨n - 7, by omega⟩
     have h := recurrence (q + 7) (by omega)
-    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero] at h ⊢
+    simp (disch := omega) only [Nat.add_sub_assoc, Nat.reduceSub] at h ⊢
     simp (disch := omega) only [if_pos, if_neg]
     rw [h]
     ring
 
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 6 =
-      X * (171 + 1099 * X + 1134 * X ^ 2 + 150 * X ^ 3 + 7 * X ^ 4 - X ^ 5) ∧
-    ∀ n : ℕ, 6 < n → (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) -
-      15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) :=
-  ⟨gf, recurrence⟩
 
-end OMA.S_oeis_a195279
+end StepCounts
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a195279.main :=
-  OMA.S_oeis_a195279.conjecture
+  ⟨StepCounts.gf, StepCounts.recurrence⟩
