@@ -65,46 +65,6 @@ theorem perm_pqp (p q : ℕ) : List.Perm [p, q, p] [p, p, q] :=
 theorem perm_qpp (p q : ℕ) : List.Perm [q, p, p] [p, p, q] :=
   (List.Perm.swap p q [p]).trans (perm_pqp p q)
 
-theorem count_F (s : List ℕ) (c : ℕ) :
-    (F s).count c = (List.range (s.foldr max 0 + 1)).countP (fun i => decide (s.count i = c)) := by
-  rw [F, List.count_eq_countP, List.countP_map]
-  rfl
-
-theorem countP_split (l s : List ℕ) :
-    l.countP (fun i => decide (s.count i = 0)) + l.countP (fun i => decide (0 < s.count i)) =
-      l.length := by
-  simpa [Nat.pos_iff_ne_zero] using
-    (List.length_eq_countP_add_countP (l := l) (fun i => decide (s.count i = 0))).symm
-
-theorem count_F_pos (s D : List ℕ) (hD : D.Nodup) (hmem : ∀ x, x ∈ D ↔ x ∈ s) (c : ℕ)
-    (hc : c ≠ 0) : (F s).count c = D.countP (fun i => decide (s.count i = c)) := by
-  rw [count_F, List.countP_eq_length_filter, List.countP_eq_length_filter]
-  apply List.Perm.length_eq
-  refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range)
-    (List.Nodup.filter _ hD)).mpr ?_
-  intro x
-  simp only [List.mem_filter, List.mem_range, hmem, decide_eq_true_eq]
-  constructor
-  · rintro ⟨-, h⟩
-    exact ⟨List.count_pos_iff.mp (by omega), h⟩
-  · rintro ⟨hx, h⟩
-    exact ⟨Nat.lt_succ_of_le (le_fmax hx), h⟩
-
-theorem count_F_zero (s D : List ℕ) (hD : D.Nodup) (hmem : ∀ x, x ∈ D ↔ x ∈ s) :
-    (F s).count 0 = s.foldr max 0 + 1 - D.length := by
-  have h1 := countP_split (List.range (s.foldr max 0 + 1)) s
-  have h2 : (List.range (s.foldr max 0 + 1)).countP (fun i => decide (0 < s.count i)) =
-      D.length := by
-    rw [List.countP_eq_length_filter]
-    apply List.Perm.length_eq
-    refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range) hD).mpr ?_
-    intro x
-    simp only [List.mem_filter, List.mem_range, hmem, decide_eq_true_eq, List.count_pos_iff]
-    exact ⟨fun h => h.2, fun h => ⟨Nat.lt_succ_of_le (le_fmax h), h⟩⟩
-  rw [List.length_range] at h1
-  rw [count_F]
-  omega
-
 /-- The two-step formula: `F (F s)` from the entries of `s` (listed without repeats in `D`) and their
 multiplicities. -/
 theorem FF (s D : List ℕ) (M E j : ℕ) (hM : s.foldr max 0 = M) (hD : D.Nodup)
@@ -123,12 +83,30 @@ theorem FF (s D : List ℕ) (M E j : ℕ) (hM : s.foldr max 0 = M) (hD : D.Nodup
         ⟨j, List.mem_range.mpr (Nat.lt_succ_of_le (le_fmax (List.count_pos_iff.mp (by omega)))), rfl⟩
   show (List.range ((F s).foldr max 0 + 1)).map (fun c => (F s).count c) = _
   rw [hmax]
+  -- Remove empty bins once. What remains is the multiplicity list
+  -- indexed by the support, up to permutation.
+  have bins : List.Perm ((F s).filter (fun x => !(x == 0))) (D.map fun i => s.count i) := by
+    unfold F
+    rw [List.filter_map]
+    apply List.Perm.map
+    refine (List.perm_ext_iff_of_nodup (List.Nodup.filter _ List.nodup_range) hD).mpr ?_
+    intro x
+    simp only [List.mem_filter,List.mem_range,Function.comp_apply,Bool.not_eq_true',
+      beq_eq_false_iff_ne,hmem,← Nat.pos_iff_ne_zero,List.count_pos_iff]
+    exact ⟨fun h => h.2,fun h => ⟨Nat.lt_succ_of_le (le_fmax h),h⟩⟩
   apply List.map_congr_left
   intro c _
   split_ifs with hc
-  · subst hc
-    rw [count_F_zero s D hD hmem, hM]
-  · exact count_F_pos s D hD hmem c hc
+  · subst c
+    have eq := List.length_eq_countP_add_countP (fun x => x == 0) (l := F s)
+    simp only [decide_not, Bool.decide_eq_true] at eq
+    rw [length_F, hM, List.countP_eq_length_filter (p := fun x => !(x == 0)),
+      bins.length_eq,List.length_map] at eq
+    rw [List.count_eq_countP]
+    omega
+  · rw [← List.count_filter (p := fun x => !(x == 0)) (by simp [hc]),bins.count_eq,
+      List.count_eq_countP,List.countP_map]
+    rfl
 
 theorem FF2 {p q : ℕ} (h : p ≠ q) : F (F [p,q]) = [max p q - 1, 2] := by
   have d : [p,q].Nodup := by simp [h]
@@ -402,3 +380,5 @@ end OMA.A225661Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a225661.main := by
   exact OMA.A225661Proof.main_proof
+
+
