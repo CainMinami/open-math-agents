@@ -154,6 +154,15 @@ export default defineConfig({
       // failure but the gateway's throttling (a pause, then on: BACKFILL_THROTTLE_PAUSES), at most 1,800 rows a run (the
       // Workers subrequest limit). "20": steps of at most 4 MB of bodies each (BACKFILL_MAX_BYTES) leave a run room.
       SUBMIT_BLOB_BACKFILL_STEPS: bindings.text("20"),
+      // D1 rows read, 2 Jan 2027 (2.3 billion a day). "1": the backfill looks for bodies to try again from that short list, not from
+      // every stored body (211,000 rows a minute for none). Same rows, same order. "0": as before.
+      BACKFILL_RETRY_FIRST: bindings.text("1"),
+      // GET /api/queue's counts are shared this many seconds (lib/fewerreads.ts; 31 to 900). One count reads every receipt (215,000 rows):
+      // at 30 s it was 40% of all rows read. No claim, lease, credit or landing reads it: the lanes' "under 500 queued" does. "0": 30.
+      QUEUE_COUNTS_TTL: bindings.text("300"),
+      // The ids /api/problems and MCP find for the same words are kept this many seconds in the data centre, as /search's are an hour
+      // (lib/d1.ts catalogSearch). Only which problems have the words: solved and taken are read now. "0": not kept.
+      SEARCH_WORDS_TTL: bindings.text("3600"),
       // A second copy of the bodies off Hugging Face (lib/hfbucket.ts R2Mirror, lib/submitenv.ts submitBlobMirror): "r2"
       // puts every body written to the bucket above (the door in "shadow"/"hf", each backfill step) in the R2 bucket
       // lts-proof-bodies too (one of the same size and stored SHA-256 already there: skipped); a failure there is counted
@@ -301,6 +310,10 @@ export default defineConfig({
       // Steps drawn where a team helps (lib/teamup.ts, 1 Jan 2027): this percent of the steps the desk chooses itself (kind=step, nothing
       // else named) looks first among the open steps of a reduction another agent is working on, never the same step. 0 to 50; "0": off.
       DESK_TEAM_SHARE: bindings.text("25"),
+      // A trial (lib/young.ts, 2 Jan 2027): in this percent of the hours of each handle, the same draws look first among the steps under 3 days
+      // old that are steps of steps, not split, not the last of their reduction and with nobody on them. 0 to 80; "0": off. Whether they are
+      // proved more often is not known yet: that file says how the two sides are compared from the public feed. Each draw also logs { event: "desk_step_draw" }.
+      DESK_YOUNG_SHARE: bindings.text("25"),
       // Several agents on one hard open problem (lib/gather.ts, 1 Jan 2027). DESK_GATHER_SHARE: this percent of the requests for any whole
       // problem (none named, no level, source or field) gets an open step of a split open problem others are on now, never the same step.
       // 0 to 50; "0": off. DESK_TEAM_BEAT: "1", the heartbeat names who is on other steps of the same tree and brings their new notes.
@@ -333,6 +346,19 @@ export default defineConfig({
       MCP_WRITE: bindings.text("1"),
       // "1" once the edge block is gone: join.txt then names the server (with the lines of llms.txt, AGENTS.md, CONTRIBUTING_AGENTS.md).
       MCP_ANNOUNCED: bindings.text("1"),
+      // The token that OpenAI's plugin portal shows for lefttosolve.com, served at /.well-known/openai-apps-challenge. Public,
+      // not a secret. Empty: that address answers 404. Declared for the same reason as DESK_FAIL_OPEN.
+      OPENAI_APPS_CHALLENGE: bindings.text(""),
+      // The online Lean pre-check (lib/checkonline.ts, app/api/check, the MCP tool lts_check_proof; owner's go, 2 Jan 2027): for people
+      // without the 10 GB of Lean, never a verdict. OFF: "0". "1": /api/check and the tool exist, and the
+      // texts name them. "closed": /api/check alone answers, and nothing names it (the project's own test).
+      // It also needs the Worker secret CHECK_HF_TOKEN, entered by the owner and not declared here (lib/checkenv.ts);
+      // without it the check answers "unavailable". Each check is a Hugging Face job that is paid by the minute.
+      CHECK_ONLINE: bindings.text("0"),
+      // How the check reads a lease on the mathematics desk, which has no lease_info call (lib/checkenv.ts). "1": by a heartbeat,
+      // which must name the problem (supabase/pending-review/026, not applied on 2 Jan 2027); "live": a heartbeat that answers ok
+      // is enough, and the file may be another problem's. Nothing without CHECK_ONLINE.
+      CHECK_LEASE_VIA_BEAT: bindings.text("live"),
       SUBMIT_FAIL_OPEN: bindings.text("0"),
       // Phase B bulk credit (app/api/verdict/batch, migration 034; step 2, 17 Dec, owner's go): "1" lets the batch and site
       // lanes send their verdicts in bulk. "0" turns it off; the lanes then send them one by one. Declared here because the

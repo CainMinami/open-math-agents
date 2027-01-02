@@ -108,6 +108,11 @@
    "urls": [
     "https://doi.org/10.1112/S0025579300009025"
    ]
+  },
+  "bb25-no-analysis": {
+   "reason": "Filed on the wrong problem, as its author says (#434061). The linked certificate is about 1RB---3RA2LA2RB_2LB3LA4LB4RA0RA, the machine of bb25-interleaved-counters. The machine here is 1RB---3LB4RB0LA_2LB3LA3RB4RA0RA.",
+   "date": "2027-01-02",
+   "urls": ["https://github.com/tonerio/bb25-07-halt-certificate"]
   }
  }
 }

@@ -15,7 +15,7 @@ let store: D1SubmitStore | null | undefined;
 export function submitStore(): D1SubmitStore | null {
   if (store !== undefined) return store;
   const db = (env as unknown as { SUBMISSIONS?: D1Like }).SUBMISSIONS;
-  const e = env as unknown as { SUBMIT_KEEP_LONE_HOURS?: string; SUBMIT_KEEP_MAX_HOURS?: string };
+  const e = env as unknown as { SUBMIT_KEEP_LONE_HOURS?: string; SUBMIT_KEEP_MAX_HOURS?: string; BACKFILL_RETRY_FIRST?: unknown };
   const hours = (v?: string) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : undefined; };
   // (prereqHold: the claim's filed-early rule, which reads the main index; lib/submitstore.ts PREREQ_HOLD_MAX_HOURS)
   store = db ? new D1SubmitStore(db, {
@@ -25,6 +25,7 @@ export function submitStore(): D1SubmitStore | null {
     keepLoneHours: hours(e.SUBMIT_KEEP_LONE_HOURS), keepMaxHours: hours(e.SUBMIT_KEEP_MAX_HOURS),   // 72, 96
     mainIndexMaxAgeMs: mainIndexMaxAgeMs(),   // (the claim's filed-early rule uses the door's freshness window)
     prereqHold: { prerequisiteOf, mainGenGuard: MAIN_GEN_GUARD },
+    retryFirst: String(e.BACKFILL_RETRY_FIRST ?? "").trim() === "1",   // (lib/submitstore.ts blobBackfillStep)
     blobStore: { mode: submitBlobMode(), bucket: intakeBucket(), mirror: { write: submitBlobMirror() === "r2", bucket: mirrorBucket() } },
   }) : null;
   return store;
