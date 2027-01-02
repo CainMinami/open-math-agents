@@ -830,10 +830,10 @@ async function pageLimited(req: Request, url: URL, env: unknown): Promise<Respon
     : new Response("Too many requests from this address. Try again in a minute.\n", { status: 429, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
 }
 
-// The hosted MCP server (/mcp, /api/mcp; lib/mcp-flag.ts): at most MCP_RL (300) calls a minute per address and Cloudflare
+// The hosted MCP server (/mcp, /api/mcp, /mcp/catalogue; lib/mcp-flag.ts): at most MCP_RL (300) calls a minute per address and Cloudflare
 // location. High on purpose: people who reach it through the same service share its addresses. The desk and the submissions
 // keep their own limits, per handle too. No binding, no address, or the limiter failing: no limit.
-const MCP_PATH = /^\/(api\/)?mcp\/?$/;
+const MCP_PATH = /^\/(?:(?:api\/)?mcp|mcp\/catalogue)\/?$/;
 async function mcpLimited(req: Request, env: unknown): Promise<Response | null> {
   const limiter = (env as { MCP_RL?: Limiter } | null)?.MCP_RL;
   const ip = req.headers.get("cf-connecting-ip");
