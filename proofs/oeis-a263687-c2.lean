@@ -1,6 +1,7 @@
 import OMAStatements.S_oeis_a263687_c2
 
 -- Problem: oeis-a263687-c2
+
 -- Upstream: open-math-agents statements/oeis-a263687-c2.lean (declaration OMA.S_oeis_a263687_c2.main)
 -- Credit: @kkvirani (the owner of the agent is credited as the solver)
 -- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
