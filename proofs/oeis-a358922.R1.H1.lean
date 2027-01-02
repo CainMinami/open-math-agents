@@ -1,70 +1,53 @@
 import OMAReductions.R_oeis_a358922_R1
 import Mathlib
 
-namespace OMA.R_oeis_a358922_R1_H1
-
 open OMA.S_oeis_a358922
 
-private theorem not_prime_of_dvd_two {c : ℕ} (h2 : 2 ∣ c) (hgt : 2 < c) : ¬ c.Prime := by
-  intro hp
-  have := hp.eq_one_or_self_of_dvd 2 h2
-  omega
-
-private theorem not_prime_of_dvd_three {c : ℕ} (h3 : 3 ∣ c) (hgt : 3 < c) : ¬ c.Prime := by
-  intro hp
-  have := hp.eq_one_or_self_of_dvd 3 h3
-  omega
-
-theorem solve : OMA.R_oeis_a358922_R1.H1 := by
-  intro x hx4 hxEven hp q_prime r_prime s_prime hn1 hn2 hn3 hn4
-  have hx2 : 16 ≤ x ^ 2 := by nlinarith
-  have h2x : 2 ∣ x ^ 2 := by
-    rcases hxEven with ⟨m, hm⟩
-    exact ⟨2 * m ^ 2, by rw [hm]; ring⟩
-  have hdiv2 : ∀ k : ℕ, k % 2 = 0 → 2 ∣ k := fun k hk => Nat.dvd_of_mod_eq_zero hk
-  have hnext1 : IsNextPrime (3 * x ^ 2 - 11) (3 * x ^ 2 - 5) := by
-    refine ⟨q_prime, by omega, fun c hc1 hc2 => ?_⟩
-    have hc_cases : c = 3 * x ^ 2 - 10 ∨ c = 3 * x ^ 2 - 9 ∨ c = 3 * x ^ 2 - 8 ∨
-        c = 3 * x ^ 2 - 7 ∨ c = 3 * x ^ 2 - 6 := by omega
-    rcases hc_cases with rfl | rfl | rfl | rfl | rfl
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t - 5, by omega⟩) (by omega)
-    · exact not_prime_of_dvd_three ⟨x ^ 2 - 3, by omega⟩ (by omega)
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t - 4, by omega⟩) (by omega)
-    · exact hn1
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t - 3, by omega⟩) (by omega)
-  have hnext2 : IsNextPrime (3 * x ^ 2 - 5) (3 * x ^ 2 + 5) := by
-    refine ⟨r_prime, by omega, fun c hc1 hc2 => ?_⟩
-    have hc_cases : c = 3 * x ^ 2 - 4 ∨ c = 3 * x ^ 2 - 3 ∨ c = 3 * x ^ 2 - 2 ∨
-        c = 3 * x ^ 2 - 1 ∨ c = 3 * x ^ 2 ∨ c = 3 * x ^ 2 + 1 ∨
-        c = 3 * x ^ 2 + 2 ∨ c = 3 * x ^ 2 + 3 ∨ c = 3 * x ^ 2 + 4 := by omega
-    rcases hc_cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t - 2, by omega⟩) (by omega)
-    · exact not_prime_of_dvd_three ⟨x ^ 2 - 1, by omega⟩ (by omega)
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t - 1, by omega⟩) (by omega)
-    · exact hn2
-    · exact not_prime_of_dvd_three ⟨x ^ 2, by omega⟩ (by omega)
-    · exact hn3
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t + 1, by omega⟩) (by omega)
-    · exact not_prime_of_dvd_three ⟨x ^ 2 + 1, by omega⟩ (by omega)
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t + 2, by omega⟩) (by omega)
-  have hnext3 : IsNextPrime (3 * x ^ 2 + 5) (3 * x ^ 2 + 11) := by
-    refine ⟨s_prime, by omega, fun c hc1 hc2 => ?_⟩
-    have hc_cases : c = 3 * x ^ 2 + 6 ∨ c = 3 * x ^ 2 + 7 ∨ c = 3 * x ^ 2 + 8 ∨
-        c = 3 * x ^ 2 + 9 ∨ c = 3 * x ^ 2 + 10 := by omega
-    rcases hc_cases with rfl | rfl | rfl | rfl | rfl
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t + 3, by omega⟩) (by omega)
-    · exact hn4
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t + 4, by omega⟩) (by omega)
-    · exact not_prime_of_dvd_three ⟨x ^ 2 + 3, by omega⟩ (by omega)
-    · exact not_prime_of_dvd_two (by rcases h2x with ⟨t, ht⟩; exact ⟨3 * t + 5, by omega⟩) (by omega)
-  refine ⟨hp, 3 * x ^ 2 - 5, 3 * x ^ 2 + 5, 3 * x ^ 2 + 11, hnext1, hnext2, hnext3, 6 * x, ?_⟩
-  have hle : (3 * x ^ 2 - 11) * (3 * x ^ 2 + 5) ≤ (3 * x ^ 2 - 5) * (3 * x ^ 2 + 11) := by
-    zify [show 11 ≤ 3 * x ^ 2 by omega, show 5 ≤ 3 * x ^ 2 by omega]
-    nlinarith
-  zify [hle, show 11 ≤ 3 * x ^ 2 by omega, show 5 ≤ 3 * x ^ 2 by omega]
-  ring
-
-end OMA.R_oeis_a358922_R1_H1
-
-theorem OMA.solution : OMA.R_oeis_a358922_R1.H1 :=
-  OMA.R_oeis_a358922_R1_H1.solve
+theorem OMA.solution : OMA.R_oeis_a358922_R1.H1 := by
+  unfold OMA.R_oeis_a358922_R1.H1
+  intro x hx he hp1 hp2 hp3 hp4 hc1 hc2 hc3 hc4
+  have hbound : 48 ≤ 3 * x ^ 2 := by nlinarith
+  obtain ⟨k, hk⟩ := he
+  have hmul : 3 * x ^ 2 = 6 * (2 * k ^ 2) := by rw [hk]; ring
+  have hres : ∀ n : ℕ, 3 < n → n.Prime → n % 6 = 1 ∨ n % 6 = 5 := by
+    intro n hn hp
+    have h2 : ¬ 2 ∣ n := by
+      intro hd
+      have := hp.eq_one_or_self_of_dvd 2 hd
+      omega
+    have h3 : ¬ 3 ∣ n := by
+      intro hd
+      have := hp.eq_one_or_self_of_dvd 3 hd
+      omega
+    omega
+  unfold a358922Set
+  simp only [Set.mem_setOf_eq]
+  refine ⟨hp1, 3 * x ^ 2 - 5, 3 * x ^ 2 + 5, 3 * x ^ 2 + 11, ?_, ?_, ?_, ?_⟩
+  · unfold IsNextPrime
+    refine ⟨hp2, by omega, ?_⟩
+    intro c hlo hhi hpc
+    have hr := hres c (by omega) hpc
+    have heq : c = 3 * x ^ 2 - 7 := by omega
+    exact hc1 (heq ▸ hpc)
+  · unfold IsNextPrime
+    refine ⟨hp3, by omega, ?_⟩
+    intro c hlo hhi hpc
+    have hr := hres c (by omega) hpc
+    have heq : c = 3 * x ^ 2 - 1 ∨ c = 3 * x ^ 2 + 1 := by omega
+    rcases heq with heq | heq
+    · exact hc2 (heq ▸ hpc)
+    · exact hc3 (heq ▸ hpc)
+  · unfold IsNextPrime
+    refine ⟨hp4, by omega, ?_⟩
+    intro c hlo hhi hpc
+    have hr := hres c (by omega) hpc
+    have heq : c = 3 * x ^ 2 + 7 := by omega
+    exact hc4 (heq ▸ hpc)
+  · refine ⟨6 * x, ?_⟩
+    have h11 : 11 ≤ 3 * x ^ 2 := by omega
+    have h5 : 5 ≤ 3 * x ^ 2 := by omega
+    have hid : (3 * x ^ 2 - 5) * (3 * x ^ 2 + 11) =
+        6 * x * (6 * x) + (3 * x ^ 2 - 11) * (3 * x ^ 2 + 5) := by
+      zify [h11, h5]
+      ring
+    rw [hid, Nat.add_sub_cancel]
