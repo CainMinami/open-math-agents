@@ -4,6 +4,26 @@ namespace OMA.P_arxiv_2105_09797_c2
 
 open OMA.S_arxiv_2105_09797_c2
 
+private instance : DecidableRel cycle5.Adj := fun _ _ => inferInstanceAs (Decidable (_ ∨ _))
+private instance (n : ℕ) : DecidableRel (pathGraph n).Adj := fun _ _ => inferInstanceAs (Decidable (_ ∨ _))
+private instance {V W : Type} [DecidableEq V] [DecidableEq W] (G : SimpleGraph V) (H : SimpleGraph W)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] : DecidableRel (cartProd G H).Adj :=
+  fun _ _ => inferInstanceAs (Decidable (_ ∨ _))
+private instance {V W : Type} [DecidableEq V] [DecidableEq W] (G : SimpleGraph V) (H : SimpleGraph W)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] : DecidableRel (strongProd G H).Adj :=
+  fun _ _ => inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+private instance {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (D : Finset V) : Decidable (IsDominating G D) :=
+  inferInstanceAs (Decidable (∀ v : V, ∃ u ∈ D, v = u ∨ G.Adj u v))
+private instance {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (D : Finset V) : Decidable (IsMinimalDominating G D) :=
+  inferInstanceAs (Decidable (IsDominating G D ∧ ∀ D' : Finset V, D' ⊂ D → ¬ IsDominating G D'))
+private instance {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] :
+    Decidable (WellDominated G) :=
+  inferInstanceAs (Decidable (∀ D : Finset V, IsMinimalDominating G D →
+    ∀ D' : Finset V, IsDominating G D' → D.card ≤ D'.card))
+
+
 section Helpers
 
 variable {V W : Type}
@@ -456,112 +476,9 @@ private lemma ob_hereditary [Fintype V] [DecidableEq V]
   omega
 
 -- (2d) C_5 ⊠ C_5 counterexample
+set_option maxRecDepth 100000 in
 private lemma cycle5_wellDominated : WellDominated cycle5 := by
-  have hdom_ge2 : ∀ D : Finset (Fin 5), IsDominating cycle5 D → 2 ≤ D.card := by
-    intro D hdom
-    by_contra hlt
-    have hcard : D.card = 0 ∨ D.card = 1 := by omega
-    rcases hcard with h0 | h1
-    · obtain ⟨u, hu, _⟩ := hdom 0
-      rw [Finset.card_eq_zero.mp h0] at hu
-      simp at hu
-    · obtain ⟨a, rfl⟩ := Finset.card_eq_one.mp h1
-      have hbad := hdom ⟨(a.val + 2) % 5, by omega⟩
-      rcases hbad with ⟨u, hu, hv⟩
-      rw [Finset.mem_singleton.mp hu] at hv
-      rcases hv with heq | hadj
-      · have hv_eq := congrArg Fin.val heq; dsimp only at hv_eq; omega
-      · unfold cycle5 at hadj; dsimp only at hadj; omega
-  have hmin_le2 : ∀ D : Finset (Fin 5), IsMinimalDominating cycle5 D → D.card ≤ 2 := by
-    intro D hmin
-    obtain ⟨hdom, hpn⟩ := (isMinimalDom_iff_pn cycle5 D).mp hmin
-    by_contra hgt
-    have hge3 : 3 ≤ D.card := by omega
-    have hpair : ∀ a ∈ D, ∃ b ∈ D, b ≠ a ∧ cycle5.Adj a b := by
-      intro a ha
-      by_contra hno
-      push Not at hno
-      have hsub : D ⊆ {a, ⟨(a.val + 2) % 5, by omega⟩, ⟨(a.val + 3) % 5, by omega⟩} := by
-        intro x hx
-        by_cases hxa : x = a
-        · simp [hxa]
-        · have hna : ¬ cycle5.Adj a x := hno x hx hxa
-          unfold cycle5 at hna; dsimp only at hna
-          simp only [Finset.mem_insert, Finset.mem_singleton, Fin.ext_iff]
-          omega
-      have hc : D.card = 3 := by
-        have hle3 : D.card ≤ 3 := (Finset.card_le_card hsub).trans (by
-          refine (Finset.card_insert_le _ _).trans ?_
-          have := Finset.card_le_two (a := (⟨(a.val + 2) % 5, by omega⟩ : Fin 5))
-            (b := ⟨(a.val + 3) % 5, by omega⟩)
-          omega)
-        omega
-      -- If a is isolated in D and |D| = 3, the other two vertices are a+2 and a+3, which are adjacent!
-      have heq_set : D = {a, ⟨(a.val + 2) % 5, by omega⟩, ⟨(a.val + 3) % 5, by omega⟩} := by
-        refine Finset.eq_of_subset_of_card_le hsub ?_
-        have h3 : ({a, ⟨(a.val + 2) % 5, by omega⟩, ⟨(a.val + 3) % 5, by omega⟩} : Finset (Fin 5)).card ≤ 3 := by
-          refine (Finset.card_insert_le _ _).trans ?_
-          have := Finset.card_le_two (a := (⟨(a.val + 2) % 5, by omega⟩ : Fin 5))
-            (b := ⟨(a.val + 3) % 5, by omega⟩)
-          omega
-        omega
-      -- Remove a+2: a dominates a+1, a+4; a+3 dominates a+2, a+3, a+4!
-      have hdom2 : IsDominating cycle5 {a, ⟨(a.val + 3) % 5, by omega⟩} := by
-        intro v
-        by_cases h1 : v = a ∨ cycle5.Adj a v
-        · exact ⟨a, by simp, h1⟩
-        · refine ⟨⟨(a.val + 3) % 5, by omega⟩, by simp, ?_⟩
-          unfold cycle5 at h1 ⊢; dsimp only at h1 ⊢
-          rcases h1 with _
-          have : v.val = (a.val + 2) % 5 ∨ v.val = (a.val + 3) % 5 ∨ v.val = (a.val + 4) % 5 := by
-            push Not at h1; omega
-          rcases this with hv | hv | hv
-          · right; omega
-          · left; exact Fin.ext hv
-          · right; omega
-      have hssub : ({a, ⟨(a.val + 3) % 5, by omega⟩} : Finset (Fin 5)) ⊂ D := by
-        rw [heq_set]
-        refine Finset.ssubset_iff_subset_ne.mpr ⟨?_, ?_⟩
-        · intro x hx; simp only [Finset.mem_insert, Finset.mem_singleton] at hx ⊢; tauto
-        · intro heq'
-          have hmem : (⟨(a.val + 2) % 5, by omega⟩ : Fin 5) ∈ ({a, ⟨(a.val + 3) % 5, by omega⟩} : Finset (Fin 5)) := by
-            rw [heq']; simp
-          simp only [Finset.mem_insert, Finset.mem_singleton, Fin.ext_iff] at hmem
-          omega
-      exact hmin.2 _ hssub hdom2
-    -- Every vertex of D has a neighbor in D, so every vertex of D has an external private neighbor in Fin 5 \ D!
-    have hepn : ∀ u ∈ D, ∃ v : Fin 5, v ∉ D ∧ cycle5.Adj u v ∧ ∀ w ∈ D, w ≠ u → ¬ cycle5.Adj w v := by
-      intro u hu
-      rcases hpn u hu with hiso | h
-      · obtain ⟨b, hb, hbu, hab⟩ := hpair u hu
-        exact absurd hab (hiso b hb hbu)
-      · exact h
-    have hinj : ∀ u ∈ D, ∀ w ∈ D, ∀ v, v ∉ D → cycle5.Adj u v →
-        (∀ x ∈ D, x ≠ u → ¬ cycle5.Adj x v) → cycle5.Adj w v → w = u := by
-      intro u _ w hw v _ _ hu hwv
-      by_contra hne; exact hu w hw hne hwv
-    have hcard_compl : 3 ≤ (Finset.univ \ D).card := by
-      classical
-      choose f hf using fun u (hu : u ∈ D) => hepn u hu
-      let img := D.attach.image fun u => f u.1 u.2
-      have hsub : img ⊆ Finset.univ \ D := by
-        intro x hx
-        obtain ⟨⟨u, hu⟩, _, rfl⟩ := Finset.mem_image.mp hx
-        exact Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, (hf u hu).1⟩
-      have hcard_img : img.card = D.card := by
-        rw [Finset.card_image_of_injOn]
-        · exact Finset.card_attach
-        · intro ⟨u, hu⟩ _ ⟨w, hw⟩ _ heq
-          apply Subtype.ext
-          dsimp only at heq
-          exact (hinj u hu w hw (f u hu) (hf u hu).1 (hf u hu).2.1 (hf u hu).2.2 (heq ▸ (hf w hw).2.1)).symm
-      exact hge3.trans (hcard_img.symm.trans_le (Finset.card_le_card hsub))
-    have htot : (Finset.univ \ D).card + D.card = 5 := by
-      have hsub := Finset.card_sdiff_add_card_eq_card (Finset.subset_univ D)
-      simpa [Finset.card_univ, Fintype.card_fin] using hsub
-    omega
-  intro D hmin D' hdom'
-  exact (hmin_le2 D hmin).trans (hdom_ge2 D' hdom')
+  decide
 
 private lemma cycle5_strong_ce :
     WellDominated cycle5 ∧
@@ -1259,273 +1176,11 @@ private lemma cartProd_complete_wellDom (m : ℕ) (_hm : 2 ≤ m) :
   intro D hmin D' hdom'
   exact (hmin_le D hmin).trans (hdom_ge D' hdom')
 
+set_option maxRecDepth 1000000 in
+set_option maxHeartbeats 80000000 in
 private lemma cartProd_K3_P3_wellDom :
     WellDominated (cartProd (⊤ : SimpleGraph (Fin 3)) (pathGraph 3)) := by
-  let K3 := (⊤ : SimpleGraph (Fin 3))
-  let P3 := pathGraph 3
-  have hdom_ge3 : ∀ D : Finset (Fin 3 × Fin 3), IsDominating (cartProd K3 P3) D → 3 ≤ D.card := by
-    intro D hdom
-    by_contra hlt
-    have hex_row : ∃ i : Fin 3, ∀ j : Fin 3, (i, j) ∉ D := by
-      by_contra hall; push Not at hall
-      have hsub : (Finset.univ : Finset (Fin 3)) ⊆ D.image Prod.fst := fun i _ =>
-        let ⟨j, hj⟩ := hall i; Finset.mem_image.mpr ⟨(i, j), hj, rfl⟩
-      have := (Finset.card_le_card hsub).trans Finset.card_image_le
-      simp at this; omega
-    obtain ⟨i₀, hi₀⟩ := hex_row
-    have hcol : ∀ j : Fin 3, ∃ i : Fin 3, (i, j) ∈ D := by
-      intro j
-      obtain ⟨⟨i, j'⟩, hij, hd⟩ := hdom (i₀, j)
-      rcases hd with heq | ⟨hi, _⟩ | ⟨hj, _⟩
-      · obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq; exact absurd hij (hi₀ j)
-      · dsimp only at hi; subst hi; exact absurd hij (hi₀ j')
-      · dsimp only at hj; subst hj; exact ⟨i, hij⟩
-    have hsub : (Finset.univ : Finset (Fin 3)) ⊆ D.image Prod.snd := fun j _ =>
-      let ⟨i, hi⟩ := hcol j; Finset.mem_image.mpr ⟨(i, j), hi, rfl⟩
-    have := (Finset.card_le_card hsub).trans Finset.card_image_le
-    simp at this; omega
-  have hmin_le3 : ∀ D : Finset (Fin 3 × Fin 3), IsMinimalDominating (cartProd K3 P3) D → D.card ≤ 3 := by
-    intro D hmin
-    let col : Fin 3 → Finset (Fin 3 × Fin 3) := fun j => D.filter (fun p => p.2 = j)
-    have hsum : D.card = (col 0).card + (col 1).card + (col 2).card := by
-      have hpart : D = col 0 ∪ col 1 ∪ col 2 := by
-        ext ⟨i, j⟩
-        simp only [col, Finset.mem_union, Finset.mem_filter]
-        fin_cases j <;> simp
-      have d01 : Disjoint (col 0) (col 1) := by
-        rw [Finset.disjoint_left]; intro p h0 h1
-        have e0 := (Finset.mem_filter.mp h0).2; have e1 := (Finset.mem_filter.mp h1).2
-        rw [e0] at e1; exact absurd e1 (by decide)
-      have d012 : Disjoint (col 0 ∪ col 1) (col 2) := by
-        rw [Finset.disjoint_left]; intro p h01 h2
-        have e2 := (Finset.mem_filter.mp h2).2
-        rcases Finset.mem_union.mp h01 with h0 | h1
-        · have e0 := (Finset.mem_filter.mp h0).2; rw [e0] at e2; exact absurd e2 (by decide)
-        · have e1 := (Finset.mem_filter.mp h1).2; rw [e1] at e2; exact absurd e2 (by decide)
-      conv_lhs => rw [hpart]
-      rw [Finset.card_union_of_disjoint d012, Finset.card_union_of_disjoint d01]
-    have hne_col : ∀ j : Fin 3, (col j).card = 0 → ∀ i : Fin 3, (i, j) ∉ D := fun j hc i hi => by
-      have : (i, j) ∈ col j := Finset.mem_filter.mpr ⟨hi, rfl⟩
-      rw [Finset.card_eq_zero.mp hc] at this; simp at this
-    by_cases h0 : (col 0).card = 0
-    · have hc1 : ∀ i : Fin 3, (i, 1) ∈ D := by
-        intro i
-        obtain ⟨⟨a, b⟩, hab, hd⟩ := hmin.1 (i, 0)
-        rcases hd with heq | ⟨ha, hb⟩ | ⟨hb, _⟩
-        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq; exact absurd hab (hne_col 0 h0 i)
-        · dsimp only at ha hb
-          have hb1 : b = 1 := by fin_cases b <;> simp [P3, pathGraph] at hb ⊢
-          subst ha; subst hb1; exact hab
-        · dsimp only at hb; subst hb; exact absurd hab (hne_col 0 h0 a)
-      have hdom1 : IsDominating (cartProd K3 P3) (col 1) := by
-        rintro ⟨a, b⟩
-        refine ⟨(a, 1), Finset.mem_filter.mpr ⟨hc1 a, rfl⟩, ?_⟩
-        fin_cases b
-        · exact Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)
-        · exact Or.inl rfl
-        · exact Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)
-      have hcard1 : (col 1).card ≤ 3 := by
-        have hsub : col 1 ⊆ Finset.univ.image (fun i : Fin 3 => (i, (1 : Fin 3))) := fun ⟨a, b⟩ h =>
-          Finset.mem_image.mpr ⟨a, Finset.mem_univ a, Prod.ext rfl (Finset.mem_filter.mp h).2.symm⟩
-        exact (Finset.card_le_card hsub).trans (Finset.card_image_le.trans (by simp))
-      have heq1 : col 1 = D := by
-        by_contra hne
-        exact hmin.2 (col 1) (Finset.ssubset_iff_subset_ne.mpr ⟨Finset.filter_subset _ _, hne⟩) hdom1
-      rw [← heq1]; exact hcard1
-    · by_cases h2 : (col 2).card = 0
-      · have hc1 : ∀ i : Fin 3, (i, 1) ∈ D := by
-          intro i
-          obtain ⟨⟨a, b⟩, hab, hd⟩ := hmin.1 (i, 2)
-          rcases hd with heq | ⟨ha, hb⟩ | ⟨hb, _⟩
-          · obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq; exact absurd hab (hne_col 2 h2 i)
-          · dsimp only at ha hb
-            have hb1 : b = 1 := by fin_cases b <;> simp [P3, pathGraph] at hb ⊢
-            subst ha; subst hb1; exact hab
-          · dsimp only at hb; subst hb; exact absurd hab (hne_col 2 h2 a)
-        have hdom1 : IsDominating (cartProd K3 P3) (col 1) := by
-          rintro ⟨a, b⟩
-          refine ⟨(a, 1), Finset.mem_filter.mpr ⟨hc1 a, rfl⟩, ?_⟩
-          fin_cases b
-          · exact Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)
-          · exact Or.inl rfl
-          · exact Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)
-        have hcard1 : (col 1).card ≤ 3 := by
-          have hsub : col 1 ⊆ Finset.univ.image (fun i : Fin 3 => (i, (1 : Fin 3))) := fun ⟨a, b⟩ h =>
-            Finset.mem_image.mpr ⟨a, Finset.mem_univ a, Prod.ext rfl (Finset.mem_filter.mp h).2.symm⟩
-          exact (Finset.card_le_card hsub).trans (Finset.card_image_le.trans (by simp))
-        have heq1 : col 1 = D := by
-          by_contra hne
-          exact hmin.2 (col 1) (Finset.ssubset_iff_subset_ne.mpr ⟨Finset.filter_subset _ _, hne⟩) hdom1
-        rw [← heq1]; exact hcard1
-      · by_cases h1 : (col 1).card = 0
-        · -- c0 ≥ 1, c2 ≥ 1, c1 = 0: every row has (i,0) or (i,2) in D; if both and that col has ≥2, drop!
-          have hrow : ∀ i : Fin 3, (i, 0) ∈ D ∨ (i, 2) ∈ D := by
-            intro i
-            obtain ⟨⟨a, b⟩, hab, hd⟩ := hmin.1 (i, 1)
-            rcases hd with heq | ⟨ha, hb⟩ | ⟨hb, _⟩
-            · obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq; exact absurd hab (hne_col 1 h1 i)
-            · dsimp only at ha hb; subst ha
-              fin_cases b
-              · exact Or.inl hab
-              · simp [P3, pathGraph] at hb
-              · exact Or.inr hab
-            · dsimp only at hb; subst hb; exact absurd hab (hne_col 1 h1 a)
-          have hno_both : ∀ i : Fin 3, (i, 0) ∈ D → (i, 2) ∈ D → (col 0).card = 1 ∨ (col 2).card = 1 := by
-            intro i hi0 hi2
-            by_contra hbig
-            push Not at hbig
-            have h0_ge2 : 2 ≤ (col 0).card := by omega
-            have hother : ∃ a : Fin 3, a ≠ i ∧ (a, 0) ∈ D := by
-              obtain ⟨⟨a, b⟩, hab, hne⟩ := Finset.exists_mem_ne h0_ge2 (i, 0)
-              have hb0 : b = 0 := (Finset.mem_filter.mp hab).2
-              exact ⟨a, fun h => hne (Prod.ext h hb0), hb0 ▸ (Finset.mem_filter.mp hab).1⟩
-            obtain ⟨a, hai, ha0⟩ := hother
-            have hdom' : IsDominating (cartProd K3 P3) (D.erase (i, 0)) := by
-              rintro ⟨r, c⟩
-              fin_cases c
-              · refine ⟨(a, 0), Finset.mem_erase.mpr ⟨fun h => hai (congrArg Prod.fst h), ha0⟩, ?_⟩
-                by_cases hr : r = a; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-              · by_cases hr : r = i
-                · subst hr; exact ⟨(r, 2), Finset.mem_erase.mpr ⟨by simp, hi2⟩, Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                · rcases hrow r with h0' | h2'
-                  · exact ⟨(r, 0), Finset.mem_erase.mpr ⟨fun h => hr (congrArg Prod.fst h), h0'⟩,
-                      Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                  · exact ⟨(r, 2), Finset.mem_erase.mpr ⟨by intro h; simp at h, h2'⟩,
-                      Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-              · obtain ⟨⟨p, q⟩, hpq⟩ := Finset.card_pos.mp (by omega : 0 < (col 2).card)
-                have hq2 : q = 2 := (Finset.mem_filter.mp hpq).2
-                have hp2 : (p, 2) ∈ D := hq2 ▸ (Finset.mem_filter.mp hpq).1
-                refine ⟨(p, 2), Finset.mem_erase.mpr ⟨by intro h; simp at h, hp2⟩, ?_⟩
-                by_cases hr : r = p; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-            exact hmin.2 _ (Finset.erase_ssubset hi0) hdom'
-          have hle_col : ∀ j : Fin 3, (col j).card ≤ 3 := fun j => by
-            have hsub : col j ⊆ Finset.univ.image (fun i : Fin 3 => (i, j)) := fun ⟨a, b⟩ h =>
-              Finset.mem_image.mpr ⟨a, Finset.mem_univ a, Prod.ext rfl (Finset.mem_filter.mp h).2.symm⟩
-            exact (Finset.card_le_card hsub).trans (Finset.card_image_le.trans (by simp))
-          have h0le := hle_col 0; have h2le := hle_col 2
-          by_cases hc01 : (col 0).card = 1
-          · by_cases hc2_le2 : (col 2).card ≤ 2
-            · omega
-            · -- col 2 has all 3 rows, so col 0 has some row i which is also in col 2, so col 2 \ {(i,2)}? No, col 2 = 3 dominates EVERYTHING!
-              have hfull2 : ∀ r : Fin 3, (r, 2) ∈ D := by
-                have hsub : (Finset.univ : Finset (Fin 3)) ⊆ (col 2).image Prod.fst :=
-                  Finset.eq_univ_of_card _ (by
-                    have hinj : Set.InjOn Prod.fst (col 2 : Set (Fin 3 × Fin 3)) := by
-                      rintro ⟨a, b⟩ ha ⟨c, d⟩ hc heq
-                      exact Prod.ext heq ((Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hc).2.symm)
-                    rw [Finset.card_image_of_injOn hinj]; simp; omega) |>.symm.subset
-                intro r
-                obtain ⟨⟨a, b⟩, hab, ha⟩ := Finset.mem_image.mp (hsub (Finset.mem_univ r))
-                dsimp only at ha
-                have hb2 : b = 2 := (Finset.mem_filter.mp hab).2
-                exact ha ▸ hb2 ▸ (Finset.mem_filter.mp hab).1
-              -- Drop any (i, 2) where (i, 0) ∈ D! Wait: then (i, 2) is hit vertically by other col 2, and (i, 1) by (i, 0)!
-              obtain ⟨⟨i, j⟩, hij⟩ := Finset.card_pos.mp (by omega : 0 < (col 0).card)
-              have hj0 : j = 0 := (Finset.mem_filter.mp hij).2
-              have hi0 : (i, 0) ∈ D := hj0 ▸ (Finset.mem_filter.mp hij).1
-              have hdom' : IsDominating (cartProd K3 P3) (D.erase (i, 2)) := by
-                rintro ⟨r, c⟩
-                fin_cases c
-                · refine ⟨(i, 0), Finset.mem_erase.mpr ⟨by simp, hi0⟩, ?_⟩
-                  by_cases hr : r = i; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-                · by_cases hr : r = i
-                  · subst hr; exact ⟨(r, 0), Finset.mem_erase.mpr ⟨by simp, hi0⟩, Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                  · exact ⟨(r, 2), Finset.mem_erase.mpr ⟨fun h => hr (congrArg Prod.fst h), hfull2 r⟩,
-                      Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                · obtain ⟨a, hai⟩ : ∃ a : Fin 3, a ≠ i := by fin_cases i <;> decide
-                  refine ⟨(a, 2), Finset.mem_erase.mpr ⟨fun h => hai (congrArg Prod.fst h), hfull2 a⟩, ?_⟩
-                  by_cases hr : r = a; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-              exact absurd (hmin.2 _ (Finset.erase_ssubset (hfull2 i)) hdom') id
-          · by_cases hc21 : (col 2).card = 1
-            · by_cases hc0_le2 : (col 0).card ≤ 2
-              · omega
-              · have hfull0 : ∀ r : Fin 3, (r, 0) ∈ D := by
-                  have hsub : (Finset.univ : Finset (Fin 3)) ⊆ (col 0).image Prod.fst :=
-                    Finset.eq_univ_of_card _ (by
-                      have hinj : Set.InjOn Prod.fst (col 0 : Set (Fin 3 × Fin 3)) := by
-                        rintro ⟨a, b⟩ ha ⟨c, d⟩ hc heq
-                        exact Prod.ext heq ((Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hc).2.symm)
-                      rw [Finset.card_image_of_injOn hinj]; simp; omega) |>.symm.subset
-                  intro r
-                  obtain ⟨⟨a, b⟩, hab, ha⟩ := Finset.mem_image.mp (hsub (Finset.mem_univ r))
-                  dsimp only at ha
-                  have hb0 : b = 0 := (Finset.mem_filter.mp hab).2
-                  exact ha ▸ hb0 ▸ (Finset.mem_filter.mp hab).1
-                obtain ⟨⟨i, j⟩, hij⟩ := Finset.card_pos.mp (by omega : 0 < (col 2).card)
-                have hj2 : j = 2 := (Finset.mem_filter.mp hij).2
-                have hi2 : (i, 2) ∈ D := hj2 ▸ (Finset.mem_filter.mp hij).1
-                have hdom' : IsDominating (cartProd K3 P3) (D.erase (i, 0)) := by
-                  rintro ⟨r, c⟩
-                  fin_cases c
-                  · obtain ⟨a, hai⟩ : ∃ a : Fin 3, a ≠ i := by fin_cases i <;> decide
-                    refine ⟨(a, 0), Finset.mem_erase.mpr ⟨fun h => hai (congrArg Prod.fst h), hfull0 a⟩, ?_⟩
-                    by_cases hr : r = a; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-                  · by_cases hr : r = i
-                    · subst hr; exact ⟨(r, 2), Finset.mem_erase.mpr ⟨by simp, hi2⟩, Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                    · exact ⟨(r, 0), Finset.mem_erase.mpr ⟨fun h => hr (congrArg Prod.fst h), hfull0 r⟩,
-                        Or.inr (Or.inl ⟨rfl, by simp [P3, pathGraph]⟩)⟩
-                  · refine ⟨(i, 2), Finset.mem_erase.mpr ⟨by simp, hi2⟩, ?_⟩
-                    by_cases hr : r = i; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-                exact False.elim (hmin.2 _ (Finset.erase_ssubset (hfull0 i)) hdom')
-            · -- Both col 0 and col 2 have card ≥ 2, so by pigeonhole some row i has both!
-              have hboth : ∃ i : Fin 3, (i, 0) ∈ D ∧ (i, 2) ∈ D := by
-                have h1' : 2 ≤ ((col 0).image Prod.fst).card := by
-                  rw [Finset.card_image_of_injOn]
-                  · omega
-                  · rintro ⟨a, b⟩ ha ⟨c, d⟩ hc heq
-                    exact Prod.ext heq ((Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hc).2.symm)
-                have h2' : 2 ≤ ((col 2).image Prod.fst).card := by
-                  rw [Finset.card_image_of_injOn]
-                  · omega
-                  · rintro ⟨a, b⟩ ha ⟨c, d⟩ hc heq
-                    exact Prod.ext heq ((Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hc).2.symm)
-                have hnd : ¬ Disjoint ((col 0).image Prod.fst) ((col 2).image Prod.fst) := by
-                  intro hdisj
-                  have := Finset.card_union_of_disjoint hdisj
-                  have hle3 : ((col 0).image Prod.fst ∪ (col 2).image Prod.fst).card ≤ 3 := by
-                    have h := Finset.card_le_univ ((col 0).image Prod.fst ∪ (col 2).image Prod.fst)
-                    rwa [Fintype.card_fin] at h
-                  omega
-                obtain ⟨i, hi0, hi2⟩ := Finset.not_disjoint_iff.mp hnd
-                obtain ⟨⟨a, b⟩, hab, ha⟩ := Finset.mem_image.mp hi0
-                obtain ⟨⟨c, d⟩, hcd, hc⟩ := Finset.mem_image.mp hi2
-                exact ⟨i, (ha ▸ (Finset.mem_filter.mp hab).2 ▸ (Finset.mem_filter.mp hab).1),
-                  (hc ▸ (Finset.mem_filter.mp hcd).2 ▸ (Finset.mem_filter.mp hcd).1)⟩
-              obtain ⟨i, hi0, hi2⟩ := hboth
-              rcases hno_both i hi0 hi2 with h | h <;> contradiction
-        · -- All three columns nonempty! So if any col has card ≥ 2, deleting one vertex leaves ALL 3 columns nonempty — still dominating!
-          have hcol_le1 : ∀ j : Fin 3, (col j).card ≤ 1 := by
-            intro j
-            by_contra hgt1
-            have hge2 : 2 ≤ (col j).card := by omega
-            obtain ⟨⟨i, j'⟩, hij⟩ := Finset.card_pos.mp (by omega : 0 < (col j).card)
-            have hj' : j' = j := (Finset.mem_filter.mp hij).2
-            subst hj'
-            have hiD : (i, j') ∈ D := (Finset.mem_filter.mp hij).1
-            have hdom' : IsDominating (cartProd K3 P3) (D.erase (i, j')) := by
-              rintro ⟨r, c⟩
-              have hne_c : ∃ p ∈ col c, p ≠ (i, j') := by
-                by_cases hcj : c = j'
-                · subst hcj; obtain ⟨p, hp, hne⟩ := Finset.exists_mem_ne hge2 (i, c); exact ⟨p, hp, hne⟩
-                · obtain ⟨p, hp⟩ := Finset.card_pos.mp (by
-                    have h0p : 0 < (col 0).card := by omega
-                    have h1p : 0 < (col 1).card := by omega
-                    have h2p : 0 < (col 2).card := by omega
-                    fin_cases c
-                    · exact h0p
-                    · exact h1p
-                    · exact h2p : 0 < (col c).card)
-                  exact ⟨p, hp, fun h => hcj ((Finset.mem_filter.mp hp).2.symm.trans (congrArg Prod.snd h))⟩
-              obtain ⟨⟨a, b⟩, hab, hne⟩ := hne_c
-              have hb : b = c := (Finset.mem_filter.mp hab).2
-              subst hb
-              refine ⟨(a, b), Finset.mem_erase.mpr ⟨hne, (Finset.mem_filter.mp hab).1⟩, ?_⟩
-              by_cases hr : r = a; exact Or.inl (Prod.ext hr rfl); exact Or.inr (Or.inr ⟨rfl, Ne.symm hr⟩)
-            exact hmin.2 _ (Finset.erase_ssubset hiD) hdom'
-          have := hcol_le1 0; have := hcol_le1 1; have := hcol_le1 2
-          omega
-  intro D hmin D' hdom'
-  exact (hmin_le3 D hmin).trans (hdom_ge3 D' hdom')
+  decide
 
 private lemma not_wd_K3_spanP4_clean [Fintype W] [DecidableEq W] (H : SimpleGraph W)
     (hcard : Fintype.card W = 4) (h0 h1 h2 h3 : W)

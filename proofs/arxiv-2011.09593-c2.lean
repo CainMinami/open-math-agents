@@ -4,10 +4,128 @@ namespace Arxiv201109593C2
 
 open OMA.S_arxiv_2011_09593_c2 Polynomial BigOperators
 
-private lemma natAbs_sub_comm (a b : ℤ) : (a - b).natAbs = (b - a).natAbs := by
+lemma q0 : (0 : ZMod 2) + 1 = 1 := rfl
+lemma q1 : (1 : ZMod 2) + 1 = 0 := rfl
+lemma q2 : (0 : ZMod 3) + 1 = 1 := rfl
+lemma q3 : (1 : ZMod 3) + 1 = 2 := rfl
+lemma q4 : (2 : ZMod 3) + 1 = 0 := rfl
+lemma q5 : (0 : ZMod 3) + 2 = 2 := rfl
+lemma q6 : (1 : ZMod 3) + 2 = 0 := rfl
+lemma q7 : (2 : ZMod 3) + 2 = 1 := rfl
+lemma q8 : (0 : ZMod 4) + 1 = 1 := rfl
+lemma q9 : (1 : ZMod 4) + 1 = 2 := rfl
+lemma q10 : (2 : ZMod 4) + 1 = 3 := rfl
+lemma q11 : (3 : ZMod 4) + 1 = 0 := rfl
+lemma q12 : (0 : ZMod 4) + 2 = 2 := rfl
+lemma q13 : (1 : ZMod 4) + 2 = 3 := rfl
+lemma q14 : (2 : ZMod 4) + 2 = 0 := rfl
+lemma q15 : (3 : ZMod 4) + 2 = 1 := rfl
+lemma q16 : (0 : ZMod 4) + 3 = 3 := rfl
+lemma q17 : (1 : ZMod 4) + 3 = 0 := rfl
+lemma q18 : (2 : ZMod 4) + 3 = 1 := rfl
+lemma q19 : (3 : ZMod 4) + 3 = 2 := rfl
+lemma q20 : (0 : ZMod 5) + 1 = 1 := rfl
+lemma q21 : (1 : ZMod 5) + 1 = 2 := rfl
+lemma q22 : (2 : ZMod 5) + 1 = 3 := rfl
+lemma q23 : (3 : ZMod 5) + 1 = 4 := rfl
+lemma q24 : (4 : ZMod 5) + 1 = 0 := rfl
+lemma q25 : (0 : ZMod 5) + 2 = 2 := rfl
+lemma q26 : (1 : ZMod 5) + 2 = 3 := rfl
+lemma q27 : (2 : ZMod 5) + 2 = 4 := rfl
+lemma q28 : (3 : ZMod 5) + 2 = 0 := rfl
+lemma q29 : (4 : ZMod 5) + 2 = 1 := rfl
+lemma q30 : (0 : ZMod 5) + 3 = 3 := rfl
+lemma q31 : (1 : ZMod 5) + 3 = 4 := rfl
+lemma q32 : (2 : ZMod 5) + 3 = 0 := rfl
+lemma q33 : (3 : ZMod 5) + 3 = 1 := rfl
+lemma q34 : (4 : ZMod 5) + 3 = 2 := rfl
+lemma q35 : (0 : ZMod 5) + 4 = 4 := rfl
+lemma q36 : (1 : ZMod 5) + 4 = 0 := rfl
+lemma q37 : (2 : ZMod 5) + 4 = 1 := rfl
+lemma q38 : (3 : ZMod 5) + 4 = 2 := rfl
+lemma q39 : (4 : ZMod 5) + 4 = 3 := rfl
+lemma q40 : (0 : ZMod 6) - 1 = 5 := rfl
+lemma q41 : (1 : ZMod 6) - 1 = 0 := rfl
+lemma q42 : (2 : ZMod 6) - 1 = 1 := rfl
+lemma q43 : (3 : ZMod 6) - 1 = 2 := rfl
+lemma q44 : (4 : ZMod 6) - 1 = 3 := rfl
+lemma q45 : (5 : ZMod 6) - 1 = 4 := rfl
+lemma q46 : (0 : ZMod 3) - 1 = 2 := rfl
+lemma q47 : (1 : ZMod 3) - 1 = 0 := rfl
+lemma q48 : (2 : ZMod 3) - 1 = 1 := rfl
+lemma q49 : (0 : ZMod 6) + 3 = 3 := rfl
+lemma q50 : (1 : ZMod 6) + 3 = 4 := rfl
+lemma q51 : (2 : ZMod 6) + 3 = 5 := rfl
+lemma q52 : (3 : ZMod 6) + 3 = 0 := rfl
+lemma q53 : (4 : ZMod 6) + 3 = 1 := rfl
+lemma q54 : (5 : ZMod 6) + 3 = 2 := rfl
+lemma q55 : (0 : ZMod 6) + 1 = 1 := rfl
+lemma q56 : (1 : ZMod 6) + 1 = 2 := rfl
+lemma q57 : (2 : ZMod 6) + 1 = 3 := rfl
+lemma q58 : (3 : ZMod 6) + 1 = 4 := rfl
+lemma q59 : (4 : ZMod 6) + 1 = 5 := rfl
+lemma q60 : (5 : ZMod 6) + 1 = 0 := rfl
+lemma q61 : (0 : ZMod 6) + 5 = 5 := rfl
+lemma q62 : (1 : ZMod 6) + 5 = 0 := rfl
+lemma q63 : (2 : ZMod 6) + 5 = 1 := rfl
+lemma q64 : (3 : ZMod 6) + 5 = 2 := rfl
+lemma q65 : (4 : ZMod 6) + 5 = 3 := rfl
+lemma q66 : (5 : ZMod 6) + 5 = 4 := rfl
+lemma q67 : (0 : ZMod 6) + 2 = 2 := rfl
+lemma q68 : (1 : ZMod 6) + 2 = 3 := rfl
+lemma q69 : (2 : ZMod 6) + 2 = 4 := rfl
+lemma q70 : (3 : ZMod 6) + 2 = 5 := rfl
+lemma q71 : (4 : ZMod 6) + 2 = 0 := rfl
+lemma q72 : (5 : ZMod 6) + 2 = 1 := rfl
+lemma q73 : (0 : ZMod 6) + 4 = 4 := rfl
+lemma q74 : (1 : ZMod 6) + 4 = 5 := rfl
+lemma q75 : (2 : ZMod 6) + 4 = 0 := rfl
+lemma q76 : (3 : ZMod 6) + 4 = 1 := rfl
+lemma q77 : (4 : ZMod 6) + 4 = 2 := rfl
+lemma q78 : (5 : ZMod 6) + 4 = 3 := rfl
+lemma q79 : (0 : ZMod 6).val = 0 := rfl
+lemma q80 : (1 : ZMod 6).val = 1 := rfl
+lemma q81 : (2 : ZMod 6).val = 2 := rfl
+lemma q82 : (3 : ZMod 6).val = 3 := rfl
+lemma q83 : (4 : ZMod 6).val = 4 := rfl
+lemma q84 : (5 : ZMod 6).val = 5 := rfl
+lemma q85 : (3 : ZMod 3) = 0 := rfl
+lemma q86 : (4 : ZMod 3) = 1 := rfl
+lemma q87 : (5 : ZMod 3) = 2 := rfl
+lemma q88 : (0 : ZMod 3) - 2 = 1 := rfl
+lemma q89 : (1 : ZMod 3) - 2 = 2 := rfl
+lemma q90 : (2 : ZMod 3) - 2 = 0 := rfl
+lemma q91 : (3 : ZMod 4) = -1 := rfl
+lemma q92 : (4 : ZMod 5) = -1 := rfl
+lemma q93 : (5 : ZMod 6) = -1 := rfl
+lemma q94 : (0 : ZMod 2) - 1 = 1 := rfl
+lemma q95 : (1 : ZMod 2) - 1 = 0 := rfl
+lemma q96 : (0 : ZMod 2) - 2 = 0 := rfl
+lemma q97 : (1 : ZMod 2) - 2 = 1 := rfl
+lemma q98 : (0 : ZMod 2) - 3 = 1 := rfl
+lemma q99 : (1 : ZMod 2) - 3 = 0 := rfl
+lemma q100 : (0 : ZMod 3) - 3 = 0 := rfl
+lemma q101 : (1 : ZMod 3) - 3 = 1 := rfl
+lemma q102 : (2 : ZMod 3) - 3 = 2 := rfl
+lemma q103 : (0 : ZMod 4) - 1 = 3 := rfl
+lemma q104 : (1 : ZMod 4) - 1 = 0 := rfl
+lemma q105 : (2 : ZMod 4) - 1 = 1 := rfl
+lemma q106 : (3 : ZMod 4) - 1 = 2 := rfl
+lemma q107 : (0 : ZMod 4) - 2 = 2 := rfl
+lemma q108 : (1 : ZMod 4) - 2 = 3 := rfl
+lemma q109 : (2 : ZMod 4) - 2 = 0 := rfl
+lemma q110 : (3 : ZMod 4) - 2 = 1 := rfl
+lemma q111 : (0 : ZMod 4) - 3 = 1 := rfl
+lemma q112 : (1 : ZMod 4) - 3 = 2 := rfl
+lemma q113 : (2 : ZMod 4) - 3 = 3 := rfl
+lemma q114 : (3 : ZMod 4) - 3 = 0 := rfl
+lemma q115 : Finset.Icc (-(0 : ℤ) - 1) (0 + 1) = {-1, 0, 1} := by decide
+lemma q116 : Finset.Icc (-(1 : ℤ) - 1) (1 + 1) = {-2, -1, 0, 1, 2} := by decide
+
+lemma natAbs_sub_comm (a b : ℤ) : (a - b).natAbs = (b - a).natAbs := by
   rw [← Int.natAbs_neg, neg_sub]
 
-private lemma kPoly_coeff_eq_zero (k n j : ℕ) (hk : 1 ≤ k) (hj : (k - 1) * n < j) :
+lemma kPoly_coeff_eq_zero (k n j : ℕ) (hk : 1 ≤ k) (hj : (k - 1) * n < j) :
     kRow k n j = 0 := by
   unfold kRow
   apply coeff_eq_zero_of_natDegree_lt
@@ -18,24 +136,24 @@ private lemma kPoly_coeff_eq_zero (k n j : ℕ) (hk : 1 ≤ k) (hj : (k - 1) * n
     exact le_trans (natDegree_X_pow_le r) (by omega)
   exact lt_of_le_of_lt (Nat.mul_le_mul_left n hdeg) (by rwa [Nat.mul_comm])
 
-private lemma kRow_zero (k j : ℕ) : kRow k 0 j = if j = 0 then 1 else 0 := by
+lemma kRow_zero (k j : ℕ) : kRow k 0 j = if j = 0 then 1 else 0 := by
   unfold kRow
   simp [coeff_one]
 
-private lemma kRow_succ (k n j : ℕ) :
+lemma kRow_succ (k n j : ℕ) :
     kRow k (n + 1) j = ∑ r ∈ Finset.range k, if r ≤ j then kRow k n (j - r) else 0 := by
   unfold kRow
   rw [pow_succ, Finset.mul_sum, finsetSum_coeff]
   refine Finset.sum_congr rfl fun r _ => ?_
   rw [coeff_mul_X_pow']
 
-private lemma kRow_two (n j : ℕ) : kRow 2 n j = (n.choose j : ℤ) := by
+lemma kRow_two (n j : ℕ) : kRow 2 n j = (n.choose j : ℤ) := by
   unfold kRow
   have h : (∑ r ∈ Finset.range 2, (X : Polynomial ℤ) ^ r) = X + 1 := by
     simp [Finset.sum_range_succ, add_comm]
   rw [h, coeff_X_add_one_pow]
 
-private lemma resSum_zero (k N : ℕ) (c : ZMod N) :
+lemma resSum_zero (k N : ℕ) (c : ZMod N) :
     resSum k N 0 c = if c = 0 then 1 else 0 := by
   unfold resSum
   simp only [Nat.mul_zero, zero_add, Finset.sum_range_one, Nat.cast_zero, kRow_zero, ↓reduceIte]
@@ -43,7 +161,7 @@ private lemma resSum_zero (k N : ℕ) (c : ZMod N) :
   · subst hc; simp
   · simp [hc, Ne.symm hc]
 
-private lemma resSum_succ (k N n : ℕ) (hk : 1 ≤ k) (hN : 0 < N) (c : ZMod N) :
+lemma resSum_succ (k N n : ℕ) (hk : 1 ≤ k) (hN : 0 < N) (c : ZMod N) :
     resSum k N (n + 1) c = ∑ r ∈ Finset.range k, resSum k N n (c - (r : ZMod N)) := by
   have : NeZero N := ⟨hN.ne'⟩
   unfold resSum
@@ -99,24 +217,24 @@ private lemma resSum_succ (k N n : ℕ) (hk : 1 ≤ k) (hN : 0 < N) (c : ZMod N)
             simp [kPoly_coeff_eq_zero k n ((k - 1) * n + 1 + x) hk (by omega)]
         rw [htail, add_zero]
 
-private lemma row_eq_resSum (n : ℕ) (i : ZMod 5) : row n i = resSum 2 5 n i := by
+lemma row_eq_resSum (n : ℕ) (i : ZMod 5) : row n i = resSum 2 5 n i := by
   unfold row resSum
   simp [kRow_two]
 
 /-! ### Part 1: Parent `N = 5` and Proposition 1 -/
 
-private lemma zmod2_cases (x : ZMod 2) : x = 0 ∨ x = 1 := by
+lemma zmod2_cases (x : ZMod 2) : x = 0 ∨ x = 1 := by
   have h := x.val_lt; have hx := (ZMod.natCast_zmod_val x).symm; interval_cases x.val <;> simp [hx]
-private lemma zmod3_cases (x : ZMod 3) : x = 0 ∨ x = 1 ∨ x = 2 := by
+lemma zmod3_cases (x : ZMod 3) : x = 0 ∨ x = 1 ∨ x = 2 := by
   have h := x.val_lt; have hx := (ZMod.natCast_zmod_val x).symm; interval_cases x.val <;> simp [hx]
-private lemma zmod4_cases (x : ZMod 4) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 := by
+lemma zmod4_cases (x : ZMod 4) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 := by
   have h := x.val_lt; have hx := (ZMod.natCast_zmod_val x).symm; interval_cases x.val <;> simp [hx]
-private lemma zmod5_cases (x : ZMod 5) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by
+lemma zmod5_cases (x : ZMod 5) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by
   have h := x.val_lt; have hx := (ZMod.natCast_zmod_val x).symm; interval_cases x.val <;> simp [hx]
-private lemma zmod6_cases (x : ZMod 6) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 := by
+lemma zmod6_cases (x : ZMod 6) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 := by
   have h := x.val_lt; have hx := (ZMod.natCast_zmod_val x).symm; interval_cases x.val <;> simp [hx]
 
-private lemma prop1_N5_centered (n : ℕ) :
+lemma prop1_N5_centered (n : ℕ) :
     let r := fun i : ZMod 5 => resSum 2 5 (n + 1) (3 * ((n + 1 : ℕ) : ZMod 5) + i)
     r 1 = r 4 ∧ r 2 = r 3 ∧
     r 0 - r 1 = (-1 : ℤ) ^ (n + 1) * (n.fib : ℤ) ∧
@@ -146,37 +264,25 @@ private lemma prop1_N5_centered (n : ℕ) :
       rw [show ((0 : ℕ) : ZMod 5) = 0 by simp, show ((1 : ℕ) : ZMod 5) = 1 by simp, e0, e1]
     dsimp only at h14 h23 h01 h12
     simp only [hstep]
-    have z03 : (0 : ZMod 5) + 3 = 3 := by decide
-    have z02 : (0 : ZMod 5) + 2 = 2 := by decide
-    have z13 : (1 : ZMod 5) + 3 = 4 := by decide
-    have z12 : (1 : ZMod 5) + 2 = 3 := by decide
-    have z23 : (2 : ZMod 5) + 3 = 0 := by decide
-    have z22 : (2 : ZMod 5) + 2 = 4 := by decide
-    have z33 : (3 : ZMod 5) + 3 = 1 := by decide
-    have z32 : (3 : ZMod 5) + 2 = 0 := by decide
-    have z43 : (4 : ZMod 5) + 3 = 2 := by decide
-    have z42 : (4 : ZMod 5) + 2 = 1 := by decide
-    simp only [z03, z02, z13, z12, z23, z22, z33, z32, z43, z42]
+    simp only [q30, q25, q31, q26, q32, q27, q33, q28, q34, q29]
     refine ⟨by linarith, by linarith, ?_, ?_⟩
     · rw [pow_succ]; linarith
     · have hfib : ((n + 2).fib : ℤ) = (n.fib : ℤ) + ((n + 1).fib : ℤ) := by
         rw [Nat.fib_add_two]; push_cast; ring
       rw [pow_succ, hfib]; linarith
 
-private lemma prop1_N2 (n : ℕ) (c : ZMod 2) : altSum 2 2 1 (n + 1) c = 0 := by
+lemma prop1_N2 (n : ℕ) (c : ZMod 2) : altSum 2 2 1 (n + 1) c = 0 := by
   have heq : resSum 2 2 (n + 1) 0 = resSum 2 2 (n + 1) 1 := by
     rw [resSum_succ 2 2 n (by omega) (by omega), resSum_succ 2 2 n (by omega) (by omega),
         Finset.sum_range_succ, Finset.sum_range_one, Finset.sum_range_succ, Finset.sum_range_one]
-    have e0 : (0 : ZMod 2) - 1 = 1 := by decide
-    have e1 : (1 : ZMod 2) - 1 = 0 := by decide
-    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, e0, e1]
+    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, q94, q95]
     ring
   unfold altSum
   rcases zmod2_cases c with rfl | rfl <;>
-    simp only [Nat.cast_one, show (0 : ZMod 2) + 1 = 1 by decide,
-      show (1 : ZMod 2) + 1 = 0 by decide] <;> omega
+    simp only [Nat.cast_one, q0,
+      q1] <;> omega
 
-private lemma prop1_N3_vec (n : ℕ) :
+lemma prop1_N3_vec (n : ℕ) :
     let r := fun i : ZMod 3 => resSum 2 3 n (2 * (n : ZMod 3) + i)
     r 1 = r 2 ∧ r 0 - r 1 = (-1 : ℤ) ^ n := by
   induction n with
@@ -200,18 +306,12 @@ private lemma prop1_N3_vec (n : ℕ) :
                 2 * (n : ZMod 3) + (i + 1) := by push_cast; ring
       rw [show ((0 : ℕ) : ZMod 3) = 0 by simp, show ((1 : ℕ) : ZMod 3) = 1 by simp, e0, e1]
     simp only [hstep]
-    have z02 : (0 : ZMod 3) + 2 = 2 := by decide
-    have z01 : (0 : ZMod 3) + 1 = 1 := by decide
-    have z12 : (1 : ZMod 3) + 2 = 0 := by decide
-    have z11 : (1 : ZMod 3) + 1 = 2 := by decide
-    have z22 : (2 : ZMod 3) + 2 = 1 := by decide
-    have z21 : (2 : ZMod 3) + 1 = 0 := by decide
     dsimp only at h12 h01
-    simp only [z02, z01, z12, z11, z22, z21]
+    simp only [q5, q2, q6, q3, q7, q4]
     refine ⟨by linarith, ?_⟩
     rw [pow_succ]; linarith
 
-private lemma prop1_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3) :
+lemma prop1_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3) :
     altSum 2 3 a n c = 0 ∨ altSum 2 3 a n c = 1 ∨ altSum 2 3 a n c = -1 := by
   rcases prop1_N3_vec n with ⟨h12, h01⟩
   dsimp only at h12 h01
@@ -225,13 +325,13 @@ private lemma prop1_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3) :
   have ha : a = 1 ∨ a = 2 := by omega
   rcases ha with rfl | rfl <;> rcases zmod3_cases i with rfl | rfl | rfl <;>
     simp only [Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 3) + 1 = 1 by decide, show (1 : ZMod 3) + 1 = 2 by decide,
-      show (2 : ZMod 3) + 1 = 0 by decide, show (0 : ZMod 3) + 2 = 2 by decide,
-      show (1 : ZMod 3) + 2 = 0 by decide, show (2 : ZMod 3) + 2 = 1 by decide] <;>
+      q2, q3,
+      q4, q5,
+      q6, q7] <;>
     (try dsimp only [r]) <;>
     rcases hp with hp | hp <;> omega
 
-private lemma prop1_N4_modes (n : ℕ) :
+lemma prop1_N4_modes (n : ℕ) :
     let r := resSum 2 4 n
     (1 ≤ n → r 0 + r 2 = r 1 + r 3) ∧
     (∀ m : ℕ, n = 2 * m →
@@ -243,27 +343,19 @@ private lemma prop1_N4_modes (n : ℕ) :
       resSum 2 4 (k + 1) 1 + resSum 2 4 (k + 1) 3 := by
     intro k
     simp only [resSum_succ 2 4 k (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-    have e0 : (0 : ZMod 4) - 1 = 3 := by decide
-    have e1 : (1 : ZMod 4) - 1 = 0 := by decide
-    have e2 : (2 : ZMod 4) - 1 = 1 := by decide
-    have e3 : (3 : ZMod 4) - 1 = 2 := by decide
-    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, e0, e1, e2, e3]; ring
+    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, q103, q104, q105, q106]; ring
   have hstep0 : ∀ k : ℕ,
       resSum 2 4 (k + 1) 0 - resSum 2 4 (k + 1) 2 =
       (resSum 2 4 k 0 - resSum 2 4 k 2) - (resSum 2 4 k 1 - resSum 2 4 k 3) := by
     intro k
     simp only [resSum_succ 2 4 k (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-    have e0 : (0 : ZMod 4) - 1 = 3 := by decide
-    have e2 : (2 : ZMod 4) - 1 = 1 := by decide
-    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, e0, e2]; ring
+    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, q103, q105]; ring
   have hstep1 : ∀ k : ℕ,
       resSum 2 4 (k + 1) 1 - resSum 2 4 (k + 1) 3 =
       (resSum 2 4 k 0 - resSum 2 4 k 2) + (resSum 2 4 k 1 - resSum 2 4 k 3) := by
     intro k
     simp only [resSum_succ 2 4 k (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-    have e1 : (1 : ZMod 4) - 1 = 0 := by decide
-    have e3 : (3 : ZMod 4) - 1 = 2 := by decide
-    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, e1, e3]; ring
+    simp only [Nat.cast_zero, sub_zero, Nat.cast_one, q104, q106]; ring
   have hbase : ∀ k : ℕ,
       (resSum 2 4 k 0 - resSum 2 4 k 2) ^ 2 + (resSum 2 4 k 1 - resSum 2 4 k 3) ^ 2 = (2 : ℤ) ^ k ∧
       (k % 2 = 0 → resSum 2 4 k 0 - resSum 2 4 k 2 = 0 ∨ resSum 2 4 k 1 - resSum 2 4 k 3 = 0) ∧
@@ -317,7 +409,7 @@ private lemma prop1_N4_modes (n : ℕ) :
       rcases sq_eq_sq_iff_eq_or_eq_neg.mp hs0 with h | h <;> simp [h, Int.natAbs_pow]
     exact ⟨hnat, by omega⟩
 
-private lemma prop1_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
+lemma prop1_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
     let v := (altSum 2 4 a (n + 1) c).natAbs
     if a = 2 then
       if (n + 1) % 2 = 0 then v = 0 ∨ v = 2 ^ ((n + 1) / 2) else v = 2 ^ (n / 2)
@@ -338,44 +430,44 @@ private lemma prop1_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
     · simp only [show ¬ (1 = 2) by omega, ↓reduceIte, show ¬ ((n + 1) % 2 = 1) by omega, h2m]
       unfold altSum
       rcases hd with ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_one, show (0 : ZMod 4) + 1 = 1 by decide,
-          show (1 : ZMod 4) + 1 = 2 by decide, show (2 : ZMod 4) + 1 = 3 by decide,
-          show (3 : ZMod 4) + 1 = 0 by decide] <;> omega
+        simp only [Nat.cast_one, q8,
+          q9, q10,
+          q11] <;> omega
     · simp only [↓reduceIte, hpar]
       unfold altSum
       rcases hd with ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_ofNat, show (0 : ZMod 4) + 2 = 2 by decide,
-          show (1 : ZMod 4) + 2 = 3 by decide, show (2 : ZMod 4) + 2 = 0 by decide,
-          show (3 : ZMod 4) + 2 = 1 by decide] <;> omega
+        simp only [Nat.cast_ofNat, q12,
+          q13, q14,
+          q15] <;> omega
     · simp only [show ¬ (3 = 2) by omega, ↓reduceIte, show ¬ ((n + 1) % 2 = 1) by omega, h2m]
       unfold altSum
       rcases hd with ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_ofNat, show (0 : ZMod 4) + 3 = 3 by decide,
-          show (1 : ZMod 4) + 3 = 0 by decide, show (2 : ZMod 4) + 3 = 1 by decide,
-          show (3 : ZMod 4) + 3 = 2 by decide] <;> omega
+        simp only [Nat.cast_ofNat, q16,
+          q17, q18,
+          q19] <;> omega
   · set m := n / 2
     rcases hodd m (by omega) with ⟨h0, h1⟩
     rcases ha with rfl | rfl | rfl
     · simp only [show ¬ (1 = 2) by omega, ↓reduceIte, show (n + 1) % 2 = 1 by omega]
       unfold altSum
       rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_one, show (0 : ZMod 4) + 1 = 1 by decide,
-          show (1 : ZMod 4) + 1 = 2 by decide, show (2 : ZMod 4) + 1 = 3 by decide,
-          show (3 : ZMod 4) + 1 = 0 by decide] <;> omega
+        simp only [Nat.cast_one, q8,
+          q9, q10,
+          q11] <;> omega
     · simp only [↓reduceIte, hpar]
       unfold altSum
       rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_ofNat, show (0 : ZMod 4) + 2 = 2 by decide,
-          show (1 : ZMod 4) + 2 = 3 by decide, show (2 : ZMod 4) + 2 = 0 by decide,
-          show (3 : ZMod 4) + 2 = 1 by decide] <;> omega
+        simp only [Nat.cast_ofNat, q12,
+          q13, q14,
+          q15] <;> omega
     · simp only [show ¬ (3 = 2) by omega, ↓reduceIte, show (n + 1) % 2 = 1 by omega]
       unfold altSum
       rcases zmod4_cases c with rfl | rfl | rfl | rfl <;>
-        simp only [Nat.cast_ofNat, show (0 : ZMod 4) + 3 = 3 by decide,
-          show (1 : ZMod 4) + 3 = 0 by decide, show (2 : ZMod 4) + 3 = 1 by decide,
-          show (3 : ZMod 4) + 3 = 2 by decide] <;> omega
+        simp only [Nat.cast_ofNat, q16,
+          q17, q18,
+          q19] <;> omega
 
-private lemma prop1_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
+lemma prop1_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
     let v := (altSum 2 5 a (n + 1) c).natAbs
     if a = 1 ∨ a = 4 then v = 0 ∨ v = n.fib ∨ v = (n + 1).fib
     else v = 0 ∨ v = (n + 1).fib ∨ v = (n + 2).fib := by
@@ -404,30 +496,30 @@ private lemma prop1_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
   rcases ha with rfl | rfl | rfl | rfl
   · simp only [Nat.cast_one]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 1 = 1 by decide, show (1 : ZMod 5) + 1 = 2 by decide,
-        show (2 : ZMod 5) + 1 = 3 by decide, show (3 : ZMod 5) + 1 = 4 by decide,
-        show (4 : ZMod 5) + 1 = 0 by decide, h14'.symm, h23'.symm,
+      simp only [q20, q21,
+        q22, q23,
+        q24, h14'.symm, h23'.symm,
         sub_self, Int.natAbs_zero, h01a, h12a] <;>
       (first | (simp; done) | (right; left; rw [natAbs_sub_comm]; exact h01a) | (right; right; rw [natAbs_sub_comm]; exact h12a))
   · simp only [show ¬ (2 = 1 ∨ 2 = 4) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 2 = 2 by decide, show (1 : ZMod 5) + 2 = 3 by decide,
-        show (2 : ZMod 5) + 2 = 4 by decide, show (3 : ZMod 5) + 2 = 0 by decide,
-        show (4 : ZMod 5) + 2 = 1 by decide, h14'.symm, h23'.symm] <;> omega
+      simp only [q25, q26,
+        q27, q28,
+        q29, h14'.symm, h23'.symm] <;> omega
   · simp only [show ¬ (3 = 1 ∨ 3 = 4) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 3 = 3 by decide, show (1 : ZMod 5) + 3 = 4 by decide,
-        show (2 : ZMod 5) + 3 = 0 by decide, show (3 : ZMod 5) + 3 = 1 by decide,
-        show (4 : ZMod 5) + 3 = 2 by decide, h14'.symm, h23'.symm] <;> omega
+      simp only [q30, q31,
+        q32, q33,
+        q34, h14'.symm, h23'.symm] <;> omega
   · simp only [Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 4 = 4 by decide, show (1 : ZMod 5) + 4 = 0 by decide,
-        show (2 : ZMod 5) + 4 = 1 by decide, show (3 : ZMod 5) + 4 = 2 by decide,
-        show (4 : ZMod 5) + 4 = 3 by decide, h14'.symm, h23'.symm,
+      simp only [q35, q36,
+        q37, q38,
+        q39, h14'.symm, h23'.symm,
         sub_self, Int.natAbs_zero, h01a, h12a] <;>
       (first | (simp; done) | (right; left; rw [natAbs_sub_comm]; exact h01a) | (right; right; rw [natAbs_sub_comm]; exact h12a))
 
-private lemma prop1_N6_vec (n : ℕ) :
+lemma prop1_N6_vec (n : ℕ) :
     let p := resSum 2 6 n
     (1 ≤ n → p 0 + p 2 + p 4 = p 1 + p 3 + p 5) ∧
     (p 0 + p 3 = resSum 2 3 n 0 ∧ p 1 + p 4 = resSum 2 3 n 1 ∧ p 2 + p 5 = resSum 2 3 n 2) ∧
@@ -452,9 +544,9 @@ private lemma prop1_N6_vec (n : ℕ) :
       resSum 2 6 (k + 1) 0 + resSum 2 6 (k + 1) 2 + resSum 2 6 (k + 1) 4 =
       resSum 2 6 (k + 1) 1 + resSum 2 6 (k + 1) 3 + resSum 2 6 (k + 1) 5 := by
     intro k
-    simp only [hstep6, show (0 : ZMod 6) - 1 = 5 by decide, show (1 : ZMod 6) - 1 = 0 by decide,
-      show (2 : ZMod 6) - 1 = 1 by decide, show (3 : ZMod 6) - 1 = 2 by decide,
-      show (4 : ZMod 6) - 1 = 3 by decide, show (5 : ZMod 6) - 1 = 4 by decide]
+    simp only [hstep6, q40, q41,
+      q42, q43,
+      q44, q45]
     ring
   have hsum : ∀ k : ℕ,
       resSum 2 6 k 0 + resSum 2 6 k 3 = resSum 2 3 k 0 ∧
@@ -468,11 +560,11 @@ private lemma prop1_N6_vec (n : ℕ) :
     | succ k ih =>
       rcases ih with ⟨h0, h1, h2⟩
       simp only [hstep6, hstep3,
-        show (0 : ZMod 6) - 1 = 5 by decide, show (1 : ZMod 6) - 1 = 0 by decide,
-        show (2 : ZMod 6) - 1 = 1 by decide, show (3 : ZMod 6) - 1 = 2 by decide,
-        show (4 : ZMod 6) - 1 = 3 by decide, show (5 : ZMod 6) - 1 = 4 by decide,
-        show (0 : ZMod 3) - 1 = 2 by decide, show (1 : ZMod 3) - 1 = 0 by decide,
-        show (2 : ZMod 3) - 1 = 1 by decide]
+        q40, q41,
+        q42, q43,
+        q44, q45,
+        q46, q47,
+        q48]
       exact ⟨by linarith, by linarith, by linarith⟩
   have hqstep : ∀ k : ℕ,
       resSum 2 6 (k + 1) 0 - resSum 2 6 (k + 1) 3 =
@@ -482,9 +574,9 @@ private lemma prop1_N6_vec (n : ℕ) :
       resSum 2 6 (k + 1) 2 - resSum 2 6 (k + 1) 5 =
         (resSum 2 6 k 2 - resSum 2 6 k 5) + (resSum 2 6 k 1 - resSum 2 6 k 4) := by
     intro k
-    simp only [hstep6, show (0 : ZMod 6) - 1 = 5 by decide, show (1 : ZMod 6) - 1 = 0 by decide,
-      show (2 : ZMod 6) - 1 = 1 by decide, show (3 : ZMod 6) - 1 = 2 by decide,
-      show (4 : ZMod 6) - 1 = 3 by decide, show (5 : ZMod 6) - 1 = 4 by decide]
+    simp only [hstep6, q40, q41,
+      q42, q43,
+      q44, q45]
     exact ⟨by ring, by ring, by ring⟩
   have hq_ind : ∀ m : ℕ, ∃ t : ℤ, t.natAbs = 3 ^ m ∧
       ((resSum 2 6 (2 * m + 1) 0 - resSum 2 6 (2 * m + 1) 3 = t ∧
@@ -537,7 +629,7 @@ private lemma prop1_N6_vec (n : ℕ) :
     · right; right; exact ⟨by rw [a1, h0, h2]; ring, by rw [b1, h1, h0]; ring, by rw [c1, h2, h1]; ring⟩
     · right; left; exact ⟨by rw [a1, h0, h2]; ring, by rw [b1, h1, h0]; ring, by rw [c1, h2, h1]; ring⟩
 
-private lemma int_div2_cases (x s q : ℤ) (m : ℕ) (hx : 2 * x = s + q)
+lemma int_div2_cases (x s q : ℤ) (m : ℕ) (hx : 2 * x = s + q)
     (hs : s = 0 ∨ s = 1 ∨ s = -1) :
     (q = 0 → x = 0) ∧
     (q.natAbs = 3 ^ m → x.natAbs = 3 ^ m / 2 ∨ x.natAbs = (3 ^ m + 1) / 2) ∧
@@ -548,7 +640,7 @@ private lemma int_div2_cases (x s q : ℤ) (m : ℕ) (hx : 2 * x = s + q)
           fun hq => by rcases hs with rfl | rfl | rfl <;> omega,
           fun hq => by rcases hs with rfl | rfl | rfl <;> omega⟩
 
-private lemma prop1_N6_qvals_odd (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht : t.natAbs = 3 ^ m)
+lemma prop1_N6_qvals_odd (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht : t.natAbs = 3 ^ m)
     (hqv : (p 0 - p 3 = t ∧ p 1 - p 4 = t ∧ p 2 - p 5 = 0) ∨
            (p 0 - p 3 = t ∧ p 1 - p 4 = 0 ∧ p 2 - p 5 = -t) ∨
            (p 0 - p 3 = 0 ∧ p 1 - p 4 = t ∧ p 2 - p 5 = t))
@@ -562,24 +654,24 @@ private lemma prop1_N6_qvals_odd (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht : 
   constructor <;> intro k hk <;> rcases hk with rfl | rfl <;>
     rcases zmod6_cases x with rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp only [Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 6) + 3 = 3 by decide, show (1 : ZMod 6) + 3 = 4 by decide,
-      show (2 : ZMod 6) + 3 = 5 by decide, show (3 : ZMod 6) + 3 = 0 by decide,
-      show (4 : ZMod 6) + 3 = 1 by decide, show (5 : ZMod 6) + 3 = 2 by decide,
-      show (0 : ZMod 6) + 1 = 1 by decide, show (1 : ZMod 6) + 1 = 2 by decide,
-      show (2 : ZMod 6) + 1 = 3 by decide, show (3 : ZMod 6) + 1 = 4 by decide,
-      show (4 : ZMod 6) + 1 = 5 by decide, show (5 : ZMod 6) + 1 = 0 by decide,
-      show (0 : ZMod 6) + 5 = 5 by decide, show (1 : ZMod 6) + 5 = 0 by decide,
-      show (2 : ZMod 6) + 5 = 1 by decide, show (3 : ZMod 6) + 5 = 2 by decide,
-      show (4 : ZMod 6) + 5 = 3 by decide, show (5 : ZMod 6) + 5 = 4 by decide,
-      show (0 : ZMod 6) + 2 = 2 by decide, show (1 : ZMod 6) + 2 = 3 by decide,
-      show (2 : ZMod 6) + 2 = 4 by decide, show (3 : ZMod 6) + 2 = 5 by decide,
-      show (4 : ZMod 6) + 2 = 0 by decide, show (5 : ZMod 6) + 2 = 1 by decide,
-      show (0 : ZMod 6) + 4 = 4 by decide, show (1 : ZMod 6) + 4 = 5 by decide,
-      show (2 : ZMod 6) + 4 = 0 by decide, show (3 : ZMod 6) + 4 = 1 by decide,
-      show (4 : ZMod 6) + 4 = 2 by decide, show (5 : ZMod 6) + 4 = 3 by decide] <;>
+      q49, q50,
+      q51, q52,
+      q53, q54,
+      q55, q56,
+      q57, q58,
+      q59, q60,
+      q61, q62,
+      q63, q64,
+      q65, q66,
+      q67, q68,
+      q69, q70,
+      q71, q72,
+      q73, q74,
+      q75, q76,
+      q77, q78] <;>
     rcases hqv with ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ <;> omega
 
-private lemma prop1_N6_qvals_even (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht : t.natAbs = 3 ^ m)
+lemma prop1_N6_qvals_even (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht : t.natAbs = 3 ^ m)
     (hqv : (p 0 - p 3 = t ∧ p 1 - p 4 = 2 * t ∧ p 2 - p 5 = t) ∨
            (p 0 - p 3 = -t ∧ p 1 - p 4 = t ∧ p 2 - p 5 = 2 * t) ∨
            (p 0 - p 3 = 2 * t ∧ p 1 - p 4 = t ∧ p 2 - p 5 = -t))
@@ -594,24 +686,24 @@ private lemma prop1_N6_qvals_even (p : ZMod 6 → ℤ) (m : ℕ) (t : ℤ) (ht :
   constructor <;> intro k hk <;> rcases hk with rfl | rfl <;>
     rcases zmod6_cases x with rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp only [Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 6) + 3 = 3 by decide, show (1 : ZMod 6) + 3 = 4 by decide,
-      show (2 : ZMod 6) + 3 = 5 by decide, show (3 : ZMod 6) + 3 = 0 by decide,
-      show (4 : ZMod 6) + 3 = 1 by decide, show (5 : ZMod 6) + 3 = 2 by decide,
-      show (0 : ZMod 6) + 1 = 1 by decide, show (1 : ZMod 6) + 1 = 2 by decide,
-      show (2 : ZMod 6) + 1 = 3 by decide, show (3 : ZMod 6) + 1 = 4 by decide,
-      show (4 : ZMod 6) + 1 = 5 by decide, show (5 : ZMod 6) + 1 = 0 by decide,
-      show (0 : ZMod 6) + 5 = 5 by decide, show (1 : ZMod 6) + 5 = 0 by decide,
-      show (2 : ZMod 6) + 5 = 1 by decide, show (3 : ZMod 6) + 5 = 2 by decide,
-      show (4 : ZMod 6) + 5 = 3 by decide, show (5 : ZMod 6) + 5 = 4 by decide,
-      show (0 : ZMod 6) + 2 = 2 by decide, show (1 : ZMod 6) + 2 = 3 by decide,
-      show (2 : ZMod 6) + 2 = 4 by decide, show (3 : ZMod 6) + 2 = 5 by decide,
-      show (4 : ZMod 6) + 2 = 0 by decide, show (5 : ZMod 6) + 2 = 1 by decide,
-      show (0 : ZMod 6) + 4 = 4 by decide, show (1 : ZMod 6) + 4 = 5 by decide,
-      show (2 : ZMod 6) + 4 = 0 by decide, show (3 : ZMod 6) + 4 = 1 by decide,
-      show (4 : ZMod 6) + 4 = 2 by decide, show (5 : ZMod 6) + 4 = 3 by decide] <;>
+      q49, q50,
+      q51, q52,
+      q53, q54,
+      q55, q56,
+      q57, q58,
+      q59, q60,
+      q61, q62,
+      q63, q64,
+      q65, q66,
+      q67, q68,
+      q69, q70,
+      q71, q72,
+      q73, q74,
+      q75, q76,
+      q77, q78] <;>
     rcases hqv with ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ <;> omega
 
-private lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
+lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
     let v := (altSum 2 6 a (n + 1) c).natAbs
     let m := n / 2
     let m2 := (n + 1) / 2
@@ -627,15 +719,15 @@ private lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
   have hs : ∀ i : ZMod 6, resSum 2 6 (n + 1) i + resSum 2 6 (n + 1) (i + 3) =
       resSum 2 3 (n + 1) (i.val : ZMod 3) := by
     intro i; rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 3 = 3 by decide, show (1 : ZMod 6) + 3 = 4 by decide,
-        show (2 : ZMod 6) + 3 = 5 by decide, show (3 : ZMod 6) + 3 = 0 by decide,
-        show (4 : ZMod 6) + 3 = 1 by decide, show (5 : ZMod 6) + 3 = 2 by decide,
-        show (0 : ZMod 6).val = 0 by decide, show (1 : ZMod 6).val = 1 by decide,
-        show (2 : ZMod 6).val = 2 by decide, show (3 : ZMod 6).val = 3 by decide,
-        show (4 : ZMod 6).val = 4 by decide, show (5 : ZMod 6).val = 5 by decide,
+      simp only [q49, q50,
+        q51, q52,
+        q53, q54,
+        q79, q80,
+        q81, q82,
+        q83, q84,
         Nat.cast_zero, Nat.cast_one, Nat.cast_ofNat,
-        show (3 : ZMod 3) = 0 by decide, show (4 : ZMod 3) = 1 by decide,
-        show (5 : ZMod 3) = 2 by decide] <;> linarith
+        q85, q86,
+        q87] <;> linarith
   have hsd : ∀ i j : ZMod 3,
       resSum 2 3 (n + 1) i - resSum 2 3 (n + 1) j = 0 ∨
       resSum 2 3 (n + 1) i - resSum 2 3 (n + 1) j = 1 ∨
@@ -688,10 +780,10 @@ private lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
       change (p c - p (c + 3)).natAbs = 0 ∨ (p c - p (c + 3)).natAbs = 3 ^ m
       rcases hq_o with ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ <;>
         rcases zmod6_cases c with rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp only [show (0 : ZMod 6) + 3 = 3 by decide,
-          show (1 : ZMod 6) + 3 = 4 by decide, show (2 : ZMod 6) + 3 = 5 by decide,
-          show (3 : ZMod 6) + 3 = 0 by decide, show (4 : ZMod 6) + 3 = 1 by decide,
-          show (5 : ZMod 6) + 3 = 2 by decide] <;> omega
+        simp only [q49,
+          q50, q51,
+          q52, q53,
+          q54] <;> omega
     · simp only [show ¬ (4 = 1 ∨ 4 = 5) by omega, show (4 = 2 ∨ 4 = 4) by omega, ↓reduceIte, hpar, hm2]; unfold altSum
       have hd := hstep_div c (c + 4) m
       rcases hq_vals.2 4 (Or.inr rfl) with h1 | h2
@@ -721,10 +813,10 @@ private lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
       change (p c - p (c + 3)).natAbs = 3 ^ m ∨ (p c - p (c + 3)).natAbs = 2 * 3 ^ m
       rcases hq_e with ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ | ⟨hq0, hq1, hq2⟩ <;>
         rcases zmod6_cases c with rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp only [show (0 : ZMod 6) + 3 = 3 by decide,
-          show (1 : ZMod 6) + 3 = 4 by decide, show (2 : ZMod 6) + 3 = 5 by decide,
-          show (3 : ZMod 6) + 3 = 0 by decide, show (4 : ZMod 6) + 3 = 1 by decide,
-          show (5 : ZMod 6) + 3 = 2 by decide] <;> omega
+        simp only [q49,
+          q50, q51,
+          q52, q53,
+          q54] <;> omega
     · simp only [show ¬ (4 = 1 ∨ 4 = 5) by omega, show (4 = 2 ∨ 4 = 4) by omega, ↓reduceIte, hpar, hm2]; unfold altSum
       have hd := hstep_div c (c + 4) (m + 1)
       rcases hq_vals.2 4 (Or.inr rfl) with h0 | h1
@@ -738,39 +830,35 @@ private lemma prop1_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
 
 /-! ### Part 2: Proposition 2 (3-Pascal and 4-Pascal) -/
 
-private lemma prop2_3P_N2 (n : ℕ) (c : ZMod 2) : (altSum 3 2 1 n c).natAbs = 1 := by
+lemma prop2_3P_N2 (n : ℕ) (c : ZMod 2) : (altSum 3 2 1 n c).natAbs = 1 := by
   have h : ∀ k : ℕ, resSum 3 2 k 0 - resSum 3 2 k 1 = 1 := by
     intro k
     induction k with
     | zero => simp only [resSum_zero]; decide
     | succ k ih =>
       simp only [resSum_succ 3 2 k (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero]
-      have e0 : (0 : ZMod 2) - 1 = 1 := by decide
-      have e1 : (1 : ZMod 2) - 1 = 0 := by decide
-      have e2 : (0 : ZMod 2) - 2 = 0 := by decide
-      have e3 : (1 : ZMod 2) - 2 = 1 := by decide
-      simp only [Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat, e0, e1, e2, e3, zero_add]
+      simp only [Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat, q94, q95, q96, q97, zero_add]
       linarith
   have ha : (resSum 3 2 n 0 - resSum 3 2 n 1).natAbs = 1 := by rw [h n]; rfl
   unfold altSum
   rcases zmod2_cases c with rfl | rfl <;>
-    simp only [Nat.cast_one, show (0 : ZMod 2) + 1 = 1 by decide,
-      show (1 : ZMod 2) + 1 = 0 by decide] <;> omega
+    simp only [Nat.cast_one, q0,
+      q1] <;> omega
 
-private lemma prop2_3P_N3 (n a : ℕ) (_ha1 : 1 ≤ a) (_ha2 : a < 3) (c : ZMod 3) :
+lemma prop2_3P_N3 (n a : ℕ) (_ha1 : 1 ≤ a) (_ha2 : a < 3) (c : ZMod 3) :
     altSum 3 3 a (n + 1) c = 0 := by
   have hconst : ∀ x y : ZMod 3, resSum 3 3 (n + 1) x = resSum 3 3 (n + 1) y := by
     intro x y
     simp only [resSum_succ 3 3 n (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     rcases zmod3_cases x with rfl | rfl | rfl <;> rcases zmod3_cases y with rfl | rfl | rfl <;>
       simp only [Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat,
-        show (0 : ZMod 3) - 1 = 2 by decide, show (1 : ZMod 3) - 1 = 0 by decide,
-        show (2 : ZMod 3) - 1 = 1 by decide, show (0 : ZMod 3) - 2 = 1 by decide,
-        show (1 : ZMod 3) - 2 = 2 by decide, show (2 : ZMod 3) - 2 = 0 by decide] <;> ring
+        q46, q47,
+        q48, q88,
+        q89, q90] <;> ring
   unfold altSum
   rw [hconst c (c + (a : ZMod 3)), sub_self]
 
-private lemma prop2_3P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
+lemma prop2_3P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
     altSum 3 4 a n c = 0 ∨ altSum 3 4 a n c = 1 ∨ altSum 3 4 a n c = -1 := by
   have hstep : ∀ k (i : ZMod 4),
       resSum 3 4 (k + 1) (((k + 1 : ℕ) : ZMod 4) + i) =
@@ -783,7 +871,7 @@ private lemma prop2_3P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4)
     have e0 : ((k + 1 : ℕ) : ZMod 4) + i - (0 : ZMod 4) = (k : ZMod 4) + (i + 1) := by push_cast; ring
     have e1 : ((k + 1 : ℕ) : ZMod 4) + i - (1 : ZMod 4) = (k : ZMod 4) + i := by push_cast; ring
     have e2 : ((k + 1 : ℕ) : ZMod 4) + i - (2 : ZMod 4) = (k : ZMod 4) + (i + 3) := by
-      push_cast; rw [show (3 : ZMod 4) = -1 by decide]; ring
+      push_cast; rw [q91]; ring
     rw [show ((0 : ℕ) : ZMod 4) = 0 by simp, show ((1 : ℕ) : ZMod 4) = 1 by simp,
         show ((2 : ℕ) : ZMod 4) = 2 by simp, e0, e1, e2]
   have hmod : ∀ k : ℕ,
@@ -797,10 +885,10 @@ private lemma prop2_3P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4)
     | succ k ih =>
       rcases ih with ⟨h13, h02, h01⟩
       dsimp only at h13 h02 h01
-      simp only [hstep, show (0 : ZMod 4) + 1 = 1 by decide, show (0 : ZMod 4) + 3 = 3 by decide,
-        show (1 : ZMod 4) + 1 = 2 by decide, show (1 : ZMod 4) + 3 = 0 by decide,
-        show (2 : ZMod 4) + 1 = 3 by decide, show (2 : ZMod 4) + 3 = 1 by decide,
-        show (3 : ZMod 4) + 1 = 0 by decide, show (3 : ZMod 4) + 3 = 2 by decide]
+      simp only [hstep, q8, q16,
+        q9, q17,
+        q10, q18,
+        q11, q19]
       by_cases hp : k % 2 = 0
       · simp only [hp, ↓reduceIte] at h01
         simp only [show ¬ ((k + 1) % 2 = 0) by omega, ↓reduceIte]
@@ -828,14 +916,14 @@ private lemma prop2_3P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4)
   have ha : a = 1 ∨ a = 2 ∨ a = 3 := by omega
   rcases ha with rfl | rfl | rfl <;> rcases zmod4_cases i with rfl | rfl | rfl | rfl <;> rcases h01' with h01' | h01' <;>
     simp only [Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 4) + 1 = 1 by decide, show (1 : ZMod 4) + 1 = 2 by decide,
-      show (2 : ZMod 4) + 1 = 3 by decide, show (3 : ZMod 4) + 1 = 0 by decide,
-      show (0 : ZMod 4) + 2 = 2 by decide, show (1 : ZMod 4) + 2 = 3 by decide,
-      show (2 : ZMod 4) + 2 = 0 by decide, show (3 : ZMod 4) + 2 = 1 by decide,
-      show (0 : ZMod 4) + 3 = 3 by decide, show (1 : ZMod 4) + 3 = 0 by decide,
-      show (2 : ZMod 4) + 3 = 1 by decide, show (3 : ZMod 4) + 3 = 2 by decide] <;> omega
+      q8, q9,
+      q10, q11,
+      q12, q13,
+      q14, q15,
+      q16, q17,
+      q18, q19] <;> omega
 
-private lemma prop2_3P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
+lemma prop2_3P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
     let v := (altSum 3 5 a (n + 1) c).natAbs
     if a = 1 ∨ a = 4 then v = 0 ∨ v = n.fib ∨ v = (n + 1).fib
     else v = 0 ∨ v = (n + 1).fib ∨ v = (n + 2).fib := by
@@ -870,14 +958,14 @@ private lemma prop2_3P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5)
         have e0 : ((k + 2 : ℕ) : ZMod 5) + i - (0 : ZMod 5) = ((k + 1 : ℕ) : ZMod 5) + (i + 1) := by push_cast; ring
         have e1 : ((k + 2 : ℕ) : ZMod 5) + i - (1 : ZMod 5) = ((k + 1 : ℕ) : ZMod 5) + i := by push_cast; ring
         have e2 : ((k + 2 : ℕ) : ZMod 5) + i - (2 : ZMod 5) = ((k + 1 : ℕ) : ZMod 5) + (i + 4) := by
-          push_cast; rw [show (4 : ZMod 5) = -1 by decide]; ring
+          push_cast; rw [q92]; ring
         rw [show ((0 : ℕ) : ZMod 5) = 0 by simp, show ((1 : ℕ) : ZMod 5) = 1 by simp,
             show ((2 : ℕ) : ZMod 5) = 2 by simp, e0, e1, e2]
-      simp only [hstep, show (0 : ZMod 5) + 1 = 1 by decide, show (0 : ZMod 5) + 4 = 4 by decide,
-        show (1 : ZMod 5) + 1 = 2 by decide, show (1 : ZMod 5) + 4 = 0 by decide,
-        show (2 : ZMod 5) + 1 = 3 by decide, show (2 : ZMod 5) + 4 = 1 by decide,
-        show (3 : ZMod 5) + 1 = 4 by decide, show (3 : ZMod 5) + 4 = 2 by decide,
-        show (4 : ZMod 5) + 1 = 0 by decide, show (4 : ZMod 5) + 4 = 3 by decide]
+      simp only [hstep, q20, q35,
+        q21, q36,
+        q22, q37,
+        q23, q38,
+        q24, q39]
       have h01' : resSum 3 5 (k + 1) (((k + 1 : ℕ) : ZMod 5) + 0) - resSum 3 5 (k + 1) (((k + 1 : ℕ) : ZMod 5) + 1) = (k.fib : ℤ) := h01
       refine ⟨by linarith, by linarith, by linarith, ?_⟩
       have hfib : ((k + 2).fib : ℤ) = (k.fib : ℤ) + ((k + 1).fib : ℤ) := by
@@ -901,30 +989,30 @@ private lemma prop2_3P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5)
   rcases ha with rfl | rfl | rfl | rfl
   · simp only [show (1 = 1 ∨ 1 = 4) by omega, ↓reduceIte, Nat.cast_one]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 1 = 1 by decide, show (1 : ZMod 5) + 1 = 2 by decide,
-        show (2 : ZMod 5) + 1 = 3 by decide, show (3 : ZMod 5) + 1 = 4 by decide,
-        show (4 : ZMod 5) + 1 = 0 by decide, h14'.symm, h23'.symm,
+      simp only [q20, q21,
+        q22, q23,
+        q24, h14'.symm, h23'.symm,
         sub_self, Int.natAbs_zero] <;>
       (first | (simp; done) | (right; left; rw [h01']; simp) | (right; left; rw [natAbs_sub_comm, h01']; simp) | (right; right; rw [h12']; simp) | (right; right; rw [natAbs_sub_comm, h12']; simp))
   · simp only [show ¬ (2 = 1 ∨ 2 = 4) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 2 = 2 by decide, show (1 : ZMod 5) + 2 = 3 by decide,
-        show (2 : ZMod 5) + 2 = 4 by decide, show (3 : ZMod 5) + 2 = 0 by decide,
-        show (4 : ZMod 5) + 2 = 1 by decide, h14'.symm, h23'.symm] <;> omega
+      simp only [q25, q26,
+        q27, q28,
+        q29, h14'.symm, h23'.symm] <;> omega
   · simp only [show ¬ (3 = 1 ∨ 3 = 4) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 3 = 3 by decide, show (1 : ZMod 5) + 3 = 4 by decide,
-        show (2 : ZMod 5) + 3 = 0 by decide, show (3 : ZMod 5) + 3 = 1 by decide,
-        show (4 : ZMod 5) + 3 = 2 by decide, h14'.symm, h23'.symm] <;> omega
+      simp only [q30, q31,
+        q32, q33,
+        q34, h14'.symm, h23'.symm] <;> omega
   · simp only [show (4 = 1 ∨ 4 = 4) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod5_cases i with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 5) + 4 = 4 by decide, show (1 : ZMod 5) + 4 = 0 by decide,
-        show (2 : ZMod 5) + 4 = 1 by decide, show (3 : ZMod 5) + 4 = 2 by decide,
-        show (4 : ZMod 5) + 4 = 3 by decide, h14'.symm, h23'.symm,
+      simp only [q35, q36,
+        q37, q38,
+        q39, h14'.symm, h23'.symm,
         sub_self, Int.natAbs_zero] <;>
       (first | (simp; done) | (right; left; rw [h01']; simp) | (right; left; rw [natAbs_sub_comm, h01']; simp) | (right; right; rw [h12']; simp) | (right; right; rw [natAbs_sub_comm, h12']; simp))
 
-private lemma jacobsthal_add (n : ℕ) : jacobsthal n + jacobsthal (n + 1) = 2 ^ n := by
+lemma jacobsthal_add (n : ℕ) : jacobsthal n + jacobsthal (n + 1) = 2 ^ n := by
   induction n with
   | zero => rfl
   | succ n ih =>
@@ -933,7 +1021,7 @@ private lemma jacobsthal_add (n : ℕ) : jacobsthal n + jacobsthal (n + 1) = 2 ^
     rw [jacobsthal, pow_succ]
     omega
 
-private lemma prop2_3P_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
+lemma prop2_3P_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6) :
     let v := (altSum 3 6 a (n + 1) c).natAbs
     if a = 1 ∨ a = 5 then v = jacobsthal n ∨ v = jacobsthal (n + 1)
     else if a = 3 then v = jacobsthal (n + 1) ∨ v = jacobsthal (n + 2)
@@ -972,15 +1060,15 @@ private lemma prop2_3P_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6)
         have e0 : ((k + 2 : ℕ) : ZMod 6) + i - (0 : ZMod 6) = ((k + 1 : ℕ) : ZMod 6) + (i + 1) := by push_cast; ring
         have e1 : ((k + 2 : ℕ) : ZMod 6) + i - (1 : ZMod 6) = ((k + 1 : ℕ) : ZMod 6) + i := by push_cast; ring
         have e2 : ((k + 2 : ℕ) : ZMod 6) + i - (2 : ZMod 6) = ((k + 1 : ℕ) : ZMod 6) + (i + 5) := by
-          push_cast; rw [show (5 : ZMod 6) = -1 by decide]; ring
+          push_cast; rw [q93]; ring
         rw [show ((0 : ℕ) : ZMod 6) = 0 by simp, show ((1 : ℕ) : ZMod 6) = 1 by simp,
             show ((2 : ℕ) : ZMod 6) = 2 by simp, e0, e1, e2]
-      simp only [hstep, show (0 : ZMod 6) + 1 = 1 by decide, show (0 : ZMod 6) + 5 = 5 by decide,
-        show (1 : ZMod 6) + 1 = 2 by decide, show (1 : ZMod 6) + 5 = 0 by decide,
-        show (2 : ZMod 6) + 1 = 3 by decide, show (2 : ZMod 6) + 5 = 1 by decide,
-        show (3 : ZMod 6) + 1 = 4 by decide, show (3 : ZMod 6) + 5 = 2 by decide,
-        show (4 : ZMod 6) + 1 = 5 by decide, show (4 : ZMod 6) + 5 = 3 by decide,
-        show (5 : ZMod 6) + 1 = 0 by decide, show (5 : ZMod 6) + 5 = 4 by decide]
+      simp only [hstep, q55, q61,
+        q56, q62,
+        q57, q63,
+        q58, q64,
+        q59, q65,
+        q60, q66]
       refine ⟨by linarith, by linarith, by linarith, ?_, by linarith⟩
       change _ = (jacobsthal (k + 2) : ℤ)
       have hjc : (jacobsthal (k + 2) : ℤ) = (jacobsthal (k + 1) : ℤ) + 2 * (jacobsthal k : ℤ) := by
@@ -1006,46 +1094,46 @@ private lemma prop2_3P_N6 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 6) (c : ZMod 6)
   rcases ha with rfl | rfl | rfl | rfl | rfl
   · simp only [show (1 = 1 ∨ 1 = 5) by omega, ↓reduceIte, Nat.cast_one]
     rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 1 = 1 by decide, show (1 : ZMod 6) + 1 = 2 by decide,
-        show (2 : ZMod 6) + 1 = 3 by decide, show (3 : ZMod 6) + 1 = 4 by decide,
-        show (4 : ZMod 6) + 1 = 5 by decide, show (5 : ZMod 6) + 1 = 0 by decide, h15'.symm, h24'.symm] <;>
+      simp only [q55, q56,
+        q57, q58,
+        q59, q60, h15'.symm, h24'.symm] <;>
       (first | (left; first | simp [h01', h23'] | (rw [natAbs_sub_comm]; simp [h01', h23'])) | (right; first | simp [h12'] | (rw [natAbs_sub_comm]; simp [h12'])))
   · simp only [show ¬ (2 = 1 ∨ 2 = 5) by omega, show ¬ (2 = 3) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 2 = 2 by decide, show (1 : ZMod 6) + 2 = 3 by decide,
-        show (2 : ZMod 6) + 2 = 4 by decide, show (3 : ZMod 6) + 2 = 5 by decide,
-        show (4 : ZMod 6) + 2 = 0 by decide, show (5 : ZMod 6) + 2 = 1 by decide, h15'.symm, h24'.symm] <;> omega
+      simp only [q67, q68,
+        q69, q70,
+        q71, q72, h15'.symm, h24'.symm] <;> omega
   · simp only [show ¬ (3 = 1 ∨ 3 = 5) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 3 = 3 by decide, show (1 : ZMod 6) + 3 = 4 by decide,
-        show (2 : ZMod 6) + 3 = 5 by decide, show (3 : ZMod 6) + 3 = 0 by decide,
-        show (4 : ZMod 6) + 3 = 1 by decide, show (5 : ZMod 6) + 3 = 2 by decide, h15'.symm, h24'.symm] <;> omega
+      simp only [q49, q50,
+        q51, q52,
+        q53, q54, h15'.symm, h24'.symm] <;> omega
   · simp only [show ¬ (4 = 1 ∨ 4 = 5) by omega, show ¬ (4 = 3) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 4 = 4 by decide, show (1 : ZMod 6) + 4 = 5 by decide,
-        show (2 : ZMod 6) + 4 = 0 by decide, show (3 : ZMod 6) + 4 = 1 by decide,
-        show (4 : ZMod 6) + 4 = 2 by decide, show (5 : ZMod 6) + 4 = 3 by decide, h15'.symm, h24'.symm] <;> omega
+      simp only [q73, q74,
+        q75, q76,
+        q77, q78, h15'.symm, h24'.symm] <;> omega
   · simp only [show (5 = 1 ∨ 5 = 5) by omega, ↓reduceIte, Nat.cast_ofNat]
     rcases zmod6_cases i with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [show (0 : ZMod 6) + 5 = 5 by decide, show (1 : ZMod 6) + 5 = 0 by decide,
-        show (2 : ZMod 6) + 5 = 1 by decide, show (3 : ZMod 6) + 5 = 2 by decide,
-        show (4 : ZMod 6) + 5 = 3 by decide, show (5 : ZMod 6) + 5 = 4 by decide, h15'.symm, h24'.symm] <;>
+      simp only [q61, q62,
+        q63, q64,
+        q65, q66, h15'.symm, h24'.symm] <;>
       (first | (left; first | simp [h01', h23'] | (rw [natAbs_sub_comm]; simp [h01', h23'])) | (right; first | simp [h12'] | (rw [natAbs_sub_comm]; simp [h12'])))
 
-private lemma prop2_4P_N2 (n : ℕ) (c : ZMod 2) : altSum 4 2 1 (n + 1) c = 0 := by
+lemma prop2_4P_N2 (n : ℕ) (c : ZMod 2) : altSum 4 2 1 (n + 1) c = 0 := by
   have heq : resSum 4 2 (n + 1) 0 = resSum 4 2 (n + 1) 1 := by
     simp only [resSum_succ 4 2 n (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     simp only [Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 2) - 1 = 1 by decide, show (1 : ZMod 2) - 1 = 0 by decide,
-      show (0 : ZMod 2) - 2 = 0 by decide, show (1 : ZMod 2) - 2 = 1 by decide,
-      show (0 : ZMod 2) - 3 = 1 by decide, show (1 : ZMod 2) - 3 = 0 by decide]
+      q94, q95,
+      q96, q97,
+      q98, q99]
     ring
   unfold altSum
   rcases zmod2_cases c with rfl | rfl <;>
-    simp only [Nat.cast_one, show (0 : ZMod 2) + 1 = 1 by decide,
-      show (1 : ZMod 2) + 1 = 0 by decide] <;> omega
+    simp only [Nat.cast_one, q0,
+      q1] <;> omega
 
-private lemma prop2_4P_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3) :
+lemma prop2_4P_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3) :
     altSum 4 3 a n c = 0 ∨ altSum 4 3 a n c = 1 ∨ altSum 4 3 a n c = -1 := by
   have hvec : ∀ k : ℕ, resSum 4 3 k 1 = resSum 4 3 k 2 ∧ resSum 4 3 k 0 = resSum 4 3 k 1 + 1 := by
     intro k
@@ -1055,38 +1143,38 @@ private lemma prop2_4P_N3 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 3) (c : ZMod 3)
       rcases ih with ⟨h12, h01⟩
       simp only [resSum_succ 4 3 k (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add,
         Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat,
-        show (0 : ZMod 3) - 1 = 2 by decide, show (1 : ZMod 3) - 1 = 0 by decide,
-        show (2 : ZMod 3) - 1 = 1 by decide, show (0 : ZMod 3) - 2 = 1 by decide,
-        show (1 : ZMod 3) - 2 = 2 by decide, show (2 : ZMod 3) - 2 = 0 by decide,
-        show (0 : ZMod 3) - 3 = 0 by decide, show (1 : ZMod 3) - 3 = 1 by decide,
-        show (2 : ZMod 3) - 3 = 2 by decide]
+        q46, q47,
+        q48, q88,
+        q89, q90,
+        q100, q101,
+        q102]
       exact ⟨by linarith, by linarith⟩
   rcases hvec n with ⟨h12, h01⟩
   unfold altSum
   have ha : a = 1 ∨ a = 2 := by omega
   rcases ha with rfl | rfl <;> rcases zmod3_cases c with rfl | rfl | rfl <;>
     simp only [Nat.cast_one, Nat.cast_ofNat,
-      show (0 : ZMod 3) + 1 = 1 by decide, show (1 : ZMod 3) + 1 = 2 by decide,
-      show (2 : ZMod 3) + 1 = 0 by decide, show (0 : ZMod 3) + 2 = 2 by decide,
-      show (1 : ZMod 3) + 2 = 0 by decide, show (2 : ZMod 3) + 2 = 1 by decide] <;> omega
+      q2, q3,
+      q4, q5,
+      q6, q7] <;> omega
 
-private lemma prop2_4P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
+lemma prop2_4P_N4 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 4) (c : ZMod 4) :
     altSum 4 4 a (n + 1) c = 0 := by
   have hconst : ∀ x y : ZMod 4, resSum 4 4 (n + 1) x = resSum 4 4 (n + 1) y := by
     intro x y
     simp only [resSum_succ 4 4 n (by omega) (by omega), Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     rcases zmod4_cases x with rfl | rfl | rfl | rfl <;> rcases zmod4_cases y with rfl | rfl | rfl | rfl <;>
       simp only [Nat.cast_zero, sub_zero, Nat.cast_one, Nat.cast_ofNat,
-        show (0 : ZMod 4) - 1 = 3 by decide, show (1 : ZMod 4) - 1 = 0 by decide,
-        show (2 : ZMod 4) - 1 = 1 by decide, show (3 : ZMod 4) - 1 = 2 by decide,
-        show (0 : ZMod 4) - 2 = 2 by decide, show (1 : ZMod 4) - 2 = 3 by decide,
-        show (2 : ZMod 4) - 2 = 0 by decide, show (3 : ZMod 4) - 2 = 1 by decide,
-        show (0 : ZMod 4) - 3 = 1 by decide, show (1 : ZMod 4) - 3 = 2 by decide,
-        show (2 : ZMod 4) - 3 = 3 by decide, show (3 : ZMod 4) - 3 = 0 by decide] <;> ring
+        q103, q104,
+        q105, q106,
+        q107, q108,
+        q109, q110,
+        q111, q112,
+        q113, q114] <;> ring
   unfold altSum
   rw [hconst c (c + (a : ZMod 4)), sub_self]
 
-private lemma prop2_4P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
+lemma prop2_4P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5) :
     altSum 4 5 a n c = 0 ∨ altSum 4 5 a n c = 1 ∨ altSum 4 5 a n c = -1 := by
   have hvec : ∀ k : ℕ,
       let r := fun i : ZMod 5 => resSum 4 5 k (4 * (k : ZMod 5) + i)
@@ -1115,16 +1203,16 @@ private lemma prop2_4P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5)
         rw [show ((0 : ℕ) : ZMod 5) = 0 by simp, show ((1 : ℕ) : ZMod 5) = 1 by simp,
             show ((2 : ℕ) : ZMod 5) = 2 by simp, show ((3 : ℕ) : ZMod 5) = 3 by simp, e0, e1, e2, e3]
       simp only [hstep,
-        show (0 : ZMod 5) + 4 = 4 by decide, show (0 : ZMod 5) + 3 = 3 by decide,
-        show (0 : ZMod 5) + 2 = 2 by decide, show (0 : ZMod 5) + 1 = 1 by decide,
-        show (1 : ZMod 5) + 4 = 0 by decide, show (1 : ZMod 5) + 3 = 4 by decide,
-        show (1 : ZMod 5) + 2 = 3 by decide, show (1 : ZMod 5) + 1 = 2 by decide,
-        show (2 : ZMod 5) + 4 = 1 by decide, show (2 : ZMod 5) + 3 = 0 by decide,
-        show (2 : ZMod 5) + 2 = 4 by decide, show (2 : ZMod 5) + 1 = 3 by decide,
-        show (3 : ZMod 5) + 4 = 2 by decide, show (3 : ZMod 5) + 3 = 1 by decide,
-        show (3 : ZMod 5) + 2 = 0 by decide, show (3 : ZMod 5) + 1 = 4 by decide,
-        show (4 : ZMod 5) + 4 = 3 by decide, show (4 : ZMod 5) + 3 = 2 by decide,
-        show (4 : ZMod 5) + 2 = 1 by decide, show (4 : ZMod 5) + 1 = 0 by decide]
+        q35, q30,
+        q25, q20,
+        q36, q31,
+        q26, q21,
+        q37, q32,
+        q27, q22,
+        q38, q33,
+        q28, q23,
+        q39, q34,
+        q29, q24]
       exact ⟨by linarith, by linarith, by linarith, by rw [pow_succ]; linarith⟩
   rcases hvec n with ⟨h12, h23, h34, h01⟩
   dsimp only at h12 h23 h34 h01
@@ -1155,12 +1243,12 @@ private lemma prop2_4P_N5 (n a : ℕ) (ha1 : 1 ≤ a) (ha2 : a < 5) (c : ZMod 5)
 
 /-! ### Part 3: Proposition 3 (`q`-binomial, pentagonal, and Schur `q`-Fibonacci identities) -/
 
-private lemma qBinom_eq_zero_of_lt (n : ℕ) (k : ℤ) (hk : k < 0) : qBinom n k = 0 := by
+lemma qBinom_eq_zero_of_lt (n : ℕ) (k : ℤ) (hk : k < 0) : qBinom n k = 0 := by
   cases n with
   | zero => simp [qBinom, show k ≠ 0 by omega]
   | succ n => simp [qBinom, hk]
 
-private lemma qBinom_eq_zero_of_gt (n : ℕ) (k : ℤ) (hk : (n : ℤ) < k) : qBinom n k = 0 := by
+lemma qBinom_eq_zero_of_gt (n : ℕ) (k : ℤ) (hk : (n : ℤ) < k) : qBinom n k = 0 := by
   induction n generalizing k with
   | zero => simp [qBinom, show k ≠ 0 by omega]
   | succ n ih =>
@@ -1169,12 +1257,12 @@ private lemma qBinom_eq_zero_of_gt (n : ℕ) (k : ℤ) (hk : (n : ℤ) < k) : qB
     simp only [hnn, ↓reduceIte]
     rw [ih (k - 1) (by omega), ih k (by omega), mul_zero, add_zero]
 
-private lemma qBinom_zero_right (n : ℕ) : qBinom n 0 = 1 := by
+lemma qBinom_zero_right (n : ℕ) : qBinom n 0 = 1 := by
   induction n with
   | zero => simp [qBinom]
   | succ n ih => simp [qBinom, ih, qBinom_eq_zero_of_lt n (-1) (by omega)]
 
-private lemma qBinom_self (n : ℕ) : qBinom n n = 1 := by
+lemma qBinom_self (n : ℕ) : qBinom n n = 1 := by
   induction n with
   | zero => simp [qBinom]
   | succ n ih =>
@@ -1184,14 +1272,14 @@ private lemma qBinom_self (n : ℕ) : qBinom n n = 1 := by
     rw [show ((n + 1 : ℕ) : ℤ) - 1 = (n : ℤ) by omega, ih,
         qBinom_eq_zero_of_gt n ((n + 1 : ℕ) : ℤ) (by omega), mul_zero, add_zero]
 
-private lemma qBinom_pascalL (n : ℕ) (k : ℤ) :
+lemma qBinom_pascalL (n : ℕ) (k : ℤ) :
     qBinom (n + 1) k = qBinom n (k - 1) + X ^ k.toNat * qBinom n k := by
   rw [qBinom]
   by_cases hk : k < 0
   · simp [hk, qBinom_eq_zero_of_lt n (k - 1) (by omega), qBinom_eq_zero_of_lt n k hk]
   · simp [hk]
 
-private lemma qBinom_pascalR (n : ℕ) (k : ℤ) :
+lemma qBinom_pascalR (n : ℕ) (k : ℤ) :
     qBinom (n + 1) k = qBinom n k + X ^ ((n + 1 : ℤ) - k).toNat * qBinom n (k - 1) := by
   induction n generalizing k with
   | zero =>
@@ -1235,16 +1323,16 @@ private lemma qBinom_pascalR (n : ℕ) (k : ℤ) :
         mul_add, mul_add, ← mul_assoc, ← mul_assoc, hX1, hX2]
     ring
 
-private lemma qSign_even (j : ℤ) : qSign (2 * j) = 1 := by
+lemma qSign_even (j : ℤ) : qSign (2 * j) = 1 := by
   unfold qSign; simp [show (2 * j) % 2 = 0 by omega]
 
-private lemma qSign_odd (j : ℤ) : qSign (2 * j + 1) = -1 := by
+lemma qSign_odd (j : ℤ) : qSign (2 * j + 1) = -1 := by
   unfold qSign; simp [show (2 * j + 1) % 2 ≠ 0 by omega]
 
-private lemma qSign_odd' (j : ℤ) : qSign (2 * j - 1) = -1 := by
+lemma qSign_odd' (j : ℤ) : qSign (2 * j - 1) = -1 := by
   unfold qSign; simp [show (2 * j - 1) % 2 ≠ 0 by omega]
 
-private lemma sum_Icc_eq_of_supp (f : ℤ → Polynomial ℤ) (a b c d : ℤ)
+lemma sum_Icc_eq_of_supp (f : ℤ → Polynomial ℤ) (a b c d : ℤ)
     (h1 : ∀ x, x ∈ Finset.Icc a b → x ∉ Finset.Icc c d → f x = 0)
     (h2 : ∀ x, x ∈ Finset.Icc c d → x ∉ Finset.Icc a b → f x = 0) :
     ∑ x ∈ Finset.Icc a b, f x = ∑ x ∈ Finset.Icc c d, f x := by
@@ -1252,7 +1340,7 @@ private lemma sum_Icc_eq_of_supp (f : ℤ → Polynomial ℤ) (a b c d : ℤ)
   · intro x hx hnx; exact h1 x hx hnx
   · intro x hx hnx; exact h2 x hx hnx
 
-private lemma sum_Icc_pair_sub (f : ℤ → Polynomial ℤ) (B : ℕ) :
+lemma sum_Icc_pair_sub (f : ℤ → Polynomial ℤ) (B : ℕ) :
     ∑ t ∈ Finset.Icc (-(2 * (B : ℤ)) - 1) (2 * (B : ℤ)), f t =
     ∑ j ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), (f (2 * j) + f (2 * j - 1)) := by
   rw [Finset.sum_add_distrib]
@@ -1278,7 +1366,7 @@ private lemma sum_Icc_pair_sub (f : ℤ → Polynomial ℤ) (B : ℕ) :
       Finset.sum_image (fun a _ b _ h => by omega),
       Finset.sum_image (fun a _ b _ h => by omega)]
 
-private lemma sum_Icc_pair_add (f : ℤ → Polynomial ℤ) (B : ℕ) :
+lemma sum_Icc_pair_add (f : ℤ → Polynomial ℤ) (B : ℕ) :
     ∑ t ∈ Finset.Icc (-(2 * (B : ℤ))) (2 * (B : ℤ) + 1), f t =
     ∑ j ∈ Finset.Icc (-(B : ℤ)) (B : ℤ), (f (2 * j) + f (2 * j + 1)) := by
   rw [Finset.sum_add_distrib]
@@ -1304,7 +1392,7 @@ private lemma sum_Icc_pair_add (f : ℤ → Polynomial ℤ) (B : ℕ) :
       Finset.sum_image (fun a _ b _ h => by omega),
       Finset.sum_image (fun a _ b _ h => by omega)]
 
-private lemma qPent_sum_eq (n B : ℕ) (hB : n + 1 ≤ B) :
+lemma qPent_sum_eq (n B : ℕ) (hB : n + 1 ≤ B) :
     ∑ t ∈ Finset.Icc (-(n : ℤ) - 1) (n + 1),
       qSign t * X ^ (t * (3 * t + 1) / 2).toNat * qBinom n (((n : ℤ) - 3 * t) / 2) =
     ∑ t ∈ Finset.Icc (-(B : ℤ)) (B : ℤ),
@@ -1316,13 +1404,13 @@ private lemma qPent_sum_eq (n B : ℕ) (hB : n + 1 ≤ B) :
     · simp [qBinom_eq_zero_of_lt _ _ hlt]
     · simp [qBinom_eq_zero_of_gt _ _ (by omega : (n : ℤ) < ((n : ℤ) - 3 * x) / 2)]
 
-private lemma qPent_all (n : ℕ) :
+lemma qPent_all (n : ℕ) :
     ∑ t ∈ Finset.Icc (-(n : ℤ) - 1) (n + 1),
       qSign t * X ^ (t * (3 * t + 1) / 2).toNat * qBinom n (((n : ℤ) - 3 * t) / 2) = 1 := by
   induction n with
   | zero =>
     simp only [Nat.cast_zero]
-    rw [show Finset.Icc (-(0 : ℤ) - 1) (0 + 1) = {-1, 0, 1} by decide]
+    rw [q115]
     simp [qSign, qBinom_zero_right, qBinom_eq_zero_of_lt, qBinom_eq_zero_of_gt]
   | succ n ih =>
     set B : ℕ := n + 3
@@ -1438,7 +1526,7 @@ private lemma qPent_all (n : ℕ) :
     rw [h2, h3, ← h1, ← h4] at hdiff
     exact sub_eq_zero.mp hdiff |>.trans ih
 
-private lemma qSchur_supp_eq' (a b n off : ℕ) (c d : ℤ) (ha : 3 ≤ a) (hoff : off ≤ 1)
+lemma qSchur_supp_eq' (a b n off : ℕ) (c d : ℤ) (ha : 3 ≤ a) (hoff : off ≤ 1)
     (hc : c ≤ -(n : ℤ) - 1) (hd : (n : ℤ) + 1 ≤ d) :
     ∑ t ∈ Finset.Icc (-(n : ℤ) - 1) (n + 1),
       qSign t * X ^ (t * ((a : ℤ) * t + (b : ℤ)) / 2).toNat * qBinom (n + off) (((n : ℤ) - (a : ℤ) * t) / 2) =
@@ -1456,7 +1544,7 @@ private lemma qSchur_supp_eq' (a b n off : ℕ) (c d : ℤ) (ha : 3 ≤ a) (hoff
       have hlt : ((n : ℤ) - (a : ℤ) * x) / 2 < 0 := by omega
       simp [qBinom_eq_zero_of_lt _ _ hlt]
 
-private lemma qSchur_cancel_even (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
+lemma qSchur_cancel_even (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
     (hd : (e0 : ℤ) - (e1 : ℤ) = (N : ℤ) - 2 * r) :
     ((X : Polynomial ℤ) ^ e0 * qBinom (N + 2) r - X ^ e0 * qBinom (N + 1) (r - 1)) -
     (X ^ e1 * qBinom (N + 2) (r + 2) - X ^ e1 * qBinom (N + 1) (r + 2)) =
@@ -1548,7 +1636,7 @@ private lemma qSchur_cancel_even (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
     _ = X ^ (N + 1) * (X ^ e0 * qBinom N (r - 1)) - X ^ (N + 1) * (X ^ e1 * qBinom N (r + 1)) := by
         rw [h2, h3, h1, sub_self, zero_mul, zero_add]; ring
 
-private lemma qSchur_cancel_odd (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
+lemma qSchur_cancel_odd (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
     (hd : (e1 : ℤ) - (e0 : ℤ) = (N : ℤ) + 4 - 2 * r) :
     ((X : Polynomial ℤ) ^ e0 * qBinom (N + 2) r - X ^ e0 * qBinom (N + 1) r) -
     (X ^ e1 * qBinom (N + 2) (r - 2) - X ^ e1 * qBinom (N + 1) (r - 3)) =
@@ -1633,7 +1721,7 @@ private lemma qSchur_cancel_odd (N : ℕ) (r : ℤ) (e0 e1 : ℕ)
     _ = X ^ (N + 1) * (X ^ e0 * qBinom N (r - 1)) - X ^ (N + 1) * (X ^ e1 * qBinom N (r - 3)) := by
         rw [h2, h3, h1, sub_self, zero_mul, zero_add]; ring
 
-private lemma qSchur_A_all (n : ℕ) :
+lemma qSchur_A_all (n : ℕ) :
     ∑ t ∈ Finset.Icc (-(n : ℤ) - 1) (n + 1),
       qSign t * X ^ (t * (5 * t + 1) / 2).toNat * qBinom n (((n : ℤ) - 5 * t) / 2) = qFibA n := by
   induction n using Nat.strong_induction_on with
@@ -1641,11 +1729,11 @@ private lemma qSchur_A_all (n : ℕ) :
     match n with
     | 0 =>
       simp only [Nat.cast_zero]
-      rw [show Finset.Icc (-(0 : ℤ) - 1) (0 + 1) = {-1, 0, 1} by decide]
+      rw [q115]
       simp [qSign, qFibA, qBinom_zero_right, qBinom_eq_zero_of_lt, qBinom_eq_zero_of_gt]
     | 1 =>
       simp only [Nat.cast_one]
-      rw [show Finset.Icc (-(1 : ℤ) - 1) (1 + 1) = {-2, -1, 0, 1, 2} by decide]
+      rw [q116]
       simp [qSign, qFibA, qBinom_zero_right, qBinom_eq_zero_of_lt, qBinom_eq_zero_of_gt]
     | n + 2 =>
       rw [qFibA, ← ih (n + 1) (by omega), ← ih n (by omega)]
@@ -1740,7 +1828,7 @@ private lemma qSchur_A_all (n : ℕ) :
           (by rw [hd0, hd1, hn_eq]; ring)
         linear_combination hc
 
-private lemma qSchur_B_all (n : ℕ) :
+lemma qSchur_B_all (n : ℕ) :
     ∑ t ∈ Finset.Icc (-(n : ℤ) - 1) (n + 1),
       qSign t * X ^ (t * (5 * t + 3) / 2).toNat * qBinom (n + 1) (((n : ℤ) - 5 * t) / 2) = qFibB n := by
   induction n using Nat.strong_induction_on with
@@ -1748,11 +1836,11 @@ private lemma qSchur_B_all (n : ℕ) :
     match n with
     | 0 =>
       simp only [Nat.cast_zero]
-      rw [show Finset.Icc (-(0 : ℤ) - 1) (0 + 1) = {-1, 0, 1} by decide]
+      rw [q115]
       simp [qSign, qFibB, qBinom_zero_right, qBinom_eq_zero_of_lt, qBinom_eq_zero_of_gt]
     | 1 =>
       simp only [Nat.cast_one]
-      rw [show Finset.Icc (-(1 : ℤ) - 1) (1 + 1) = {-2, -1, 0, 1, 2} by decide]
+      rw [q116]
       simp [qSign, qFibB, qBinom_zero_right, qBinom_eq_zero_of_lt, qBinom_eq_zero_of_gt]
     | n + 2 =>
       rw [qFibB, ← ih (n + 1) (by omega), ← ih n (by omega)]
@@ -1847,7 +1935,7 @@ private lemma qSchur_B_all (n : ℕ) :
           (by rw [hd0, hd1]; push_cast; rw [hn_eq]; ring)
         linear_combination hc
 
-private lemma qFibA_sum (n : ℕ) :
+lemma qFibA_sum (n : ℕ) :
     qFibA n = ∑ k ∈ Finset.range (n + 1), X ^ (k * k) * qBinom ((n - k : ℕ)) k := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -1896,7 +1984,7 @@ private lemma qFibA_sum (n : ℕ) :
       simp only [hlast1, hlast2, mul_zero, add_zero]
       ring
 
-private lemma qFibB_sum (n : ℕ) :
+lemma qFibB_sum (n : ℕ) :
     qFibB n = ∑ k ∈ Finset.range (n + 1), X ^ (k * k + k) * qBinom ((n - k : ℕ)) k := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -1944,7 +2032,7 @@ private lemma qFibB_sum (n : ℕ) :
       simp only [hlast1, hlast2, mul_zero, add_zero]
       ring
 
-private lemma qEven_N3 (m : ℕ) :
+lemma qEven_N3 (m : ℕ) :
     ∑ j ∈ Finset.Icc (-(m : ℤ) - 1) (m + 1),
       (X ^ (j * (6 * j - 1)).toNat * qBinom (2 * m) ((m : ℤ) + 3 * j) -
        X ^ (j * (6 * j + 5) + 1).toNat * qBinom (2 * m) ((m : ℤ) + 1 + 3 * j)) = 1 := by
@@ -1984,7 +2072,7 @@ private lemma qEven_N3 (m : ℕ) :
     (fun j hj => ⟨-j, ?_, neg_neg j⟩) (fun _ _ => rfl) <;>
     (simp only [Finset.mem_Icc] at hj ⊢; omega)
 
-private lemma qEven_52 (m : ℕ) :
+lemma qEven_52 (m : ℕ) :
     ∑ j ∈ Finset.Icc (-(m : ℤ) - 1) (m + 1),
       (X ^ (j * (10 * j - 1)).toNat * qBinom (2 * m) ((m : ℤ) + 5 * j) -
        X ^ (j * (10 * j + 9) + 2).toNat * qBinom (2 * m) ((m : ℤ) + 2 + 5 * j)) = qFibA (2 * m) := by
@@ -2017,7 +2105,7 @@ private lemma qEven_52 (m : ℕ) :
     (fun j hj => ⟨-j, ?_, neg_neg j⟩) (fun _ _ => rfl) <;>
     (simp only [Finset.mem_Icc] at hj ⊢; omega)
 
-private lemma qEven_51 (m : ℕ) :
+lemma qEven_51 (m : ℕ) :
     ∑ j ∈ Finset.Icc (-(m : ℤ) - 1) (m + 1),
       (X ^ (j * (10 * j - 3)).toNat * qBinom (2 * (m + 1)) ((m : ℤ) + 1 + 5 * j) -
        X ^ (j * (10 * j + 7) + 1).toNat * qBinom (2 * (m + 1)) ((m : ℤ) + 2 + 5 * j)) = qFibB (2 * m) := by
@@ -2078,7 +2166,7 @@ private lemma qEven_51 (m : ℕ) :
 
 /-! ### Part 4: Higher-Pascal algebraic complex (Conjecture 2, first part) -/
 
-private lemma kRow_card_eq (k n d : ℕ) :
+lemma kRow_card_eq (k n d : ℕ) :
     (Fintype.card {e : Fin n → Fin k // ∑ i, (e i).val = d} : ℤ) = kRow k n d := by
   induction n generalizing d with
   | zero =>
@@ -2126,7 +2214,7 @@ private lemma kRow_card_eq (k n d : ℕ) :
         ⟨fun ⟨_, h, _⟩ => hr h⟩
       simp
 
-private lemma kDeg_finrank_eq (k n d : ℕ) :
+lemma kDeg_finrank_eq (k n d : ℕ) :
     (Module.finrank ℂ (kDeg k n d) : ℤ) = kRow k n d := by
   let S := {e : Fin n → Fin k // ∑ i, (e i).val = d}
   let φ : (S → ℂ) ≃ₗ[ℂ] kDeg k n d :=
@@ -2143,7 +2231,7 @@ private lemma kDeg_finrank_eq (k n d : ℕ) :
         · simp [h, hf e h]) }
   rw [← φ.finrank_eq, Module.finrank_pi, kRow_card_eq]
 
-private lemma qBinom_prod (n : ℕ) (r : ℕ) (hr : r ≤ n) :
+lemma qBinom_prod (n : ℕ) (r : ℕ) (hr : r ≤ n) :
     qBinom n (r : ℤ) * ∏ j ∈ Finset.Icc 1 r, (1 - (X : Polynomial ℤ) ^ j) =
     ∏ j ∈ Finset.Icc (n - r + 1) n, (1 - (X : Polynomial ℤ) ^ j) := by
   induction n generalizing r with
@@ -2185,7 +2273,7 @@ private lemma qBinom_prod (n : ℕ) (r : ℕ) (hr : r ≤ n) :
       _ = (∏ j ∈ Finset.Icc (n - r + 2) n, (1 - (X : Polynomial ℤ) ^ j)) * (1 - X ^ (n + 1)) := by
           congr 1; linear_combination -hX
 
-private lemma qBinom_eval_primRoot (k r : ℕ) (ω : ℂ) (hω : IsPrimitiveRoot ω k)
+lemma qBinom_eval_primRoot (k r : ℕ) (ω : ℂ) (hω : IsPrimitiveRoot ω k)
     (hr0 : 0 < r) (hrk : r < k) :
     Polynomial.aeval ω (qBinom k (r : ℤ)) = 0 := by
   have h := congrArg (Polynomial.aeval ω) (qBinom_prod k r hrk.le)
@@ -2202,7 +2290,7 @@ private lemma qBinom_eval_primRoot (k r : ℕ) (ω : ℂ) (hω : IsPrimitiveRoot
   rw [hrhs] at h
   exact (mul_eq_zero.mp h).resolve_right hne
 
-private lemma q_comm_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : E)
+lemma q_comm_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : E)
     (hAB : A * B = ω • (B * A)) (r : ℕ) :
     A * B ^ r = ω ^ r • (B ^ r * A) := by
   induction r with
@@ -2214,7 +2302,7 @@ private lemma q_comm_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : 
       _ = ω ^ (r + 1) • (B ^ (r + 1) * A) := by
           rw [mul_smul_comm, smul_smul, pow_succ, pow_succ, mul_assoc]
 
-private lemma q_add_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : E)
+lemma q_add_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : E)
     (hAB : A * B = ω • (B * A)) (m : ℕ) :
     (A + B) ^ m = ∑ r ∈ Finset.range (m + 1),
       (Polynomial.aeval ω (qBinom m (r : ℤ))) • (B ^ r * A ^ (m - r)) := by
@@ -2250,7 +2338,7 @@ private lemma q_add_pow {E : Type*} [Ring E] [Algebra ℂ E] (ω : ℂ) (A B : E
     rw [← add_smul, qBinom_pascalL m (r : ℤ)]
     simp [map_add, map_mul, map_pow, add_comm]
 
-private lemma q_pow_k_add {E : Type*} [Ring E] [Algebra ℂ E] (k : ℕ) (hk : 2 ≤ k)
+lemma q_pow_k_add {E : Type*} [Ring E] [Algebra ℂ E] (k : ℕ) (hk : 2 ≤ k)
     (ω : ℂ) (hω : IsPrimitiveRoot ω k) (A B : E) (hAB : A * B = ω • (B * A)) :
     (A + B) ^ k = A ^ k + B ^ k := by
   rw [q_add_pow ω A B hAB k]
@@ -2264,7 +2352,7 @@ private lemma q_pow_k_add {E : Type*} [Ring E] [Algebra ℂ E] (k : ℕ) (hk : 2
   simp only [map_one, one_smul, pow_zero, mul_one, tsub_self, tsub_zero, Nat.cast_zero,
              qBinom_zero_right, one_mul, hmid, zero_add]
 
-private noncomputable def xOp (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
+noncomputable def xOp (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
     Module.End ℂ ((Fin n → Fin k) → ℂ) where
   toFun f e :=
     if h : (e j).val = 0 then 0
@@ -2275,7 +2363,7 @@ private noncomputable def xOp (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
   map_smul' c f := funext fun e => by
     by_cases h : (e j).val = 0 <;> simp [h]; ring
 
-private lemma xOp_deg (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) (d : ℕ)
+lemma xOp_deg (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) (d : ℕ)
     (f : (Fin n → Fin k) → ℂ) (hf : f ∈ kDeg k n d) :
     xOp k ω n j f ∈ kDeg k n (d + 1) := by
   intro e he
@@ -2296,7 +2384,7 @@ private lemma xOp_deg (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) (d : ℕ)
       omega
     rw [hf _ hsum, mul_zero]
 
-private lemma xOp_comm (k : ℕ) (ω : ℂ) (n : ℕ) (j l : Fin n) (hjl : j < l) :
+lemma xOp_comm (k : ℕ) (ω : ℂ) (n : ℕ) (j l : Fin n) (hjl : j < l) :
     xOp k ω n j * xOp k ω n l = ω • (xOp k ω n l * xOp k ω n j) := by
   apply LinearMap.ext; intro f; funext e
   change xOp k ω n j (xOp k ω n l f) e = ω * xOp k ω n l (xOp k ω n j f) e
@@ -2329,7 +2417,7 @@ private lemma xOp_comm (k : ℕ) (ω : ℂ) (n : ℕ) (j l : Fin n) (hjl : j < l
   rw [hs1, hs2, pow_succ]
   ring
 
-private lemma xOp_pow_k (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
+lemma xOp_pow_k (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
     (xOp k ω n j) ^ k = 0 := by
   have hiter : ∀ m : ℕ, ∀ f e,
       ((xOp k ω n j) ^ m) f e = 0 ∨ m ≤ (e j).val := by
@@ -2351,7 +2439,7 @@ private lemma xOp_pow_k (k : ℕ) (ω : ℂ) (n : ℕ) (j : Fin n) :
   · exact h0
   · exact absurd hle (not_le_of_gt (e j).isLt)
 
-private lemma sum_xOp_pow_k (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (hω : IsPrimitiveRoot ω k) (n : ℕ)
+lemma sum_xOp_pow_k (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (hω : IsPrimitiveRoot ω k) (n : ℕ)
     (S : Finset (Fin n)) :
     (∑ j ∈ S, xOp k ω n j) ^ k = 0 := by
   induction S using Finset.strongInduction with
@@ -2372,7 +2460,7 @@ private lemma sum_xOp_pow_k (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (hω : IsPrimiti
       exact ih (S.erase j₀) (Finset.erase_ssubset hj₀)
     · rw [Finset.not_nonempty_iff_eq_empty.mp hne, Finset.sum_empty, zero_pow (by omega)]
 
-private lemma sum_xOp_pow_ne_zero (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (n : ℕ)
+lemma sum_xOp_pow_ne_zero (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (n : ℕ)
     (a : ℕ) (ha : a < k) (hn : a = 0 ∨ 0 < n) :
     (∑ j : Fin n, xOp k ω n j) ^ a ≠ 0 := by
   rcases hn with rfl | hn
@@ -2424,7 +2512,7 @@ private lemma sum_xOp_pow_ne_zero (k : ℕ) (hk : 2 ≤ k) (ω : ℂ) (n : ℕ)
     rw [hval a ha] at h1
     simp at h1
 
-private lemma conj2_complex (k n : ℕ) (hk : 2 ≤ k) :
+lemma conj2_complex (k n : ℕ) (hk : 2 ≤ k) :
     (∀ d : ℕ, (Module.finrank ℂ (kDeg k n d) : ℤ) = kRow k n d) ∧
     ∃ σ : Module.End ℂ ((Fin n → Fin k) → ℂ),
       (∀ d : ℕ, ∀ f ∈ kDeg k n d, σ f ∈ kDeg k n (d + 1)) ∧

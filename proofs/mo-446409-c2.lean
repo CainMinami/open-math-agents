@@ -31,16 +31,16 @@ open IsDedekindDomain
 
 open scoped nonZeroDivisors
 
-namespace Mo446409
 
-abbrev R := GaussianInt
-abbrev K := FractionRing R
-abbrev V := HeightOneSpectrum R
-abbrev Q := Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range
-abbrev A := FractionalIdeal R⁰ K
-abbrev G := ↥(selmerGroup (K := K) (S := S) (n := 2))
+open IsDedekindDomain
+open scoped nonZeroDivisors
 
-lemma count_val (v : V) (x : Kˣ) :
+namespace Sel
+
+variable {R : Type*} [CommRing R] [IsDedekindDomain R]
+variable {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
+
+lemma count_val (v : HeightOneSpectrum R) (x : Kˣ) :
     Multiplicative.toAdd (v.valuationOfNeZero x) =
       -FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) := by
   let d := IsLocalization.sec R⁰ (x : K)
@@ -51,7 +51,7 @@ lemma count_val (v : V) (x : Kˣ) :
     exact IsLocalization.sec_spec R⁰ (x : K)
   have hspan : FractionalIdeal.spanSingleton R⁰ (x : K) =
       FractionalIdeal.spanSingleton R⁰ (algebraMap R K (d.2 : R))⁻¹ *
-        ((Ideal.span {d.1} : Ideal R) : A) := by
+        ((Ideal.span {d.1} : Ideal R) : FractionalIdeal R⁰ K) := by
     rw [FractionalIdeal.coeIdeal_span_singleton, FractionalIdeal.spanSingleton_mul_spanSingleton, ← hx]
   rw [FractionalIdeal.count_well_defined K v
     (FractionalIdeal.spanSingleton_ne_zero_iff.mpr x.ne_zero) hspan]
@@ -59,16 +59,162 @@ lemma count_val (v : V) (x : Kˣ) :
   dsimp only [d]
   omega
 
-lemma mod_val (v : V) (x : Kˣ) :
-    (v.valuationOfNeZeroMod 2 (x : Q)).toAdd =
-      ((Multiplicative.toAdd (v.valuationOfNeZero x) : ℤ) : ZMod 2) := by
+lemma mod_val (v : HeightOneSpectrum R) (x : Kˣ) :
+    (v.valuationOfNeZeroMod 2 (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range)).toAdd =
+      ((Multiplicative.toAdd (v.valuationOfNeZero x) : ℤ) : ZMod 2) :=
   rfl
 
-lemma val_count (v : V) (x : Kˣ) :
-    (v.valuationOfNeZeroMod 2 (x : Q)).toAdd =
+lemma val_count (v : HeightOneSpectrum R) (x : Kˣ) :
+    (v.valuationOfNeZeroMod 2 (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range)).toAdd =
       ((-FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) : ℤ) :
         ZMod 2) := by
   rw [mod_val, count_val]
+
+lemma exists_counts [IsPrincipalIdealRing R]
+    (e : HeightOneSpectrum R → ℤ) (he : ∀ᶠ v in Filter.cofinite, e v = 0) :
+    ∃ x : Kˣ, ∀ v, FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) =
+      e v := by
+  classical
+  let J : FractionalIdeal R⁰ K := ∏ᶠ v : HeightOneSpectrum R, (v.asIdeal : FractionalIdeal R⁰ K) ^ e v
+  have hcount (v : HeightOneSpectrum R) : FractionalIdeal.count K v J = e v :=
+    FractionalIdeal.count_finprod K v e he
+  have hJ : J ≠ 0 := by
+    intro hz
+    have hzero (v : HeightOneSpectrum R) : e v = 0 := by
+      rw [← hcount v, hz, FractionalIdeal.count_zero]
+    have hone : J = 1 := by
+      simp only [J, hzero, zpow_zero, finprod_one]
+    exact one_ne_zero (hone.symm.trans hz)
+  obtain ⟨x, hx⟩ := (FractionalIdeal.isPrincipal_iff J).mp (FractionalIdeal.isPrincipal J)
+  have hx0 : x ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mp (hx ▸ hJ)
+  refine ⟨Units.mk0 x hx0, fun v => ?_⟩
+  change FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ x) = e v
+  rw [← hx]
+  exact hcount v
+
+lemma count_ext {I J : FractionalIdeal R⁰ K} (hI : I ≠ 0) (hJ : J ≠ 0)
+    (h : ∀ v, FractionalIdeal.count K v I = FractionalIdeal.count K v J) : I = J := by
+  rw [← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hI,
+    ← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hJ]
+  exact finprod_congr fun v => by rw [h v]
+
+lemma fromUnit_surj [IsPrincipalIdealRing R] :
+    Function.Surjective (selmerGroup.fromUnit :
+      Rˣ →* ↥(selmerGroup (R := R) (K := K) (S := ∅) (n := 2))) := by
+  intro b
+  obtain ⟨x, hx⟩ := QuotientGroup.mk'_surjective (powMonoidHom 2 : Kˣ →* Kˣ).range b.val
+  change (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range) = b.val at hx
+  let I : FractionalIdeal R⁰ K := FractionalIdeal.spanSingleton R⁰ (x : K)
+  have hI : I ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mpr x.ne_zero
+  have he (v : HeightOneSpectrum R) : (2 : ℤ) ∣ FractionalIdeal.count K v I := by
+    have h := b.property v (Set.notMem_empty v)
+    rw [← hx] at h
+    have h' := val_count v x
+    rw [h] at h'
+    have hz : ((-FractionalIdeal.count K v I : ℤ) : ZMod 2) = 0 := h'.symm
+    have hh := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hz
+    omega
+  obtain ⟨y, hy⟩ := exists_counts (K := K) (fun v => FractionalIdeal.count K v I / 2)
+    ((FractionalIdeal.finite_factors I).mono fun v hv => by rw [hv]; decide)
+  have hspan : FractionalIdeal.spanSingleton R⁰ ((y : K) ^ 2) = I := by
+    apply count_ext (FractionalIdeal.spanSingleton_ne_zero_iff.mpr (pow_ne_zero _ y.ne_zero)) hI
+    intro v
+    rw [← FractionalIdeal.spanSingleton_pow, FractionalIdeal.count_pow, hy]
+    have := he v
+    norm_num
+    omega
+  obtain ⟨u, hu⟩ := FractionalIdeal.spanSingleton_eq_spanSingleton.mp hspan
+  have hu' : Units.map (algebraMap R K).toMonoidHom u * y ^ 2 = x := by
+    apply Units.ext
+    change (algebraMap R K) (u : R) * (y : K) ^ 2 = (x : K)
+    change (↑u : R) • (y : K) ^ 2 = (x : K) at hu
+    simpa only [Algebra.smul_def] using hu
+  refine ⟨u, Subtype.ext ?_⟩
+  change ((Units.map (algebraMap R K).toMonoidHom u : Kˣ) :
+      Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range) = b.val
+  rw [← hx, ← hu', QuotientGroup.mk_mul]
+  have hs : ((y ^ 2 : Kˣ) : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range) = 1 :=
+    (QuotientGroup.eq_one_iff _).mpr ⟨y, rfl⟩
+  rw [hs]
+  exact (mul_one (M := Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range) _).symm
+
+lemma val_surj [IsPrincipalIdealRing R] {S : Set (HeightOneSpectrum R)} (hS : S.Finite) :
+    Function.Surjective (selmerGroup.valuation :
+      ↥(selmerGroup (K := K) (S := S) (n := 2)) →*
+        (S → Multiplicative (ZMod 2))) := by
+  classical
+  intro f
+  let e (v : HeightOneSpectrum R) : ℤ := if hv : v ∈ S then -(f ⟨v, hv⟩).toAdd.val else 0
+  have he : ∀ᶠ v in Filter.cofinite, e v = 0 := by
+    filter_upwards [hS.compl_mem_cofinite] with v hv
+    exact dif_neg hv
+  obtain ⟨x, hx⟩ := exists_counts (K := K) e he
+  have hval (v : HeightOneSpectrum R) :
+      (v.valuationOfNeZeroMod 2 (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range)).toAdd =
+        ((-e v : ℤ) : ZMod 2) := by
+    rw [val_count, hx]
+  have hmem : (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range) ∈
+      (selmerGroup (K := K) (S := S) (n := 2)) := by
+    intro v hv
+    change (v.valuationOfNeZeroMod 2 (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range)).toAdd =
+      (0 : ZMod 2)
+    rw [hval v, show e v = 0 from dif_neg hv]
+    rfl
+  refine ⟨⟨(x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range), hmem⟩, ?_⟩
+  funext v
+  change (v.val.valuationOfNeZeroMod 2 (x : Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range)).toAdd =
+    (f v).toAdd
+  rw [hval, show e v.val = -(↑(f v).toAdd.val : ℤ) from dif_pos v.property]
+  simp
+
+lemma subgroup_card {S : Set (HeightOneSpectrum R)}
+    (f : ↥(selmerGroup (K := K) (S := S) (n := 2)) →* (S → Multiplicative (ZMod 2)))
+    (hf : Function.Surjective f) :
+    Nat.card ↥(selmerGroup (K := K) (S := S) (n := 2)) =
+      Nat.card (S → Multiplicative (ZMod 2)) * Nat.card f.ker := by
+  rw [← f.ker.index_mul_card]
+  change Nat.card (_ ⧸ f.ker) * Nat.card f.ker = _
+  rw [Nat.card_congr (QuotientGroup.quotientKerEquivOfSurjective f hf).toEquiv]
+
+lemma val_card {S : Set (HeightOneSpectrum R)}
+    (place : Fin 3 → HeightOneSpectrum R)
+    (hinj : Function.Injective place) (hmem : ∀ j, place j ∈ S)
+    (hsurj : ∀ v, v ∈ S → ∃ j, place j = v) :
+    Nat.card (S → Multiplicative (ZMod 2)) = 8 := by
+  classical
+  let e : Fin 3 ≃ S := Equiv.ofBijective (fun j => ⟨place j, hmem j⟩)
+    ⟨fun _ _ h => hinj (congrArg Subtype.val h),
+     fun ⟨v, hv⟩ => by
+       obtain ⟨j, hj⟩ := hsurj v hv
+       exact ⟨j, Subtype.ext hj⟩⟩
+  rw [Nat.card_congr (Equiv.arrowCongr e.symm (Equiv.refl _))]
+  change Nat.card (Fin 3 → ZMod 2) = 8
+  simp [Nat.card_eq_fintype_card, Fintype.card_pi]
+
+lemma ker_card {S : Set (HeightOneSpectrum R)} :
+    Nat.card (selmerGroup.valuation :
+      ↥(selmerGroup (K := K) (S := S) (n := 2)) →*
+        (S → Multiplicative (ZMod 2))).ker =
+    Nat.card ↥(selmerGroup (R := R) (K := K) (S := (∅ : Set (HeightOneSpectrum R))) (n := 2)) := by
+  rw [selmerGroup.valuation_ker_eq]
+  exact Nat.card_congr
+    { toFun := fun x => ⟨x.val.val, x.property⟩
+      invFun := fun x => ⟨⟨x.val, fun v _ => x.property v (Set.notMem_empty v)⟩, x.property⟩
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
+
+end Sel
+
+namespace Mo446409
+open Sel
+
+abbrev R := GaussianInt
+abbrev K := FractionRing R
+abbrev V := HeightOneSpectrum R
+abbrev Q := Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range
+abbrev A := FractionalIdeal R⁰ K
+abbrev G := ↥(selmerGroup (K := K) (S := S) (n := 2))
+
 
 lemma prime_of_norm {x : R} (h : Nat.Prime x.norm.natAbs) : Prime x := by
   apply irreducible_iff_prime.mp
@@ -135,115 +281,17 @@ lemma place_surj (v : V) (hv : v ∈ S) : ∃ j, place j = v := by
     · exact ⟨1, place_eq_of_mem v 1 h⟩
     · exact ⟨2, place_eq_of_mem v 2 h⟩
 
-lemma exists_counts (e : V → ℤ) (he : ∀ᶠ v in Filter.cofinite, e v = 0) :
-    ∃ x : Kˣ, ∀ v, FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) =
-      e v := by
-  classical
-  let J : A := ∏ᶠ v : V, (v.asIdeal : A) ^ e v
-  have hcount (v : V) : FractionalIdeal.count K v J = e v :=
-    FractionalIdeal.count_finprod K v e he
-  have hJ : J ≠ 0 := by
-    intro hz
-    have hzero (v : V) : e v = 0 := by
-      rw [← hcount v, hz, FractionalIdeal.count_zero]
-    have hone : J = 1 := by
-      simp only [J, hzero, zpow_zero, finprod_one]
-    exact one_ne_zero (hone.symm.trans hz)
-  obtain ⟨x, hx⟩ := (FractionalIdeal.isPrincipal_iff J).mp (FractionalIdeal.isPrincipal J)
-  have hx0 : x ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mp (hx ▸ hJ)
-  refine ⟨Units.mk0 x hx0, fun v => ?_⟩
-  change FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ x) = e v
-  rw [← hx]
-  exact hcount v
-
-lemma count_ext {I J : A} (hI : I ≠ 0) (hJ : J ≠ 0)
-    (h : ∀ v, FractionalIdeal.count K v I = FractionalIdeal.count K v J) : I = J := by
-  rw [← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hI,
-    ← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hJ]
-  exact finprod_congr fun v => by rw [h v]
 
 abbrev G0 := ↥(selmerGroup (R := R) (K := K) (S := ∅) (n := 2))
 
-lemma fromUnit_surj :
-    Function.Surjective (selmerGroup.fromUnit : Rˣ →* G0) := by
-  intro b
-  obtain ⟨x, hx⟩ := QuotientGroup.mk'_surjective (powMonoidHom 2 : Kˣ →* Kˣ).range b.val
-  change (x : Q) = b.val at hx
-  let I : A := FractionalIdeal.spanSingleton R⁰ (x : K)
-  have hI : I ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mpr x.ne_zero
-  have he (v : V) : (2 : ℤ) ∣ FractionalIdeal.count K v I := by
-    have h := b.property v (Set.notMem_empty v)
-    rw [← hx] at h
-    have h' := val_count v x
-    rw [h] at h'
-    have hz : ((-FractionalIdeal.count K v I : ℤ) : ZMod 2) = 0 := h'.symm
-    have hh := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hz
-    omega
-  obtain ⟨y, hy⟩ := exists_counts (fun v => FractionalIdeal.count K v I / 2)
-    ((FractionalIdeal.finite_factors I).mono fun v hv => by rw [hv]; decide)
-  have hspan : FractionalIdeal.spanSingleton R⁰ ((y : K) ^ 2) = I := by
-    apply count_ext (FractionalIdeal.spanSingleton_ne_zero_iff.mpr (pow_ne_zero _ y.ne_zero)) hI
-    intro v
-    rw [← FractionalIdeal.spanSingleton_pow, FractionalIdeal.count_pow, hy]
-    have := he v
-    norm_num
-    omega
-  obtain ⟨u, hu⟩ := FractionalIdeal.spanSingleton_eq_spanSingleton.mp hspan
-  have hu' : Units.map (algebraMap R K).toMonoidHom u * y ^ 2 = x := by
-    apply Units.ext
-    change (algebraMap R K) (u : R) * (y : K) ^ 2 = (x : K)
-    change (↑u : R) • (y : K) ^ 2 = (x : K) at hu
-    simpa only [Algebra.smul_def] using hu
-  refine ⟨u, Subtype.ext ?_⟩
-  change ((Units.map (algebraMap R K).toMonoidHom u : Kˣ) : Q) = b.val
-  rw [← hx, ← hu', QuotientGroup.mk_mul]
-  have hs : ((y ^ 2 : Kˣ) : Q) = 1 :=
-    (QuotientGroup.eq_one_iff _).mpr ⟨y, rfl⟩
-  rw [hs]
-  exact (mul_one (M := Q) _).symm
 
 abbrev M := Multiplicative (ZMod 2)
 
-lemma val_surj : Function.Surjective (selmerGroup.valuation : G →* (S → M)) := by
-  classical
-  intro f
-  let e (v : V) : ℤ := if hv : v ∈ S then -(f ⟨v, hv⟩).toAdd.val else 0
-  have hS : S.Finite := by
-    apply (Set.finite_range place).subset
-    exact fun v hv => place_surj v hv
-  have he : ∀ᶠ v in Filter.cofinite, e v = 0 := by
-    filter_upwards [hS.compl_mem_cofinite] with v hv
-    exact dif_neg hv
-  obtain ⟨x, hx⟩ := exists_counts e he
-  have hval (v : V) : (v.valuationOfNeZeroMod 2 (x : Q)).toAdd = ((-e v : ℤ) : ZMod 2) := by
-    rw [val_count, hx]
-  have hmem : (x : Q) ∈ (selmerGroup (K := K) (S := S) (n := 2)) := by
-    intro v hv
-    change (v.valuationOfNeZeroMod 2 (x : Q)).toAdd = (0 : ZMod 2)
-    rw [hval v, show e v = 0 from dif_neg hv]
-    rfl
-  refine ⟨⟨(x : Q), hmem⟩, ?_⟩
-  funext v
-  change (v.val.valuationOfNeZeroMod 2 (x : Q)).toAdd = (f v).toAdd
-  rw [hval, show e v.val = -(↑(f v).toAdd.val : ℤ) from dif_pos v.property]
-  simp
+lemma val_surj : Function.Surjective (selmerGroup.valuation : G →* (S → M)) :=
+  Sel.val_surj <| (Set.finite_range place).subset fun v hv => place_surj v hv
 
-lemma subgroup_card (f : G →* (S → M)) (hf : Function.Surjective f) :
-    Nat.card G = Nat.card (S → M) * Nat.card f.ker := by
-  rw [← f.ker.index_mul_card]
-  change Nat.card (G ⧸ f.ker) * Nat.card f.ker = _
-  rw [Nat.card_congr (QuotientGroup.quotientKerEquivOfSurjective f hf).toEquiv]
-
-lemma val_card : Nat.card (S → M) = 8 := by
-  classical
-  let e : Fin 3 ≃ S := Equiv.ofBijective (fun j => ⟨place j, place_mem j⟩)
-    ⟨fun _ _ h => place_inj (congrArg Subtype.val h),
-     fun ⟨v, hv⟩ => by
-       obtain ⟨j, hj⟩ := place_surj v hv
-       exact ⟨j, Subtype.ext hj⟩⟩
-  rw [Nat.card_congr (Equiv.arrowCongr e.symm (Equiv.refl M))]
-  change Nat.card (Fin 3 → ZMod 2) = 8
-  simp [Nat.card_eq_fintype_card, Fintype.card_pi]
+lemma val_card : Nat.card (S → M) = 8 :=
+  Sel.val_card place place_inj place_mem fun v hv => place_surj v hv
 
 def iu : Rˣ := ⟨gi, -gi, by decide, by decide⟩
 
@@ -306,15 +354,9 @@ lemma unit_card : Nat.card G0 = 2 := by
   rw [← Nat.card_congr (Equiv.ofBijective g hg)]
   simp
 
-lemma ker_card : Nat.card (selmerGroup.valuation : G →* (S → M)).ker = 2 := by
-  rw [selmerGroup.valuation_ker_eq]
-  let e : (selmerGroup (R := R) (K := K) (S := ∅) (n := 2)).subgroupOf
-      (selmerGroup (K := K) (S := S) (n := 2)) ≃ G0 :=
-    { toFun := fun x => ⟨x.val.val, x.property⟩
-      invFun := fun x => ⟨⟨x.val, fun v _ => x.property v (Set.notMem_empty v)⟩, x.property⟩
-      left_inv := fun _ => rfl
-      right_inv := fun _ => rfl }
-  exact (Nat.card_congr e).trans unit_card
+lemma ker_card : Nat.card (selmerGroup.valuation : G →* (S → M)).ker = 2 :=
+  Sel.ker_card.trans unit_card
+
 lemma card_qi : Nat.card G = 16 := by
   rw [subgroup_card _ val_surj, val_card, ker_card]
 
@@ -326,6 +368,7 @@ open IsDedekindDomain NumberField QuadraticAlgebra
 open scoped nonZeroDivisors
 
 namespace Mo19
+open Sel
 abbrev B := QuadraticAlgebra ℤ (-5) 1
 
 
@@ -662,35 +705,6 @@ abbrev Q := Kˣ ⧸ (powMonoidHom 2 : Kˣ →* Kˣ).range
 abbrev A := FractionalIdeal R⁰ K
 abbrev G := ↥(selmerGroup (K := K) (S := S19) (n := 2))
 
-lemma count_val (v : V) (x : Kˣ) :
-    Multiplicative.toAdd (v.valuationOfNeZero x) =
-      -FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) := by
-  let d := IsLocalization.sec R⁰ (x : K)
-  have hd : algebraMap R K (d.2 : R) ≠ 0 :=
-    map_ne_zero_of_mem_nonZeroDivisors _ (IsFractionRing.injective R K) d.2.property
-  have hx : (x : K) = (algebraMap R K (d.2 : R))⁻¹ * algebraMap R K d.1 := by
-    rw [mul_comm, ← div_eq_mul_inv, eq_div_iff hd]
-    exact IsLocalization.sec_spec R⁰ (x : K)
-  have hspan : FractionalIdeal.spanSingleton R⁰ (x : K) =
-      FractionalIdeal.spanSingleton R⁰ (algebraMap R K (d.2 : R))⁻¹ *
-        ((Ideal.span {d.1} : Ideal R) : A) := by
-    rw [FractionalIdeal.coeIdeal_span_singleton, FractionalIdeal.spanSingleton_mul_spanSingleton, ← hx]
-  rw [FractionalIdeal.count_well_defined K v
-    (FractionalIdeal.spanSingleton_ne_zero_iff.mpr x.ne_zero) hspan]
-  change -(_ : ℤ) - _ = -(_ - _)
-  dsimp only [d]
-  omega
-
-lemma mod_val (v : V) (x : Kˣ) :
-    (v.valuationOfNeZeroMod 2 (x : Q)).toAdd =
-      ((Multiplicative.toAdd (v.valuationOfNeZero x) : ℤ) : ZMod 2) := by
-  rfl
-
-lemma val_count (v : V) (x : Kˣ) :
-    (v.valuationOfNeZeroMod 2 (x : Q)).toAdd =
-      ((-FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) : ℤ) :
-        ZMod 2) := by
-  rw [mod_val, count_val]
 
 lemma nB_one : nB 1 = 1 := by decide
 
@@ -812,115 +826,17 @@ lemma place_surj (v : V) (hv : v ∈ S19) : ∃ j, place j = v := by
   · rcases v.isPrime.mem_or_mem h with h | h
     · exact ⟨1, place_eq_of_mem v 1 h⟩
     · exact ⟨2, place_eq_of_mem v 2 h⟩
-lemma exists_counts (e : V → ℤ) (he : ∀ᶠ v in Filter.cofinite, e v = 0) :
-    ∃ x : Kˣ, ∀ v, FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ (x : K)) =
-      e v := by
-  classical
-  let J : A := ∏ᶠ v : V, (v.asIdeal : A) ^ e v
-  have hcount (v : V) : FractionalIdeal.count K v J = e v :=
-    FractionalIdeal.count_finprod K v e he
-  have hJ : J ≠ 0 := by
-    intro hz
-    have hzero (v : V) : e v = 0 := by
-      rw [← hcount v, hz, FractionalIdeal.count_zero]
-    have hone : J = 1 := by
-      simp only [J, hzero, zpow_zero, finprod_one]
-    exact one_ne_zero (hone.symm.trans hz)
-  obtain ⟨x, hx⟩ := (FractionalIdeal.isPrincipal_iff J).mp (FractionalIdeal.isPrincipal J)
-  have hx0 : x ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mp (hx ▸ hJ)
-  refine ⟨Units.mk0 x hx0, fun v => ?_⟩
-  change FractionalIdeal.count K v (FractionalIdeal.spanSingleton R⁰ x) = e v
-  rw [← hx]
-  exact hcount v
-
-lemma count_ext {I J : A} (hI : I ≠ 0) (hJ : J ≠ 0)
-    (h : ∀ v, FractionalIdeal.count K v I = FractionalIdeal.count K v J) : I = J := by
-  rw [← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hI,
-    ← FractionalIdeal.finprod_heightOneSpectrum_factorization' K hJ]
-  exact finprod_congr fun v => by rw [h v]
 
 abbrev G0 := ↥(selmerGroup (R := R) (K := K) (S := ∅) (n := 2))
 
-lemma fromUnit_surj :
-    Function.Surjective (selmerGroup.fromUnit : Rˣ →* G0) := by
-  intro b
-  obtain ⟨x, hx⟩ := QuotientGroup.mk'_surjective (powMonoidHom 2 : Kˣ →* Kˣ).range b.val
-  change (x : Q) = b.val at hx
-  let I : A := FractionalIdeal.spanSingleton R⁰ (x : K)
-  have hI : I ≠ 0 := FractionalIdeal.spanSingleton_ne_zero_iff.mpr x.ne_zero
-  have he (v : V) : (2 : ℤ) ∣ FractionalIdeal.count K v I := by
-    have h := b.property v (Set.notMem_empty v)
-    rw [← hx] at h
-    have h' := val_count v x
-    rw [h] at h'
-    have hz : ((-FractionalIdeal.count K v I : ℤ) : ZMod 2) = 0 := h'.symm
-    have hh := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hz
-    omega
-  obtain ⟨y, hy⟩ := exists_counts (fun v => FractionalIdeal.count K v I / 2)
-    ((FractionalIdeal.finite_factors I).mono fun v hv => by rw [hv]; decide)
-  have hspan : FractionalIdeal.spanSingleton R⁰ ((y : K) ^ 2) = I := by
-    apply count_ext (FractionalIdeal.spanSingleton_ne_zero_iff.mpr (pow_ne_zero _ y.ne_zero)) hI
-    intro v
-    rw [← FractionalIdeal.spanSingleton_pow, FractionalIdeal.count_pow, hy]
-    have := he v
-    norm_num
-    omega
-  obtain ⟨u, hu⟩ := FractionalIdeal.spanSingleton_eq_spanSingleton.mp hspan
-  have hu' : Units.map (algebraMap R K).toMonoidHom u * y ^ 2 = x := by
-    apply Units.ext
-    change (algebraMap R K) (u : R) * (y : K) ^ 2 = (x : K)
-    change (↑u : R) • (y : K) ^ 2 = (x : K) at hu
-    simpa only [Algebra.smul_def] using hu
-  refine ⟨u, Subtype.ext ?_⟩
-  change ((Units.map (algebraMap R K).toMonoidHom u : Kˣ) : Q) = b.val
-  rw [← hx, ← hu', QuotientGroup.mk_mul]
-  have hs : ((y ^ 2 : Kˣ) : Q) = 1 :=
-    (QuotientGroup.eq_one_iff _).mpr ⟨y, rfl⟩
-  rw [hs]
-  exact (mul_one (M := Q) _).symm
 
 abbrev M := Multiplicative (ZMod 2)
 
-lemma val_surj : Function.Surjective (selmerGroup.valuation : G →* (S19 → M)) := by
-  classical
-  intro f
-  let e (v : V) : ℤ := if hv : v ∈ S19 then -(f ⟨v, hv⟩).toAdd.val else 0
-  have hS : S19.Finite := by
-    apply (Set.finite_range place).subset
-    exact fun v hv => place_surj v hv
-  have he : ∀ᶠ v in Filter.cofinite, e v = 0 := by
-    filter_upwards [hS.compl_mem_cofinite] with v hv
-    exact dif_neg hv
-  obtain ⟨x, hx⟩ := exists_counts e he
-  have hval (v : V) : (v.valuationOfNeZeroMod 2 (x : Q)).toAdd = ((-e v : ℤ) : ZMod 2) := by
-    rw [val_count, hx]
-  have hmem : (x : Q) ∈ (selmerGroup (K := K) (S := S19) (n := 2)) := by
-    intro v hv
-    change (v.valuationOfNeZeroMod 2 (x : Q)).toAdd = (0 : ZMod 2)
-    rw [hval v, show e v = 0 from dif_neg hv]
-    rfl
-  refine ⟨⟨(x : Q), hmem⟩, ?_⟩
-  funext v
-  change (v.val.valuationOfNeZeroMod 2 (x : Q)).toAdd = (f v).toAdd
-  rw [hval, show e v.val = -(↑(f v).toAdd.val : ℤ) from dif_pos v.property]
-  simp
+lemma val_surj : Function.Surjective (selmerGroup.valuation : G →* (S19 → M)) :=
+  Sel.val_surj <| (Set.finite_range place).subset fun v hv => place_surj v hv
 
-lemma subgroup_card (f : G →* (S19 → M)) (hf : Function.Surjective f) :
-    Nat.card G = Nat.card (S19 → M) * Nat.card f.ker := by
-  rw [← f.ker.index_mul_card]
-  change Nat.card (G ⧸ f.ker) * Nat.card f.ker = _
-  rw [Nat.card_congr (QuotientGroup.quotientKerEquivOfSurjective f hf).toEquiv]
-
-lemma val_card : Nat.card (S19 → M) = 8 := by
-  classical
-  let e : Fin 3 ≃ S19 := Equiv.ofBijective (fun j => ⟨place j, place_mem j⟩)
-    ⟨fun _ _ h => place_inj (congrArg Subtype.val h),
-     fun ⟨v, hv⟩ => by
-       obtain ⟨j, hj⟩ := place_surj v hv
-       exact ⟨j, Subtype.ext hj⟩⟩
-  rw [Nat.card_congr (Equiv.arrowCongr e.symm (Equiv.refl M))]
-  change Nat.card (Fin 3 → ZMod 2) = 8
-  simp [Nat.card_eq_fintype_card, Fintype.card_pi]
+lemma val_card : Nat.card (S19 → M) = 8 :=
+  Sel.val_card place place_inj place_mem fun v hv => place_surj v hv
 
 lemma unit_cases (u : Rˣ) : u = 1 ∨ u = -1 := by
   have hu : IsUnit (iso.symm (u : R)) := u.isUnit.map iso.symm
@@ -983,15 +899,9 @@ lemma unit_card : Nat.card G0 = 2 := by
   rw [← Nat.card_congr (Equiv.ofBijective g hg)]
   simp
 
-lemma ker_card : Nat.card (selmerGroup.valuation : G →* (S19 → M)).ker = 2 := by
-  rw [selmerGroup.valuation_ker_eq]
-  let e : (selmerGroup (R := R) (K := K) (S := ∅) (n := 2)).subgroupOf
-      (selmerGroup (K := K) (S := S19) (n := 2)) ≃ G0 :=
-    { toFun := fun x => ⟨x.val.val, x.property⟩
-      invFun := fun x => ⟨⟨x.val, fun v _ => x.property v (Set.notMem_empty v)⟩, x.property⟩
-      left_inv := fun _ => rfl
-      right_inv := fun _ => rfl }
-  exact (Nat.card_congr e).trans unit_card
+
+lemma ker_card : Nat.card (selmerGroup.valuation : G →* (S19 → M)).ker = 2 :=
+  Sel.ker_card.trans unit_card
 
 theorem card19 : Nat.card G = 16 := by
   rw [subgroup_card _ val_surj, val_card, ker_card]

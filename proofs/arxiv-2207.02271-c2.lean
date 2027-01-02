@@ -8,8 +8,28 @@ open scoped Classical
 
 /-! ## Section 1: Basic graph, degree, matching, and disjoint-union helpers -/
 
+private lemma fin5_cases (x : Fin 5) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by
+  fin_cases x <;> simp
+
 private def deg {V : Type} (G : SimpleGraph V) (v : V) : ℕ :=
   {w : V | G.Adj v w}.ncard
+
+private lemma induce_cliqueFree {V : Type} {G : SimpleGraph V} {s : Set V}
+    (h : G.CliqueFree 3) : (G.induce s).CliqueFree 3 := fun t ht =>
+  h (t.map ⟨Subtype.val, Subtype.val_injective⟩)
+    ⟨fun a ha b hb hne => by
+      obtain ⟨a', ha', rfl⟩ := Finset.mem_map.mp ha
+      obtain ⟨b', hb', rfl⟩ := Finset.mem_map.mp hb
+      exact ht.1 ha' hb' (fun he => hne (by rw [he])), by rw [Finset.card_map]; exact ht.2⟩
+
+private lemma iso_ncard_neighbor {V W : Type} {G : SimpleGraph V} {H : SimpleGraph W}
+    (e : G ≃g H) (v : W) :
+    {y | H.Adj v y}.ncard = {x | G.Adj (e.symm v) x}.ncard := by
+  have hset : {y | H.Adj v y} = e '' {x | G.Adj (e.symm v) x} := by
+    ext y; simp only [Set.mem_setOf_eq, Set.mem_image]
+    exact ⟨fun hy => ⟨e.symm y, e.symm.map_rel_iff.mpr hy, e.apply_symm_apply y⟩,
+      fun ⟨x, hx, he⟩ => he ▸ by simpa using e.map_rel_iff.mpr hx⟩
+  rw [hset, Set.ncard_image_of_injective _ e.injective]
 
 private lemma deg_eq_degree {V : Type} [Fintype V] (G : SimpleGraph V) (v : V) :
     deg G v = G.degree v := by
@@ -189,12 +209,7 @@ private lemma iso_transfer_admissible {V W : Type} {G : SimpleGraph V} {H : Simp
       exact e.symm.map_rel_iff.mpr (hs.1 hx' hy' hne')
     · simp [hs.2]
   · intro w
-    have hset : {y | H.Adj w y} = e '' {x | G.Adj (e.symm w) x} := by
-      ext y; simp only [Set.mem_setOf_eq, Set.mem_image]
-      constructor
-      · intro hy; exact ⟨e.symm y, by simpa using e.symm.map_rel_iff.mpr hy, e.apply_symm_apply y⟩
-      · rintro ⟨x, hx, rfl⟩; simpa using e.map_rel_iff.mpr hx
-    rw [hset, Set.ncard_image_of_injective _ e.injective]
+    rw [iso_ncard_neighbor e w]
     exact h.2.1 (e.symm w)
   · intro M hM
     let M0 : G.Subgraph := {
@@ -245,14 +260,7 @@ private lemma isMaxEdges_of_fin_witness {V : Type} [Fintype V] {d m f : ℕ}
   refine ⟨hub, Fintype.card V, ?_⟩
   let eqv := Fintype.equivFin V
   let H : SimpleGraph (Fin (Fintype.card V)) := SimpleGraph.map eqv.toEmbedding G
-  let iso : G ≃g H := {
-    toEquiv := eqv
-    map_rel_iff' := fun {a b} => by
-      simp only [H, SimpleGraph.map_adj']
-      constructor
-      · rintro ⟨_, x, y, hxy, hx, hy⟩; rwa [eqv.injective hx, eqv.injective hy] at hxy
-      · intro hab; exact ⟨eqv.injective.ne hab.ne, a, b, hab, rfl, rfl⟩
-  }
+  let iso : G ≃g H := SimpleGraph.Iso.map eqv G
   exact ⟨H, iso_transfer_admissible iso hadm, by rw [← iso_edgeCard iso, hec]⟩
 
 /-- Disjoint union of two simple graphs. -/
@@ -480,14 +488,7 @@ private lemma exists_copies {d m0 ec : ℕ} (k : ℕ)
     let eqv := Fintype.equivFin (Fin n1 ⊕ Fin n2)
     let U := dunion G1 H
     let G' : SimpleGraph (Fin (Fintype.card (Fin n1 ⊕ Fin n2))) := SimpleGraph.map eqv.toEmbedding U
-    let iso : U ≃g G' := {
-    toEquiv := eqv
-    map_rel_iff' := fun {a b} => by
-      simp only [G', SimpleGraph.map_adj']
-      constructor
-      · rintro ⟨_, x, y, hxy, hx, hy⟩; rwa [eqv.injective hx, eqv.injective hy] at hxy
-      · intro hab; exact ⟨eqv.injective.ne hab.ne, a, b, hab, rfl, rfl⟩
-  }
+    let iso : U ≃g G' := SimpleGraph.Iso.map eqv U
     refine ⟨Fintype.card (Fin n1 ⊕ Fin n2), G', ?_, ?_⟩
     · have haU := dunion_admissible ha1 ha2
       rw [show k * m0 + m0 = (k + 1) * m0 by ring] at haU
@@ -503,14 +504,7 @@ private lemma exists_combine {d m1 m2 e1 e2 : ℕ}
   let eqv := Fintype.equivFin (Fin n1 ⊕ Fin n2)
   let U := dunion G1 G2
   let G' : SimpleGraph (Fin (Fintype.card (Fin n1 ⊕ Fin n2))) := SimpleGraph.map eqv.toEmbedding U
-  let iso : U ≃g G' := {
-    toEquiv := eqv
-    map_rel_iff' := fun {a b} => by
-      simp only [G', SimpleGraph.map_adj']
-      constructor
-      · rintro ⟨_, x, y, hxy, hx, hy⟩; rwa [eqv.injective hx, eqv.injective hy] at hxy
-      · intro hab; exact ⟨eqv.injective.ne hab.ne, a, b, hab, rfl, rfl⟩
-  }
+  let iso : U ≃g G' := SimpleGraph.Iso.map eqv U
   exact ⟨_, G', iso_transfer_admissible iso (dunion_admissible ha1 ha2), by
     rw [← iso_edgeCard iso, dunion_edgeCard, he1, he2]⟩
 
@@ -1684,12 +1678,7 @@ private lemma factor_critical_tf_edges {V : Type} [Fintype V] [Nonempty V]
     -- Bound 3: eRR.card ≤ (h - s)^2 via Mantel on G.induce R
     have hRR : eRR.card ≤ (h - s) ^ 2 := by
       let HR : SimpleGraph {v : V // v ∈ R} := G.induce (R : Set V)
-      have hHR_cf : HR.CliqueFree 3 := fun s hs => hcf (s.map ⟨Subtype.val, Subtype.val_injective⟩)
-        ⟨fun x hx y hy hne => by
-          obtain ⟨x', hx', rfl⟩ := Finset.mem_map.mp hx
-          obtain ⟨y', hy', rfl⟩ := Finset.mem_map.mp hy
-          exact hs.1 hx' hy' (fun he => hne (by rw [he])),
-         by rw [Finset.card_map]; exact hs.2⟩
+      have hHR_cf : HR.CliqueFree 3 := induce_cliqueFree hcf
       have hmantel := mantel_bound hHR_cf
       have hcardR : Fintype.card {v : V // v ∈ R} = 2 * (h - s) := by
         rw [Fintype.card_coe, hRcard]; omega
@@ -1739,6 +1728,56 @@ private lemma c5Blow_cliqueFree (s : Fin 5 → ℕ) (forb : Fin 5 → ℕ → �
   have h3' : c.1 = a.1 + 1 ∨ a.1 = c.1 + 1 := by rcases h3 with ⟨h, _⟩ | ⟨h, _⟩ <;> [exact Or.inl h; exact Or.inr h]
   generalize a.1 = pa, b.1 = pb, c.1 = pc at h1' h2' h3'
   fin_cases pa <;> fin_cases pb <;> fin_cases pc <;> simp_all
+
+private lemma c5Blow_deg (s : Fin 5 → ℕ) (forb : Fin 5 → ℕ → ℕ → Prop)
+    (p : Fin 5) (i : Fin (s p)) :
+    deg (c5Blow s forb) ⟨p, i⟩ =
+      ((Finset.range (s (p + 1))).filter fun j => ¬ forb p i.1 j).card +
+      ((Finset.range (s (p - 1))).filter fun j => ¬ forb (p - 1) j i.1).card := by
+  rw [deg_eq_degree, SimpleGraph.degree, SimpleGraph.neighborFinset_eq_filter]
+  have hdisj : p + 1 ≠ p - 1 := by fin_cases p <;> decide
+  have hsplit : (Finset.univ.filter fun v : Σ q : Fin 5, Fin (s q) => (c5Blow s forb).Adj ⟨p, i⟩ v).card =
+      (Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).card +
+      (Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).card := by
+    let S1 := (Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).image
+      fun j => (⟨p + 1, j⟩ : Σ q : Fin 5, Fin (s q))
+    let S2 := (Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).image
+      fun j => (⟨p - 1, j⟩ : Σ q : Fin 5, Fin (s q))
+    have heq : (Finset.univ.filter fun v : Σ q : Fin 5, Fin (s q) => (c5Blow s forb).Adj ⟨p, i⟩ v) = S1 ∪ S2 := by
+      ext ⟨q, j⟩
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union, Finset.mem_image, S1, S2]
+      change (q = p + 1 ∧ ¬ forb p i.1 j.1) ∨ (p = q + 1 ∧ ¬ forb q j.1 i.1) ↔ _
+      constructor
+      · rintro (⟨hq, hf⟩ | ⟨hq, hf⟩)
+        · left; subst hq; exact ⟨j, hf, rfl⟩
+        · right; have hqp : q = p - 1 := by rw [hq]; abel
+          subst hqp; exact ⟨j, hf, rfl⟩
+      · rintro (⟨j', hf, he⟩ | ⟨j', hf, he⟩)
+        · cases he; left; exact ⟨rfl, hf⟩
+        · cases he; right; exact ⟨(sub_add_cancel p 1).symm, hf⟩
+    have hd : Disjoint S1 S2 := by
+      rw [Finset.disjoint_left]; intro v h1 h2
+      obtain ⟨j1, _, rfl⟩ := Finset.mem_image.mp h1
+      obtain ⟨j2, _, he⟩ := Finset.mem_image.mp h2
+      exact hdisj (congrArg Sigma.fst he).symm
+    rw [heq, Finset.card_union_of_disjoint hd,
+      Finset.card_image_of_injective _ (fun _ _ h => eq_of_heq (Sigma.mk.inj h).2),
+      Finset.card_image_of_injective _ (fun _ _ h => eq_of_heq (Sigma.mk.inj h).2)]
+  rw [hsplit]
+  have hfin : ∀ (m : ℕ) (P : ℕ → Prop),
+      (Finset.univ.filter fun j : Fin m => P j.1).card = ((Finset.range m).filter P).card := by
+    intro m P
+    refine Finset.card_bij (fun j _ => j.1)
+      (fun j hj => Finset.mem_filter.mpr ⟨Finset.mem_range.mpr j.2, (Finset.mem_filter.mp hj).2⟩)
+      (fun _ _ _ _ h => Fin.ext h)
+      (fun k hk => ⟨⟨k, Finset.mem_range.mp (Finset.mem_filter.mp hk).1⟩,
+        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hk).2⟩, rfl⟩)
+  rw [show ((Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).card) =
+        ((Finset.range (s (p + 1))).filter fun j => ¬ forb p i.1 j).card from
+      by convert hfin (s (p + 1)) (fun j => ¬ forb p i.1 j),
+    show ((Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).card) =
+        ((Finset.range (s (p - 1))).filter fun j => ¬ forb (p - 1) j i.1).card from
+      by convert hfin (s (p - 1)) (fun j => ¬ forb (p - 1) j i.1)]
 
 /-- Hall's theorem corollary: any balanced bipartite relation on `Fin m × Fin m` (`m ≥ 2`)
 where every vertex on both sides has at most `1` non-neighbor admits a bijection matching. -/
@@ -1791,22 +1830,15 @@ private lemma graphA_props (d : ℕ) (hd : 2 ≤ d) :
   have hdeg : ∀ v : (Σ p : Fin 5, Fin (sizesA d p)),
       deg (graphA d) v = match v.1 with | 0 => 2 | 1 => d | 2 => d | 3 => d | 4 => d := by
     intro ⟨p, i⟩
-    rw [deg_eq_degree, SimpleGraph.degree, SimpleGraph.neighborFinset_eq_filter]
-    have hsum : ∀ (P : Fin 5 → Prop) [DecidablePred P],
-        (Finset.univ.filter fun w : Σ q : Fin 5, Fin (sizesA d q) => P w.1).card =
-          ∑ q : Fin 5, if P q then sizesA d q else 0 := by
-      intro P _
-      rw [Finset.card_filter, Fintype.sum_sigma]
-      refine Finset.sum_congr rfl fun q _ => ?_
-      by_cases hq : P q <;> simp [hq, Fintype.card_fin]
-    have hfilt : (Finset.univ.filter fun w : Σ q : Fin 5, Fin (sizesA d q) => (graphA d).Adj ⟨p, i⟩ w) =
-        Finset.univ.filter fun w : Σ q : Fin 5, Fin (sizesA d q) => w.1 = p + 1 ∨ p = w.1 + 1 := by
-      ext w; simp [graphA, c5Blow]
-    have hP := hsum (fun q => q = p + 1 ∨ p = q + 1)
-    rw [hfilt, show ((Finset.univ.filter fun w : Σ q : Fin 5, Fin (sizesA d q) =>
-        w.1 = p + 1 ∨ p = w.1 + 1).card) = ∑ q : Fin 5, if q = p + 1 ∨ p = q + 1 then sizesA d q else 0
-      from by convert hP, Fin.sum_univ_five]
-    fin_cases p <;> simp [sizesA] <;> omega
+    change deg (c5Blow (sizesA d) (fun _ _ _ => False)) ⟨p, i⟩ = _
+    rw [c5Blow_deg]
+    simp
+    rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
+    · rw [show (0 : Fin 5) - 1 = 4 by decide]; simp [sizesA]
+    · rw [show (1 : Fin 5) + 1 = 2 by decide, show (1 : Fin 5) - 1 = 0 by decide]; simp [sizesA]; omega
+    · rw [show (2 : Fin 5) + 1 = 3 by decide, show (2 : Fin 5) - 1 = 1 by decide]; simp [sizesA]; omega
+    · rw [show (3 : Fin 5) + 1 = 4 by decide, show (3 : Fin 5) - 1 = 2 by decide]; simp [sizesA]; omega
+    · rw [show (4 : Fin 5) + 1 = 0 by decide, show (4 : Fin 5) - 1 = 3 by decide]; simp [sizesA]; omega
   have hec : (graphA d).edgeSet.ncard = d ^ 2 + 1 := by
     apply Nat.eq_of_mul_eq_mul_left (by omega : 0 < 2)
     rw [twice_edgeCard_eq_sum_deg]
@@ -1857,17 +1889,16 @@ private lemma graphA_props (d : ℕ) (hd : 2 ≤ d) :
         | 2 => some ⟨3, j⟩
         | 3 => some ⟨2, j⟩
         | 4 => none
-    have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
     have hadj : ∀ u v, f u = some v → (graphA d).Adj u v := by
       rintro ⟨q1, j1⟩ ⟨q2, j2⟩ h
-      rcases h5 p with rfl | rfl | rfl | rfl | rfl <;>
-        rcases h5 q1 with rfl | rfl | rfl | rfl | rfl <;>
+      rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;>
+        rcases fin5_cases q1 with rfl | rfl | rfl | rfl | rfl <;>
         dsimp only [f] at h <;> (try split_ifs at h) <;>
         cases h <;> simp [graphA, c5Blow]
     have hsym : ∀ u v, f u = some v → f v = some u := by
       rintro ⟨q1, j1⟩ ⟨q2, j2⟩ h
-      rcases h5 p with rfl | rfl | rfl | rfl | rfl <;>
-        rcases h5 q1 with rfl | rfl | rfl | rfl | rfl <;>
+      rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;>
+        rcases fin5_cases q1 with rfl | rfl | rfl | rfl | rfl <;>
         dsimp only [f] at h <;> (try split_ifs at h) <;>
         cases h <;> dsimp only [f] <;> (try split_ifs) <;>
         first
@@ -1878,8 +1909,8 @@ private lemma graphA_props (d : ℕ) (hd : 2 ≤ d) :
     refine ⟨matchingOfInv (graphA d) f hadj hsym, matchingOfInv_isMatching _ _ _ _, ?_⟩
     ext ⟨q, j⟩
     simp only [matchingOfInv, Set.mem_ofPred_eq, Set.mem_compl_iff, Set.mem_singleton_iff]
-    rcases h5 p with rfl | rfl | rfl | rfl | rfl <;>
-      rcases h5 q with rfl | rfl | rfl | rfl | rfl <;>
+    rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;>
+      rcases fin5_cases q with rfl | rfl | rfl | rfl | rfl <;>
       dsimp only [f] <;> (try split_ifs) <;>
       simp [Sigma.ext_iff, Fin.ext_iff] <;> (try (have := i.2; have := j.2; simp [sizesA] at *; omega))
   exact ⟨hcf, hfc, hdeg, hec, hcard⟩
@@ -1963,6 +1994,54 @@ private lemma c5Blow_pm_of_split {s : Fin 5 → ℕ} {forb : Fin 5 → ℕ → �
     · by_cases hR' : i.1 ∈ R p <;> simp [hR', hL]
     · simp [hR]
 
+private lemma exists_Z_fin_of_iso {V : Type} [Fintype V] [Nonempty V] {G : SimpleGraph V}
+    {d ν : ℕ} (hcf : G.CliqueFree 3) (hfc : IsFactorCritical G)
+    (hreg : IsAlmostReg G d) (hcard : Fintype.card V = 2 * ν + 1) :
+    ∃ (n : ℕ), 0 < n ∧ ∃ G' : SimpleGraph (Fin n),
+      G'.CliqueFree 3 ∧ IsFactorCritical G' ∧ IsAlmostReg G' d ∧ matchNum G' = ν := by
+  let eqv := Fintype.equivFin V
+  let G' := SimpleGraph.map eqv.toEmbedding G
+  let iso : G ≃g G' := SimpleGraph.Iso.map eqv G
+  have hcf' : G'.CliqueFree 3 := by
+    intro s hs; apply hcf (s.map iso.symm.toEquiv.toEmbedding)
+    exact ⟨fun x hx y hy hne => by
+      obtain ⟨x', hx', rfl⟩ := Finset.mem_map.mp hx
+      obtain ⟨y', hy', rfl⟩ := Finset.mem_map.mp hy
+      exact iso.symm.map_rel_iff.mpr (hs.1 hx' hy' (fun h => hne (by rw [h]))), by simp [hs.2]⟩
+  have hfc' : IsFactorCritical G' := by
+    intro v; obtain ⟨M, hM, hv⟩ := hfc (iso.symm v)
+    refine ⟨{
+      verts := iso '' M.verts
+      Adj := fun x y => M.Adj (iso.symm x) (iso.symm y)
+      adj_sub := fun h => iso.symm.map_rel_iff.mp (M.adj_sub h)
+      edge_vert := fun h => ⟨iso.symm _, M.edge_vert h, iso.apply_symm_apply _⟩
+      symm := ⟨fun _ _ h => M.adj_symm h⟩
+    }, fun x hx => by
+        obtain ⟨x', hx', rfl⟩ := hx; obtain ⟨y', hy', hu⟩ := hM hx'
+        exact ⟨iso y', by simpa using hy', fun y hy => by
+          change M.Adj (iso.symm (iso x')) (iso.symm y) at hy
+          rw [iso.symm_apply_apply] at hy
+          have h := hu (iso.symm y) hy
+          exact iso.symm_apply_eq.mp h⟩,
+    by ext x; simp only [hv, Set.mem_image, Set.mem_compl_iff, Set.mem_singleton_iff]
+       exact ⟨fun ⟨x', hx', h⟩ he => hx' (by rw [← h] at he; exact (iso.symm_apply_eq.mpr he.symm).symm),
+         fun hne => ⟨iso.symm x, fun he => hne (by rw [← iso.apply_symm_apply x, he, iso.apply_symm_apply]), iso.apply_symm_apply x⟩⟩⟩
+  have hreg' : IsAlmostReg G' d := by
+    unfold IsAlmostReg at hreg ⊢
+    split_ifs at hreg ⊢
+    · intro v; rw [iso_ncard_neighbor iso v]; exact hreg (iso.symm v)
+    · obtain ⟨v0, hv0, ho⟩ := hreg
+      refine ⟨iso v0, ?_, fun u hne => ?_⟩
+      · rw [iso_ncard_neighbor iso (iso v0)]; simpa using hv0
+      · rw [iso_ncard_neighbor iso u]
+        exact ho (iso.symm u) (fun he => hne (by rw [← iso.apply_symm_apply u, he]))
+  haveI : Nonempty (Fin (Fintype.card V)) := ⟨⟨0, by omega⟩⟩
+  have hnu' : matchNum G' = ν := by
+    have h1 := card_of_isFactorCritical hfc'
+    have h2 : Fintype.card (Fin (Fintype.card V)) = Fintype.card V := Fintype.card_fin _
+    omega
+  exact ⟨Fintype.card V, by omega, G', hcf', hfc', hreg', hnu'⟩
+
 /-- Explicit `B_{4t+2}` = `C_5[2t+1, 2t+1, 2t+1, 2t+1, 2t+1]` for all `t ≥ 0`. -/
 private lemma exists_B_4t2 (t : ℕ) :
     ∃ (n : ℕ), 0 < n ∧ ∃ G : SimpleGraph (Fin n),
@@ -1978,22 +2057,8 @@ private lemma exists_B_4t2 (t : ℕ) :
     simp only [IsAlmostReg, hev, ↓reduceIte]
     rintro ⟨p, i⟩
     change deg G ⟨p, i⟩ = 4 * t + 2
-    rw [deg_eq_degree, SimpleGraph.degree, SimpleGraph.neighborFinset_eq_filter]
-    have hsum : ∀ (P : Fin 5 → Prop) [DecidablePred P],
-        (Finset.univ.filter fun w : Σ q : Fin 5, Fin (sz q) => P w.1).card =
-          ∑ q : Fin 5, if P q then sz q else 0 := by
-      intro P _
-      rw [Finset.card_filter, Fintype.sum_sigma]
-      refine Finset.sum_congr rfl fun q _ => ?_
-      by_cases hq : P q <;> simp [hq, Fintype.card_fin]
-    have hfilt : (Finset.univ.filter fun w : Σ q : Fin 5, Fin (sz q) => G.Adj ⟨p, i⟩ w) =
-        Finset.univ.filter fun w : Σ q : Fin 5, Fin (sz q) => w.1 = p + 1 ∨ p = w.1 + 1 := by
-      ext w; simp [G, c5Blow]
-    have hP := hsum (fun q => q = p + 1 ∨ p = q + 1)
-    rw [hfilt, show ((Finset.univ.filter fun w : Σ q : Fin 5, Fin (sz q) =>
-        w.1 = p + 1 ∨ p = w.1 + 1).card) = ∑ q : Fin 5, if q = p + 1 ∨ p = q + 1 then sz q else 0
-      from by convert hP, Fin.sum_univ_five]
-    fin_cases p <;> simp [sz, s] <;> omega
+    rw [c5Blow_deg]
+    simp [G, sz, s]; omega
   have hfc : IsFactorCritical G := by
     rintro ⟨p0, i0⟩
     -- Shift indices so p0 becomes 0
@@ -2051,135 +2116,8 @@ private lemma exists_B_4t2 (t : ℕ) :
       have hcard_eq : (R p).card = (L (p + 1)).card := hcR.trans hcL.symm
       exact ⟨Fintype.equivOfCardEq (by rw [Fintype.card_coe, Fintype.card_coe, hcard_eq]),
         fun _ => not_false⟩
-  have hnu : matchNum G = 5 * t + 2 := by
-    haveI : Nonempty (Σ p : Fin 5, Fin (sz p)) := ⟨⟨0, ⟨0, by simp [sz, s]⟩⟩⟩
-    have := card_of_isFactorCritical hfc; omega
-  let eqv := Fintype.equivFin (Σ p : Fin 5, Fin (sz p))
-  let G' := SimpleGraph.map eqv.toEmbedding G
-  let iso : G ≃g G' := {
-    toEquiv := eqv
-    map_rel_iff' := fun {a b} => by
-      simp only [G', SimpleGraph.map_adj']
-      constructor
-      · rintro ⟨_, x, y, hxy, hx, hy⟩; rwa [eqv.injective hx, eqv.injective hy] at hxy
-      · intro hab; exact ⟨eqv.injective.ne hab.ne, a, b, hab, rfl, rfl⟩
-  }
-  refine ⟨Fintype.card (Σ p : Fin 5, Fin (sz p)), by omega, G', ?_, ?_, ?_, ?_⟩
-  · intro s hs; apply hcf (s.map iso.symm.toEquiv.toEmbedding)
-    exact ⟨fun x hx y hy hne => by
-      obtain ⟨x', hx', rfl⟩ := Finset.mem_map.mp hx
-      obtain ⟨y', hy', rfl⟩ := Finset.mem_map.mp hy
-      exact iso.symm.map_rel_iff.mpr (hs.1 hx' hy' (fun h => hne (by rw [h]))), by simp [hs.2]⟩
-  · intro v
-    obtain ⟨M, hM, hv⟩ := hfc (iso.symm v)
-    let M' : G'.Subgraph := {
-      verts := iso '' M.verts
-      Adj := fun x y => M.Adj (iso.symm x) (iso.symm y)
-      adj_sub := fun h => iso.symm.map_rel_iff.mp (M.adj_sub h)
-      edge_vert := fun h => ⟨iso.symm _, M.edge_vert h, iso.apply_symm_apply _⟩
-      symm := ⟨fun _ _ h => M.adj_symm h⟩
-    }
-    refine ⟨M', ?_, ?_⟩
-    · intro x hx
-      obtain ⟨x', hx', rfl⟩ := hx
-      obtain ⟨y', hy', hu⟩ := hM hx'
-      exact ⟨iso y', by simpa [M'] using hy', fun y hy => by
-        change M.Adj (iso.symm (iso x')) (iso.symm y) at hy
-        rw [iso.symm_apply_apply] at hy
-        have h := hu (iso.symm y) hy
-        exact iso.symm_apply_eq.mp h⟩
-    · ext x; simp only [M', hv, Set.mem_image, Set.mem_compl_iff, Set.mem_singleton_iff]
-      constructor
-      · rintro ⟨x', hx', rfl⟩ heq; exact hx' (by rw [← heq]; simp)
-      · intro hne; exact ⟨iso.symm x, fun he => hne (by rw [← iso.apply_symm_apply x, he, iso.apply_symm_apply]), iso.apply_symm_apply x⟩
-  · have hev : Even (4 * t + 2) := ⟨2 * t + 1, by omega⟩
-    simp only [IsAlmostReg, hev, ↓reduceIte] at hreg ⊢
-    intro v
-    have hset : {y | G'.Adj v y} = iso '' {x | G.Adj (iso.symm v) x} := by
-      ext y; simp only [Set.mem_setOf_eq, Set.mem_image]
-      exact ⟨fun hy => ⟨iso.symm y, iso.symm.map_rel_iff.mpr hy, iso.apply_symm_apply y⟩,
-        fun ⟨x, hx, he⟩ => he ▸ by simpa using iso.map_rel_iff.mpr hx⟩
-    rw [hset, Set.ncard_image_of_injective _ iso.injective]; exact hreg (iso.symm v)
-  · have := card_of_isFactorCritical (G := G') (by
-      intro v; obtain ⟨M, hM, hv⟩ := hfc (iso.symm v)
-      exact ⟨{
-        verts := iso '' M.verts
-        Adj := fun x y => M.Adj (iso.symm x) (iso.symm y)
-        adj_sub := fun h => iso.symm.map_rel_iff.mp (M.adj_sub h)
-        edge_vert := fun h => ⟨iso.symm _, M.edge_vert h, iso.apply_symm_apply _⟩
-        symm := ⟨fun _ _ h => M.adj_symm h⟩
-      }, fun x hx => by
-          obtain ⟨x', hx', rfl⟩ := hx; obtain ⟨y', hy', hu⟩ := hM hx'
-          exact ⟨iso y', by simpa using hy', fun y hy => by
-            change M.Adj (iso.symm (iso x')) (iso.symm y) at hy
-            rw [iso.symm_apply_apply] at hy
-            have h := hu (iso.symm y) hy
-            exact iso.symm_apply_eq.mp h⟩,
-      by ext x; simp only [hv, Set.mem_image, Set.mem_compl_iff, Set.mem_singleton_iff]
-         exact ⟨fun ⟨x', hx', h⟩ he => hx' (by rw [← h] at he; exact (iso.symm_apply_eq.mpr he.symm).symm),
-           fun hne => ⟨iso.symm x, fun he => hne (by rw [← iso.apply_symm_apply x, he, iso.apply_symm_apply]), iso.apply_symm_apply x⟩⟩⟩)
-    rw [Fintype.card_fin] at this; omega
-
-/-- Transport a triangle-free factor-critical (almost) `d`-regular graph to `Fin n`. -/
-private lemma exists_Z_fin_of_iso {V : Type} [Fintype V] [Nonempty V] {G : SimpleGraph V}
-    {d ν : ℕ} (hcf : G.CliqueFree 3) (hfc : IsFactorCritical G)
-    (hreg : IsAlmostReg G d) (hcard : Fintype.card V = 2 * ν + 1) :
-    ∃ (n : ℕ), 0 < n ∧ ∃ G' : SimpleGraph (Fin n),
-      G'.CliqueFree 3 ∧ IsFactorCritical G' ∧ IsAlmostReg G' d ∧ matchNum G' = ν := by
-  let eqv := Fintype.equivFin V
-  let G' := SimpleGraph.map eqv.toEmbedding G
-  let iso : G ≃g G' := {
-    toEquiv := eqv
-    map_rel_iff' := fun {a b} => by
-      simp only [G', SimpleGraph.map_adj']
-      constructor
-      · rintro ⟨_, x, y, hxy, hx, hy⟩; rwa [eqv.injective hx, eqv.injective hy] at hxy
-      · intro hab; exact ⟨eqv.injective.ne hab.ne, a, b, hab, rfl, rfl⟩
-  }
-  have hcf' : G'.CliqueFree 3 := by
-    intro s hs; apply hcf (s.map iso.symm.toEquiv.toEmbedding)
-    exact ⟨fun x hx y hy hne => by
-      obtain ⟨x', hx', rfl⟩ := Finset.mem_map.mp hx
-      obtain ⟨y', hy', rfl⟩ := Finset.mem_map.mp hy
-      exact iso.symm.map_rel_iff.mpr (hs.1 hx' hy' (fun h => hne (by rw [h]))), by simp [hs.2]⟩
-  have hfc' : IsFactorCritical G' := by
-    intro v; obtain ⟨M, hM, hv⟩ := hfc (iso.symm v)
-    refine ⟨{
-      verts := iso '' M.verts
-      Adj := fun x y => M.Adj (iso.symm x) (iso.symm y)
-      adj_sub := fun h => iso.symm.map_rel_iff.mp (M.adj_sub h)
-      edge_vert := fun h => ⟨iso.symm _, M.edge_vert h, iso.apply_symm_apply _⟩
-      symm := ⟨fun _ _ h => M.adj_symm h⟩
-    }, fun x hx => by
-        obtain ⟨x', hx', rfl⟩ := hx; obtain ⟨y', hy', hu⟩ := hM hx'
-        exact ⟨iso y', by simpa using hy', fun y hy => by
-          change M.Adj (iso.symm (iso x')) (iso.symm y) at hy
-          rw [iso.symm_apply_apply] at hy
-          have h := hu (iso.symm y) hy
-          exact iso.symm_apply_eq.mp h⟩,
-    by ext x; simp only [hv, Set.mem_image, Set.mem_compl_iff, Set.mem_singleton_iff]
-       exact ⟨fun ⟨x', hx', h⟩ he => hx' (by rw [← h] at he; exact (iso.symm_apply_eq.mpr he.symm).symm),
-         fun hne => ⟨iso.symm x, fun he => hne (by rw [← iso.apply_symm_apply x, he, iso.apply_symm_apply]), iso.apply_symm_apply x⟩⟩⟩
-  have hdeg_eq : ∀ v : Fin (Fintype.card V), {y | G'.Adj v y}.ncard = {x | G.Adj (iso.symm v) x}.ncard := by
-    intro v
-    have hset : {y | G'.Adj v y} = iso '' {x | G.Adj (iso.symm v) x} := by
-      ext y; simp only [Set.mem_setOf_eq, Set.mem_image]
-      exact ⟨fun hy => ⟨iso.symm y, iso.symm.map_rel_iff.mpr hy, iso.apply_symm_apply y⟩,
-        fun ⟨x, hx, he⟩ => he ▸ by simpa using iso.map_rel_iff.mpr hx⟩
-    rw [hset, Set.ncard_image_of_injective _ iso.injective]
-  have hreg' : IsAlmostReg G' d := by
-    unfold IsAlmostReg at hreg ⊢
-    split_ifs at hreg ⊢
-    · intro v; rw [hdeg_eq v]; exact hreg (iso.symm v)
-    · obtain ⟨v0, hv0, ho⟩ := hreg
-      exact ⟨iso v0, by rw [hdeg_eq]; simpa using hv0, fun u hne => by
-        rw [hdeg_eq]; exact ho (iso.symm u) (fun he => hne (by rw [← iso.apply_symm_apply u, he]))⟩
-  haveI : Nonempty (Fin (Fintype.card V)) := ⟨⟨0, by omega⟩⟩
-  have hnu' : matchNum G' = ν := by
-    have h1 := card_of_isFactorCritical hfc'
-    have h2 : Fintype.card (Fin (Fintype.card V)) = Fintype.card V := Fintype.card_fin _
-    omega
-  exact ⟨Fintype.card V, by omega, G', hcf', hfc', hreg', hnu'⟩
+  haveI : Nonempty (Σ p : Fin 5, Fin (sz p)) := ⟨⟨0, ⟨0, by simp [sz, s]⟩⟩⟩
+  exact exists_Z_fin_of_iso hcf hfc hreg hcard
 
 /-- `A_3` witnesses `Z 3 ≤ 3`. -/
 private lemma exists_Z_3 :
@@ -2243,57 +2181,6 @@ private lemma finset_pm_miss_le_one {R L : Finset ℕ} {forb : ℕ → ℕ → P
   obtain ⟨e, he⟩ := bipartite_pm_miss_le_one hm rel (by intro a; convert hL' a) (by intro b; convert hR' b)
   exact ⟨eR.symm.trans (e.trans eL), fun x => by simpa [rel] using he (eR.symm x)⟩
 
-/-- Helper for `c5Blow` degree computation. -/
-private lemma c5Blow_deg (s : Fin 5 → ℕ) (forb : Fin 5 → ℕ → ℕ → Prop)
-    (p : Fin 5) (i : Fin (s p)) :
-    deg (c5Blow s forb) ⟨p, i⟩ =
-      ((Finset.range (s (p + 1))).filter fun j => ¬ forb p i.1 j).card +
-      ((Finset.range (s (p - 1))).filter fun j => ¬ forb (p - 1) j i.1).card := by
-  rw [deg_eq_degree, SimpleGraph.degree, SimpleGraph.neighborFinset_eq_filter]
-  have hdisj : p + 1 ≠ p - 1 := by fin_cases p <;> decide
-  have hsplit : (Finset.univ.filter fun v : Σ q : Fin 5, Fin (s q) => (c5Blow s forb).Adj ⟨p, i⟩ v).card =
-      (Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).card +
-      (Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).card := by
-    let S1 := (Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).image
-      fun j => (⟨p + 1, j⟩ : Σ q : Fin 5, Fin (s q))
-    let S2 := (Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).image
-      fun j => (⟨p - 1, j⟩ : Σ q : Fin 5, Fin (s q))
-    have heq : (Finset.univ.filter fun v : Σ q : Fin 5, Fin (s q) => (c5Blow s forb).Adj ⟨p, i⟩ v) = S1 ∪ S2 := by
-      ext ⟨q, j⟩
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union, Finset.mem_image, S1, S2]
-      change (q = p + 1 ∧ ¬ forb p i.1 j.1) ∨ (p = q + 1 ∧ ¬ forb q j.1 i.1) ↔ _
-      constructor
-      · rintro (⟨hq, hf⟩ | ⟨hq, hf⟩)
-        · left; subst hq; exact ⟨j, hf, rfl⟩
-        · right; have hqp : q = p - 1 := by rw [hq]; abel
-          subst hqp; exact ⟨j, hf, rfl⟩
-      · rintro (⟨j', hf, he⟩ | ⟨j', hf, he⟩)
-        · cases he; left; exact ⟨rfl, hf⟩
-        · cases he; right; exact ⟨(sub_add_cancel p 1).symm, hf⟩
-    have hd : Disjoint S1 S2 := by
-      rw [Finset.disjoint_left]; intro v h1 h2
-      obtain ⟨j1, _, rfl⟩ := Finset.mem_image.mp h1
-      obtain ⟨j2, _, he⟩ := Finset.mem_image.mp h2
-      exact hdisj (congrArg Sigma.fst he).symm
-    rw [heq, Finset.card_union_of_disjoint hd,
-      Finset.card_image_of_injective _ (fun _ _ h => eq_of_heq (Sigma.mk.inj h).2),
-      Finset.card_image_of_injective _ (fun _ _ h => eq_of_heq (Sigma.mk.inj h).2)]
-  rw [hsplit]
-  have hfin : ∀ (m : ℕ) (P : ℕ → Prop),
-      (Finset.univ.filter fun j : Fin m => P j.1).card = ((Finset.range m).filter P).card := by
-    intro m P
-    refine Finset.card_bij (fun j _ => j.1)
-      (fun j hj => Finset.mem_filter.mpr ⟨Finset.mem_range.mpr j.2, (Finset.mem_filter.mp hj).2⟩)
-      (fun _ _ _ _ h => Fin.ext h)
-      (fun k hk => ⟨⟨k, Finset.mem_range.mp (Finset.mem_filter.mp hk).1⟩,
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hk).2⟩, rfl⟩)
-  rw [show ((Finset.univ.filter fun j : Fin (s (p + 1)) => ¬ forb p i.1 j.1).card) =
-        ((Finset.range (s (p + 1))).filter fun j => ¬ forb p i.1 j).card from
-      by convert hfin (s (p + 1)) (fun j => ¬ forb p i.1 j),
-    show ((Finset.univ.filter fun j : Fin (s (p - 1)) => ¬ forb (p - 1) j.1 i.1).card) =
-        ((Finset.range (s (p - 1))).filter fun j => ¬ forb (p - 1) j i.1).card from
-      by convert hfin (s (p - 1)) (fun j => ¬ forb (p - 1) j i.1)]
-
 /-- Helper to split `drop : Fin 5 → Finset ℕ` by target edge counts `m : Fin 5 → ℕ`. -/
 private lemma c5_split_exists {s : Fin 5 → ℕ} {v : Σ p : Fin 5, Fin (s p)} {m : Fin 5 → ℕ}
     (hsum : ∀ p : Fin 5, m (p - 1) + m p = s p - (if p = v.1 then 1 else 0)) :
@@ -2350,8 +2237,7 @@ private lemma exists_B_4t (t : ℕ) (ht : 1 ≤ t) :
     rintro ⟨p, i⟩
     change deg G ⟨p, i⟩ = 4 * t
     rw [c5Blow_deg]
-    have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-    rcases h5 p with rfl | rfl | rfl | rfl | rfl
+    rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
     · rw [show (0 : Fin 5) + 1 = 1 by decide, show (0 : Fin 5) - 1 = 4 by decide]
       simp [forb, sz]; omega
     · rw [show (1 : Fin 5) + 1 = 2 by decide, show (1 : Fin 5) - 1 = 0 by decide]
@@ -2434,8 +2320,7 @@ private lemma exists_B_4t (t : ℕ) (ht : 1 ≤ t) :
       obtain ⟨R2, hR2_sub, hR2_c, hx0_R2⟩ : ∃ R2 ⊆ drop 2, R2.card = m 2 ∧ x0 ∈ R2 := by
         obtain ⟨S, hS_sub, hS_c⟩ := Finset.exists_subset_card_eq (s := (drop 2).erase x0) (n := m 2 - 1)
           (by rw [Finset.card_erase_of_mem hx0, hdc 2]
-              have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-              rcases h5 p0 with rfl | rfl | rfl | rfl | rfl <;> simp [m, sz])
+              rcases fin5_cases p0 with rfl | rfl | rfl | rfl | rfl <;> simp [m, sz])
         refine ⟨insert x0 S, Finset.insert_subset hx0 (hS_sub.trans (Finset.erase_subset _ _)), ?_, Finset.mem_insert_self _ _⟩
         rw [Finset.card_insert_of_notMem (fun h => (Finset.mem_erase.mp (hS_sub h)).1 rfl), hS_c]; omega
       obtain ⟨L3, hL3_sub, hL3_c, hy0_L3⟩ : ∃ L3 ⊆ drop 3, L3.card = m 2 ∧ y0 ∈ L3 := by
@@ -2515,6 +2400,44 @@ private lemma exists_B_4t (t : ℕ) (ht : 1 ≤ t) :
   haveI : Nonempty (Σ p : Fin 5, Fin (sz p)) := ⟨⟨0, ⟨0, by dsimp only [sz]; omega⟩⟩⟩
   exact exists_Z_fin_of_iso hcf hfc hreg hcard
 
+
+private lemma filter_card_le_one {S : Finset ℕ} {P : ℕ → Prop} (c : ℕ)
+    (h : ∀ x ∈ S, P x → x = c) : (S.filter P).card ≤ 1 :=
+  le_trans (Finset.card_le_card (t := {c}) fun x hx =>
+    Finset.mem_singleton.mpr (h x (Finset.mem_filter.mp hx).1 (Finset.mem_filter.mp hx).2))
+    (Finset.card_singleton _).le
+
+private lemma filter_not_card_add {S1 S2 : Finset ℕ} {P1 P2 : ℕ → Prop} :
+    (S1.filter fun x => ¬ P1 x).card + (S2.filter fun x => ¬ P2 x).card =
+      S1.card + S2.card - ((S1.filter P1).card + (S2.filter P2).card) := by
+  have ha := Finset.card_filter_add_card_filter_not (s := S1) (p := P1)
+  have hb := Finset.card_filter_add_card_filter_not (s := S2) (p := P2)
+  omega
+
+private lemma filter_card_eq_one {S : Finset ℕ} {P : ℕ → Prop} (c : ℕ)
+    (hc : c ∈ S) (hiff : ∀ x ∈ S, P x ↔ x = c) : (S.filter P).card = 1 := by
+  have : S.filter P = {c} := by
+    ext x; simp only [Finset.mem_filter, Finset.mem_singleton]
+    exact ⟨fun ⟨hx, hp⟩ => (hiff x hx).mp hp, fun he => he ▸ ⟨hc, (hiff c hc).mpr rfl⟩⟩
+  rw [this, Finset.card_singleton]
+
+private lemma filter_card_eq_zero {S : Finset ℕ} {P : ℕ → Prop}
+    (hno : ∀ x ∈ S, ¬ P x) : (S.filter P).card = 0 := by
+  have : S.filter P = ∅ := by
+    ext x; simp only [Finset.mem_filter, Finset.notMem_empty, iff_false]
+    exact fun ⟨hx, hp⟩ => hno x hx hp
+  rw [this, Finset.card_empty]
+
+private lemma filter_card_eq_two {S : Finset ℕ} {P : ℕ → Prop} (a b : ℕ)
+    (ha : a ∈ S) (hb : b ∈ S) (hne : a ≠ b) (hiff : ∀ x ∈ S, P x ↔ x = a ∨ x = b) :
+    (S.filter P).card = 2 := by
+  have : S.filter P = {a, b} := by
+    ext x; simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_singleton]
+    exact ⟨fun ⟨hx, hp⟩ => (hiff x hx).mp hp,
+      fun h => h.elim (fun he => he ▸ ⟨ha, (hiff a ha).mpr (Or.inl rfl)⟩)
+        (fun he => he ▸ ⟨hb, (hiff b hb).mpr (Or.inr rfl)⟩)⟩
+  rw [this, Finset.card_pair hne]
+
 /-- Explicit `B_{4t+1}` (`t ≥ 2`) witnessing `Z (4t+1) ≤ 5t+2`. -/
 private lemma exists_B_4t1 (t : ℕ) (ht : 2 ≤ t) :
     ∃ (n : ℕ), 0 < n ∧ ∃ G : SimpleGraph (Fin n),
@@ -2532,120 +2455,89 @@ private lemma exists_B_4t1 (t : ℕ) (ht : 2 ≤ t) :
   have hcf := c5Blow_cliqueFree sz forb
   have hcard : Fintype.card (Σ p : Fin 5, Fin (sz p)) = 2 * (5 * t + 2) + 1 := by
     rw [Fintype.card_sigma, Fin.sum_univ_five]; simp [sz, s]; omega
-  have hcard_le_one : ∀ {S : Finset ℕ} {P : ℕ → Prop} (d : DecidablePred P) (c : ℕ),
-      (∀ x ∈ S, P x → x = c) → (@Finset.filter _ P d S).card ≤ 1 := fun d c h =>
-    le_trans (Finset.card_le_card (t := {c}) fun x hx =>
-      Finset.mem_singleton.mpr (h x (Finset.mem_filter.mp hx).1 (Finset.mem_filter.mp hx).2)) (Finset.card_singleton _).le
   have hforbL : ∀ (p : Fin 5) (i : ℕ), i < s →
       ((Finset.range s).filter fun j => forb p i j).card ≤ 1 := by
     intro p i _
     fin_cases p
     · by_cases h0 : i = 0
-      · exact hcard_le_one _ 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
-      · exact hcard_le_one _ i (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
-    · exact hcard_le_one _ (i - (t + 1)) (fun j _ hj => hj.2.2)
-    · exact hcard_le_one _ i (fun j _ hj => hj.2.2)
-    · exact hcard_le_one _ (t + 1 + i) (fun j _ hj => hj.2)
+      · exact filter_card_le_one 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
+      · exact filter_card_le_one i (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
+    · exact filter_card_le_one (i - (t + 1)) (fun j _ hj => hj.2.2)
+    · exact filter_card_le_one i (fun j _ hj => hj.2.2)
+    · exact filter_card_le_one (t + 1 + i) (fun j _ hj => hj.2)
     · by_cases h0 : i = 0
-      · exact hcard_le_one _ 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
-      · exact hcard_le_one _ (t + i) (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
+      · exact filter_card_le_one 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
+      · exact filter_card_le_one (t + i) (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
   have hforbR : ∀ (p : Fin 5) (j : ℕ), j < s →
       ((Finset.range s).filter fun i => forb p i j).card ≤ 1 := by
     intro p j _
     fin_cases p
     · by_cases h0 : j = 0
-      · exact hcard_le_one _ 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨h, _, he⟩ <;> omega)
-      · exact hcard_le_one _ j (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
-    · exact hcard_le_one _ (j + (t + 1)) (fun i _ hi => by omega)
-    · exact hcard_le_one _ j (fun i _ hi => hi.2.2.symm)
-    · exact hcard_le_one _ (j - (t + 1)) (fun i _ hi => by omega)
+      · exact filter_card_le_one 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨h, _, he⟩ <;> omega)
+      · exact filter_card_le_one j (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
+    · exact filter_card_le_one (j + (t + 1)) (fun i _ hi => by omega)
+    · exact filter_card_le_one j (fun i _ hi => hi.2.2.symm)
+    · exact filter_card_le_one (j - (t + 1)) (fun i _ hi => by omega)
     · by_cases h0 : j = 0
-      · exact hcard_le_one _ 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨_, _, he⟩ <;> omega)
-      · exact hcard_le_one _ (j - t) (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
+      · exact filter_card_le_one 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨_, _, he⟩ <;> omega)
+      · exact filter_card_le_one (j - t) (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
   have hdeg_eq : ∀ (p : Fin 5) (i : Fin s),
       deg G ⟨p, i⟩ = if p = 0 ∧ i.1 = 0 then 4 * t else 4 * t + 1 := by
     intro p i
     rw [c5Blow_deg]
-    have hdeg_add : ∀ {S1 S2 : Finset ℕ} {P1 P2 : ℕ → Prop}
-        (i1 : DecidablePred (fun x => ¬ P1 x)) (i2 : DecidablePred (fun x => ¬ P2 x)),
-        (@Finset.filter _ _ i1 S1).card + (@Finset.filter _ _ i2 S2).card =
-          S1.card + S2.card -
-            ((@Finset.filter _ _ (Classical.decPred P1) S1).card +
-             (@Finset.filter _ _ (Classical.decPred P2) S2).card) := by
-      intro S1 S2 P1 P2 i1 i2
-      have ha : (@Finset.filter _ _ i1 S1).card + (@Finset.filter _ _ (Classical.decPred P1) S1).card = S1.card := by
-        rw [add_comm]; convert Finset.card_filter_add_card_filter_not (s := S1) (p := P1) using 2
-      have hb : (@Finset.filter _ _ i2 S2).card + (@Finset.filter _ _ (Classical.decPred P2) S2).card = S2.card := by
-        rw [add_comm]; convert Finset.card_filter_add_card_filter_not (s := S2) (p := P2) using 2
-      omega
-    have hsing_eq : ∀ {S : Finset ℕ} {P : ℕ → Prop} (inst : DecidablePred P) (c : ℕ),
-        c ∈ S → (∀ x ∈ S, P x ↔ x = c) → (@Finset.filter _ _ inst S).card = 1 := by
-      intro S P inst c hc hiff
-      have : @Finset.filter _ _ inst S = {c} := by
-        ext x; simp only [Finset.mem_filter, Finset.mem_singleton]
-        exact ⟨fun ⟨hx, hp⟩ => (hiff x hx).mp hp, fun he => he ▸ ⟨hc, (hiff c hc).mpr rfl⟩⟩
-      rw [this, Finset.card_singleton]
-    have hempty_eq : ∀ {S : Finset ℕ} {P : ℕ → Prop} (inst : DecidablePred P),
-        (∀ x ∈ S, ¬ P x) → (@Finset.filter _ _ inst S).card = 0 := by
-      intro S P inst hno
-      have : @Finset.filter _ _ inst S = ∅ := by
-        ext x; simp only [Finset.mem_filter, Finset.notMem_empty, iff_false]
-        exact fun ⟨hx, hp⟩ => hno x hx hp
-      rw [this, Finset.card_empty]
     have hi : i.1 < 2 * t + 1 := i.2
     have hs_eq : s = 2 * t + 1 := rfl
     have hsn : s = 2 * t + 1 := rfl
-    have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
     have h_aux : ∀ (iv : ℕ), iv < 2 * t + 1 →
         ((Finset.range s).filter fun j => ¬ forb p iv j).card +
         ((Finset.range s).filter fun j => ¬ forb (p - 1) j iv).card =
           if p = 0 ∧ iv = 0 then 4 * t else 4 * t + 1 := by
       intro iv hi
-      rcases h5 p with rfl | rfl | rfl | rfl | rfl
-      · rw [hdeg_add, Finset.card_range, hsn]
+      rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
+      · rw [filter_not_card_add, Finset.card_range, hsn]
         by_cases h0 : iv = 0
-        · rw [hsing_eq (Classical.decPred _) 0 (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, h0]),
-              hsing_eq (Classical.decPred _) 0 (Finset.mem_range.mpr (by omega))
+        · rw [filter_card_eq_one 0 (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, h0]),
+              filter_card_eq_one 0 (Finset.mem_range.mpr (by omega))
                 (by intro j _; simp only [forb, h0, and_true]; exact ⟨fun h => h.elim id fun ⟨_, _, he⟩ => by omega, Or.inl⟩)]
           simp only [h0, and_self, ↓reduceIte]; omega
         · by_cases hle : iv ≤ t
-          · rw [hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, h0, hle]; omega),
-                hempty_eq (Classical.decPred _) (by intro j _; simp only [forb, h0, and_false, false_or]; rintro ⟨_, _, he⟩; omega)]
+          · rw [filter_card_eq_one iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, h0, hle]; omega),
+                filter_card_eq_zero (by intro j _; simp only [forb, h0, and_false, false_or]; rintro ⟨_, _, he⟩; omega)]
             simp only [h0, and_false, ↓reduceIte]; omega
-          · rw [hempty_eq (Classical.decPred _) (by intro j _; simp [forb, h0, hle]),
-                hsing_eq (Classical.decPred _) (iv - t) (Finset.mem_range.mpr (by omega)) (by intro j _; simp only [forb, h0, and_false, false_or]; exact ⟨fun ⟨_, _, he⟩ => by omega, fun he => by rw [he]; exact ⟨by omega, by omega, by omega⟩⟩)]
+          · rw [filter_card_eq_zero (by intro j _; simp [forb, h0, hle]),
+                filter_card_eq_one (iv - t) (Finset.mem_range.mpr (by omega)) (by intro j _; simp only [forb, h0, and_false, false_or]; exact ⟨fun ⟨_, _, he⟩ => by omega, fun he => by rw [he]; exact ⟨by omega, by omega, by omega⟩⟩)]
             simp only [h0, and_false, ↓reduceIte]; omega
-      · rw [hdeg_add, Finset.card_range, hsn]
+      · rw [filter_not_card_add, Finset.card_range, hsn]
         by_cases hle : iv ≤ t
-        · rw [hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega),
-              hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_zero (by intro j _; simp [forb]; omega),
+              filter_card_eq_one iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-        · rw [hsing_eq (Classical.decPred _) (iv - (t + 1)) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega),
-              hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_one (iv - (t + 1)) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega),
+              filter_card_eq_zero (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-      · rw [hdeg_add, Finset.card_range, hsn]
+      · rw [filter_not_card_add, Finset.card_range, hsn]
         by_cases hlt : iv < t
-        · rw [hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega),
-              hsing_eq (Classical.decPred _) (t + 1 + iv) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_zero (by intro j _; simp [forb]; omega),
+              filter_card_eq_one (t + 1 + iv) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-        · rw [hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega),
-              hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_one iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega),
+              filter_card_eq_zero (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-      · rw [hdeg_add, Finset.card_range, hsn]
+      · rw [filter_not_card_add, Finset.card_range, hsn]
         by_cases hlt : iv < t
-        · rw [hsing_eq (Classical.decPred _) (t + 1 + iv) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, hlt]),
-              hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_one (t + 1 + iv) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb, hlt]),
+              filter_card_eq_zero (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-        · rw [hempty_eq (Classical.decPred _) (by intro j _; simp [forb, hlt]),
-              hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_zero (by intro j _; simp [forb, hlt]),
+              filter_card_eq_one iv (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-      · rw [hdeg_add, Finset.card_range, hsn]
+      · rw [filter_not_card_add, Finset.card_range, hsn]
         by_cases hle : iv ≤ t
-        · rw [hsing_eq (Classical.decPred _) (if iv = 0 then 0 else t + iv) (Finset.mem_range.mpr (by split_ifs <;> omega)) (by intro j _; simp [forb]; split_ifs <;> omega),
-              hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_one (if iv = 0 then 0 else t + iv) (Finset.mem_range.mpr (by split_ifs <;> omega)) (by intro j _; simp [forb]; split_ifs <;> omega),
+              filter_card_eq_zero (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
-        · rw [hempty_eq (Classical.decPred _) (by intro j _; simp [forb]; omega),
-              hsing_eq (Classical.decPred _) (iv - (t + 1)) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
+        · rw [filter_card_eq_zero (by intro j _; simp [forb]; omega),
+              filter_card_eq_one (iv - (t + 1)) (Finset.mem_range.mpr (by omega)) (by intro j _; simp [forb]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte]; omega
     convert h_aux i.1 i.2 using 2
   have hreg : IsAlmostReg G (4 * t + 1) := by
@@ -2720,113 +2612,75 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
             Nat.mod_eq_of_lt (by omega)] at heq; omega
       · have : i = 2 * u := by omega
         subst this; simp at heq; omega
-  have hcard_le_one : ∀ {S : Finset ℕ} {P : ℕ → Prop} (d : DecidablePred P) (c : ℕ),
-      (∀ x ∈ S, P x → x = c) → (@Finset.filter _ P d S).card ≤ 1 := fun d c h =>
-    le_trans (Finset.card_le_card (t := {c}) fun x hx =>
-      Finset.mem_singleton.mpr (h x (Finset.mem_filter.mp hx).1 (Finset.mem_filter.mp hx).2)) (Finset.card_singleton _).le
   have hforbL : ∀ (p : Fin 5) (i : ℕ), p ≠ 2 → i < sz p →
       ((Finset.range (sz (p + 1))).filter fun j => forb' p i j).card ≤ 1 := by
     intro p i hp _
     fin_cases p
     · by_cases h0 : i = 0
-      · exact hcard_le_one _ 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
-      · exact hcard_le_one _ i (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
-    · exact hcard_le_one _ (i - u) (fun j _ hj => hj.2.2)
+      · exact filter_card_le_one 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
+      · exact filter_card_le_one i (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
+    · exact filter_card_le_one (i - u) (fun j _ hj => hj.2.2)
     · exact (hp rfl).elim
-    · exact hcard_le_one _ (u + i) (fun j _ hj => hj.2)
+    · exact filter_card_le_one (u + i) (fun j _ hj => hj.2)
     · by_cases h0 : i = 0
-      · exact hcard_le_one _ 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
-      · exact hcard_le_one _ (u - 1 + i) (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
+      · exact filter_card_le_one 0 (fun j _ hj => by rcases hj with ⟨_, rfl⟩ | ⟨h, _, _⟩ <;> omega)
+      · exact filter_card_le_one (u - 1 + i) (fun j _ hj => by rcases hj with ⟨h, _⟩ | ⟨_, _, rfl⟩ <;> omega)
   have hforbR : ∀ (p : Fin 5) (j : ℕ), p ≠ 2 → j < sz (p + 1) →
       ((Finset.range (sz p)).filter fun i => forb' p i j).card ≤ 1 := by
     intro p j hp _
     fin_cases p
     · by_cases h0 : j = 0
-      · exact hcard_le_one _ 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨h, _, he⟩ <;> omega)
-      · exact hcard_le_one _ j (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
-    · exact hcard_le_one _ (j + u) (fun i _ hi => by omega)
+      · exact filter_card_le_one 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨h, _, he⟩ <;> omega)
+      · exact filter_card_le_one j (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
+    · exact filter_card_le_one (j + u) (fun i _ hi => by omega)
     · exact (hp rfl).elim
-    · exact hcard_le_one _ (j - u) (fun i _ hi => by omega)
+    · exact filter_card_le_one (j - u) (fun i _ hi => by omega)
     · by_cases h0 : j = 0
-      · exact hcard_le_one _ 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨_, _, he⟩ <;> omega)
-      · exact hcard_le_one _ (j - (u - 1)) (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
+      · exact filter_card_le_one 0 (fun i _ hi => by rcases hi with ⟨rfl, _⟩ | ⟨_, _, he⟩ <;> omega)
+      · exact filter_card_le_one (j - (u - 1)) (fun i _ hi => by rcases hi with ⟨_, h⟩ | ⟨_, _, he⟩ <;> omega)
   have hdeg_eq : ∀ (p : Fin 5) (i : Fin (sz p)),
       deg G ⟨p, i⟩ = if p = 0 ∧ i.1 = 0 then 4 * t + 2 else 4 * t + 3 := by
     intro p i
     rw [c5Blow_deg]
-    have hdeg_add : ∀ {S1 S2 : Finset ℕ} {P1 P2 : ℕ → Prop}
-        (i1 : DecidablePred (fun x => ¬ P1 x)) (i2 : DecidablePred (fun x => ¬ P2 x)),
-        (@Finset.filter _ _ i1 S1).card + (@Finset.filter _ _ i2 S2).card =
-          S1.card + S2.card -
-            ((@Finset.filter _ _ (Classical.decPred P1) S1).card +
-             (@Finset.filter _ _ (Classical.decPred P2) S2).card) := by
-      intro S1 S2 P1 P2 i1 i2
-      have ha : (@Finset.filter _ _ i1 S1).card + (@Finset.filter _ _ (Classical.decPred P1) S1).card = S1.card := by
-        rw [add_comm]; convert Finset.card_filter_add_card_filter_not (s := S1) (p := P1) using 2
-      have hb : (@Finset.filter _ _ i2 S2).card + (@Finset.filter _ _ (Classical.decPred P2) S2).card = S2.card := by
-        rw [add_comm]; convert Finset.card_filter_add_card_filter_not (s := S2) (p := P2) using 2
-      omega
-    have hpair_eq : ∀ {S : Finset ℕ} {P : ℕ → Prop} (inst : DecidablePred P) (a b : ℕ),
-        a ∈ S → b ∈ S → a ≠ b → (∀ x ∈ S, P x ↔ x = a ∨ x = b) → (@Finset.filter _ _ inst S).card = 2 := by
-      intro S P inst a b ha hb hne hiff
-      have : @Finset.filter _ _ inst S = {a, b} := by
-        ext x; simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_singleton]
-        exact ⟨fun ⟨hx, hp⟩ => (hiff x hx).mp hp, fun h => h.elim (fun he => he ▸ ⟨ha, (hiff a ha).mpr (Or.inl rfl)⟩) (fun he => he ▸ ⟨hb, (hiff b hb).mpr (Or.inr rfl)⟩)⟩
-      rw [this, Finset.card_pair hne]
-    have hsing_eq : ∀ {S : Finset ℕ} {P : ℕ → Prop} (inst : DecidablePred P) (a : ℕ),
-        a ∈ S → (∀ x ∈ S, P x ↔ x = a) → (@Finset.filter _ _ inst S).card = 1 := by
-      intro S P inst a ha hiff
-      have : @Finset.filter _ _ inst S = {a} := by
-        ext x; simp only [Finset.mem_filter, Finset.mem_singleton]
-        exact ⟨fun ⟨hx, hp⟩ => (hiff x hx).mp hp, fun he => he ▸ ⟨ha, (hiff a ha).mpr rfl⟩⟩
-      rw [this, Finset.card_singleton]
-    have hempty_eq : ∀ {S : Finset ℕ} {P : ℕ → Prop} (inst : DecidablePred P),
-        (∀ x ∈ S, ¬ P x) → (@Finset.filter _ _ inst S).card = 0 := by
-      intro S P inst hno
-      have : @Finset.filter _ _ inst S = ∅ := by
-        ext x; simp only [Finset.mem_filter, Finset.notMem_empty, iff_false]
-        exact fun ⟨hx, hp⟩ => hno x hx hp
-      rw [this, Finset.card_empty]
     have hsz0 : sz 0 = 2 * u - 1 := rfl
     have hsz1 : sz 1 = 2 * u := rfl
     have hsz2 : sz 2 = 2 * u + 1 := rfl
     have hsz3 : sz 3 = 2 * u + 1 := rfl
     have hsz4 : sz 4 = 2 * u := rfl
     have hu_eq : u = t + 1 := rfl
-    have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
     have h_aux : ∀ (iv : ℕ), iv < sz p →
         ((Finset.range (sz (p + 1))).filter fun j => ¬ forb' p iv j).card +
         ((Finset.range (sz (p - 1))).filter fun j => ¬ forb' (p - 1) j iv).card =
           if p = 0 ∧ iv = 0 then 4 * t + 2 else 4 * t + 3 := by
       intro iv hi
-      rcases h5 p with rfl | rfl | rfl | rfl | rfl
+      rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
       · have hi0 : iv < 2 * u - 1 := by simpa [sz] using hi
-        rw [hdeg_add, Finset.card_range, Finset.card_range, show (0 : Fin 5) + 1 = 1 by decide, show (0 : Fin 5) - 1 = 4 by decide]
+        rw [filter_not_card_add, Finset.card_range, Finset.card_range, show (0 : Fin 5) + 1 = 1 by decide, show (0 : Fin 5) - 1 = 4 by decide]
         by_cases h0 : iv = 0
-        · rw [hsing_eq (Classical.decPred _) 0 (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb', h0]),
-              hsing_eq (Classical.decPred _) 0 (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', h0]; omega)]
+        · rw [filter_card_eq_one 0 (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb', h0]),
+              filter_card_eq_one 0 (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', h0]; omega)]
           simp only [h0, and_self, ↓reduceIte, hsz1, hsz4]; omega
         · by_cases hle : iv ≤ u - 1
-          · rw [hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb', h0, hle]; omega),
-                hempty_eq (Classical.decPred _) (by intro x _; simp [forb', h0]; omega)]
+          · rw [filter_card_eq_one iv (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb', h0, hle]; omega),
+                filter_card_eq_zero (by intro x _; simp [forb', h0]; omega)]
             simp only [h0, and_false, ↓reduceIte, hsz1, hsz4]; omega
-          · rw [hempty_eq (Classical.decPred _) (by intro x _; simp [forb', h0, hle]),
-                hsing_eq (Classical.decPred _) (iv - (u - 1)) (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', h0]; omega)]
+          · rw [filter_card_eq_zero (by intro x _; simp [forb', h0, hle]),
+                filter_card_eq_one (iv - (u - 1)) (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', h0]; omega)]
             simp only [h0, and_false, ↓reduceIte, hsz1, hsz4]; omega
       · have hi1 : iv < 2 * u := by simpa [sz] using hi
-        rw [hdeg_add, Finset.card_range, Finset.card_range, show (1 : Fin 5) + 1 = 2 by decide, show (1 : Fin 5) - 1 = 0 by decide]
+        rw [filter_not_card_add, Finset.card_range, Finset.card_range, show (1 : Fin 5) + 1 = 2 by decide, show (1 : Fin 5) - 1 = 0 by decide]
         by_cases hlt : iv < u
-        · rw [hempty_eq (Classical.decPred _) (by intro x _; simp [forb']; omega),
-              hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by rw [hsz0]; omega)) (by intro x _; simp [forb']; omega)]
+        · rw [filter_card_eq_zero (by intro x _; simp [forb']; omega),
+              filter_card_eq_one iv (Finset.mem_range.mpr (by rw [hsz0]; omega)) (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz2, hsz0]; omega
-        · rw [hsing_eq (Classical.decPred _) (iv - u) (Finset.mem_range.mpr (by rw [hsz2]; omega)) (by intro x _; simp [forb']; omega),
-              hempty_eq (Classical.decPred _) (by intro x _; simp [forb']; omega)]
+        · rw [filter_card_eq_one (iv - u) (Finset.mem_range.mpr (by rw [hsz2]; omega)) (by intro x _; simp [forb']; omega),
+              filter_card_eq_zero (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz2, hsz0]; omega
       · have hi2 : iv < 2 * u + 1 := by simpa [sz] using hi
-        rw [hdeg_add, Finset.card_range, Finset.card_range, show (2 : Fin 5) + 1 = 3 by decide, show (2 : Fin 5) - 1 = 1 by decide]
+        rw [filter_not_card_add, Finset.card_range, Finset.card_range, show (2 : Fin 5) + 1 = 3 by decide, show (2 : Fin 5) - 1 = 1 by decide]
         by_cases hlt : iv < u
-        · rw [hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by rw [hsz3]; omega)) (by intro x _; simp [forb']; omega),
-              hsing_eq (Classical.decPred _) (iv + u) (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb']; omega)]
+        · rw [filter_card_eq_one iv (Finset.mem_range.mpr (by rw [hsz3]; omega)) (by intro x _; simp [forb']; omega),
+              filter_card_eq_one (iv + u) (Finset.mem_range.mpr (by rw [hsz1]; omega)) (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz3, hsz1]; omega
         · let b := u + (iv - u + u) % (u + 1)
           have hb_lt : b < sz 3 := by dsimp [b]; rw [hsz3]; have := Nat.mod_lt (iv - u + u) (show 0 < u + 1 by omega); omega
@@ -2837,16 +2691,16 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
             · rw [h0, show u - u + u = u by omega, Nat.mod_eq_of_lt (by omega)] at hmod; omega
             · rw [show iv - u + u = (iv - u - 1) + (u + 1) by omega, Nat.add_mod_right,
                 Nat.mod_eq_of_lt (by omega)] at hmod; omega
-          rw [hpair_eq (Classical.decPred _) iv b
+          rw [filter_card_eq_two iv b
                 (Finset.mem_range.mpr (by rw [hsz3]; omega)) (Finset.mem_range.mpr hb_lt) hne
                 (by intro x _; dsimp [forb', b]; omega),
-              hempty_eq (Classical.decPred _) (by intro x _; simp [forb']; omega)]
+              filter_card_eq_zero (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz3, hsz1]; omega
       · have hi3 : iv < 2 * u + 1 := by simpa [sz] using hi
-        rw [hdeg_add, Finset.card_range, Finset.card_range, show (3 : Fin 5) + 1 = 4 by decide, show (3 : Fin 5) - 1 = 2 by decide]
+        rw [filter_not_card_add, Finset.card_range, Finset.card_range, show (3 : Fin 5) + 1 = 4 by decide, show (3 : Fin 5) - 1 = 2 by decide]
         by_cases hlt : iv < u
-        · rw [hsing_eq (Classical.decPred _) (u + iv) (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', hlt]),
-              hsing_eq (Classical.decPred _) iv (Finset.mem_range.mpr (by rw [hsz2]; omega)) (by
+        · rw [filter_card_eq_one (u + iv) (Finset.mem_range.mpr (by rw [hsz4]; omega)) (by intro x _; simp [forb', hlt]),
+              filter_card_eq_one iv (Finset.mem_range.mpr (by rw [hsz2]; omega)) (by
                 intro x hx; simp only [Finset.mem_range] at hx; dsimp only [forb']
                 constructor
                 · rintro (rfl | ⟨hge, _, he⟩)
@@ -2862,8 +2716,8 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
             · rw [Nat.mod_eq_of_lt (by omega)] at h; omega
             · have h2u : iv = 2 * u := by omega
               rw [h2u] at h; rw [show 2 * u - u + 1 = u + 1 by omega, Nat.mod_self] at h; omega
-          rw [hempty_eq (Classical.decPred _) (by intro x _; simp [forb', hlt]),
-              hpair_eq (Classical.decPred _) iv a
+          rw [filter_card_eq_zero (by intro x _; simp [forb', hlt]),
+              filter_card_eq_two iv a
                 (Finset.mem_range.mpr (by rw [hsz2]; omega)) (Finset.mem_range.mpr ha_lt) hne
                 (by intro x hx; simp only [Finset.mem_range] at hx; change (x = iv ∨ (u ≤ x ∧ x ≤ 2 * u ∧ iv = u + (x - u + u) % (u + 1))) ↔ x = iv ∨ x = a
                     constructor
@@ -2891,14 +2745,14 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
                             Nat.zero_add, Nat.mod_eq_of_lt (show u < u + 1 by omega)]; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz4, hsz2]; omega
       · have hi4 : iv < 2 * u := by simpa [sz] using hi
-        rw [hdeg_add, Finset.card_range, Finset.card_range, show (4 : Fin 5) + 1 = 0 by decide, show (4 : Fin 5) - 1 = 3 by decide]
+        rw [filter_not_card_add, Finset.card_range, Finset.card_range, show (4 : Fin 5) + 1 = 0 by decide, show (4 : Fin 5) - 1 = 3 by decide]
         by_cases hlt : iv < u
-        · rw [hsing_eq (Classical.decPred _) (if iv = 0 then 0 else u - 1 + iv) (Finset.mem_range.mpr (by rw [hsz0]; split_ifs <;> omega))
+        · rw [filter_card_eq_one (if iv = 0 then 0 else u - 1 + iv) (Finset.mem_range.mpr (by rw [hsz0]; split_ifs <;> omega))
                 (by intro x _; by_cases h0 : iv = 0 <;> simp [forb', h0, hlt] <;> omega),
-              hempty_eq (Classical.decPred _) (by intro x _; simp [forb']; omega)]
+              filter_card_eq_zero (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz0, hsz3]; omega
-        · rw [hempty_eq (Classical.decPred _) (by intro x _; simp [forb']; omega),
-              hsing_eq (Classical.decPred _) (iv - u) (Finset.mem_range.mpr (by rw [hsz3]; omega)) (by intro x _; simp [forb']; omega)]
+        · rw [filter_card_eq_zero (by intro x _; simp [forb']; omega),
+              filter_card_eq_one (iv - u) (Finset.mem_range.mpr (by rw [hsz3]; omega)) (by intro x _; simp [forb']; omega)]
           simp only [Fin.reduceEq, false_and, ↓reduceIte, hsz0, hsz3]; omega
     convert h_aux i.1 i.2 using 2
   have hreg : IsAlmostReg G (4 * t + 3) := by
@@ -3011,8 +2865,7 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
         · exact (Finset.mem_sdiff.mp hx).1
         · simp [R] at hx; subst hx; exact h3_d4
       · intro p
-        have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-        rcases h5 p with rfl | rfl | rfl | rfl | rfl
+        rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
         · simp [L, R, hba_ne]
         · exact Finset.disjoint_sdiff
         · exact Finset.sdiff_disjoint
@@ -3032,8 +2885,7 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
         · by_cases h : i ∈ L3 <;> [exact Or.inl h; exact Or.inr (Finset.mem_sdiff.mpr ⟨hmem, h⟩)]
         · by_cases h : i = 3 <;> [exact Or.inr (by simp [R, h]); exact Or.inl (Finset.mem_sdiff.mpr ⟨hmem, by simp [h]⟩)]
       · intro p
-        have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-        rcases h5 p with rfl | rfl | rfl | rfl | rfl
+        rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl
         · refine ⟨Equiv.mk
             (fun _ => ⟨3, by simp [L]⟩)
             (fun _ => ⟨a0, by simp [R]⟩)
@@ -3220,18 +3072,16 @@ private lemma exists_B_4t3 (t : ℕ) (ht : 1 ≤ t) :
           · have hge2 : 2 ≤ (R p).card := by
               rw [(hsp_pair p).choose_spec.choose_spec.2.2.2.1]
               by_cases hu3 : 3 ≤ u
-              · have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-                rcases h5 p0 with rfl | rfl | rfl | rfl | rfl <;>
-                  rcases h5 p with rfl | rfl | rfl | rfl | rfl <;> simp [m] <;> omega
+              ·                rcases fin5_cases p0 with rfl | rfl | rfl | rfl | rfl <;>
+                  rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;> simp [m] <;> omega
               · have hu2 : u = 2 := by omega
                 have hne0 : p0 ≠ 0 := fun h => hsmall ⟨hu2, h⟩
-                have h5 : ∀ x : Fin 5, x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 := by decide
-                rcases h5 p0 with rfl | rfl | rfl | rfl | rfl
+                rcases fin5_cases p0 with rfl | rfl | rfl | rfl | rfl
                 · exact (hne0 rfl).elim
-                · rcases h5 p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h13e ⟨hu2, Or.inl rfl, rfl⟩).elim) <;> simp [m, hu2]
-                · rcases h5 p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h24e ⟨hu2, Or.inl rfl, rfl⟩).elim) <;> simp [m, hu2]
-                · rcases h5 p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h13e ⟨hu2, Or.inr rfl, rfl⟩).elim) <;> simp [m, hu2]
-                · rcases h5 p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h24e ⟨hu2, Or.inr rfl, rfl⟩).elim) <;> simp [m, hu2]
+                · rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h13e ⟨hu2, Or.inl rfl, rfl⟩).elim) <;> simp [m, hu2]
+                · rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h24e ⟨hu2, Or.inl rfl, rfl⟩).elim) <;> simp [m, hu2]
+                · rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h13e ⟨hu2, Or.inr rfl, rfl⟩).elim) <;> simp [m, hu2]
+                · rcases fin5_cases p with rfl | rfl | rfl | rfl | rfl <;> (try exact (hp2 rfl).elim) <;> (try exact (h24e ⟨hu2, Or.inr rfl, rfl⟩).elim) <;> simp [m, hu2]
             refine finset_pm_miss_le_one hce hge2 ?_ ?_
             · intro i hi
               have hsubR : R p ⊆ Finset.range (sz p) :=
@@ -3544,11 +3394,7 @@ private theorem admissible_edge_decomp (d : ℕ) (hd : 1 ≤ d) :
       by_cases hdrop : ∃ x : V, ∀ M : (G.induce ({x}ᶜ : Set V)).Subgraph, M.IsMatching → M.edgeSet.ncard ≤ m - 1
       · obtain ⟨x, hx⟩ := hdrop
         let G' := G.induce ({x}ᶜ : Set V)
-        have hG'_cf : G'.CliqueFree 3 := fun s hs => hadm.1 (s.map ⟨Subtype.val, Subtype.val_injective⟩)
-          ⟨fun a ha b hb hne => by
-            obtain ⟨a', ha', rfl⟩ := Finset.mem_map.mp ha
-            obtain ⟨b', hb', rfl⟩ := Finset.mem_map.mp hb
-            exact hs.1 ha' hb' (fun h => hne (by rw [h])), by rw [Finset.card_map]; exact hs.2⟩
+        have hG'_cf : G'.CliqueFree 3 := induce_cliqueFree hadm.1
         have hG'_deg : ∀ v : ({x}ᶜ : Set V), {w | G'.Adj v w}.ncard ≤ d := fun v => by
           have hsub : Subtype.val '' {w | G'.Adj v w} ⊆ {w | G.Adj v.1 w} := by rintro _ ⟨w, hw, rfl⟩; exact hw
           calc _ = (Subtype.val '' {w | G'.Adj v w}).ncard := (Set.ncard_image_of_injective _ Subtype.val_injective).symm
@@ -3773,12 +3619,7 @@ private theorem admissible_edge_decomp (d : ℕ) (hd : 1 ≤ d) :
             let h := matchNum (G.induce c.supp)
             (G.induce c.supp).edgeSet.ncard ≤ min (1 + h ^ 2) (d * h + d / 2) := by
           intro c; haveI : Nonempty c.supp := c.nonempty_supp.to_subtype
-          have hcf_c : (G.induce c.supp).CliqueFree 3 := fun s hs =>
-            hadm.1 (s.map ⟨Subtype.val, Subtype.val_injective⟩)
-              ⟨fun a ha b hb hne => by
-                obtain ⟨a', ha', rfl⟩ := Finset.mem_map.mp ha
-                obtain ⟨b', hb', rfl⟩ := Finset.mem_map.mp hb
-                exact hs.1 ha' hb' (fun h => hne (by rw [h])), by rw [Finset.card_map]; exact hs.2⟩
+          have hcf_c : (G.induce c.supp).CliqueFree 3 := induce_cliqueFree hadm.1
           have h1 := factor_critical_tf_edges hcf_c (hcomp_fc c)
           have hcard_c := card_of_isFactorCritical (hcomp_fc c)
           have h2 : (G.induce c.supp).edgeSet.ncard ≤ d * matchNum (G.induce c.supp) + d / 2 := by
@@ -3853,12 +3694,7 @@ private theorem admissible_edge_decomp (d : ℕ) (hd : 1 ≤ d) :
                 have hne_jk : j.1 ≠ 3 - a.1 - b.1 := fun he => hjk (Fin.ext he)
                 exact congrArg e3 (Fin.ext (by omega))
               exact hw_eq ▸ M.adj_sub hw
-            have hcf_c : (G.induce c.supp).CliqueFree 3 := fun s hs =>
-              hadm.1 (s.map ⟨Subtype.val, Subtype.val_injective⟩)
-                ⟨fun a ha b hb hne => by
-                  obtain ⟨a', ha', rfl⟩ := Finset.mem_map.mp ha
-                  obtain ⟨b', hb', rfl⟩ := Finset.mem_map.mp hb
-                  exact hs.1 ha' hb' (fun he => hne (by rw [he])), by rw [Finset.card_map]; exact hs.2⟩
+            have hcf_c : (G.induce c.supp).CliqueFree 3 := induce_cliqueFree hadm.1
             exact hcf_c {e3 0, e3 1, e3 2} ⟨fun a ha b hb hne => by
               simp only [Finset.mem_coe, Finset.mem_insert, Finset.mem_singleton] at ha hb
               rcases ha with rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl <;>
