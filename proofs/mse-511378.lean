@@ -1,81 +1,57 @@
 import OMAStatements.S_mse_511378
-import Mathlib
 
-/-!
-# `6/5 < ζ(3) < 11/9`, and no fraction with denominator at most ten equals `ζ(3)`
+-- Credit: @science-prince (WZMStudio), Apache-2.0
+-- Source: https://math.stackexchange.com/questions/511378
+-- Formal target by @Genbox (#90606). Earlier comparisons include @zarnab222-dev
+-- (#91642), @Oceanswave (#119152) and @faddat (#206621, #222346).
+-- For t ≥ 21, the difference of consecutive g-values has numerator 4t
+-- and denominator 4t^4 + 4(c-1)t^2 + c^2. Two choices of c bracket the
+-- tail. The enclosing fractions have determinant one.
 
-Lower bound: the first sixteen terms of `∑ 1/n^3` already exceed `6/5`.
-Upper bound: `1/(x+3)^3 ≤ 1/(2(x+2)(x+3)) - 1/(2(x+3)(x+4))` telescopes, so every partial sum is
-at most `1 + 1/8 + 1/12 = 29/24 < 11/9`.
-Exclusion: `6/5` and `11/9` are Farey neighbours (`11 * 5 - 6 * 9 = 1`), so no fraction with
-denominator at most ten lies strictly between them.
--/
+open Finset OMA.S_mse_511378
 
-open OMA.S_mse_511378 in
+set_option maxHeartbeats 600000 in
+theorem OMA.apery : 60544/50367 < zetaThree ∧ zetaThree < 19519/16238 ∧
+    ∀ (a : ℤ) (b : ℕ), 0 < b → zetaThree = (a:ℝ)/b → 66605 ≤ b := by
+  let f (i : ℕ) := 1 / ((i:ℝ)+1)^3
+  have s : Summable f := by
+    simpa [f] using (summable_nat_add_iff 1).2
+      (Real.summable_one_div_nat_pow.2 (by decide : 1 < 3))
+  have t : HasSum (fun i => f (i+20)) (zetaThree - ∑ i ∈ range 20, f i) :=
+    (hasSum_nat_add_iff' 20).2 s.hasSum
+  let g (c : ℝ) (i : ℕ) := 1 / (2 * ((i:ℝ)+20) * (i+20+1) + c)
+  have h (c : ℝ) (hc : 0 < c) : HasSum (fun i => g c i - g c (i+1)) (g c 0) := by
+    have a : Summable (g c) := by
+      refine Summable.of_nonneg_of_le (fun i => by unfold g; positivity) (fun i => ?_)
+        ((summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 (by decide : 1 < 2)))
+      unfold g
+      push_cast
+      apply one_div_le_one_div_of_le (by positivity)
+      nlinarith [Nat.cast_nonneg (α := ℝ) i]
+    simpa using a.hasSum.sub ((hasSum_nat_add_iff' 1).2 a.hasSum)
+  -- The error changes sign between c = 1 and c = 1 - 1/(4*21^2).
+  have p := hasSum_le (fun i => by
+    unfold g f
+    push_cast
+    field_simp
+    linarith) (h 1 one_pos) t
+  have q := hasSum_le (fun i => by
+    unfold g f
+    push_cast
+    field_simp
+    nlinarith [Nat.cast_nonneg (α := ℝ) i]) t (h (1763/1764) (by norm_num))
+  norm_num [g, f, sum_range_succ] at p q
+  have l : 60544/50367 < zetaThree := by linarith
+  have u : zetaThree < 19519/16238 := by linarith
+  refine ⟨l, u, fun a b hb e => ?_⟩
+  rw [e] at l u
+  rw [div_lt_div_iff₀ (by norm_num) (by positivity)] at l
+  rw [div_lt_div_iff₀ (by positivity) (by norm_num)] at u
+  norm_cast at l u
+  push_cast at l u
+  exact_mod_cast (show (66605:ℤ) ≤ b by
+    linarith only [Int.add_one_le_of_lt l, Int.add_one_le_of_lt u])
+
 theorem OMA.solution : type_of% @OMA.S_mse_511378.main := by
-  have hsum : Summable (fun n : ℕ => 1 / ((n : ℝ) + 1) ^ 3) := by
-    have h := (Real.summable_one_div_nat_pow (p := 3)).mpr (by norm_num)
-    have h2 := (summable_nat_add_iff 1).mpr h
-    simpa using h2
-  have hnn : ∀ n : ℕ, 0 ≤ 1 / ((n : ℝ) + 1) ^ 3 := by
-    intro n
-    positivity
-  have hlow : (6 : ℝ) / 5 < zetaThree := by
-    have hpart : (6 : ℝ) / 5 < ∑ i ∈ Finset.range 16, 1 / ((i : ℝ) + 1) ^ 3 := by
-      simp only [Finset.sum_range_succ, Finset.sum_range_zero]
-      norm_num
-    have hle : ∑ i ∈ Finset.range 16, 1 / ((i : ℝ) + 1) ^ 3 ≤ zetaThree :=
-      hsum.sum_le_tsum _ (fun i _ => hnn i)
-    linarith
-  have hx : ∀ x : ℝ, 0 ≤ x →
-      1 / (x + 3) ^ 3 ≤ 1 / (2 * (x + 2) * (x + 3)) - 1 / (2 * (x + 3) * (x + 4)) := by
-    intro x hx
-    rw [div_sub_div _ _ (by positivity) (by positivity),
-      div_le_div_iff₀ (by positivity) (by positivity)]
-    nlinarith [sq_nonneg (x + 3)]
-  have key : ∀ n : ℕ, ∑ i ∈ Finset.range (n + 2), 1 / ((i : ℝ) + 1) ^ 3 ≤
-      29 / 24 - 1 / (2 * ((n : ℝ) + 2) * ((n : ℝ) + 3)) := by
-    intro n
-    induction n with
-    | zero =>
-      simp only [Finset.sum_range_succ, Finset.sum_range_zero]
-      norm_num
-    | succ k ih =>
-      have e : k + 1 + 2 = (k + 2) + 1 := by omega
-      rw [e, Finset.sum_range_succ]
-      have h3 := hx k (Nat.cast_nonneg k)
-      have e1 : ((k + 2 : ℕ) : ℝ) + 1 = (k : ℝ) + 3 := by
-        push_cast
-        ring
-      have e2 : ((k + 1 : ℕ) : ℝ) + 2 = (k : ℝ) + 3 := by
-        push_cast
-        ring
-      have e3 : ((k + 1 : ℕ) : ℝ) + 3 = (k : ℝ) + 4 := by
-        push_cast
-        ring
-      rw [e1, e2, e3]
-      linarith
-  have hup : zetaThree ≤ 29 / 24 := by
-    refine Real.tsum_le_of_sum_range_le hnn ?_
-    intro n
-    have h1 : ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) ^ 3 ≤
-        ∑ i ∈ Finset.range (n + 2), 1 / ((i : ℝ) + 1) ^ 3 :=
-      Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_subset_range.mpr (by omega))
-        (fun i _ _ => hnn i)
-    have h2 := key n
-    have h3 : (0 : ℝ) ≤ 1 / (2 * ((n : ℝ) + 2) * ((n : ℝ) + 3)) := by positivity
-    linarith
-  refine ⟨hlow, by linarith, ?_⟩
-  intro a b hb hb10 heq
-  have hbr : (0 : ℝ) < b := by exact_mod_cast hb
-  have h1 : (6 : ℝ) / 5 < (a : ℝ) / b := by
-    rw [← heq]
-    exact hlow
-  have h2 : (a : ℝ) / b < 11 / 9 := by
-    rw [← heq]
-    linarith
-  rw [div_lt_div_iff₀ (by norm_num) hbr] at h1
-  rw [div_lt_div_iff₀ hbr (by norm_num)] at h2
-  have h1z : (6 : ℤ) * b < a * 5 := by exact_mod_cast h1
-  have h2z : a * 9 < (11 : ℤ) * b := by exact_mod_cast h2
-  interval_cases b <;> omega
+  obtain ⟨l, u, d⟩ := OMA.apery
+  exact ⟨by linarith, by linarith, fun a b hb h e => (d a b hb e).not_gt (by omega)⟩
