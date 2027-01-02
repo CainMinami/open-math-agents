@@ -1,17 +1,16 @@
 import OMAStatements.S_mo_198156
 
 theorem OMA.solution : type_of% @OMA.S_mo_198156.main := by
-  refine ⟨?_, ?_⟩
-  · rintro ⟨x₁, y₁⟩ ⟨x₂, y₂⟩ h
-    simp only [Prod.mk.injEq, neg_inj] at h
-    exact Prod.ext h.1 h.2
-  · intro x y hxy
-    refine ⟨by linarith [neg_sq y], ?_⟩
+  refine ⟨?_, fun x y h => ?_⟩
+  · rintro ⟨a, b⟩ ⟨c, d⟩ hab
+    simp only [Prod.mk.injEq, neg_inj] at hab
+    exact Prod.ext hab.1 hab.2
+  · refine ⟨by nlinarith, ?_⟩
     constructor
     · intro hy
       have hy0 : y = 0 := by linarith
-      rw [hy0] at hxy
-      have hx2 : x ^ 2 = 1 ^ 2 := by linarith
-      exact ⟨eq_or_eq_neg_of_sq_eq_sq x 1 hx2, hy0⟩
+      rw [hy0] at h
+      have hx : x ^ 2 = 1 := by linarith
+      exact ⟨sq_eq_one_iff.mp hx, hy0⟩
     · rintro ⟨_, hy0⟩
       linarith
