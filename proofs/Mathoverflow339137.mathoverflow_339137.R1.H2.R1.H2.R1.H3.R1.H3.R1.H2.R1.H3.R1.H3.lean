@@ -943,7 +943,7 @@ theorem two_ends {P Q : ℝ[X]} (hP : P.Monic) (hQ : Q.Monic)
 
 
 theorem solve_H3 : OMA.R_Mathoverflow339137_mathoverflow_339137_R1_H2_R1_H2_R1_H3_R1_H3_R1_H2_R1_H3_R1.H3 := by
-  intro P Q hP hQ hp hq hp0 hq0 hd hr h1pos h1lt h2 h3 ⟨idx, hi2, hi9, hnz⟩
+  intro P Q hP hQ hp hq hp0 hq0 hd hr h1pos h1lt h2 h3
   have both := two_ends hP hQ hp hq hp0 hq0 hd hr
   have h9 := step table (any_digit (P.coeff 9))
   have h8 := step h9 (any_digit (P.coeff 8))
@@ -955,12 +955,10 @@ theorem solve_H3 : OMA.R_Mathoverflow339137_mathoverflow_339137_R1_H2_R1_H2_R1_H
   have h2' := step h3' (pos_digit h2)
   have t := step h2' (frac_digit h1pos h1lt)
   change trial ((block P).map digit) = true at t
+  have hnz : P.coeff 2 ≠ 0 := h2.ne'
   have htail : ((block P).map digit).tail.all (· == 0) = false := by
     rw [List.all_eq_false]
-    have hmem : digit (P.coeff idx) ∈ ((block P).map digit).tail := by
-      have : idx = 2 ∨ idx = 3 ∨ idx = 4 ∨ idx = 5 ∨ idx = 6 ∨ idx = 7 ∨ idx = 8 ∨ idx = 9 := by omega
-      rcases this with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> simp [block]
-    refine ⟨digit (P.coeff idx), hmem, ?_⟩
+    refine ⟨digit (P.coeff 2), by simp [block], ?_⟩
     unfold digit; split_ifs <;> simp_all
   have hm : 1 ∈ (block P).map digit := by
     refine List.mem_map.mpr ⟨P.coeff 1, by simp [block], ?_⟩
