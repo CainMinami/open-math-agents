@@ -13,12 +13,9 @@ open OMA.R_Erdos1052_erdos_1052_R1 (sum_udiv_of_isUnitaryPerfect sum_udiv_eq_pro
 
 private theorem odd_multiple_factor {b d m : ℕ} (hd : m % (2 * d) = d) :
     b ^ d + 1 ∣ b ^ m + 1 := by
-  have he : m = d * (2 * (m / (2 * d)) + 1) := by
-    have hr := Nat.div_add_mod m (2 * d)
-    rw [hd] at hr
-    linarith
-  have hf := Odd.nat_add_dvd_pow_add_pow (b ^ d) 1 (show Odd (2 * (m / (2*d)) + 1) from ⟨_, rfl⟩)
-  rwa [one_pow, ← pow_mul, ← he] at hf
+  have h := Odd.nat_add_dvd_pow_add_pow (b ^ d) 1 (odd_two_mul_add_one (m / (2 * d)))
+  rwa [one_pow, ← pow_mul, show d * (2 * (m / (2 * d)) + 1) = m by
+    linarith [Nat.div_add_mod m (2 * d)]] at h
 
 /-- Every odd divisor of the unitary sum of one prime power divides the perfect number. -/
 private theorem component_divisor {n p d : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
@@ -42,20 +39,19 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_
     ((by decide : 65537 ∣ 2^16+1).trans (odd_multiple_factor (by rwa [e2])))
   let e := n.factorization 65537
   have ep : 0 < e := F.factorization_pos_of_dvd n0 src
-  have forbid (q : ℕ) (pq : q.Prime) (q2 : q≠2) (small : q<25000)
-      (unknown : ¬ (q=2 ∨ q=3 ∨ q=5 ∨ q=7 ∨ q=19 ∨ q=31 ∨ q=223 ∨ q=607 ∨ q=3967 ∨ q=7933 ∨ q=19423)) :
-      ¬ q ∣ n := by
-    intro qn
-    have vs : ¬q^2 ∣ n := fun h => (not_lt_of_ge (hlarge q ((hS q).mpr ⟨pq,q2,h⟩))) small
-    exact unknown (gap q pq qn vs (by omega))
-  have exclude (q d : ℕ) (cop : q.Coprime 2) (no : ¬q ∣ n)
+  have exclude (q d : ℕ) (pq : q.Prime)
+      (h : q < 25000 ∧ q.Coprime 2 ∧ q ∉ [2,3,5,7,19,31,223,607,3967,7933,19423])
       (fac : q ∣ 65537^d+1) : e%(2*d) ≠ d := by
     intro phase
-    exact no (component_divisor hn F src cop (fac.trans (odd_multiple_factor phase)))
-  have h₁ := exclude 11 1 (by decide) (forbid 11 (by decide) (by decide) (by decide) (by decide)) (by decide)
-  have h₂ := exclude 8681 2 (by decide) (forbid 8681 (by norm_num) (by decide) (by decide) (by decide)) (by decide)
-  have h₄ := exclude 17 4 (by decide) (forbid 17 (by decide) (by decide) (by decide) (by decide)) (by decide)
-  have h₈ := exclude 257 8 (by decide) (forbid 257 (by norm_num) (by decide) (by decide) (by decide)) (by decide)
+    have qn := component_divisor hn F src h.2.1 (fac.trans (odd_multiple_factor phase))
+    have nv : ¬ q^2 ∣ n := fun v => by
+      have := hlarge q ((hS q).mpr ⟨pq, by rintro rfl; simp at h, v⟩)
+      omega
+    exact h.2.2 (by simpa using gap q pq qn nv (by omega))
+  have h₁ := exclude 11 1 (by norm_num) (by decide) (by decide)
+  have h₂ := exclude 8681 2 (by norm_num) (by decide) (by decide)
+  have h₄ := exclude 17 4 (by norm_num) (by decide) (by decide)
+  have h₈ := exclude 257 8 (by norm_num) (by decide) (by decide)
   have ed : 16 ∣ e := by omega
   have fS : 65537 ∈ S := (hS _).mpr ⟨F,by decide,(F.pow_dvd_iff_le_factorization n0).mpr (by change 2 ≤ e; omega)⟩
   refine ⟨fS,ed,?_⟩
