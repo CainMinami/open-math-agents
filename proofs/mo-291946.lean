@@ -1,38 +1,32 @@
 import OMAStatements.S_mo_291946
-import Mathlib
 
-namespace am17_291946
-
-lemma key (z : ℕ) : 2 * ∑ k ∈ Finset.Icc 1 z, (2 * z).choose (z - k) + (2 * z).choose z = 4 ^ z := by
-  have h := Nat.sum_range_choose (2 * z)
-  have hA : ∑ k ∈ Finset.Icc 1 z, (2 * z).choose (z - k) = ∑ i ∈ Finset.range z, (2 * z).choose i := by
-    apply Finset.sum_nbij' (fun k => z - k) (fun i => z - i)
-    · intro k hk; simp only [Finset.mem_Icc, Finset.mem_range] at *; omega
-    · intro i hi; simp only [Finset.mem_Icc, Finset.mem_range] at *; omega
-    · intro k hk; simp only [Finset.mem_Icc] at hk; omega
-    · intro i hi; simp only [Finset.mem_range] at hi; omega
-    · intro k hk; rfl
-  have hB : ∑ i ∈ Finset.Ico (z + 1) (2 * z + 1), (2 * z).choose i
-      = ∑ k ∈ Finset.Icc 1 z, (2 * z).choose (z - k) := by
-    apply Finset.sum_nbij' (fun i => i - z) (fun k => z + k)
-    · intro i hi; simp only [Finset.mem_Ico, Finset.mem_Icc] at *; omega
-    · intro k hk; simp only [Finset.mem_Ico, Finset.mem_Icc] at *; omega
-    · intro i hi; simp only [Finset.mem_Ico] at hi; omega
-    · intro k hk; omega
-    · intro i hi
-      simp only [Finset.mem_Ico] at hi
-      apply Nat.choose_symm_of_eq_add; omega
-  have hs := Finset.sum_range_add_sum_Ico (fun i => (2 * z).choose i) (show z ≤ 2 * z + 1 by omega)
-  rw [Finset.sum_eq_sum_Ico_succ_bot (by omega), hB, hA] at hs
-  rw [h] at hs
-  have : (4 : ℕ) ^ z = 2 ^ (2 * z) := by rw [pow_mul]; norm_num
-  rw [this, ← hs, ← hA]; ring
-
-end am17_291946
+open OMA.S_mo_291946 Finset
 
 theorem OMA.solution : type_of% @OMA.S_mo_291946.main := by
   intro z
-  have h := am17_291946.key z
-  have h' : (2 : ℚ) * ∑ k ∈ Finset.Icc 1 z, ((2 * z).choose (z - k) : ℚ) + ((2 * z).choose z : ℚ) = 4 ^ z := by
-    exact_mod_cast h
+  let f : ℕ → ℚ := fun k => ((2 * z).choose k : ℚ)
+  change (∑ k ∈ Icc 1 z, f (z - k)) = (4 ^ z - f z) / 2
+  have hinterval : Icc 1 z = Ico 1 (z + 1) := by
+    ext k
+    simp only [mem_Icc, mem_Ico]
+    omega
+  rw [hinterval, sum_Ico_reflect f 1 (m := z + 1) (n := z) le_rfl]
+  rw [Nat.sub_self, Nat.add_sub_cancel, ← range_eq_Ico]
+  have hupper : (∑ k ∈ Ico (z + 1) (2 * z + 1), f k) = ∑ k ∈ range z, f k := by
+    calc
+      (∑ k ∈ Ico (z + 1) (2 * z + 1), f k) =
+          ∑ k ∈ Ico (z + 1) (2 * z + 1), f (2 * z - k) := by
+        apply sum_congr rfl
+        intro k hk
+        have hk' := (mem_Ico.mp hk).2
+        simp only [f, Nat.choose_symm (show k ≤ 2 * z by omega)]
+      _ = ∑ k ∈ range z, f k := by
+        rw [sum_Ico_reflect f (z + 1) (n := 2 * z) le_rfl, Nat.sub_self, range_eq_Ico]
+        rw [show 2 * z + 1 - (z + 1) = z by omega]
+  have htotal : (∑ k ∈ range (2 * z + 1), f k) = (2 : ℚ) ^ (2 * z) := by
+    dsimp only [f]
+    exact_mod_cast Nat.sum_range_choose (2 * z)
+  have hsplit := sum_range_add_sum_Ico f (show z + 1 ≤ 2 * z + 1 by omega)
+  rw [sum_range_succ, hupper, htotal, pow_mul] at hsplit
+  norm_num at hsplit
   linarith
